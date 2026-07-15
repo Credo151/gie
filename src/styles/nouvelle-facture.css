@@ -1,0 +1,515 @@
+/* Page (hors card) — évite le débordement horizontal dans la zone principale */
+.nouvelle-facture-page {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Page Nouvelle facture - container principal */
+.nouvelle-facture-container {
+  display: flex;
+  padding: 32px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 24px;
+  align-self: stretch;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: var(--Radius-bloc, 12px);
+  background: var(--Couleurs-Primaire-50, #fefaec);
+}
+
+.nouvelle-facture-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.nouvelle-facture-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--Couleurs-Primaire-950, #431805);
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.nouvelle-facture-back:hover {
+  background: rgba(107, 68, 37, 0.06);
+}
+
+.nouvelle-facture-title {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.nouvelle-facture-separator {
+  width: 100%;
+  height: 1px;
+  background: rgba(107, 68, 37, 0.15);
+  margin: 0;
+  border: none;
+}
+
+/* Bloc recherche + détails client */
+.nouvelle-facture-client-block {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+
+/* Section client (recherche) */
+.nouvelle-facture-client {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.nouvelle-facture-client-input-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.nouvelle-facture-client-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+  margin-bottom: 8px;
+}
+
+.nouvelle-facture-client-input {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(107, 68, 37, 0.3);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--Couleurs-Primaire-950, #431805);
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.nouvelle-facture-client-input:focus {
+  outline: none;
+  border-color: var(--Couleurs-Primaire-500, #ee9112);
+}
+
+/* Bloc détails client — maquette (flex + grille 2×2 + entrepôt) */
+.nouvelle-facture-client-details {
+  display: flex;
+  padding: 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 100%;
+  border-radius: var(--Radius-bloc, 12px);
+  border: 1px solid var(--Couleurs-Primaire-600, #d26d0d);
+  background: var(--Couleurs-Primaire-50, #fefaec);
+}
+
+.nouvelle-facture-client-details-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #8e3b12;
+  line-height: 1.3;
+}
+
+.nouvelle-facture-client-details-sep {
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  border: none;
+  background: rgba(117, 49, 18, 0.15);
+  flex-shrink: 0;
+}
+
+/* Grille 2 colonnes × 2 lignes : Nom | Adresse / Téléphone | E-mail */
+.nouvelle-facture-client-details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 24px;
+  width: 100%;
+  align-self: stretch;
+}
+
+.nouvelle-facture-client-details-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Libellés champs — xs / Primaire-800 */
+.nouvelle-facture-client-details-label {
+  color: var(--Couleurs-Primaire-800, #8e3b12);
+  font-family: var(--Typo, "DM Sans", system-ui, sans-serif);
+  font-size: var(--Police-Tailles-xs, 12px);
+  font-style: normal;
+  font-weight: 400;
+  line-height: var(--Police-Hauteur-de-ligne-xs, 16px);
+}
+
+/* Valeurs */
+.nouvelle-facture-client-details-value {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #313131;
+  word-break: break-word;
+}
+
+/* Section Entrepôt */
+.nouvelle-facture-client-details-entrepot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  align-self: stretch;
+}
+
+.nouvelle-facture-client-details-entrepot-heading {
+  font-size: 14px;
+  font-weight: 700;
+  color: #753112;
+  line-height: 1.3;
+}
+
+.nouvelle-facture-client-details-select-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+}
+
+.nouvelle-facture-client-details-select {
+  width: 100%;
+  padding: 10px 40px 10px 14px;
+  border: 1px solid rgba(210, 109, 13, 0.35);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: #313131;
+  background-color: #fefaec;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23753112' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+
+.nouvelle-facture-client-details-select:focus {
+  outline: none;
+  border-color: #d26d0d;
+}
+
+@media (max-width: 640px) {
+  .nouvelle-facture-client-details-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+/* Tableau produits */
+.nouvelle-facture-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(107, 68, 37, 0.12);
+  box-sizing: border-box;
+}
+
+.nouvelle-facture-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.nouvelle-facture-table th {
+  padding: 12px 16px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-bouton-defaut, #f9dc85);
+}
+
+.nouvelle-facture-table td {
+  padding: 10px 16px;
+  border-top: 1px solid rgba(107, 68, 37, 0.08);
+  vertical-align: middle;
+}
+
+.nouvelle-facture-table input {
+  width: 100%;
+  min-width: 80px;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(107, 68, 37, 0.2);
+  border-radius: 6px;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.nouvelle-facture-table input:focus {
+  outline: none;
+  border-color: var(--Couleurs-Primaire-500, #ee9112);
+}
+
+.nouvelle-facture-table input.nouvelle-facture-montant--computed {
+  background: rgba(254, 250, 236, 0.95);
+  color: var(--Couleurs-Primaire-950, #431805);
+  font-weight: 600;
+  cursor: default;
+}
+
+.nouvelle-facture-table input.nouvelle-facture-montant--computed:focus {
+  border-color: rgba(107, 68, 37, 0.2);
+}
+
+.nouvelle-facture-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: #64748b;
+  border-radius: 6px;
+}
+
+.nouvelle-facture-remove-btn:hover {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.nouvelle-facture-add-line-row {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.nouvelle-facture-totals {
+  width: 100%;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(107, 68, 37, 0.15);
+  background: rgba(254, 250, 236, 0.65);
+  box-sizing: border-box;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Grille 2 colonnes : libellés alignés | montants / champs alignés */
+.nouvelle-facture-totals-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(132px, max-content);
+  column-gap: 14px;
+  row-gap: 10px;
+  align-items: center;
+  justify-content: end;
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: clamp(52px, 6vw, 96px);
+}
+
+.nouvelle-facture-totals-col-label {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--Couleurs-Primaire-800, #8e3b12);
+  text-align: right;
+  white-space: nowrap;
+  padding-right: 2px;
+}
+
+.nouvelle-facture-totals-col-label--spacer {
+  visibility: hidden;
+  user-select: none;
+  pointer-events: none;
+}
+
+.nouvelle-facture-totals-col-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+  text-align: right;
+  justify-self: end;
+  width: 100%;
+}
+
+.nouvelle-facture-totals-col-value--emphasis {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.nouvelle-facture-totals-sep {
+  grid-column: 1 / -1;
+  height: 0;
+  margin: 4px 0 2px;
+  border: 0;
+  border-top: 1px solid rgba(107, 68, 37, 0.12);
+}
+
+.nouvelle-facture-totals-input {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid rgba(107, 68, 37, 0.22);
+  border-radius: 8px;
+  font-size: 13px;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.nouvelle-facture-totals-input--compact {
+  width: 100%;
+  max-width: 132px;
+  justify-self: end;
+}
+
+.nouvelle-facture-totals-input:focus {
+  outline: none;
+  border-color: var(--Couleurs-Primaire-500, #ee9112);
+}
+
+/* Description — même largeur utile que le tableau (pas de débordement) */
+.nouvelle-facture-description-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.nouvelle-facture-description {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 80px;
+  padding: 12px 14px;
+  border: 1px solid rgba(107, 68, 37, 0.2);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.nouvelle-facture-description:focus {
+  outline: none;
+  border-color: var(--Couleurs-Primaire-500, #ee9112);
+}
+
+/* Footer boutons */
+.nouvelle-facture-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 16px;
+}
+
+.nouvelle-facture-footer--actions-only,
+.nouvelle-facture-footer--preview-only {
+  justify-content: flex-end;
+}
+
+.nouvelle-facture-footer-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.nouvelle-facture-btn-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+  cursor: pointer;
+}
+
+.nouvelle-facture-btn-add:hover {
+  background: var(--Couleurs-sidebar-active, #f7c852);
+}
+
+.nouvelle-facture-btn-preview {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 22px;
+  background: #fff;
+  border: 1px solid var(--Couleurs-Primaire-600, #d26d0d);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #8e3b12;
+  cursor: pointer;
+}
+
+.nouvelle-facture-btn-preview:hover {
+  background: rgba(210, 109, 13, 0.08);
+}
+
+.nouvelle-facture-btn-create {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 24px;
+  background: #fff;
+  border: 1px solid var(--Couleurs-Primaire-500, #ee9112);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+  cursor: pointer;
+}
+
+.nouvelle-facture-btn-create:hover {
+  background: rgba(238, 145, 18, 0.06);
+}

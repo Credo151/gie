@@ -1,0 +1,288 @@
+/* —— Détail département — maquette Figma —— */
+
+.rh-detail-departement {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.rh-detail-departement--loading {
+  padding: 24px;
+  color: rgba(67, 24, 5, 0.55);
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+}
+
+/* —— En-tête —— */
+.rh-dept-detail__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.rh-dept-detail__title-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.rh-dept-detail__back {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(67, 24, 5, 0.12);
+  border-radius: 50%;
+  background: #fefaec;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.rh-dept-detail__back:hover {
+  background: #fffaf2;
+  border-color: var(--Couleurs-bouton-defaut, #f9dc85);
+}
+
+.rh-dept-detail__page-title {
+  margin: 0;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-dept-detail__top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Boutons */
+.rh-dept-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: filter 0.15s ease, background 0.15s ease;
+}
+
+.rh-dept-btn--primary {
+  border: none;
+  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-dept-btn--primary:hover {
+  filter: brightness(0.98);
+}
+
+.rh-dept-btn--outline {
+  border: 1px solid rgba(67, 24, 5, 0.35);
+  background: #fff;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-dept-btn--outline:hover {
+  background: #fffaf2;
+}
+
+.rh-dept-btn .exporter-icon,
+.rh-dept-btn svg {
+  flex-shrink: 0;
+}
+
+/* —— Masse salariale + Statut —— */
+.rh-dept-detail__metrics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  margin-bottom: 16px;
+}
+
+.rh-dept-detail__metric {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rh-dept-detail__metric-label {
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.rh-dept-detail__metric-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--Couleurs-Primaire-950, #431805);
+  background: #f3f4f6;
+}
+
+.rh-dept-detail__metric-pill--neutral {
+  background: #f3f4f6;
+}
+
+.rh-dept-detail__metric-pill--actif {
+  background: #d1fae5;
+  color: #149084;
+}
+
+/* —— Carte jaune infos —— */
+.rh-dept-detail__info-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px 40px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  background: #fef4d1;
+  border-radius: 12px;
+  border: 1px solid rgba(249, 220, 133, 0.45);
+}
+
+@media (max-width: 640px) {
+  .rh-dept-detail__info-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rh-dept-detail__info-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rh-dept-detail__info-label {
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.rh-dept-detail__info-value {
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--Couleurs-Primaire-950, #431805);
+  letter-spacing: -0.01em;
+}
+
+/* —— Section employés —— */
+.rh-dept-detail__employees {
+  width: 100%;
+}
+
+.rh-dept-detail__employees-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.rh-dept-detail__employees-title {
+  margin: 0;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--Couleurs-Primaire-950, #431805);
+  letter-spacing: -0.01em;
+}
+
+.rh-dept-detail__employees-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.rh-dept-detail__empty {
+  margin: 0;
+  padding: 32px 20px;
+  text-align: center;
+  font-size: 14px;
+  color: rgba(67, 24, 5, 0.5);
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid rgba(67, 24, 5, 0.06);
+}
+
+/* Tableau employés */
+.rh-detail-departement .crm-table-card {
+  padding: 0;
+  overflow: visible;
+  border-radius: 12px;
+  border: 1px solid rgba(67, 24, 5, 0.06);
+  background: #fff;
+}
+
+.rh-detail-departement .crm-data-table tbody td {
+  vertical-align: middle;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.rh-dept-emp-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rh-dept-emp-avatar.product-image-stub,
+.rh-dept-emp-avatar.product-image-preview {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rh-dept-emp-avatar.product-image-stub {
+  background: rgba(249, 220, 133, 0.45);
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-dept-emp-col-statut,
+.rh-dept-emp-col-actions {
+  text-align: center !important;
+  white-space: nowrap;
+}
+
+.rh-detail-departement .product-status-pill[data-status="active"] {
+  background: #d1fae5;
+  color: #149084;
+}

@@ -1,0 +1,304 @@
+import React, { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import PlusIcon from "../../components/icons/PlusIcon";
+import RowActionsMenu from "../../components/ui/RowActionsMenu";
+import TablePagination from "../../components/ui/TablePagination";
+import { COVER_URLS, SAMPLE_PROJECTS } from "../../mocks/gestionProjetsSample";
+import "../../styles/gestion-projets.css";
+import NouveauProjetModal from "./NouveauProjetModal";
+
+const FALLBACK_DESC =
+  "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.";
+
+function parseDeadlineToIso(raw) {
+  const t = String(raw || "").trim();
+  if (!t) return new Date().toISOString().slice(0, 10);
+  const d = new Date(t);
+  if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+  const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  return new Date().toISOString().slice(0, 10);
+}
+
+function normalizeProjectStatus(raw) {
+  const s = String(raw || "").trim();
+  if (s === "En attente" || s === "Terminé" || s === "Actif") return s;
+  return "Actif";
+}
+
+function statusToBadgeKey(status) {
+  if (status === "En attente") return "attente";
+  if (status === "Terminé") return "termine";
+  return "actif";
+}
+function formatDeadlineUpper(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d
+    .toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })
+    .toUpperCase();
+}
+
+function IconCalendarRow() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden style={{ flexShrink: 0 }}>
+      <rect x="3" y="4.5" width="14" height="12" rx="2" stroke="#8e3b12" strokeWidth="1.4" />
+      <path d="M3 8h14" stroke="#8e3b12" strokeWidth="1.4" />
+      <text x="10" y="15.5" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#8e3b12">
+        12
+      </text>
+    </svg>
+  );
+}
+
+function IconBubble() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden>
+      <path
+        d="M4 3.5h12a2 2 0 012 2v7a2 2 0 01-2 2H9.2L5.5 17.2V14.5H4a2 2 0 01-2-2v-7a2 2 0 012-2z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        fill="rgba(184, 115, 10, 0.12)"
+      />
+    </svg>
+  );
+}
+
+function IconAddMember() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
+      <rect x="3" y="5" width="10" height="9" rx="1.2" stroke="currentColor" strokeWidth="1.25" />
+      <path d="M6 8.5h4M8 6.5v4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+      <path
+        d="M14 10.5l3 2.2V7"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </svg>
+  );
+}
+
+function IconSchedule() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
+      <rect x="3.5" y="4" width="13" height="12" rx="2" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M3.5 8h13" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="14" cy="6" r="1.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+function IconLock() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
+      <rect x="5" y="9" width="10" height="8" rx="1.2" stroke="currentColor" strokeWidth="1.3" />
+      <path
+        d="M7 9V7a3 3 0 016 0v2"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        fill="none"
+      />
+    </svg>
+  );
+}
+
+const AVATAR_PALETTE = ["#E8D4B8", "#C9D8F0", "#D8E8D4", "#E8D0E0", "#D4E4EE", "#F0E0C4"];
+
+function makeMembers(seed, count) {
+  const initials = ["AK", "ML", "JP", "SB", "TN", "RC", "VD", "HF"];
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    out.push({
+      initials: initials[(seed + i) % initials.length],
+      bg: AVATAR_PALETTE[(seed + i) % AVATAR_PALETTE.length],
+    });
+  }
+  return out;
+}
+
+const STATUS_CYCLE = ["Actif", "En attente", "Terminé"];
+
+function nextStatus(current) {
+  const i = STATUS_CYCLE.indexOf(current);
+  return STATUS_CYCLE[(i + 1) % STATUS_CYCLE.length];
+}
+
+export default function ListeProjets() {
+  const navigate = useNavigate();
+  const [projects, setProjects] = useState(SAMPLE_PROJECTS);
+  const [page, setPage] = useState(1);
+  const [menuOpenId, setMenuOpenId] = useState(null);
+  const [nouveauProjetOpen, setNouveauProjetOpen] = useState(false);
+  const perPage = 6;
+
+  const pageCount = Math.max(1, Math.ceil(projects.length / perPage));
+  const paginated = useMemo(() => {
+    const start = (page - 1) * perPage;
+    return projects.slice(start, start + perPage);
+  }, [projects, page]);
+
+  const handleMenuAction = (key, project) => {
+    if (key === "edit") window.alert(`Éditer le projet (démo) : ${project.name}`);
+    else if (key === "status") {
+      setProjects((prev) =>
+        prev.map((p) => (p.id === project.id ? { ...p, status: nextStatus(p.status) } : p))
+      );
+    } else if (key === "member") window.alert(`Ajouter un membre (démo) : ${project.name}`);
+    else if (key === "session") window.alert(`Programme une séance (démo) : ${project.name}`);
+    else if (key === "lock") window.alert(`Verrouiller le projet (démo) : ${project.name}`);
+    else if (key === "delete") {
+      if (window.confirm(`Supprimer le projet « ${project.name} » ?`)) {
+        setProjects((prev) => {
+          const next = prev.filter((p) => p.id !== project.id);
+          const pc = Math.max(1, Math.ceil(next.length / perPage));
+          setPage((pg) => Math.min(pg, pc));
+          return next;
+        });
+      }
+    }
+  };
+
+  const handleSaveNouveauProjet = (draft) => {
+    const n = draft.members.length;
+    const visibleMembers = Math.min(n, 4);
+    const extraMembers = Math.max(0, n - visibleMembers);
+    const id = `p-${Date.now()}`;
+    setProjects((prev) => [
+      {
+        id,
+        name: draft.name,
+        status: normalizeProjectStatus(draft.userStatus),
+        deadline: parseDeadlineToIso(draft.deadline),
+        cover: Math.floor(Math.random() * COVER_URLS.length),
+        comments: 0,
+        extraMembers,
+        visibleMembers: n === 0 ? 0 : visibleMembers,
+        desc: draft.description.trim() || FALLBACK_DESC,
+      },
+      ...prev,
+    ]);
+    setPage(1);
+    setNouveauProjetOpen(false);
+  };
+
+  return (
+    <div className="gestion-projets-page">
+      <NouveauProjetModal open={nouveauProjetOpen} onClose={() => setNouveauProjetOpen(false)} onSave={handleSaveNouveauProjet} />
+
+      <header className="gestion-projets-page__head">
+        <h1 className="gestion-projets-page__title">Liste des projets</h1>
+        <button
+          type="button"
+          className="gestion-projets-page__btn-new"
+          onClick={() => setNouveauProjetOpen(true)}
+        >
+          <PlusIcon />
+          <span>Nouveau projet</span>
+        </button>
+      </header>
+
+      <div className="projects-grid">
+        {paginated.map((project) => {
+          const coverUrl = COVER_URLS[project.cover % COVER_URLS.length];
+          const members = makeMembers(project.name.length, project.visibleMembers);
+          return (
+            <article
+              key={project.id}
+              className="project-card project-card--clickable"
+              role="button"
+              tabIndex={0}
+              onClick={() => navigate(`/gestion-projets/${project.id}`)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  navigate(`/gestion-projets/${project.id}`);
+                }
+              }}
+            >
+              <div
+                className="project-card__header"
+                style={{ backgroundImage: `url(${coverUrl})` }}
+              >
+                <div className="project-card__header-top">
+                  <h2 className="project-card__title">{project.name}</h2>
+                  <div className="project-card__header-right">
+                    <span className="project-card__badge" data-status={statusToBadgeKey(project.status)}>
+                      {project.status}
+                    </span>
+                    <div
+                      className="project-card__menu-wrap"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <RowActionsMenu
+                        open={menuOpenId === project.id}
+                        onOpenChange={(v) => setMenuOpenId(v ? project.id : null)}
+                        triggerClassName="project-card__actions-trigger products-actions-trigger"
+                        panelClassName="gestion-projets-actions-panel"
+                        items={[
+                          { key: "edit", label: "Editer le projet", icon: "edit" },
+                          { key: "status", label: "Changer la statut du projet", icon: "refresh" },
+                          { key: "member", label: "Ajouter un membre", icon: <IconAddMember /> },
+                          { key: "session", label: "Programme une séance", icon: <IconSchedule /> },
+                          { key: "lock", label: "Verrouiller le projet", icon: <IconLock /> },
+                          { key: "delete", label: "Supprimer le projet", icon: "trash", danger: true },
+                        ]}
+                        onAction={(k) => handleMenuAction(k, project)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="project-card__body">
+                <p className="project-card__desc">{project.desc}</p>
+                <div className="project-card__deadline">
+                  <IconCalendarRow />
+                  <span className="project-card__deadline-label">Date limite</span>
+                  <span className="project-card__deadline-date">{formatDeadlineUpper(project.deadline)}</span>
+                </div>
+              </div>
+
+              <footer className="project-card__footer">
+                <div className="project-card__team-pill">
+                  <div className="project-card__avatars" aria-label="Membres de l’équipe">
+                    {members.map((m, i) => (
+                      <span
+                        key={`${project.id}-m-${i}`}
+                        className="project-card__avatar"
+                        style={{ background: m.bg }}
+                        title={m.initials}
+                      >
+                        {m.initials}
+                      </span>
+                    ))}
+                    {project.extraMembers > 0 ? (
+                      <span className="project-card__avatar project-card__avatar-more">+{project.extraMembers}</span>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="project-card__comments-pill" title="Commentaires">
+                  <IconBubble />
+                  <span>+{project.comments}</span>
+                </div>
+              </footer>
+            </article>
+          );
+        })}
+      </div>
+
+      <TablePagination
+        page={page}
+        pageCount={pageCount}
+        totalItems={projects.length}
+        perPage={perPage}
+        onPageChange={setPage}
+        formatRange={(from, to, total) => `Affichage ${from} - ${to} sur ${total} projets`}
+      />
+    </div>
+  );
+}

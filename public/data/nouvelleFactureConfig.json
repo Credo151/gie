@@ -1,0 +1,45 @@
+{
+  "title": "Ajouter une facture",
+  "clientSection": {
+    "label": "Recherche le client",
+    "placeholder": "Nom du client"
+  },
+  "clientDetails": {
+    "title": "Détails du client",
+    "nom": "Nom du client",
+    "adresse": "Adresse du client",
+    "telephone": "Téléphone du client",
+    "email": "Adresse e-mail du client",
+    "entrepot": "Entrepôt"
+  },
+  "productTable": {
+    "columns": [
+      "Nom de l'article",
+      "Prix unitaire (PU)",
+      "Quantité",
+      "TVA %",
+      "Montant HT",
+      "Action"
+    ]
+  },
+  "totalsLabels": {
+    "totalHT": "Total HT",
+    "montantTVA": "Montant TVA",
+    "codePromoLine": "Code Promo",
+    "codePromoPlaceholder": "Code promo",
+    "montantPlaceholder": "Montant (FCFA)",
+    "montantTTC": "Montant TTC"
+  },
+  "productRow": {
+    "nomPlaceholder": "Nom de l'article",
+    "prixUnitairePlaceholder": "PU",
+    "quantitePlaceholder": "Qté",
+    "tvaPlaceholder": "18",
+    "descriptionPlaceholder": "Description de la facture (note, conditions…)"
+  },
+  "buttons": {
+    "addLine": "Ajouter une ligne",
+    "previewInvoice": "Visualiser la facture",
+    "createProduct": "Créer un produit"
+  }
+}

@@ -1,0 +1,101 @@
+[
+  {
+    "id": 1,
+    "code": "DEPT-001",
+    "nom": "Comptabilité",
+    "description": "Gestion comptable, facturation et reporting financier.",
+    "responsableId": 1,
+    "responsableName": "Aminata Koné",
+    "statut": "Actif",
+    "dateCreation": "2019-03-12",
+    "budgetAnnuel": "45000000"
+  },
+  {
+    "id": 2,
+    "code": "DEPT-002",
+    "nom": "Marketing",
+    "description": "Communication, branding et stratégie commerciale.",
+    "responsableId": 2,
+    "responsableName": "Jeanne Dubois",
+    "statut": "Actif",
+    "dateCreation": "2018-06-01",
+    "budgetAnnuel": "62000000"
+  },
+  {
+    "id": 3,
+    "code": "DEPT-003",
+    "nom": "Ressources humaines",
+    "description": "Recrutement, paie, formation et relations sociales.",
+    "responsableId": 3,
+    "responsableName": "Informatique",
+    "statut": "Actif",
+    "dateCreation": "2017-01-10",
+    "budgetAnnuel": "38000000"
+  },
+  {
+    "id": 4,
+    "code": "DEPT-004",
+    "nom": "Informatique",
+    "description": "Infrastructure, développement et support utilisateurs.",
+    "responsableId": 4,
+    "responsableName": "Koffi N'Guessan",
+    "statut": "Actif",
+    "dateCreation": "2016-09-20",
+    "budgetAnnuel": "85000000"
+  },
+  {
+    "id": 5,
+    "code": "DEPT-005",
+    "nom": "Exploitation",
+    "description": "Opérations terrain et logistique.",
+    "responsableId": 6,
+    "responsableName": "Yao Kouassi",
+    "statut": "Actif",
+    "dateCreation": "2020-11-05",
+    "budgetAnnuel": "72000000"
+  },
+  {
+    "id": 6,
+    "code": "DEPT-006",
+    "nom": "Direction",
+    "description": "Pilotage stratégique et gouvernance.",
+    "responsableId": 7,
+    "responsableName": "Mariam Ouattara",
+    "statut": "Actif",
+    "dateCreation": "2015-01-01",
+    "budgetAnnuel": "120000000"
+  },
+  {
+    "id": 7,
+    "code": "DEPT-007",
+    "nom": "Ventes",
+    "description": "Force de vente et développement commercial.",
+    "responsableId": 8,
+    "responsableName": "Serge Bamba",
+    "statut": "Actif",
+    "dateCreation": "2018-04-18",
+    "budgetAnnuel": "95000000"
+  },
+  {
+    "id": 8,
+    "code": "DEPT-008",
+    "nom": "Finance",
+    "description": "Trésorerie, contrôle de gestion et investissements.",
+    "responsableId": 9,
+    "responsableName": "Clarisse Yao",
+    "statut": "Actif",
+    "dateCreation": "2019-08-22",
+    "budgetAnnuel": "55000000"
+  },
+  {
+    "id": 9,
+    "code": "DEPT-009",
+    "nom": "Juridique",
+    "description": "Conformité, contrats et contentieux.",
+    "responsableId": 10,
+    "responsableName": "Ibrahim Sanogo",
+    "statut": "Inactif",
+    "dateCreation": "2021-02-14",
+    "budgetAnnuel": "28000000"
+  }
+]

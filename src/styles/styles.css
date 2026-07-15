@@ -1,0 +1,229 @@
+@import "./ui-tokens.css";
+
+html,
+body,
+#root {
+  height: 100%
+}
+
+body {
+  margin: 0;
+  font-family: Typo, sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Page login */
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--Couleurs-Primaire-50, #fefaec);
+}
+
+/* Formulaire */
+.login-form {
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  border-radius: var(--Radius-bloc, 12px);
+  border: 1px solid var(--Couleurs-Primaire-Principale-200, #F9DC85);
+  background: #FFF;
+}
+
+.login-form h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* Champs */
+
+.form-body h1 {
+  color: var(--Couleurs-Primaire-950, #431805);
+  font-size: var(--Police-Tailles-xl, 24px);
+  font-style: normal;
+  font-weight: 700;
+  line-height: var(--Police-Hauteur-de-ligne-lg, 40px);
+  /* 166.667% */
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px
+}
+
+.form-field label {
+  color: var(--Couleurs-Primaire-900, #753112);
+  /* sm medium */
+
+  font-size: var(--Police-Tailles-sm-2, 14px);
+  font-style: normal;
+  font-weight: 500;
+  line-height: var(--Police-Hauteur-de-ligne-sm, 24px);
+  /* 171.429% */
+}
+
+.form-field,
+.button-row {
+  padding: 0 12px;
+}
+
+.input-container {
+  display: flex;
+  height: 48px;
+  padding: 12px;
+  align-items: center;
+  gap: 2px;
+  align-self: stretch;
+  border-radius: 8px;
+  border: 1px solid var(--Dsativer, #C6C6C6);
+}
+
+.input-container input {
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: 0.95rem;
+  color: #000000;
+  width: 100%;
+}
+
+.input-icon {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: transparent;
+  flex: 0 0 36px;
+}
+
+::placeholder {
+  color: var(--Dsativer, #C6C6C6);
+  /* tableau */
+
+  font-size: var(--Police-Tailles-xs, 12px);
+  font-style: normal;
+  font-weight: 400;
+  line-height: var(--Police-Hauteur-de-ligne-xs, 16px);
+  /* 133.333% */
+}
+
+/* Messages d'erreur */
+.error-message {
+  background: rgba(239, 68, 68, 0.08);
+  color: var(--danger);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  border: 1px solid rgba(239, 68, 68, 0.12);
+}
+
+/* Boutons */
+.btn-primary,
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0px 12px;
+  border-radius: 8px;
+  font-weight: 400;
+  cursor: pointer;
+  font-size: 14px;
+  border: 0;
+  padding: 13px 16px 14px 16px;
+  align-self: stretch;
+  font-style: normal;
+}
+
+.btn-primary {
+  background: var(--Couleurs-bouton-defaut, #F9DC85);
+}
+
+.btn-primary:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.btn-primary:hover {
+  background: var(--Couleurs-sidebar-active, #f7c852);
+}
+
+.btn-secondary {
+  border: 1px solid var(--Couleurs-Primaire-500, #EE9112);
+}
+
+
+.btn-secondary:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.btn-secondary:hover {
+  background: var(--Couleurs-bouton-hover, #fff0c4);
+}
+
+/* Nouvelle classe pour regrouper les boutons
+   Garde les propriétés des boutons mais permet un layout commun */
+.button-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+/* si besoin d'un layout horizontal sur grand écran */
+@media (min-width: 768px) {
+  .button-row.horizontal {
+    flex-direction: row;
+    gap: 12px;
+  }
+
+  .button-row.horizontal .btn-primary,
+  .button-row.horizontal .btn-secondary {
+    flex: 1 1 auto;
+  }
+}
+
+/* Forcer boutons full-width lorsqu'ils sont dans .button-row */
+.button-row .btn-primary,
+.button-row .btn-secondary {
+  width: 100%;
+}
+
+/* Responsive */
+@media (max-width:480px) {
+  .login-form {
+    padding: 20px
+  }
+
+  .input-container {
+    padding: 8px
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    width: 100%
+  }
+}
+
+/* Groupe interne du formulaire: titre + champs */
+.form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* espacement interne entre h1 et champs */
+}

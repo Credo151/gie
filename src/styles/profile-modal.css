@@ -1,0 +1,124 @@
+/* Profile Specific Styles - UI Library will handle Modal/Input/Button common styles */
+
+/* Layout */
+.profile-modal-grid {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    gap: 32px;
+    align-items: start;
+}
+
+.profile-form-container {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.profile-form-row-custom {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+@media (max-width: 640px) {
+    .profile-modal-grid {
+        grid-template-columns: 1fr;
+        justify-items: center;
+    }
+}
+
+/* Avatar Section */
+.profile-avatar-wrapper {
+    position: relative;
+    cursor: default;
+    width: 180px;
+    height: 180px;
+    margin: 0 auto;
+}
+
+.profile-avatar-wrapper.editable {
+    cursor: pointer;
+}
+
+.profile-avatar-input {
+    display: none;
+}
+
+.profile-avatar-img {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--radius-lg);
+    object-fit: cover;
+    border: 3px dashed var(--primary-500);
+    background: var(--primary-50);
+}
+
+.profile-avatar-placeholder {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--radius-lg);
+    border: 3px dashed var(--primary-500);
+    background: var(--Couleurs-Primaire-50, #fefaec);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 56px;
+    font-weight: 700;
+    color: var(--primary-900);
+}
+
+/* Overlay au survol avec icône appareil photo */
+.profile-avatar-overlay {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-lg);
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--white);
+    opacity: 0;
+    transition: var(--transition-base);
+}
+
+.profile-avatar-overlay span {
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.profile-avatar-wrapper.editable:hover .profile-avatar-overlay {
+    opacity: 1;
+}
+
+/* Success Content Adjustment (using UI tokens) */
+.success-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 0;
+}
+
+.success-icon-wrapper {
+    width: 80px;
+    height: 80px;
+    background: var(--primary-50);
+    border-radius: var(--radius-full);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 24px;
+}
+
+.success-title {
+    font-size: var(--font-size-xl);
+    font-weight: 600;
+    color: var(--gray-900);
+    margin-bottom: 32px;
+}
+
+/* Utility for full width buttons/inputs in forms */
+.w-full {
+    width: 100%;
+}

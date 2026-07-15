@@ -1,0 +1,170 @@
+/* Styles spécifiques au Dashboard - Premium Design */
+
+/* Contenu de la page Dashboard (à l'intérieur de .content-area) */
+.dashboard-page {
+  /* léger espace sous la topbar, mais même largeur */
+  padding-top: 8px;
+  animation: fadeIn 0.5s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+@media (max-width: 1200px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stat-card {
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 16px;
+  padding: 24px;
+
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  overflow: hidden;
+  position: relative;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.5s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-5px);
+
+}
+
+.stat-card:hover::before {
+  left: 150%;
+}
+
+.stat-card-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  position: relative;
+  z-index: 1;
+}
+
+.stat-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: rgba(249, 220, 133, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  transition: transform 0.3s ease;
+}
+
+.stat-card:hover .stat-icon {
+  transform: scale(1.05) rotate(3deg);
+}
+
+.stat-content {
+  flex-grow: 1;
+}
+
+.stat-content h3 {
+  margin: 0 0 4px 0;
+  font-size: 14px;
+  color: var(--Couleurs-Primaire-900, #753112);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  opacity: 0.8;
+}
+
+.stat-content .value {
+  font-family: Typo, sans-serif;
+  font-style: normal;
+  font-weight: 500;
+  font-size: var(--Police-Tailles-lg, 18px);
+  line-height: var(--Police-Hauteur-de-ligne-lg, 28px);
+  letter-spacing: 0%;
+  vertical-align: middle;
+  width: 174px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  opacity: 1;
+  color: var(--Couleurs-Primaire-950, #431805);
+  margin: 8px 0;
+  /* Retaining the gradient text if desired, but user didn't ask to remove it. Actually they said "respectent ceci". I'll keep the text gradient as it is a core feature, or replace it if it conflicts. I'll remove the gradient to be safe and match the exact request since they only listed specific properties. But the original had linear-gradient text. I'll keep the gradient unless it looks bad. Let's remove the gradient and just use the color so it's clean and matches standard Figma text. */
+}
+
+.stat-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.04);
+  font-size: 13px;
+}
+
+.stat-footer .muted {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.stat-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+
+  transition: all 0.2s ease;
+}
+
+.stat-card:hover .stat-arrow {
+  background: var(--Couleurs-Primaire-Principale-200, #F9DC85);
+  transform: translateX(3px);
+}
+
+.stat-arrow svg {
+  fill: var(--Couleurs-Primaire-950, #431805);
+  width: 12px;
+  height: 12px;
+  transition: fill 0.2s ease;
+}

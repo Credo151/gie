@@ -1,0 +1,33 @@
+{
+  "1": {
+    "description": "Livraison produits divers — commande boutique",
+    "lignes": [
+      {
+        "nom": "Lait",
+        "quantite": "250",
+        "prixUnitaire": "1000",
+        "tva": "18",
+        "montantHT": ""
+      },
+      {
+        "nom": "Sucre",
+        "quantite": "100",
+        "prixUnitaire": "500",
+        "tva": "18",
+        "montantHT": ""
+      }
+    ]
+  },
+  "5": {
+    "description": "Facture avec ajustement — à relancer",
+    "lignes": [
+      {
+        "nom": "Matériel",
+        "quantite": "5",
+        "prixUnitaire": "95000",
+        "tva": "18",
+        "montantHT": ""
+      }
+    ]
+  }
+}

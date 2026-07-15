@@ -1,0 +1,145 @@
+[
+  {
+    "id": 1,
+    "employeId": 1,
+    "employe": "Sonia Agossou",
+    "departement": "RH",
+    "campagne": "T2-2025",
+    "scoreGlobal": "86%",
+    "manager": "Alain Koffi",
+    "dateEvaluation": "30/06/2025",
+    "statut": "Terminé"
+  },
+  {
+    "id": 2,
+    "employeId": 2,
+    "employe": "Alain Koffi",
+    "departement": "Comptabilité",
+    "campagne": "T2-2025",
+    "scoreGlobal": "92%",
+    "manager": "DG",
+    "dateEvaluation": "5",
+    "statut": "En attente"
+  },
+  {
+    "id": 3,
+    "employeId": 3,
+    "employe": "Marie Dupont",
+    "departement": "Marketing",
+    "campagne": "T2-2025",
+    "scoreGlobal": "78%",
+    "manager": "JP",
+    "dateEvaluation": "10/07/2025",
+    "statut": "En cours"
+  },
+  {
+    "id": 4,
+    "employeId": 4,
+    "employe": "Jules Bernard",
+    "departement": "Ventes",
+    "campagne": "T2-2025",
+    "scoreGlobal": "88%",
+    "manager": "AC",
+    "dateEvaluation": "15/08/2025",
+    "statut": "À faire"
+  },
+  {
+    "id": 5,
+    "employeId": 5,
+    "employe": "Elodie Martin",
+    "departement": "Ressources Humaines",
+    "campagne": "T2-2025",
+    "scoreGlobal": "95%",
+    "manager": "CK",
+    "dateEvaluation": "20/09/2025",
+    "statut": "Terminé"
+  },
+  {
+    "id": 6,
+    "employeId": 6,
+    "employe": "Nicolas Fournier",
+    "departement": "Développement",
+    "campagne": "T2-2025",
+    "scoreGlobal": "80%",
+    "manager": "LM",
+    "dateEvaluation": "30/10/2025",
+    "statut": "En attente"
+  },
+  {
+    "id": 7,
+    "employeId": 7,
+    "employe": "Isabelle Caron",
+    "departement": "IT Support",
+    "campagne": "T2-2025",
+    "scoreGlobal": "83%",
+    "manager": "SY",
+    "dateEvaluation": "15/11/2025",
+    "statut": "En cours"
+  },
+  {
+    "id": 8,
+    "employeId": 8,
+    "employe": "Maxime Leroy",
+    "departement": "Design",
+    "campagne": "T2-2025",
+    "scoreGlobal": "90%",
+    "manager": "LT",
+    "dateEvaluation": "1/12/2025",
+    "statut": "À faire"
+  },
+  {
+    "id": 9,
+    "employeId": 9,
+    "employe": "Clara Gauthier",
+    "departement": "Communications",
+    "campagne": "T2-2025",
+    "scoreGlobal": "75%",
+    "manager": "RP",
+    "dateEvaluation": "10/01/2026",
+    "statut": "Terminé"
+  },
+  {
+    "id": 10,
+    "employeId": 10,
+    "employe": "Thomas Simon",
+    "departement": "Logistique",
+    "campagne": "T2-2025",
+    "scoreGlobal": "88%",
+    "manager": "TQ",
+    "dateEvaluation": "15/02/2026",
+    "statut": "En attente"
+  },
+  {
+    "id": 11,
+    "employeId": 11,
+    "employe": "Lucie Renard",
+    "departement": "Production",
+    "campagne": "T2-2025",
+    "scoreGlobal": "92%",
+    "manager": "VB",
+    "dateEvaluation": "28/03/2026",
+    "statut": "En cours"
+  },
+  {
+    "id": 12,
+    "employeId": 12,
+    "employe": "Vincent Moreau",
+    "departement": "Qualité",
+    "campagne": "T2-2025",
+    "scoreGlobal": "85%",
+    "manager": "CP",
+    "dateEvaluation": "18/04/2026",
+    "statut": "À faire"
+  },
+  {
+    "id": 13,
+    "employeId": 13,
+    "employe": "Sophie Langlois",
+    "departement": "Finance",
+    "campagne": "T2-2025",
+    "scoreGlobal": "87%",
+    "manager": "MW",
+    "dateEvaluation": "09/05/2026",
+    "statut": "Terminé"
+  }
+]

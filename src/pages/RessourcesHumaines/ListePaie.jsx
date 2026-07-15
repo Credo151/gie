@@ -1,0 +1,269 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import ExporterButton from "../../components/shared/ExporterButton";
+import ListPageHeader from "../../components/ui/ListPageHeader";
+import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
+import ZebraDataTable from "../../components/ui/ZebraDataTable";
+import TablePagination from "../../components/ui/TablePagination";
+import BulletinPaiePreviewModal from "../../components/features/ressources-humaines/BulletinPaiePreviewModal";
+import {
+  computeMasseSalariale,
+  formatMontantFcfa,
+  getBulletins,
+  MOIS_LABELS,
+} from "../../services/paieService";
+import { getEmployeById } from "../../services/employesService";
+import SystemNoticeModal from "../../components/ui/SystemNoticeModal";
+import { downloadBulletinPaiePdf } from "../../utils/bulletinPaiePdf";
+import { buildPaieListTableColumns } from "./paieListTableColumns";
+
+const ANNEES = [2026, 2025, 2024];
+const DEPARTEMENTS_FILTER = [
+  "",
+  "Comptabilité",
+  "Marketing",
+  "Ressources humaines",
+  "Informatique",
+  "Exploitation",
+  "Direction",
+  "Ventes",
+  "Finance",
+  "Juridique",
+];
+
+export default function ListePaie() {
+  const now = new Date();
+  const [items, setItems] = useState([]);
+  const [page, setPage] = useState(1);
+  const perPage = 10;
+  const [mois, setMois] = useState(now.getMonth() + 1);
+  const [annee, setAnnee] = useState(now.getFullYear());
+  const [departement, setDepartement] = useState("");
+  const [previewBulletin, setPreviewBulletin] = useState(null);
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [noticeMessage, setNoticeMessage] = useState("");
+  const [noticeTitle, setNoticeTitle] = useState("");
+
+  const reload = useCallback(() => {
+    getBulletins({ mois, annee, departement: departement || undefined })
+      .then(setItems)
+      .catch(() => setItems([]));
+  }, [mois, annee, departement]);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [mois, annee, departement]);
+
+  const pageCount = Math.max(1, Math.ceil(items.length / perPage));
+  const paginated = useMemo(() => {
+    const start = (page - 1) * perPage;
+    return items.slice(start, start + perPage);
+  }, [items, page]);
+
+  const masseSalariale = useMemo(() => computeMasseSalariale(items), [items]);
+  const payesCount = useMemo(
+    () => items.filter((b) => b.statut === "Payé").length,
+    [items],
+  );
+  const enAttenteCount = useMemo(
+    () => items.filter((b) => b.statut === "En attente").length,
+    [items],
+  );
+
+  const exportRows = useMemo(
+    () =>
+      items.map((b) => ({
+        matricule: b.matricule,
+        fullName: b.fullName,
+        departement: b.departement,
+        periode: b.periodeLabel,
+        salaireBrut: b.salaireBrut,
+        retenues: b.retenues,
+        netAPayer: b.netAPayer,
+        statut: b.statut,
+      })),
+    [items],
+  );
+
+  const periodeLabel = `${MOIS_LABELS[mois - 1] ?? ""} ${annee}`.trim();
+
+  const handleSendMail = useCallback(
+    async (row) => {
+      const rowEmail = row.email || "";
+      const employeEmail = row.employeId
+        ? (await getEmployeById(row.employeId))?.formData?.personnel?.email ||
+          ""
+        : "";
+      const email = rowEmail || employeEmail;
+
+      if (!email) {
+        setNoticeTitle("Adresse email manquante");
+        setNoticeMessage(
+          "Aucun email trouvé pour cet employé. Vérifiez les informations de contact dans la fiche employé."
+        );
+        setNoticeOpen(true);
+        return;
+      }
+
+      const subject = `Bulletin de paie ${periodeLabel}`;
+      const body = `Bonjour ${row.fullName || ""},\n\nMerci de trouver votre bulletin de paie pour ${periodeLabel}.\n\nCordialement,\nService RH`;
+      window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    },
+    [periodeLabel],
+  );
+
+  const columns = useMemo(
+    () =>
+      buildPaieListTableColumns({
+        onView: (row) => setPreviewBulletin(row),
+        onSendMail: (row) => handleSendMail(row),
+        onDownload: (row) => downloadBulletinPaiePdf(row),
+      }),
+    [handleSendMail],
+  );
+
+  return (
+    <div className="rh-liste-paie">
+      <BulletinPaiePreviewModal
+        open={Boolean(previewBulletin)}
+        bulletin={previewBulletin}
+        onClose={() => setPreviewBulletin(null)}
+      />
+
+      <SystemNoticeModal
+        open={noticeOpen}
+        onClose={() => setNoticeOpen(false)}
+        title={noticeTitle}
+        message={noticeMessage}
+        ariaLabel="Alerte système"
+      />
+
+      <ListPageHeader
+        className="rh-liste-paie-header"
+        breadcrumb={
+          <BreadcrumbTrail
+            items={[
+              {
+                label: "Ressource humaine",
+                to: "/ressources-humaines/tableau-de-bord",
+              },
+              { label: "Paie", current: true },
+            ]}
+          />
+        }
+        title="Gestion de la paie"
+        actions={
+          <ExporterButton
+            data={exportRows}
+            filename={`bulletins-paie-${periodeLabel.replace(/\s+/g, "-")}.csv`}
+            fields={[
+              "matricule",
+              "fullName",
+              "departement",
+              "periode",
+              "salaireBrut",
+              "retenues",
+              "netAPayer",
+              "statut",
+            ]}
+            className="btn-outline"
+          >
+            Exporter
+          </ExporterButton>
+        }
+      />
+
+      <div className="rh-paie-summary">
+        <div className="rh-paie-summary__card">
+          <span className="rh-paie-summary__label">Masse salariale</span>
+          <strong className="rh-paie-summary__value">
+            {formatMontantFcfa(masseSalariale)}
+          </strong>
+          <span className="rh-paie-summary__hint">{periodeLabel}</span>
+        </div>
+        <div className="rh-paie-summary__card">
+          <span className="rh-paie-summary__label">Bulletins payés</span>
+          <strong className="rh-paie-summary__value">{payesCount}</strong>
+          <span className="rh-paie-summary__hint">
+            sur {items.length} bulletin(s)
+          </span>
+        </div>
+        <div className="rh-paie-summary__card">
+          <span className="rh-paie-summary__label">En attente</span>
+          <strong className="rh-paie-summary__value rh-paie-summary__value--warn">
+            {enAttenteCount}
+          </strong>
+          <span className="rh-paie-summary__hint">à valider / payer</span>
+        </div>
+      </div>
+
+      <div className="rh-paie-filters">
+        <label className="rh-paie-filter">
+          <span>Mois</span>
+          <select
+            className="crm-select"
+            value={mois}
+            onChange={(e) => setMois(Number(e.target.value))}
+          >
+            {MOIS_LABELS.map((label, i) => (
+              <option key={label} value={i + 1}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="rh-paie-filter">
+          <span>Année</span>
+          <select
+            className="crm-select"
+            value={annee}
+            onChange={(e) => setAnnee(Number(e.target.value))}
+          >
+            {ANNEES.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="rh-paie-filter rh-paie-filter--wide">
+          <span>Département</span>
+          <select
+            className="crm-select"
+            value={departement}
+            onChange={(e) => setDepartement(e.target.value)}
+          >
+            <option value="">Tous les départements</option>
+            {DEPARTEMENTS_FILTER.filter(Boolean).map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <ZebraDataTable
+        columns={columns}
+        rows={paginated}
+        getRowKey={(row) => row.id}
+      />
+
+      <div className="rh-liste-paie__pagination">
+        <TablePagination
+          page={page}
+          pageCount={pageCount}
+          totalItems={items.length}
+          perPage={perPage}
+          onPageChange={setPage}
+          formatRange={(from, to, total) =>
+            `Affichage ${from} - ${to} sur ${total} bulletins`
+          }
+        />
+      </div>
+    </div>
+  );
+}

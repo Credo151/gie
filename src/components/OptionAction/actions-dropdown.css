@@ -1,0 +1,71 @@
+/* Actions dropdown trigger (3 points) */
+.actions-dropdown-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  color: var(--Couleurs-Primaire-950, #6b4425);
+  padding: 4px 8px;
+  border-radius: 4px;
+  width: auto;
+  height: auto;
+}
+
+.actions-dropdown-trigger:hover {
+  background: rgba(107, 68, 37, 0.06);
+}
+
+/* Panneau liste factures (portail : même bloc que le menu) */
+.actions-dropdown.ui-dropdown-menu {
+  min-width: 260px;
+  padding: 8px 0;
+  border-radius: 16px;
+  border: 1px solid rgba(210, 109, 13, 0.12);
+  box-shadow: none;
+  background: #fff;
+}
+
+.actions-dropdown.ui-dropdown-menu .ui-dropdown-item {
+  margin: 0 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--Couleurs-Primaire-800, #8e3b12);
+}
+
+.actions-dropdown.ui-dropdown-menu .ui-dropdown-item:hover:not(:disabled) {
+  background: rgba(254, 250, 236, 0.9);
+  color: var(--Couleurs-Primaire-800, #8e3b12);
+}
+
+.actions-dropdown.ui-dropdown-menu .ui-dropdown-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: inherit;
+}
+
+.actions-dropdown.ui-dropdown-menu .ui-dropdown-icon svg {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.actions-dropdown.ui-dropdown-menu .ui-dropdown-item.danger {
+  color: #ed3c14;
+}
+
+.actions-dropdown.ui-dropdown-menu .ui-dropdown-item.danger:hover:not(:disabled) {
+  background: rgba(237, 60, 20, 0.08);
+}

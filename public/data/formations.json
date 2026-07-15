@@ -1,0 +1,132 @@
+[
+  {
+    "id": 1,
+    "titre": "Leadership & Management",
+    "type": "Interne",
+    "departement": "Alain Koffi",
+    "employesConcernes": 10,
+    "formateur": "Alain Koffi",
+    "dates": "01-03/09/2025",
+    "statut": "Terminé"
+  },
+  {
+    "id": 2,
+    "titre": "Marketing Strategies",
+    "type": "Externe",
+    "departement": "Marie Dupont",
+    "employesConcernes": 15,
+    "formateur": "Marie Dupont",
+    "dates": "02-05/09/2025",
+    "statut": "En cours"
+  },
+  {
+    "id": 3,
+    "titre": "Product Development",
+    "type": "Interne",
+    "departement": "Samuel Tchao",
+    "employesConcernes": 12,
+    "formateur": "Samuel Tchao",
+    "dates": "03-06/09/2025",
+    "statut": "À venir"
+  },
+  {
+    "id": 4,
+    "titre": "Financial Analysis",
+    "type": "Externe",
+    "departement": "Clara Boussif",
+    "employesConcernes": 8,
+    "formateur": "Clara Boussif",
+    "dates": "04-07/09/2025",
+    "statut": "Terminé"
+  },
+  {
+    "id": 5,
+    "titre": "Human Resources",
+    "type": "Interne",
+    "departement": "Nicolas Girard",
+    "employesConcernes": 20,
+    "formateur": "Nicolas Girard",
+    "dates": "05-08/09/2025",
+    "statut": "En cours"
+  },
+  {
+    "id": 6,
+    "titre": "Data Analytics",
+    "type": "Externe",
+    "departement": "Sophie Martin",
+    "employesConcernes": 18,
+    "formateur": "Sophie Martin",
+    "dates": "06-09/09/2025",
+    "statut": "À venir"
+  },
+  {
+    "id": 7,
+    "titre": "Customer Feedback",
+    "type": "Interne",
+    "departement": "Julien Lefèvre",
+    "employesConcernes": 22,
+    "formateur": "Julien Lefèvre",
+    "dates": "07-10/09/2025",
+    "statut": "Terminé"
+  },
+  {
+    "id": 8,
+    "titre": "Sales Optimization",
+    "type": "Externe",
+    "departement": "Léa Bernard",
+    "employesConcernes": 14,
+    "formateur": "Léa Bernard",
+    "dates": "08-11/09/2025",
+    "statut": "En cours"
+  },
+  {
+    "id": 9,
+    "titre": "Strategic Planning",
+    "type": "Interne",
+    "departement": "Victor Moreau",
+    "employesConcernes": 19,
+    "formateur": "Victor Moreau",
+    "dates": "09-12/09/2025",
+    "statut": "À venir"
+  },
+  {
+    "id": 10,
+    "titre": "Project Management",
+    "type": "Externe",
+    "departement": "Camille Petit",
+    "employesConcernes": 13,
+    "formateur": "Camille Petit",
+    "dates": "10-13/09/2025",
+    "statut": "Terminé"
+  },
+  {
+    "id": 11,
+    "titre": "Quality Assurance",
+    "type": "Interne",
+    "departement": "Mélanie Favre",
+    "employesConcernes": 17,
+    "formateur": "Mélanie Favre",
+    "dates": "11-14/09/2025",
+    "statut": "En cours"
+  },
+  {
+    "id": 12,
+    "titre": "Risk Management",
+    "type": "Externe",
+    "departement": "Emile Roche",
+    "employesConcernes": 16,
+    "formateur": "Emile Roche",
+    "dates": "12-15/09/2025",
+    "statut": "À venir"
+  },
+  {
+    "id": 13,
+    "titre": "Innovation Workshops",
+    "type": "Interne",
+    "departement": "Sabrina Gauthier",
+    "employesConcernes": 21,
+    "formateur": "Sabrina Gauthier",
+    "dates": "13-16/09/2025",
+    "statut": "Terminé"
+  }
+]

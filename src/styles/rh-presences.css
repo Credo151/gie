@@ -1,0 +1,376 @@
+/* —— Liste des présences (RH) — Figma 793-14636 —— */
+
+.rh-liste-presences {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.rh-liste-presences-header {
+  align-items: flex-start;
+}
+
+.rh-liste-presences-header > div:last-child {
+  padding-top: 22px;
+}
+
+.rh-liste-presences .breadcrumb-trail {
+  color: rgba(67, 24, 5, 0.55);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.rh-liste-presences .breadcrumb-trail__link {
+  color: rgba(67, 24, 5, 0.55);
+  text-decoration: none;
+}
+
+.rh-liste-presences .breadcrumb-trail__link:hover {
+  color: var(--Couleurs-Primaire-900, #753112);
+  text-decoration: underline;
+}
+
+.rh-liste-presences .breadcrumb-trail__current {
+  color: var(--accent-500, #ee9112);
+  font-weight: 600;
+}
+
+.rh-liste-presences-header h3 {
+  margin: 0;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--Couleurs-Primaire-950, #431805);
+  letter-spacing: -0.02em;
+}
+
+/* Bouton Consulter les demandes + badge */
+.rh-presences-demandes-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  color: var(--Couleurs-Primaire-950, #431805);
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 0.15s ease;
+}
+
+.rh-presences-demandes-btn:hover {
+  filter: brightness(0.98);
+}
+
+.rh-presences-demandes-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--Couleurs-Primaire-950, #431805);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 1px rgba(67, 24, 5, 0.12);
+}
+
+.rh-liste-presences .crm-table-card {
+  padding: 0;
+  overflow: visible;
+  border-radius: 12px;
+  border: 1px solid rgba(67, 24, 5, 0.06);
+  background: #fff;
+}
+
+.rh-liste-presences .crm-data-table tbody td {
+  vertical-align: middle;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.rh-presences-col-statut,
+.rh-presences-col-actions {
+  text-align: center !important;
+  white-space: nowrap;
+}
+
+.rh-liste-presences .product-status-pill[data-status="active"] {
+  background: #d1fae5;
+  color: #149084;
+}
+
+.rh-liste-presences .product-status-pill[data-status="busy"] {
+  background: rgba(238, 145, 18, 0.18);
+  color: #8e3b12;
+}
+
+.rh-liste-presences .product-status-pill[data-status="inactive"] {
+  background: rgba(148, 163, 184, 0.22);
+  color: #64748b;
+}
+
+.rh-presences-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rh-presences-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.rh-presences-action-btn:hover {
+  background: rgba(117, 49, 18, 0.08);
+}
+
+.rh-presences-action-btn svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+.rh-liste-presences__pagination {
+  margin-top: 14px;
+}
+
+/* —— Détail présence — Figma 1212-39263 —— */
+
+.rh-detail-presence {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.rh-detail-presence--loading {
+  padding: 24px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.rh-detail-presence .breadcrumb-trail {
+  color: rgba(67, 24, 5, 0.55);
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.rh-detail-presence .breadcrumb-trail__link {
+  color: rgba(67, 24, 5, 0.55);
+  text-decoration: none;
+}
+
+.rh-detail-presence .breadcrumb-trail__current {
+  color: var(--accent-500, #ee9112);
+  font-weight: 600;
+}
+
+.rh-presence-detail__card {
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+  box-shadow: 0 2px 12px rgba(35, 20, 15, 0.04);
+  padding: 24px 28px 32px;
+}
+
+.rh-presence-detail__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.rh-presence-detail__title-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.rh-presence-detail__back {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(67, 24, 5, 0.12);
+  border-radius: 50%;
+  background: #fefaec;
+  cursor: pointer;
+}
+
+.rh-presence-detail__back:hover {
+  background: #fffaf2;
+  border-color: var(--Couleurs-bouton-defaut, #f9dc85);
+}
+
+.rh-presence-detail__page-title {
+  margin: 0;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+  letter-spacing: -0.02em;
+}
+
+/* Bannière jaune résumé */
+.rh-presence-detail__banner {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 20px 40px;
+  align-items: end;
+  padding: 18px 22px;
+  margin-bottom: 28px;
+  background: #fef4d1;
+  border-radius: 12px;
+  border: 1px solid rgba(249, 220, 133, 0.45);
+}
+
+@media (max-width: 760px) {
+  .rh-presence-detail__banner {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rh-presence-detail__banner-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rh-presence-detail__banner-field--statut {
+  align-items: flex-start;
+}
+
+.rh-presence-detail__banner-label {
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.rh-presence-detail__banner-value {
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-presence-detail__banner .product-status-pill[data-status="active"] {
+  background: #d1fae5;
+  color: #149084;
+}
+
+/* Grille détails + bouton Modifier */
+.rh-presence-detail__body {
+  width: 100%;
+}
+
+.rh-presence-detail__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 22px 48px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .rh-presence-detail__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rh-presence-detail__modifier-slot {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+  .rh-presence-detail__modifier-slot--spacer,
+  .rh-presence-detail__field--empty {
+    display: none;
+  }
+}
+
+.rh-presence-detail__field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rh-presence-detail__field-label {
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(117, 49, 18, 0.75);
+}
+
+.rh-presence-detail__field-value {
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-presence-detail__modifier-slot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-top: 18px;
+}
+
+.rh-presence-detail__modifier-slot--spacer {
+  visibility: hidden;
+  padding: 0;
+  min-height: 0;
+}
+
+.rh-presence-detail__field--empty {
+  visibility: hidden;
+}
+
+/* Boutons */
+.rh-presence-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rh-presence-btn--primary {
+  border: none;
+  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-presence-btn--primary:hover {
+  filter: brightness(0.98);
+}
+
+.rh-presence-btn--outline {
+  border: 1px solid rgba(67, 24, 5, 0.35);
+  background: #fff;
+  color: var(--Couleurs-Primaire-950, #431805);
+}

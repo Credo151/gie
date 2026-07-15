@@ -1,0 +1,106 @@
+/* Page liste des factures : carte tableau + titres marque */
+
+.list-invoices-page {
+  padding: 8px 20px;
+  box-sizing: border-box;
+}
+
+.list-invoices-page__header-block {
+  margin-bottom: 24px;
+}
+
+.list-invoices-page__toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.list-invoices-page__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.list-invoices-page__actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Tableau dans une carte lisible sur fond crème */
+.list-invoices-page .list-invoices-table-wrap.ui-table-container {
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgba(117, 49, 18, 0.1);
+  box-shadow: none;
+  background: var(--Couleurs-Blanc, #fff);
+}
+
+/* Modale relance mail / SMS */
+.relance-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.relance-modal {
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: none;
+  border: 1px solid rgba(210, 109, 13, 0.15);
+}
+
+.relance-modal__text {
+  margin: 0 0 20px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.relance-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.relance-modal__btn {
+  min-width: 72px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  font-family: inherit;
+}
+
+.relance-modal__btn--secondary {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.relance-modal__btn--secondary:hover {
+  background: #e2e8f0;
+}
+
+.relance-modal__btn--primary {
+  background: var(--Couleurs-Primaire-800, #8e3b12);
+  color: #fff;
+}
+
+.relance-modal__btn--primary:hover {
+  filter: brightness(1.05);
+}

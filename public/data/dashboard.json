@@ -1,0 +1,8 @@
+[
+  { "title": "Chiffre d'affaires global", "value": "50 000 000 FCFA", "subtitle": "Chiffre d'affaires global", "iconKey": null },
+  { "title": "Bénéfice net", "value": "30 000 000 FCFA", "subtitle": "Chiffre d'affaires global", "iconKey": "benefice" },
+  { "title": "Employés actifs", "value": "120", "subtitle": "Liste des employés", "iconKey": "employees", "route": "/ressources-humaines/employes" },
+  { "title": "Filiales actives", "value": "4", "subtitle": "Bénin, Togo, Côte d'Ivoire, Sénégal", "iconKey": null, "route": "/gestion-produits/entrepots" },
+  { "title": "Ventes du mois", "value": "3 200", "subtitle": "transactions", "iconKey": "ventes" },
+  { "title": "Alertes stock", "value": "8", "subtitle": "produits en rupture", "iconKey": "alertes" }
+]
