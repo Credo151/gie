@@ -18,12 +18,25 @@ const DEMO_MODULES = ["rh", "crm", "factures", "produits", "projets"];
 const SUPER_ADMIN = {
   username: "admin.gie",
   email: "admin.gie@k-polygone.fr",
-  password: "Admin@Pass@2026",
   role: "super_admin",
   employeeId: null,
   companyId: null,
   fullName: "Super Administrateur GIE",
 };
+
+/** Mot de passe super-admin : uniquement via env, jamais en dur dans le dépôt. */
+function resolveSuperAdminPassword({ required }) {
+  const password = String(process.env.SEED_SUPER_ADMIN_PASSWORD || "").trim();
+  if (!password) {
+    if (required) {
+      throw new Error(
+        "SEED_SUPER_ADMIN_PASSWORD manquant : définissez-le dans gie_api/.env (ou l'environnement) pour créer le super-admin.",
+      );
+    }
+    return null;
+  }
+  return password;
+}
 
 async function ensureDemoCompany(db) {
   const existing = await db.one("SELECT id FROM companies WHERE id = ?", [DEFAULT_COMPANY_ID]);
@@ -154,25 +167,43 @@ async function seedAll(employes, conges) {
     await db.run(deleteEmployes);
     await db.run(deleteUsers);
 
-    const superPasswordHash = bcrypt.hashSync(SUPER_ADMIN.password, 10);
     const superExists = await db.one("SELECT id FROM users WHERE role = 'super_admin' LIMIT 1");
     if (!superExists) {
+      const seedPassword = resolveSuperAdminPassword({ required: true });
       await db.run(insertUser, {
         username: SUPER_ADMIN.username,
         email: SUPER_ADMIN.email,
-        passwordHash: superPasswordHash,
+        passwordHash: bcrypt.hashSync(seedPassword, 10),
         role: SUPER_ADMIN.role,
         employeeId: null,
         companyId: null,
         fullName: SUPER_ADMIN.fullName,
       });
     } else {
-      await db.run(
-        `UPDATE users
-         SET username = ?, email = ?, password_hash = ?, full_name = ?
-         WHERE id = ?`,
-        [SUPER_ADMIN.username, SUPER_ADMIN.email, superPasswordHash, SUPER_ADMIN.fullName, superExists.id],
-      );
+      // Ne pas écraser un mot de passe déjà changé (ex. via l'UI) sauf si
+      // SEED_SUPER_ADMIN_PASSWORD est explicitement fourni pour le reset.
+      const seedPassword = resolveSuperAdminPassword({ required: false });
+      if (seedPassword) {
+        await db.run(
+          `UPDATE users
+           SET username = ?, email = ?, password_hash = ?, full_name = ?
+           WHERE id = ?`,
+          [
+            SUPER_ADMIN.username,
+            SUPER_ADMIN.email,
+            bcrypt.hashSync(seedPassword, 10),
+            SUPER_ADMIN.fullName,
+            superExists.id,
+          ],
+        );
+      } else {
+        await db.run(
+          `UPDATE users
+           SET username = ?, email = ?, full_name = ?
+           WHERE id = ?`,
+          [SUPER_ADMIN.username, SUPER_ADMIN.email, SUPER_ADMIN.fullName, superExists.id],
+        );
+      }
     }
 
     for (const emp of employes) {

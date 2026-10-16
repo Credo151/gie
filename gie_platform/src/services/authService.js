@@ -8,9 +8,9 @@ const LOGIN_SOURCE_KEY = "authLoginSource";
 const LOGIN_SOURCE_DEMO = "demo";
 const LOGIN_SOURCE_PRODUCTION = "production";
 
+/** Profil mock super-admin — le mot de passe vient de VITE_MOCK_SUPER_ADMIN_PASSWORD (local only). */
 const SUPER_ADMIN_CREDENTIALS = {
   username: "admin.gie",
-  password: "Admin@Pass@2026",
   email: "admin.gie@k-polygone.fr",
   user: {
     id: "0",
@@ -82,14 +82,16 @@ function matchEmployeeLogin(username, password) {
 }
 
 function matchSuperAdminLogin(username, password) {
+  // Jamais de mot de passe super-admin en dur : uniquement variable locale non commitée.
+  const expected = String(import.meta.env.VITE_MOCK_SUPER_ADMIN_PASSWORD || "");
+  if (!expected) return null;
+
   const login = String(username || "").trim().toLowerCase();
   const pwd = String(password || "");
   const byUsername =
-    login === SUPER_ADMIN_CREDENTIALS.username &&
-    pwd === SUPER_ADMIN_CREDENTIALS.password;
+    login === SUPER_ADMIN_CREDENTIALS.username && pwd === expected;
   const byEmail =
-    login === SUPER_ADMIN_CREDENTIALS.email &&
-    pwd === SUPER_ADMIN_CREDENTIALS.password;
+    login === SUPER_ADMIN_CREDENTIALS.email && pwd === expected;
   return byUsername || byEmail ? SUPER_ADMIN_CREDENTIALS.user : null;
 }
 

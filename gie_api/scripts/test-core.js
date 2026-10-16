@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { changePassword, login, request as rawRequest } from "./testClient.js";
 
-const SUPER_ADMIN = { username: "admin.gie@k-polygone.fr", password: "Admin@Pass@2026" };
+const SUPER_ADMIN = { username: "admin.gie@k-polygone.fr", password: process.env.SEED_SUPER_ADMIN_PASSWORD || process.env.TEST_SUPER_ADMIN_PASSWORD };
 const NEW_PASSWORD = "Nouveau@Pass2026";
 
 function request(path, { token, ...options } = {}) {

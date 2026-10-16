@@ -9,7 +9,7 @@ import { login as openSession, request as rawRequest } from "./testClient.js";
 const ACCOUNTS = {
   superAdmin: {
     username: "admin.gie@k-polygone.fr",
-    password: "Admin@Pass@2026",
+    password: process.env.SEED_SUPER_ADMIN_PASSWORD || process.env.TEST_SUPER_ADMIN_PASSWORD,
     role: "super_admin",
   },
   rh: { username: "admin", password: "admin123", role: "company_admin" },

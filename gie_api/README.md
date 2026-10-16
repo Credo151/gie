@@ -31,7 +31,7 @@ La spec est générée au démarrage par `swagger-jsdoc` à partir des commentai
 
 ## Comptes (un seul `npm run seed`)
 
-- **Super-admin** (`/login`) : `admin.gie@k-polygone.fr` (mot de passe dans `scripts/seed.js`)
+- **Super-admin** (`/login`) : `admin.gie@k-polygone.fr` (mot de passe via `SEED_SUPER_ADMIN_PASSWORD` dans `.env`)
 - **Admin entreprise** (`/connexxionn`) : `admin` / `admin123`
 - **Employé** (`/connexxionn`) : `employe` / `employe123`
 

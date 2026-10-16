@@ -17,7 +17,7 @@ import {
 } from "./testClient.js";
 
 const ACCOUNTS = {
-  superAdmin: { username: "admin.gie@k-polygone.fr", password: "Admin@Pass@2026" },
+  superAdmin: { username: "admin.gie@k-polygone.fr", password: process.env.SEED_SUPER_ADMIN_PASSWORD || process.env.TEST_SUPER_ADMIN_PASSWORD },
   rhA: { username: "admin", password: "admin123" },
   employee: { username: "employe", password: "employe123" },
 };

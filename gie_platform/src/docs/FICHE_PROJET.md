@@ -226,7 +226,7 @@ Préréglages par rôle dans `defaultPermissionsForRole` (front + back alignés)
 
 | Profil | Identifiants |
 |--------|----------------|
-| Super-admin | `admin.gie@k-polygone.fr` (mot de passe seed) — `/login` |
+| Super-admin | `admin.gie@k-polygone.fr` (mot de passe via `SEED_SUPER_ADMIN_PASSWORD`) — `/login` |
 | Admin entreprise | `admin` / `admin123` — `/connexxionn` |
 | Employé | `employe` / `employe123` (ou `jeanne@gmail.com`) — `/connexxionn` |
 
