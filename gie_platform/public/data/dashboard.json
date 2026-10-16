@@ -1,0 +1,8 @@
+[
+  { "title": "Chiffre d'affaires global", "value": "0 FCFA", "subtitle": "Chiffre d'affaires global", "iconKey": null },
+  { "title": "Bénéfice net", "value": "0 FCFA", "subtitle": "Bénéfice net", "iconKey": "benefice" },
+  { "title": "Employés actifs", "value": "0", "subtitle": "Liste des employés", "iconKey": "employees", "route": "/rh/employes" },
+  { "title": "Filiales actives", "value": "0", "subtitle": "Aucune filiale", "iconKey": null, "route": "/rh/vue-groupe" },
+  { "title": "Ventes du mois", "value": "0", "subtitle": "transactions", "iconKey": "ventes" },
+  { "title": "Alertes stock", "value": "0", "subtitle": "produits en rupture", "iconKey": "alertes" }
+]

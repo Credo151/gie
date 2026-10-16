@@ -1,0 +1,346 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  fetchFiscalSettings,
+  getFiscalConfig,
+  saveFiscalSettings,
+} from "../../services/fiscalConfigService";
+import PaiementTableTab from "./paiements/PaiementTableTab";
+import FiscalGeneralTab from "./fiscales/FiscalGeneralTab";
+import FiscalMentionsTab from "./fiscales/FiscalMentionsTab";
+import CotisationModal from "./fiscales/CotisationModal";
+import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
+import {
+  NATURE_LABELS,
+  TYPE_LABELS,
+  baremeSummary,
+  formatMoney,
+  rubriqueBaseSummary,
+} from "../../utils/payroll";
+import {
+  IconFiscalGeneral,
+  IconFiscalFacturation,
+  IconFiscalPaie,
+  IconFiscalMentions,
+} from "./fiscales/fiscalIcons";
+import "../../styles/produits.css";
+import "../../styles/parametres-entreprise.css";
+import "../../styles/parametres-paiements.css";
+import "../../styles/parametres-fiscales.css";
+
+const TABS = [
+  { id: "general", label: "Général", Icon: IconFiscalGeneral },
+  { id: "facturation", label: "Facturation", Icon: IconFiscalFacturation },
+  { id: "paie", label: "Paie", Icon: IconFiscalPaie },
+  { id: "mentions", label: "Mentions", Icon: IconFiscalMentions },
+];
+
+const TAXE_FIELDS = [
+  { key: "nom", label: "Nom de la taxe", required: true, placeholder: "Ex. TVA" },
+  { key: "taux", label: "Taux (%)", required: true, placeholder: "18" },
+  {
+    key: "defaut",
+    label: "Taxe par défaut",
+    type: "select",
+    options: ["Non", "Oui"],
+  },
+  { key: "statut", label: "Statut", type: "select", options: ["Actif", "Inactif"] },
+];
+
+const percentCell = (value) =>
+  value != null && String(value).trim() !== "" ? `${value} %` : "—";
+
+const partCell = (value) => (Number(value) > 0 ? `${value} %` : "—");
+
+const amountCell = (value, general) =>
+  Number(value) > 0
+    ? formatMoney(Number(value), general?.devise, general?.arrondi === "2decimales" ? 2 : 0)
+    : "—";
+
+function savedMessage(data) {
+  const count = Number(data?.bulletinsRecalcules) || 0;
+  if (!count) return "Configuration enregistrée.";
+  return `Configuration enregistrée · ${count} bulletin${count > 1 ? "s" : ""} en attente recalculé${count > 1 ? "s" : ""}.`;
+}
+
+export default function ConfigurationsFiscales() {
+  const [activeTab, setActiveTab] = useState("general");
+  const [config, setConfig] = useState(() => getFiscalConfig());
+  const [presets, setPresets] = useState([]);
+  const [status, setStatus] = useState(null);
+  const [pendingPreset, setPendingPreset] = useState(null);
+  const configRef = useRef(config);
+
+  const applyConfig = (next) => {
+    configRef.current = next;
+    setConfig(next);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchFiscalSettings()
+      .then((data) => {
+        if (cancelled) return;
+        applyConfig(data.config);
+        setPresets(data.presets || []);
+      })
+      .catch((err) => {
+        if (!cancelled) setStatus({ type: "error", message: err.message });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const updateConfig = useCallback((patch) => {
+    const previous = configRef.current;
+    applyConfig({ ...previous, ...patch });
+    setStatus({ type: "saving", message: "Enregistrement…" });
+    saveFiscalSettings(configRef.current)
+      .then((data) => {
+        applyConfig(data.config);
+        setStatus({ type: "saved", message: savedMessage(data) });
+      })
+      .catch((err) => {
+        applyConfig(previous);
+        setStatus({ type: "error", message: err.message });
+      });
+  }, []);
+
+  const updateSection = useCallback(
+    (section, value) => updateConfig({ [section]: value }),
+    [updateConfig],
+  );
+
+  const applyPreset = (preset) => {
+    const general = configRef.current.general;
+    updateConfig({
+      cotisations: preset.cotisations,
+      general: {
+        ...general,
+        devise: preset.devise || general.devise,
+        arrondi: preset.arrondi || general.arrondi,
+      },
+    });
+  };
+
+  const handleTaxesChange = useCallback(
+    (rows) => {
+      const withSingleDefault = rows.map((row) => {
+        if (row.defaut !== "Oui") return { ...row, defaut: "Non" };
+        return row;
+      });
+      const lastDefaultId = [...withSingleDefault]
+        .reverse()
+        .find((r) => r.defaut === "Oui")?.id;
+      const normalized = withSingleDefault.map((row) => ({
+        ...row,
+        defaut: row.id === lastDefaultId ? "Oui" : "Non",
+      }));
+      updateSection("taxes", normalized);
+    },
+    [updateSection],
+  );
+
+  const presetPicker =
+    presets.length > 0 ? (
+      <select
+        className="crm-select fiscal-preset-select"
+        value=""
+        aria-label="Appliquer un modèle de pays"
+        onChange={(e) => setPendingPreset(presets.find((p) => p.country === e.target.value) || null)}
+      >
+        <option value="">Modèle par pays…</option>
+        {presets.map((preset) => (
+          <option key={preset.country} value={preset.country}>
+            {preset.country}
+          </option>
+        ))}
+      </select>
+    ) : null;
+
+  return (
+    <div className="pp-page">
+      <nav className="pp-tabs" aria-label="Configurations fiscales">
+        {TABS.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              className={`pp-tab${isActive ? " is-active" : ""}`}
+              onClick={() => setActiveTab(tab.id)}
+              aria-current={isActive ? "page" : undefined}
+            >
+              <tab.Icon className="pp-tab__icon" />
+              <span className="pp-tab__label">{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {status ? (
+        <p className={`fiscal-save-status fiscal-save-status--${status.type}`} role="status">
+          {status.message}
+        </p>
+      ) : null}
+
+      <div className="pp-tab-panel">
+        {activeTab === "general" ? (
+          <FiscalGeneralTab
+            value={config.general}
+            onChange={(value) => updateSection("general", value)}
+          />
+        ) : null}
+
+        {activeTab === "facturation" ? (
+          <PaiementTableTab
+            title="Taxe"
+            newLabel="Nouvelle taxe"
+            exportFilename="taxes-facturation.csv"
+            exportFields={["nom", "taux", "defaut", "statut"]}
+            rows={config.taxes}
+            onChange={handleTaxesChange}
+            nameKey="nom"
+            idPrefix="tax"
+            emptyLabel="Aucune taxe configurée."
+            deleteScopeLabel="configuration fiscale"
+            fields={TAXE_FIELDS}
+            mapImported={(row) => ({
+              nom: row.nom || row.Nom || row["Nom de la taxe"],
+              taux: row.taux || row.Taux || "0",
+              defaut: row.defaut === "Oui" || row.Défaut === "Oui" ? "Oui" : "Non",
+              statut: row.statut || row.Statut || "Actif",
+            })}
+            columns={[
+              { key: "nom", header: "Nom", render: (row) => row.nom },
+              {
+                key: "taux",
+                header: "Taux",
+                render: (row) => percentCell(row.taux),
+              },
+              {
+                key: "defaut",
+                header: "Défaut",
+                align: "center",
+                render: (row) => (row.defaut === "Oui" ? "Oui" : "Non"),
+              },
+            ]}
+          />
+        ) : null}
+
+        {activeTab === "paie" ? (
+          <PaiementTableTab
+            title="Rubrique"
+            newLabel="Nouvelle rubrique"
+            exportFilename="rubriques-paie.csv"
+            exportFields={[
+              "nom",
+              "nature",
+              "type",
+              "partSalariale",
+              "partPatronale",
+              "montantSalarial",
+              "montantPatronal",
+              "plafond",
+              "statut",
+            ]}
+            rows={config.cotisations}
+            onChange={(rows) => updateSection("cotisations", rows)}
+            nameKey="nom"
+            idPrefix="cot"
+            emptyLabel="Aucune rubrique de paie configurée."
+            deleteScopeLabel="configuration fiscale"
+            ItemModal={CotisationModal}
+            extraActions={presetPicker}
+            mapImported={(row) => ({
+              nom: row.nom || row.Nom || row["Nom de la cotisation"],
+              type: "taux",
+              partSalariale:
+                row.partSalariale || row["Part salarié"] || row.Salariale || "0",
+              partPatronale:
+                row.partPatronale || row["Part employeur"] || row.Patronale || "0",
+              statut: row.statut || row.Statut || "Actif",
+            })}
+            columns={[
+              {
+                key: "nom",
+                header: "Rubrique",
+                render: (row) => (
+                  <span className="fiscal-cotisation-type">
+                    {row.nom}
+                    <small>{NATURE_LABELS[row.nature] || NATURE_LABELS.cotisation}</small>
+                  </span>
+                ),
+              },
+              {
+                key: "type",
+                header: "Calcul",
+                render: (row) => (
+                  <span className="fiscal-cotisation-type">
+                    {TYPE_LABELS[row.type] || TYPE_LABELS.taux}
+                    <small>{rubriqueBaseSummary(row)}</small>
+                  </span>
+                ),
+              },
+              {
+                key: "partSalariale",
+                header: "Salarié",
+                render: (row) => {
+                  if (row.type === "bareme") {
+                    return (
+                      <span className="fiscal-bareme-summary">
+                        {baremeSummary(row.tranches)
+                          .split(" · ")
+                          .map((part) => (
+                            <span key={part}>{part}</span>
+                          ))}
+                      </span>
+                    );
+                  }
+                  if (row.type === "fixe") return amountCell(row.montantSalarial, config.general);
+                  return partCell(row.partSalariale);
+                },
+              },
+              {
+                key: "partPatronale",
+                header: "Employeur",
+                render: (row) => {
+                  if (row.type === "bareme") return "—";
+                  if (row.type === "fixe") return amountCell(row.montantPatronal, config.general);
+                  return partCell(row.partPatronale);
+                },
+              },
+            ]}
+          />
+        ) : null}
+
+        {activeTab === "mentions" ? (
+          <FiscalMentionsTab
+            value={config.mentions}
+            onChange={(value) => updateSection("mentions", value)}
+          />
+        ) : null}
+      </div>
+
+      <ConfirmDangerModal
+        open={Boolean(pendingPreset)}
+        onCancel={() => setPendingPreset(null)}
+        onConfirm={() => {
+          applyPreset(pendingPreset);
+          setPendingPreset(null);
+        }}
+        title={pendingPreset ? `Appliquer le modèle ${pendingPreset.country} ?` : ""}
+        message={
+          pendingPreset
+            ? `Les rubriques de paie actuelles seront remplacées par celles du modèle ${pendingPreset.country} (${pendingPreset.cotisations
+                .map((c) => c.nom)
+                .join(", ")}), avec la devise ${pendingPreset.devise || config.general.devise} et l'arrondi ${
+                pendingPreset.arrondi === "2decimales" ? "à 2 décimales" : "à l'entier"
+              }. Les taux sont ceux du droit commun : à faire valider par votre comptable. Les bulletins en attente seront recalculés.`
+            : ""
+        }
+        confirmLabel="Appliquer"
+      />
+    </div>
+  );
+}

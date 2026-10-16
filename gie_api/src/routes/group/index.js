@@ -1,0 +1,113 @@
+import { Router } from "express";
+import { authenticate, requireCompanyStaff } from "../../middleware/auth.js";
+import { requireHoldingAdmin } from "../../middleware/groupAuth.js";
+import {
+  createSubsidiaryForHolding,
+  getGroupOverview,
+  updateSubsidiaryStatus,
+} from "../../services/groupService.js";
+import { auditFromRequest } from "../../utils/requestMeta.js";
+
+const router = Router();
+
+router.use(authenticate, requireCompanyStaff, requireHoldingAdmin);
+
+/**
+ * @openapi
+ * /api/group/overview:
+ *   get:
+ *     tags: [Groupe]
+ *     summary: Vue consolidée du siège et de ses filiales
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Statistiques agrégées et liste des filiales
+ *       403:
+ *         description: Réservé aux administrateurs de siège (holding)
+ */
+router.get("/overview", async (req, res) => {
+  try {
+    const overview = await getGroupOverview(req.user.companyId);
+    return res.json(overview);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/group/subsidiaries:
+ *   get:
+ *     tags: [Groupe]
+ *     summary: Liste des filiales du siège
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Filiales rattachées
+ *   post:
+ *     tags: [Groupe]
+ *     summary: Créer une filiale rattachée au siège
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, adminEmail]
+ *             properties:
+ *               name: { type: string }
+ *               country: { type: string }
+ *               adminEmail: { type: string }
+ *               adminFullName: { type: string }
+ *               modules:
+ *                 type: array
+ *                 items: { type: string }
+ *     responses:
+ *       201:
+ *         description: Filiale créée avec compte administrateur
+ */
+router.get("/subsidiaries", async (req, res) => {
+  try {
+    const overview = await getGroupOverview(req.user.companyId);
+    return res.json(overview.subsidiaries);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.post("/subsidiaries", async (req, res) => {
+  try {
+    const result = await createSubsidiaryForHolding(
+      req.user.companyId,
+      req.body || {},
+      await auditFromRequest(req),
+    );
+    return res.status(201).json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.patch("/subsidiaries/:id/status", async (req, res) => {
+  const status = req.body?.status;
+  if (!status) {
+    return res.status(400).json({ message: "Le statut est requis" });
+  }
+
+  try {
+    const updated = await updateSubsidiaryStatus(
+      req.user.companyId,
+      req.params.id,
+      status,
+    );
+    return res.json(updated);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+export default router;

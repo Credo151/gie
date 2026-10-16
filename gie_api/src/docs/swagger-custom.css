@@ -1,0 +1,55 @@
+/* Regroupement visuel Swagger UI — niveau 1 : rôle */
+
+.gie-swagger-role {
+  margin: 28px 0 8px;
+  padding: 12px 16px;
+  background: linear-gradient(90deg, #431805 0%, #753112 100%);
+  border-radius: 4px;
+}
+
+.gie-swagger-role h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fefaec;
+}
+
+.gie-swagger-role--commun h2 {
+  color: #431805;
+}
+
+.gie-swagger-role--commun {
+  background: linear-gradient(90deg, #f9dc85 0%, #fefaec 100%);
+}
+
+.gie-swagger-matrix-banner {
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  border: 1px solid rgba(67, 24, 5, 0.12);
+  border-radius: 4px;
+  background: #fefaec;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.gie-swagger-matrix-banner a {
+  font-weight: 600;
+  color: #753112;
+}
+
+.gie-swagger-matrix-banner code {
+  background: rgba(67, 24, 5, 0.06);
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.opblock-tag-section .opblock-tag {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.opblock-tag-section .opblock-tag small {
+  display: none;
+}

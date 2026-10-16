@@ -1,0 +1,734 @@
+const DEFAULT_COMPANY_ID = 1;
+
+function hasColumn(db, table, column) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  return cols.some((c) => c.name === column);
+}
+
+export function runMigrations(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS companies (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      slug TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS company_modules (
+      company_id INTEGER NOT NULL,
+      module_key TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY (company_id, module_key),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS platform_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      platform_name TEXT NOT NULL DEFAULT 'GIE Platform',
+      support_email TEXT DEFAULT 'support@gie-platform.com',
+      default_modules TEXT NOT NULL DEFAULT '["rh"]',
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  const settingsRow = db
+    .prepare("SELECT id FROM platform_settings WHERE id = 1")
+    .get();
+  if (!settingsRow) {
+    db.exec(`
+      INSERT INTO platform_settings (id, platform_name, support_email, default_modules)
+      VALUES (1, 'GIE Platform', 'support@gie-platform.com', '["rh","crm","factures","produits","projets"]')
+    `);
+  }
+
+  if (!hasColumn(db, "platform_settings", "kppay_json")) {
+    db.exec("ALTER TABLE platform_settings ADD COLUMN kppay_json TEXT");
+  }
+
+  if (!hasColumn(db, "users", "company_id")) {
+    db.exec("ALTER TABLE users ADD COLUMN company_id INTEGER");
+  }
+  if (!hasColumn(db, "employes", "company_id")) {
+    db.exec("ALTER TABLE employes ADD COLUMN company_id INTEGER");
+  }
+  if (!hasColumn(db, "employes", "deleted_at")) {
+    db.exec("ALTER TABLE employes ADD COLUMN deleted_at TEXT");
+  }
+  if (!hasColumn(db, "conges", "company_id")) {
+    db.exec("ALTER TABLE conges ADD COLUMN company_id INTEGER");
+  }
+  if (!hasColumn(db, "company_settings", "company_id")) {
+    db.exec(
+      "ALTER TABLE company_settings ADD COLUMN company_id INTEGER DEFAULT 1",
+    );
+  }
+
+  if (!hasColumn(db, "companies", "company_type")) {
+    db.exec(
+      "ALTER TABLE companies ADD COLUMN company_type TEXT NOT NULL DEFAULT 'standalone'",
+    );
+  }
+  if (!hasColumn(db, "companies", "parent_id")) {
+    db.exec("ALTER TABLE companies ADD COLUMN parent_id INTEGER");
+  }
+  if (!hasColumn(db, "companies", "country")) {
+    db.exec("ALTER TABLE companies ADD COLUMN country TEXT");
+  }
+  if (!hasColumn(db, "companies", "deleted_at")) {
+    db.exec("ALTER TABLE companies ADD COLUMN deleted_at TEXT");
+  }
+  if (!hasColumn(db, "users", "status")) {
+    db.exec("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
+  }
+  if (!hasColumn(db, "users", "must_change_password")) {
+    db.exec(
+      "ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0",
+    );
+  }
+  if (!hasColumn(db, "users", "token_version")) {
+    db.exec("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!hasColumn(db, "users", "password_changed_at")) {
+    db.exec("ALTER TABLE users ADD COLUMN password_changed_at TEXT");
+  }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS company_roles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT,
+      permissions_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE (company_id, name),
+      FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
+    );
+  `);
+  if (!hasColumn(db, "users", "company_role_id")) {
+    db.exec("ALTER TABLE users ADD COLUMN company_role_id INTEGER");
+  }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS platform_user_permissions (
+      user_id INTEGER NOT NULL,
+      module_key TEXT NOT NULL,
+      access_level TEXT NOT NULL CHECK (access_level IN ('read', 'write')),
+      PRIMARY KEY (user_id, module_key),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+  `);
+
+  migrateCompanySettingsMultiTenant(db);
+  ensureBulletinsPaieTable(db);
+  ensurePaieSettingsColumns(db);
+  ensureCompanyContactColumns(db);
+  ensureDocumentsTables(db);
+  ensureDepartementsTable(db);
+  ensureOffresEmploiTable(db);
+  ensurePresencesTable(db);
+  ensureEvaluationsTable(db);
+  ensureFacturesTables(db);
+  ensureCodesPromoTable(db);
+  ensureCompanyApplicationsTable(db);
+  ensureActivityLogsTable(db);
+
+  ensureDefaultCompany(db);
+  backfillCompanyIds(db);
+  ensureCompanyModuleCatalog(db);
+}
+
+const COMPANY_MODULE_CATALOG = [
+  "rh",
+  "crm",
+  "factures",
+  "produits",
+  "projets",
+  "finances",
+  "statistiques",
+  "administrations",
+];
+
+function ensureCompanyModuleCatalog(db) {
+  const companies = db.prepare("SELECT id FROM companies").all();
+  if (!companies.length) return;
+
+  const insert = db.prepare(
+    `INSERT OR IGNORE INTO company_modules (company_id, module_key, enabled)
+     VALUES (?, ?, 0)`,
+  );
+
+  for (const company of companies) {
+    for (const key of COMPANY_MODULE_CATALOG) {
+      insert.run(company.id, key);
+    }
+  }
+}
+
+function ensureActivityLogsTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS activity_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL,
+      label TEXT NOT NULL,
+      detail TEXT,
+      actor_id INTEGER,
+      actor_name TEXT,
+      ip_address TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  const existing = db.prepare("SELECT COUNT(*) AS n FROM activity_logs").get();
+  if (existing?.n > 0) return;
+
+  const insert = db.prepare(
+    `INSERT INTO activity_logs (type, label, detail, actor_id, actor_name, ip_address, created_at)
+     VALUES (?, ?, ?, NULL, '—', '—', ?)`,
+  );
+
+  const companies = db
+    .prepare(`SELECT name, created_at AS createdAt FROM companies`)
+    .all();
+  for (const company of companies) {
+    insert.run(
+      "company_created",
+      "Entreprise créée",
+      company.name,
+      company.createdAt,
+    );
+  }
+
+  const users = db
+    .prepare(
+      `SELECT u.full_name AS fullName, u.role, u.created_at AS createdAt, c.name AS companyName
+       FROM users u
+       LEFT JOIN companies c ON c.id = u.company_id
+       WHERE u.role != 'super_admin'`,
+    )
+    .all();
+  for (const user of users) {
+    insert.run(
+      "account_created",
+      "Compte créé",
+      `${user.fullName} (${user.role})${user.companyName ? ` — ${user.companyName}` : ""}`,
+      user.createdAt,
+    );
+  }
+}
+
+function ensureCompanyApplicationsTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS company_applications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source TEXT NOT NULL DEFAULT 'registration',
+      company_name TEXT NOT NULL,
+      company_type TEXT NOT NULL DEFAULT 'standalone',
+      country TEXT,
+      city TEXT,
+      address TEXT,
+      company_phone TEXT,
+      website TEXT,
+      employee_count TEXT,
+      tax_id TEXT,
+      requested_modules TEXT NOT NULL DEFAULT '["rh"]',
+      contact_name TEXT NOT NULL,
+      contact_role TEXT,
+      contact_email TEXT NOT NULL,
+      contact_phone TEXT,
+      message TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      review_note TEXT,
+      reviewed_at TEXT,
+      reviewed_by TEXT,
+      company_id INTEGER,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+  if (!hasColumn(db, "company_applications", "rejection_reasons")) {
+    db.exec("ALTER TABLE company_applications ADD COLUMN rejection_reasons TEXT");
+  }
+  if (!hasColumn(db, "company_applications", "candidate_message")) {
+    db.exec("ALTER TABLE company_applications ADD COLUMN candidate_message TEXT");
+  }
+}
+
+function ensurePaieSettingsColumns(db) {
+  if (!hasColumn(db, "company_settings", "paie_auto_day")) {
+    db.exec(
+      "ALTER TABLE company_settings ADD COLUMN paie_auto_day INTEGER NOT NULL DEFAULT 1",
+    );
+  }
+  if (!hasColumn(db, "company_settings", "paie_auto_last_month")) {
+    db.exec("ALTER TABLE company_settings ADD COLUMN paie_auto_last_month TEXT");
+  }
+  if (!hasColumn(db, "company_settings", "fiscal_json")) {
+    db.exec("ALTER TABLE company_settings ADD COLUMN fiscal_json TEXT");
+  }
+  if (!hasColumn(db, "bulletins_paie", "details_json")) {
+    db.exec("ALTER TABLE bulletins_paie ADD COLUMN details_json TEXT");
+  }
+}
+
+function ensureCompanyContactColumns(db) {
+  if (!hasColumn(db, "company_settings", "phone")) {
+    db.exec("ALTER TABLE company_settings ADD COLUMN phone TEXT DEFAULT ''");
+  }
+  if (!hasColumn(db, "company_settings", "email")) {
+    db.exec("ALTER TABLE company_settings ADD COLUMN email TEXT DEFAULT ''");
+  }
+}
+
+function ensureOffresEmploiTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS offres_emploi (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      reference TEXT NOT NULL,
+      titre_poste TEXT NOT NULL,
+      departement TEXT,
+      type_contrat TEXT,
+      pays TEXT,
+      ville TEXT,
+      lieu TEXT,
+      teletravail TEXT DEFAULT 'Non',
+      nb_candidats INTEGER NOT NULL DEFAULT 0,
+      statut TEXT NOT NULL DEFAULT 'Actif',
+      responsable_recrutement TEXT,
+      date_creation TEXT,
+      date_creation_label TEXT,
+      date_publication TEXT,
+      date_publication_label TEXT,
+      date_expiration TEXT,
+      date_expiration_label TEXT,
+      missions TEXT,
+      description TEXT,
+      competences TEXT,
+      avantages TEXT,
+      exigences TEXT,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+  `);
+
+  if (!hasColumn(db, "offres_emploi", "deleted_at")) {
+    db.exec("ALTER TABLE offres_emploi ADD COLUMN deleted_at TEXT");
+  }
+}
+
+function ensurePresencesTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS presences (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      date_label TEXT,
+      employe_id INTEGER NOT NULL,
+      full_name TEXT NOT NULL,
+      departement TEXT,
+      heure_entree TEXT DEFAULT '—',
+      heure_sortie TEXT DEFAULT '—',
+      statut TEXT NOT NULL DEFAULT 'Présent',
+      statut_employe TEXT DEFAULT 'Actif',
+      heures_travaillees TEXT,
+      validation_rh TEXT NOT NULL DEFAULT 'NON',
+      avatar_url TEXT,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+  `);
+
+  if (!hasColumn(db, "presences", "deleted_at")) {
+    db.exec("ALTER TABLE presences ADD COLUMN deleted_at TEXT");
+  }
+}
+
+function ensureEvaluationsTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS evaluations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      employe_id INTEGER NOT NULL,
+      employe TEXT NOT NULL,
+      departement TEXT,
+      campagne TEXT NOT NULL,
+      score_global TEXT,
+      manager TEXT,
+      date_evaluation TEXT,
+      statut TEXT NOT NULL DEFAULT 'En attente',
+      commentaires TEXT,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+  `);
+
+  if (!hasColumn(db, "evaluations", "deleted_at")) {
+    db.exec("ALTER TABLE evaluations ADD COLUMN deleted_at TEXT");
+  }
+}
+
+function ensureFacturesTables(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS factures (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      nom TEXT NOT NULL,
+      facture TEXT NOT NULL,
+      client TEXT NOT NULL DEFAULT '',
+      client_id INTEGER,
+      date TEXT,
+      total TEXT NOT NULL DEFAULT '0 FCFA',
+      statut TEXT NOT NULL DEFAULT 'En attente',
+      description TEXT,
+      code_promo TEXT,
+      rabais_fcfa TEXT,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS facture_lignes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      facture_id INTEGER NOT NULL,
+      company_id INTEGER NOT NULL,
+      nom TEXT NOT NULL DEFAULT '',
+      quantite TEXT NOT NULL DEFAULT '',
+      prix_unitaire TEXT NOT NULL DEFAULT '',
+      tva TEXT NOT NULL DEFAULT '18',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (facture_id) REFERENCES factures(id) ON DELETE CASCADE,
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+  `);
+
+  if (!hasColumn(db, "factures", "deleted_at")) {
+    db.exec("ALTER TABLE factures ADD COLUMN deleted_at TEXT");
+  }
+  if (!hasColumn(db, "factures", "code_promo")) {
+    db.exec("ALTER TABLE factures ADD COLUMN code_promo TEXT");
+  }
+  if (!hasColumn(db, "factures", "rabais_fcfa")) {
+    db.exec("ALTER TABLE factures ADD COLUMN rabais_fcfa TEXT");
+  }
+  if (!hasColumn(db, "factures", "client_id")) {
+    db.exec("ALTER TABLE factures ADD COLUMN client_id INTEGER");
+  }
+  if (!hasColumn(db, "factures", "paiement_json")) {
+    db.exec("ALTER TABLE factures ADD COLUMN paiement_json TEXT");
+  }
+  if (!hasColumn(db, "factures", "devise")) {
+    db.exec("ALTER TABLE factures ADD COLUMN devise TEXT");
+  }
+  ensureFacturePayTokenColumn(db);
+
+  // Factures reçues (fournisseurs) : TVA payée. Date au format ISO AAAA-MM-JJ.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS factures_recues (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      emetteur TEXT NOT NULL,
+      numero TEXT NOT NULL,
+      montant_ttc REAL NOT NULL DEFAULT 0,
+      montant_tva REAL NOT NULL DEFAULT 0,
+      devise TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'import',
+      created_by INTEGER,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_factures_recues_unique
+      ON factures_recues (company_id, emetteur COLLATE NOCASE, numero COLLATE NOCASE)
+      WHERE deleted_at IS NULL;
+
+    CREATE INDEX IF NOT EXISTS idx_factures_recues_company_date
+      ON factures_recues (company_id, date);
+  `);
+  // Justificatif (PDF ou image) stocké en data URL, servi à part pour alléger la liste.
+  if (!hasColumn(db, "factures_recues", "fichier_nom")) {
+    db.exec("ALTER TABLE factures_recues ADD COLUMN fichier_nom TEXT");
+  }
+  if (!hasColumn(db, "factures_recues", "fichier_type")) {
+    db.exec("ALTER TABLE factures_recues ADD COLUMN fichier_type TEXT");
+  }
+  if (!hasColumn(db, "factures_recues", "fichier_url")) {
+    db.exec("ALTER TABLE factures_recues ADD COLUMN fichier_url TEXT");
+  }
+}
+
+/** Jeton du lien de paiement public : une seule facture par jeton. */
+function ensureFacturePayTokenColumn(db) {
+  if (!hasColumn(db, "factures", "pay_token")) {
+    db.exec("ALTER TABLE factures ADD COLUMN pay_token TEXT");
+    const rows = db
+      .prepare("SELECT id, paiement_json FROM factures WHERE paiement_json IS NOT NULL ORDER BY id")
+      .all();
+    const taken = new Set();
+    const update = db.prepare("UPDATE factures SET pay_token = ? WHERE id = ?");
+    for (const row of rows) {
+      let token = "";
+      try {
+        token = String(JSON.parse(row.paiement_json)?.payToken || "").trim();
+      } catch {
+        token = "";
+      }
+      if (!token || taken.has(token)) continue;
+      taken.add(token);
+      update.run(token, row.id);
+    }
+  }
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_factures_pay_token ON factures (pay_token) WHERE pay_token IS NOT NULL",
+  );
+}
+
+function ensureCodesPromoTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS codes_promo (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      code TEXT NOT NULL,
+      description TEXT,
+      type TEXT NOT NULL DEFAULT '%',
+      valeur TEXT NOT NULL DEFAULT '',
+      conditions TEXT,
+      cible TEXT,
+      expire_at TEXT,
+      utilisations_count INTEGER NOT NULL DEFAULT 0,
+      utilisations_max INTEGER NOT NULL DEFAULT 0,
+      statut TEXT NOT NULL DEFAULT 'Actif',
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+  `);
+
+  if (!hasColumn(db, "codes_promo", "deleted_at")) {
+    db.exec("ALTER TABLE codes_promo ADD COLUMN deleted_at TEXT");
+  }
+}
+
+function ensureDepartementsTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS departements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      code TEXT NOT NULL,
+      nom TEXT NOT NULL,
+      description TEXT,
+      responsable_id INTEGER,
+      responsable_name TEXT,
+      statut TEXT NOT NULL DEFAULT 'Actif',
+      date_creation TEXT,
+      budget_annuel TEXT,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (responsable_id) REFERENCES employes(id) ON DELETE SET NULL
+    );
+  `);
+
+  if (!hasColumn(db, "departements", "deleted_at")) {
+    db.exec("ALTER TABLE departements ADD COLUMN deleted_at TEXT");
+  }
+}
+
+function ensureDocumentsTables(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS document_dossiers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      nom TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS document_fichiers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      dossier_id INTEGER NOT NULL,
+      nom TEXT NOT NULL,
+      mime_type TEXT,
+      url TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (dossier_id) REFERENCES document_dossiers(id) ON DELETE CASCADE
+    );
+  `);
+}
+
+function ensureBulletinsPaieTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS bulletins_paie (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      employe_id INTEGER NOT NULL,
+      matricule TEXT,
+      full_name TEXT NOT NULL,
+      email TEXT,
+      departement TEXT,
+      poste TEXT,
+      mois INTEGER NOT NULL,
+      annee INTEGER NOT NULL,
+      periode_label TEXT,
+      periode_debut TEXT,
+      periode_fin TEXT,
+      periode_range TEXT,
+      date_disponibilite TEXT,
+      salaire_brut REAL NOT NULL DEFAULT 0,
+      retenues REAL NOT NULL DEFAULT 0,
+      net_a_payer REAL NOT NULL DEFAULT 0,
+      statut TEXT NOT NULL DEFAULT 'En attente',
+      date_paiement TEXT,
+      avatar_url TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(company_id, employe_id, mois, annee),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (employe_id) REFERENCES employes(id)
+    );
+  `);
+}
+
+function migrateCompanySettingsMultiTenant(db) {
+  const ddl = db
+    .prepare(
+      "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'company_settings'",
+    )
+    .get();
+  if (!ddl?.sql || !ddl.sql.includes("CHECK (id = 1)")) {
+    return;
+  }
+
+  db.exec(`
+    CREATE TABLE company_settings_mt (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL UNIQUE,
+      company_name TEXT NOT NULL DEFAULT 'Entreprise',
+      country TEXT DEFAULT 'France',
+      city TEXT DEFAULT 'Paris',
+      address TEXT DEFAULT '',
+      logo_url TEXT,
+      matricule_prefix TEXT NOT NULL DEFAULT 'KP',
+      matricule_next_seq INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    INSERT INTO company_settings_mt (
+      company_id, company_name, country, city, address, logo_url,
+      matricule_prefix, matricule_next_seq, updated_at
+    )
+    SELECT
+      COALESCE(company_id, 1),
+      company_name,
+      COALESCE(country, 'France'),
+      COALESCE(city, 'Paris'),
+      COALESCE(address, ''),
+      logo_url,
+      matricule_prefix,
+      matricule_next_seq,
+      updated_at
+    FROM company_settings;
+
+    DROP TABLE company_settings;
+    ALTER TABLE company_settings_mt RENAME TO company_settings;
+  `);
+}
+
+function hasLegacyOrphanTenantData(db) {
+  const orphanEmployes = db
+    .prepare("SELECT 1 FROM employes WHERE company_id IS NULL LIMIT 1")
+    .get();
+  const orphanConges = db
+    .prepare("SELECT 1 FROM conges WHERE company_id IS NULL LIMIT 1")
+    .get();
+  const orphanUsers = db
+    .prepare(
+      `SELECT 1 FROM users WHERE company_id IS NULL AND role != 'super_admin' LIMIT 1`,
+    )
+    .get();
+  const orphanSettings = db
+    .prepare("SELECT 1 FROM company_settings WHERE company_id IS NULL LIMIT 1")
+    .get();
+  return Boolean(
+    orphanEmployes || orphanConges || orphanUsers || orphanSettings,
+  );
+}
+
+/** Crée l'entreprise id=1 uniquement pour migrer d'anciennes bases mono-tenant. */
+function ensureDefaultCompany(db) {
+  const existing = db
+    .prepare("SELECT id FROM companies WHERE id = ?")
+    .get(DEFAULT_COMPANY_ID);
+
+  if (existing || !hasLegacyOrphanTenantData(db)) {
+    return;
+  }
+
+  const settings = db
+    .prepare("SELECT company_name FROM company_settings WHERE id = 1")
+    .get();
+  const name = settings?.company_name || "K-POLYGONE Multinational";
+
+  db.prepare(
+    `INSERT INTO companies (id, name, slug, status, company_type) VALUES (?, ?, ?, 'active', 'holding')`,
+  ).run(DEFAULT_COMPANY_ID, name, "k-polygone");
+
+  const modules = [
+    "rh",
+    "crm",
+    "factures",
+    "produits",
+    "projets",
+    "finances",
+    "statistiques",
+    "administrations",
+  ];
+  const insertModule = db.prepare(
+    `INSERT OR IGNORE INTO company_modules (company_id, module_key, enabled) VALUES (?, ?, 1)`,
+  );
+  for (const key of modules) {
+    insertModule.run(DEFAULT_COMPANY_ID, key);
+  }
+}
+
+function backfillCompanyIds(db) {
+  const company = db
+    .prepare("SELECT id FROM companies WHERE id = ?")
+    .get(DEFAULT_COMPANY_ID);
+  if (!company) return;
+
+  db.prepare(
+    `UPDATE users SET company_id = ? WHERE company_id IS NULL AND role != 'super_admin'`,
+  ).run(DEFAULT_COMPANY_ID);
+  db.prepare(`UPDATE employes SET company_id = ? WHERE company_id IS NULL`).run(
+    DEFAULT_COMPANY_ID,
+  );
+  db.prepare(`UPDATE conges SET company_id = ? WHERE company_id IS NULL`).run(
+    DEFAULT_COMPANY_ID,
+  );
+  db.prepare(
+    `UPDATE company_settings SET company_id = ? WHERE company_id IS NULL`,
+  ).run(DEFAULT_COMPANY_ID);
+}
+
+export { DEFAULT_COMPANY_ID };

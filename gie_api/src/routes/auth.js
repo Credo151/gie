@@ -1,0 +1,354 @@
+import { Router } from "express";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { one, run } from "../db/client.js";
+import { config } from "../config.js";
+import { assertCompanyActive, getEnabledModuleKeys, hasGroupView } from "../services/companiesService.js";
+import {
+  ACCESS_NONE,
+  ACCESS_WRITE,
+  COMPANY_USER,
+  PLATFORM_ADMIN_MODULE_KEYS,
+  PLATFORM_FULL_ACCESS_ROLES,
+  PLATFORM_STAFF_ROLES,
+} from "../constants/roles.js";
+import { getUserPermissionsMap } from "../services/adminPlatformService.js";
+import { getCompanyUserAccess } from "../services/companyTeamService.js";
+import { enrichUserWithCompanyType } from "../utils/companyScope.js";
+import {
+  loginAccountLimiter,
+  loginIpLimiter,
+  passwordChangeLimiter,
+} from "../middleware/rateLimits.js";
+import { authenticate } from "../middleware/auth.js";
+import { checkPasswordStrength } from "../utils/password.js";
+import { clearSessionCookie, setSessionCookie } from "../utils/session.js";
+import { logActivity } from "../services/activityService.js";
+
+const router = Router();
+
+// Compare même si l'identifiant est inconnu : temps de réponse identique.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync("gie-timing-equalizer", 10);
+
+async function buildUserResponse(row) {
+  const enriched = await enrichUserWithCompanyType(row);
+  const response = {
+    id: String(enriched.id),
+    username: enriched.username,
+    email: enriched.email,
+    role: enriched.role,
+    fullName: enriched.full_name,
+    status: enriched.status || "active",
+    mustChangePassword: Boolean(enriched.must_change_password),
+    ...(enriched.company_id != null ? { companyId: enriched.company_id } : {}),
+    ...(enriched.employee_id != null ? { employeeId: enriched.employee_id } : {}),
+    ...(enriched.company_type
+      ? { companyType: enriched.company_type }
+      : {}),
+    ...(enriched.parent_id != null ? { parentId: enriched.parent_id } : {}),
+  };
+
+  if (PLATFORM_STAFF_ROLES.includes(enriched.role)) {
+    if (PLATFORM_FULL_ACCESS_ROLES.includes(enriched.role)) {
+      response.permissions = Object.fromEntries(
+        PLATFORM_ADMIN_MODULE_KEYS.map((k) => [k, ACCESS_WRITE]),
+      );
+    } else {
+      response.permissions = await getUserPermissionsMap(enriched.id);
+    }
+  }
+
+  if (enriched.company_id != null) {
+    response.modules = await getEnabledModuleKeys(enriched.company_id);
+    response.hasGroupView = await hasGroupView(enriched.company_id);
+  }
+
+  if (enriched.role === COMPANY_USER) {
+    const access = await getCompanyUserAccess(enriched.id);
+    response.companyRole = access.roleId ? { id: access.roleId, name: access.roleName } : null;
+    response.companyPermissions = access.permissions;
+    response.modules = (response.modules || []).filter(
+      (key) => access.permissions[key] && access.permissions[key] !== ACCESS_NONE,
+    );
+    response.hasGroupView = false;
+  }
+
+  return response;
+}
+
+async function signToken(userRow) {
+  const enriched = await enrichUserWithCompanyType(userRow);
+  return jwt.sign(
+    {
+      sub: String(enriched.id),
+      username: enriched.username,
+      role: enriched.role,
+      companyId: enriched.company_id ?? null,
+      employeeId: enriched.employee_id ?? null,
+      companyType: enriched.company_type ?? null,
+      parentId: enriched.parent_id ?? null,
+      tv: Number(enriched.token_version || 0),
+    },
+    config.jwtSecret,
+    { algorithm: config.jwtAlgorithm, expiresIn: config.jwtExpiresIn },
+  );
+}
+
+/** Ouvre la session : cookie HttpOnly (+ jeton dans le JSON hors production). */
+async function sendSession(res, userRow, extra = {}) {
+  const token = await signToken(userRow);
+  setSessionCookie(res, token);
+  return res.json({
+    ...extra,
+    user: await buildUserResponse(userRow),
+    ...(config.exposeTokenInBody ? { token } : {}),
+  });
+}
+
+function findUserById(id) {
+  return one("SELECT * FROM users WHERE id = ?", [Number(id)]);
+}
+
+function findUserByLogin(login) {
+  const normalized = String(login || "").trim().toLowerCase();
+  return one(
+    `SELECT * FROM users
+     WHERE lower(username) = ? OR lower(email) = ?`,
+    [normalized, normalized],
+  );
+}
+
+/**
+ * @openapi
+ * /api/auth/login:
+ *   post:
+ *     tags: [Authentification]
+ *     summary: Connexion (identifiant + mot de passe)
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [username, password]
+ *             properties:
+ *               username: { type: string, example: admin }
+ *               password: { type: string, example: admin123 }
+ *     responses:
+ *       200:
+ *         description: JWT et profil utilisateur
+ *       401:
+ *         description: Identifiants incorrects
+ *       429:
+ *         description: Trop de tentatives échouées
+ */
+router.post("/login", loginIpLimiter, loginAccountLimiter, async (req, res) => {
+  const { username, password } = req.body || {};
+
+  if (!username || !password) {
+    return res.status(400).json({ message: "Identifiants requis" });
+  }
+
+  const userRow = await findUserByLogin(username);
+  const passwordOk = bcrypt.compareSync(
+    String(password),
+    userRow?.password_hash || DUMMY_PASSWORD_HASH,
+  );
+  if (!userRow || !passwordOk) {
+    return res
+      .status(401)
+      .json({ message: "Nom d'utilisateur ou mot de passe incorrect" });
+  }
+
+  if ((userRow.status || "active") === "disabled") {
+    return res.status(403).json({ message: "Ce compte est désactivé" });
+  }
+
+  if (!PLATFORM_STAFF_ROLES.includes(userRow.role) && userRow.company_id) {
+    try {
+      await assertCompanyActive(userRow.company_id);
+    } catch (err) {
+      return res.status(err.status || 403).json({ message: err.message });
+    }
+  }
+
+  return sendSession(res, userRow);
+});
+
+/**
+ * @openapi
+ * /api/auth/login-email:
+ *   post:
+ *     tags: [Authentification]
+ *     summary: Connexion par e-mail sans mot de passe (dev uniquement, ENABLE_LOGIN_EMAIL=true)
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email]
+ *             properties:
+ *               email: { type: string, format: email }
+ *     responses:
+ *       200:
+ *         description: JWT et profil utilisateur
+ *       401:
+ *         description: E-mail inconnu
+ *       404:
+ *         description: Fonctionnalité désactivée
+ */
+router.post("/login-email", loginIpLimiter, loginAccountLimiter, async (req, res) => {
+  if (!config.enableLoginEmail || config.isProduction) {
+    return res.status(404).json({ message: "Route introuvable" });
+  }
+
+  const { email } = req.body || {};
+  const normalized = String(email || "").trim().toLowerCase();
+
+  if (!normalized) {
+    return res.status(400).json({ message: "Email invalide" });
+  }
+
+  const userRow = await findUserByLogin(normalized);
+  if (!userRow) {
+    return res.status(401).json({ message: "Email inconnu" });
+  }
+
+  if ((userRow.status || "active") === "disabled") {
+    return res.status(403).json({ message: "Ce compte est désactivé" });
+  }
+
+  if (!PLATFORM_STAFF_ROLES.includes(userRow.role) && userRow.company_id) {
+    try {
+      await assertCompanyActive(userRow.company_id);
+    } catch (err) {
+      return res.status(err.status || 403).json({ message: err.message });
+    }
+  }
+
+  return sendSession(res, userRow, { message: "Connexion email acceptée" });
+});
+
+/**
+ * @openapi
+ * /api/auth/me:
+ *   get:
+ *     tags: [Authentification]
+ *     summary: Profil de la session en cours (cookie HttpOnly)
+ *     responses:
+ *       200:
+ *         description: Utilisateur connecté
+ *       401:
+ *         description: Pas de session valide
+ */
+router.get("/me", authenticate, async (req, res) => {
+  const userRow = await findUserById(req.user.sub);
+  if (!userRow) {
+    return res.status(401).json({ message: "Session invalide ou expirée" });
+  }
+  return res.json({ user: await buildUserResponse(userRow) });
+});
+
+/**
+ * @openapi
+ * /api/auth/logout:
+ *   post:
+ *     tags: [Authentification]
+ *     summary: Déconnexion (supprime le cookie de session)
+ *     responses:
+ *       200:
+ *         description: Session fermée
+ */
+router.post("/logout", (_req, res) => {
+  clearSessionCookie(res);
+  return res.json({ ok: true });
+});
+
+/**
+ * @openapi
+ * /api/auth/change-password:
+ *   post:
+ *     tags: [Authentification]
+ *     summary: Changer son mot de passe (obligatoire à la 1re connexion)
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [currentPassword, newPassword, confirmPassword]
+ *             properties:
+ *               currentPassword: { type: string }
+ *               newPassword: { type: string }
+ *               confirmPassword: { type: string }
+ *     responses:
+ *       200:
+ *         description: Mot de passe changé, nouvelle session ouverte
+ *       400:
+ *         description: Mot de passe actuel incorrect ou nouveau mot de passe refusé
+ *       429:
+ *         description: Trop de tentatives
+ */
+router.post("/change-password", authenticate, passwordChangeLimiter, async (req, res) => {
+  const { currentPassword, newPassword, confirmPassword } = req.body || {};
+  const userRow = await findUserById(req.user.sub);
+  if (!userRow) {
+    return res.status(401).json({ message: "Session invalide ou expirée" });
+  }
+
+  if (!currentPassword || !newPassword || !confirmPassword) {
+    return res.status(400).json({ message: "Tous les champs sont requis" });
+  }
+  if (!bcrypt.compareSync(String(currentPassword), userRow.password_hash)) {
+    res.locals.wrongCurrentPassword = true;
+    return res.status(400).json({
+      code: "INVALID_CURRENT_PASSWORD",
+      message: "Le mot de passe actuel est incorrect",
+    });
+  }
+  if (String(newPassword) !== String(confirmPassword)) {
+    return res
+      .status(400)
+      .json({ message: "La confirmation ne correspond pas au nouveau mot de passe" });
+  }
+  if (String(newPassword) === String(currentPassword)) {
+    return res
+      .status(400)
+      .json({ message: "Le nouveau mot de passe doit être différent de l'actuel" });
+  }
+  const weakness = checkPasswordStrength(newPassword, {
+    username: userRow.username,
+    email: userRow.email,
+  });
+  if (weakness) {
+    return res.status(400).json({ message: weakness });
+  }
+
+  await run(
+    `UPDATE users SET
+       password_hash = ?,
+       must_change_password = 0,
+       token_version = COALESCE(token_version, 0) + 1,
+       password_changed_at = CURRENT_TIMESTAMP,
+       updated_at = CURRENT_TIMESTAMP
+     WHERE id = ?`,
+    [bcrypt.hashSync(String(newPassword), 10), userRow.id],
+  );
+
+  await logActivity({
+    type: "password_changed",
+    label: "Mot de passe modifié",
+    detail: userRow.email || userRow.username,
+    actorId: userRow.id,
+    actorName: userRow.full_name || userRow.username,
+    ipAddress: req.ip,
+  });
+
+  // Les autres sessions de ce compte sont invalidées (token_version) ; celle-ci est renouvelée.
+  return sendSession(res, await findUserById(userRow.id), {
+    message: "Mot de passe modifié avec succès",
+  });
+});
+
+export default router;

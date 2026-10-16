@@ -1,0 +1,1760 @@
+/* —— Portail super-admin GIE (aligné layout plateforme) —— */
+
+.admin-page {
+  width: 100%;
+  max-width: 100%;
+  animation: fadeIn 0.4s ease-out;
+}
+
+.admin-page-header {
+  align-items: center;
+}
+
+.admin-page-header h3 {
+  margin: 0;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-page-intro,
+.rh-group-intro {
+  display: none;
+}
+
+.admin-page__note {
+  margin: 8px 0 0;
+  color: rgba(67, 24, 5, 0.5);
+  font-size: 13px;
+}
+
+.admin-inline-error {
+  margin: 0 0 12px;
+  color: #b42318;
+  font-size: 14px;
+}
+
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-bottom: 28px;
+}
+
+.admin-dashboard-split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .admin-dashboard-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Cartes du tableau de bord (dossiers, dernières entreprises) */
+.admin-dash-card {
+  padding: 18px 20px 10px;
+}
+
+.admin-dash-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(67, 24, 5, 0.08);
+}
+
+.admin-dash-card__head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-dash-card__count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fdebd0;
+  color: #b25f00;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.admin-dash-card__link {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ee9112;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin-dash-card__link:hover {
+  text-decoration: underline;
+}
+
+.admin-dash-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-dash-list li + li {
+  border-top: 1px solid rgba(67, 24, 5, 0.06);
+}
+
+.admin-dash-list__row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-dash-list__row:hover {
+  background: #fdf8f1;
+}
+
+.admin-dash-list__avatar {
+  flex: 0 0 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #fdebd0;
+  color: #431805;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.admin-dash-list__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-dash-list__main strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-dash-list__main span {
+  overflow: hidden;
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.55);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-dash-list__meta {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-dash-list__tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #f3f0ec;
+  color: rgba(67, 24, 5, 0.75);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.admin-dash-list__date {
+  min-width: 52px;
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.5);
+  text-align: right;
+}
+
+.admin-dash-list__chevron {
+  flex: 0 0 auto;
+  font-size: 18px;
+  line-height: 1;
+  color: rgba(67, 24, 5, 0.35);
+}
+
+@media (max-width: 560px) {
+  .admin-dash-list__meta {
+    display: none;
+  }
+}
+
+.admin-dashboard-split .admin-panel {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.admin-panel,
+.admin-form-card,
+.admin-card {
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.06);
+  border-radius: 4px;
+  padding: 20px;
+}
+
+.admin-panel {
+  margin-bottom: 24px;
+}
+
+.admin-panel__head,
+.admin-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.admin-panel__head h2,
+.admin-card h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-panel__head p,
+.admin-card__head p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.admin-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 200px;
+}
+
+.admin-filter--wide {
+  flex: 1 1 280px;
+  max-width: 320px;
+}
+
+.admin-filter span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.admin-filter .crm-input,
+.admin-filter .crm-select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border-radius: 4px;
+  border: 1px solid #e0dcd7;
+  font-size: 14px;
+  font-family: inherit;
+  background-color: #fff;
+}
+
+.admin-filter .crm-select {
+  padding: 11px var(--select-chevron-padding-right) 11px 12px;
+}
+
+.admin-company-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-company-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(249, 220, 133, 0.45);
+  color: var(--Couleurs-Primaire-950, #431805);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.admin-company-name-cell strong {
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.admin-col-entreprise {
+  min-width: 200px;
+  width: 26%;
+}
+
+.admin-col-contact {
+  min-width: 160px;
+  width: 18%;
+}
+
+.admin-col-date {
+  white-space: nowrap;
+}
+
+.admin-company-slug {
+  display: block;
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.admin-col-statut,
+.admin-col-actions {
+  text-align: center !important;
+  white-space: nowrap;
+}
+
+.admin-table-action {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.admin-table-action--danger {
+  color: #b42318;
+  border-color: rgba(180, 35, 24, 0.35);
+}
+
+.admin-journal-ip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-journal .products-table.categories-table {
+  table-layout: fixed;
+  min-width: 0;
+  width: 100%;
+}
+
+.admin-journal .products-table.categories-table th:nth-child(1),
+.admin-journal .products-table.categories-table td:nth-child(1) {
+  width: 15%;
+}
+
+.admin-journal .products-table.categories-table th:nth-child(2),
+.admin-journal .products-table.categories-table td:nth-child(2) {
+  width: 12%;
+}
+
+.admin-journal .products-table.categories-table th:nth-child(3),
+.admin-journal .products-table.categories-table td:nth-child(3) {
+  width: 16%;
+}
+
+.admin-journal .products-table.categories-table th:nth-child(4),
+.admin-journal .products-table.categories-table td:nth-child(4) {
+  width: 27%;
+}
+
+.admin-journal .products-table.categories-table th:nth-child(5),
+.admin-journal .products-table.categories-table td:nth-child(5) {
+  width: 16%;
+}
+
+.admin-journal .products-table.categories-table th:nth-child(6),
+.admin-journal .products-table.categories-table td:nth-child(6) {
+  width: 14%;
+}
+
+.admin-journal .products-table.categories-table thead tr.categories-thead th:last-child {
+  text-align: left;
+  white-space: nowrap;
+  padding-right: 18px;
+}
+
+.admin-journal-actor {
+  white-space: normal;
+}
+
+.admin-journal-ip-cell {
+  white-space: nowrap;
+}
+
+.admin-gie-user-form {
+  margin-bottom: 20px;
+}
+
+.admin-gie-user-form h2 {
+  margin: 0 0 16px;
+  font-size: 1.05rem;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-gie-role {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: rgba(249, 220, 133, 0.45);
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.admin-gie-role--gie_finance {
+  background: rgba(10, 182, 159, 0.12);
+  color: #0a7a6c;
+}
+
+.admin-gie-role--gie_support {
+  background: rgba(8, 71, 94, 0.1);
+  color: #08475e;
+}
+
+.admin-gie-role--gie_ops {
+  background: rgba(193, 125, 79, 0.15);
+  color: #8e572e;
+}
+
+.admin-gie-role--super_admin {
+  background: rgba(238, 145, 18, 0.16);
+  color: #753112;
+}
+
+.admin-permissions-fieldset {
+  margin: 20px 0 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid rgba(67, 24, 5, 0.08);
+}
+
+.admin-permissions-fieldset legend {
+  padding: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-permissions-hint {
+  margin: 8px 0 14px;
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.admin-permissions-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-permissions-table__head,
+.admin-permissions-table__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+  gap: 12px;
+  align-items: center;
+}
+
+.admin-permissions-table__head {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.admin-permissions-table__row {
+  padding: 10px 12px;
+  background: rgba(246, 246, 246, 0.9);
+  border-radius: 4px;
+}
+
+.admin-permissions-table__label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-permissions-table__select .crm-select {
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+
+.admin-permissions-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 4px;
+  background: rgba(10, 182, 159, 0.12);
+  color: #0a7a6c;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.admin-permissions-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.admin-permissions-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.admin-permissions-list span {
+  color: rgba(67, 24, 5, 0.7);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.admin-detail-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.admin-detail-slug {
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.admin-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+  align-items: stretch;
+}
+
+.admin-detail-entreprise .admin-detail-grid > .admin-card {
+  min-width: 0;
+  height: 100%;
+}
+
+.admin-detail-entreprise .admin-card--modules .admin-card__head {
+  margin-bottom: 8px;
+}
+
+.admin-detail-entreprise .admin-card--modules .admin-modules-grid {
+  margin-top: 0;
+}
+
+.admin-card--accounts {
+  margin-bottom: 16px;
+}
+
+.admin-card--accounts .admin-filters {
+  margin-top: 4px;
+}
+
+.admin-card--accounts .crm-table-card {
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(67, 24, 5, 0.06);
+  background: #fff;
+}
+
+.admin-card--accounts .products-table.categories-table thead tr.categories-thead th:last-child,
+.admin-card--accounts .products-table.categories-table tbody td:last-child {
+  text-align: left;
+  padding-right: 18px;
+}
+
+.admin-dl {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.admin-dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(67, 24, 5, 0.06);
+}
+
+.admin-dl dt {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.6);
+  font-weight: 500;
+}
+
+.admin-dl dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+  text-align: right;
+}
+
+.admin-form-card {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.admin-kppay-card {
+  margin-top: 24px;
+}
+
+.admin-kppay-card__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.admin-kppay-card__head h2 {
+  margin: 0;
+}
+
+.admin-kppay-card__head p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.admin-kppay-card__head svg {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.admin-field .crm-select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px var(--select-chevron-padding-right) 11px 12px;
+  border-radius: 4px;
+  border: 1px solid #e0dcd7;
+  font-size: 14px;
+  font-family: inherit;
+  background-color: #fff;
+}
+
+.admin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.admin-form-grid--row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-parametres .admin-form-card:first-of-type .admin-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-kppay-card .admin-form-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-type-options--duo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-field--full {
+  grid-column: 1 / -1;
+}
+
+.admin-field span,
+.admin-modules-fieldset legend {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.admin-field .crm-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border-radius: 4px;
+  border: 1px solid #e0dcd7;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.admin-modules-fieldset {
+  border: 1px solid rgba(67, 24, 5, 0.08);
+  border-radius: 4px;
+  padding: 16px;
+  margin: 0 0 20px;
+}
+
+.admin-modules-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.admin-module-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+  border-radius: 4px;
+  background: rgba(254, 250, 236, 0.5);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.admin-module-tile__label {
+  color: var(--Couleurs-Primaire-950, #431805);
+  font-weight: 500;
+}
+
+.admin-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-form-meta {
+  margin: 0 auto 0 0;
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.admin-sidebar-badge {
+  margin-top: auto;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: rgba(249, 220, 133, 0.35);
+  text-align: center;
+}
+
+.admin-sidebar-badge span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-900, #753112);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.admin-empty-state,
+.admin-loading,
+.admin-empty-inline {
+  padding: 28px 16px;
+  text-align: center;
+  color: rgba(67, 24, 5, 0.65);
+  font-size: 14px;
+}
+
+.admin-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-pending-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-pending-list__item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--Couleurs-Fond, #f6f6f6);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: background 0.15s ease;
+}
+
+.admin-pending-list li:nth-child(even) .admin-pending-list__item {
+  background: var(--Couleurs-Primaire-50, #fefaec);
+}
+
+.admin-pending-list li:nth-child(odd) .admin-pending-list__item:hover {
+  background: #ececec;
+}
+
+.admin-pending-list li:nth-child(even) .admin-pending-list__item:hover {
+  background: #fef4d1;
+}
+
+.admin-pending-list__item:hover strong {
+  text-decoration: underline;
+}
+
+.admin-pending-list__item span {
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.admin-dossier-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin-bottom: 16px;
+}
+
+.admin-dossier-grid h2,
+.admin-form-card h2 {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+
+.admin-dossier-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-dossier-field span {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.admin-dossier-field strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+  white-space: pre-wrap;
+}
+
+.admin-dossier-field--full {
+  grid-column: 1 / -1;
+}
+
+.admin-detail-demande .admin-form-card {
+  margin-bottom: 16px;
+}
+
+.admin-form-grid.admin-form-grid--duo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 760px) {
+  .admin-dossier-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-error {
+  color: #b42318;
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+
+.admin-feedback {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: #149084;
+}
+
+/* Type d'organisation (création entreprise) */
+.admin-type-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0 0 20px;
+}
+
+.admin-type-fieldset legend {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--Couleurs-Primaire-950, #431805);
+  margin-bottom: 10px;
+}
+
+.admin-type-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-type-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid rgba(67, 24, 5, 0.1);
+  border-radius: 4px;
+  cursor: pointer;
+  background: #fff;
+}
+
+.admin-type-option--active {
+  border-color: var(--Couleurs-Primaire-600, #c45a1a);
+  background: rgba(254, 250, 236, 0.6);
+}
+
+.admin-type-option input {
+  margin: 0;
+}
+
+.admin-type-option__title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-type-option__desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.admin-company-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(67, 24, 5, 0.06);
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.admin-company-type--holding {
+  background: rgba(20, 144, 132, 0.12);
+  color: #149084;
+}
+
+.admin-company-type--subsidiary {
+  background: rgba(196, 90, 26, 0.12);
+  color: #c45a1a;
+}
+
+.admin-company-type__count {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.admin-company-parent {
+  display: block;
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.5);
+}
+
+.admin-card--inline {
+  margin-bottom: 20px;
+}
+
+.admin-card--subsidiaries {
+  margin-top: 20px;
+}
+
+.admin-subsidiaries-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-subsidiary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+  border-radius: 4px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.admin-subsidiary-row:hover {
+  background: rgba(254, 250, 236, 0.5);
+}
+
+.admin-subsidiary-row strong {
+  display: block;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-subsidiary-row span {
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.admin-subsidiary-row__stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.admin-liste-entreprises .crm-table-card,
+.admin-liste-demandes .crm-table-card,
+.admin-dashboard .crm-table-card,
+.admin-journal .crm-table-card {
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(67, 24, 5, 0.06);
+  background: #fff;
+}
+
+.admin-journal .crm-table-card {
+  overflow-x: auto;
+}
+
+.admin-liste-demandes .products-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.admin-liste-demandes .products-table th,
+.admin-liste-demandes .products-table td {
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+@media (max-width: 1100px) {
+  .admin-stats-grid,
+  .admin-dashboard-split {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 1100px) {
+  .admin-parametres .admin-form-card:first-of-type .admin-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-kppay-card .admin-form-grid,
+  .admin-form-grid--row-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-stats-grid,
+  .admin-dashboard-split,
+  .admin-detail-grid,
+  .admin-form-grid,
+  .admin-form-grid.admin-form-grid--duo,
+  .admin-modules-grid,
+  .admin-type-options,
+  .admin-parametres .admin-form-card:first-of-type .admin-form-grid,
+  .admin-kppay-card .admin-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-filter--wide {
+    max-width: none;
+  }
+}
+
+/* Refus d'une demande : modale des motifs */
+.admin-reject-modal.products-modal {
+  max-width: 560px;
+  width: calc(100% - 2rem);
+  max-height: calc(100vh - 3rem);
+  padding: 24px;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.admin-reject-modal__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-reject-modal__head h3 {
+  margin: 0 0 6px;
+  font-size: 1.125rem;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-reject-modal__head p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.65);
+}
+
+.admin-reject-modal__reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.admin-reject-modal__reasons legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.admin-reject-reason {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid #ece6df;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 14px;
+  color: var(--Couleurs-Primaire-950, #431805);
+  cursor: pointer;
+}
+
+.admin-reject-reason input {
+  margin-top: 2px;
+  accent-color: #c0392b;
+}
+
+.admin-reject-reason.is-checked {
+  border-color: #f0b6ad;
+  background: #fdf1ef;
+}
+
+.admin-reject-modal__hint {
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.admin-reject-modal__submit.btn-primary {
+  background: #c0392b;
+  border-color: #c0392b;
+  color: #fff;
+}
+
+.admin-reject-modal__submit.btn-primary:hover:not(:disabled) {
+  background: #a93226;
+}
+
+/* Statut de l'e-mail envoyé au candidat */
+.admin-mail-notice {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.admin-mail-notice.is-success {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.admin-mail-notice.is-warning {
+  background: #fff4e0;
+  color: #8a5300;
+}
+
+/* Bloc décision d'une demande traitée */
+.admin-decision__meta {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.admin-decision__block {
+  margin-bottom: 12px;
+}
+
+.admin-decision__block > span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.admin-decision__block p {
+  margin: 0;
+}
+
+.admin-decision__reasons {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-decision__message {
+  padding: 10px 12px;
+  border-left: 3px solid #ee9112;
+  border-radius: 4px;
+  background: #fdf8f1;
+  white-space: pre-wrap;
+}
+
+/* Contrôle TVA (détail entreprise) */
+.admin-tva {
+  margin-top: 20px;
+}
+
+.admin-tva__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 16px;
+}
+
+.admin-tva__filters .crm-select {
+  min-width: 140px;
+  padding: 9px var(--select-chevron-padding-right, 36px) 9px 12px;
+  border: 1px solid #e0dcd7;
+  border-radius: 4px;
+  font-size: 14px;
+  font-family: inherit;
+  background-color: #fff;
+}
+
+.admin-tva__segmented {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid #e0dcd7;
+  border-radius: 6px;
+  background: #faf7f3;
+}
+
+.admin-tva__segmented button {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: rgba(67, 24, 5, 0.7);
+  cursor: pointer;
+}
+
+.admin-tva__segmented button.is-active {
+  background: #fff;
+  color: var(--Couleurs-Primaire-950, #431805);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(67, 24, 5, 0.12);
+}
+
+.admin-tva__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--Couleurs-Primaire-950, #431805);
+  cursor: pointer;
+}
+
+.admin-tva__toggle input {
+  accent-color: #ee9112;
+}
+
+.admin-tva__body.is-loading {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.admin-tva__summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-tva__kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid #f0e9e1;
+  border-radius: 6px;
+  background: #fdf8f1;
+}
+
+.admin-tva__kpi > span {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.admin-tva__kpi strong {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 1.15rem;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-tva__kpi strong small {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.admin-tva__kpi > small {
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.admin-tva__kpi--balance strong.is-due small {
+  color: #b45309;
+}
+
+.admin-tva__kpi--balance strong.is-credit small {
+  color: #2e7d32;
+}
+
+.admin-tva__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.admin-tva-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+  border-radius: 6px;
+}
+
+.admin-tva-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.admin-tva-card__head h3 {
+  margin: 0 0 2px;
+  font-size: 1rem;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-tva-card__head p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.admin-tva-card__head .btn-primary {
+  padding: 8px 16px;
+  white-space: nowrap;
+}
+
+.admin-tva-card__total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: #fff4e0;
+}
+
+.admin-tva-card__total span {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #8a5300;
+}
+
+.admin-tva-card__total strong {
+  font-size: 1.25rem;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-tva-card__note {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.admin-tva-table-wrap {
+  overflow-x: auto;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.admin-tva-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-tva-table th {
+  position: sticky;
+  top: 0;
+  padding: 8px 7px;
+  background: #faf7f3;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  color: rgba(67, 24, 5, 0.7);
+}
+
+.admin-tva-table td {
+  padding: 9px 7px;
+  border-top: 1px solid #f3eee8;
+  vertical-align: top;
+}
+
+.admin-tva-table .is-num {
+  text-align: right;
+}
+
+.admin-tva-table .is-nowrap {
+  white-space: nowrap;
+}
+
+.admin-tva-table .is-action {
+  width: 24px;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.admin-tva-table__tiers {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.admin-tva-table__entity {
+  display: block;
+  font-size: 11px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.admin-tva-table__na {
+  color: rgba(67, 24, 5, 0.4);
+}
+
+.admin-tva-table__delete {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: rgba(67, 24, 5, 0.45);
+  cursor: pointer;
+}
+
+.admin-tva-table__delete:hover {
+  background: #fdf1ef;
+  color: #c0392b;
+}
+
+.admin-tva-table__file {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border: 1px solid #f0d9b5;
+  border-radius: 3px;
+  background: #fff8ec;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #b45309;
+  vertical-align: 1px;
+  cursor: pointer;
+}
+
+.admin-tva-table__file:hover {
+  background: #fdecd0;
+}
+
+@media (max-width: 1100px) {
+  .admin-tva__cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .admin-tva__summary {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-tva__toggle {
+    margin-left: 0;
+  }
+}
+
+/* Import des factures reçues */
+.admin-tva-import-modal.products-modal {
+  max-width: 640px;
+  width: calc(100% - 2rem);
+  max-height: calc(100vh - 3rem);
+  padding: 24px;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.admin-tva-import-modal__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-tva-import-modal__head h3 {
+  margin: 0 0 6px;
+  font-size: 1.125rem;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.admin-tva-import-modal__head p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.65);
+}
+
+.admin-tva-import-modal__file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: rgba(67, 24, 5, 0.7);
+}
+
+.admin-tva-import-modal__file span {
+  overflow-wrap: anywhere;
+}
+
+.admin-tva-import-modal__template {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: #b45309;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-tva-import-modal__preview {
+  padding: 12px;
+  border: 1px solid #f0e9e1;
+  border-radius: 6px;
+  background: #fdfbf8;
+  overflow-x: auto;
+}
+
+.admin-tva-import-modal__preview p {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
+.admin-tva-import-modal__preview small {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.admin-tva-import-modal__errors {
+  margin: 0;
+  padding: 10px 14px 10px 30px;
+  border-radius: 6px;
+  background: #fdf1ef;
+  font-size: 13px;
+  color: #a93226;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.admin-tva-import-modal.products-modal.is-pdf {
+  max-width: 760px;
+}
+
+/* Factures PDF à compléter avant import */
+.admin-tva-pdf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-tva-pdf {
+  padding: 14px;
+  border: 1px solid #f0e9e1;
+  border-radius: 6px;
+  background: #fdfbf8;
+}
+
+.admin-tva-pdf__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.admin-tva-pdf__head strong {
+  display: block;
+  font-size: 14px;
+  color: var(--Couleurs-Primaire-950, #431805);
+  overflow-wrap: anywhere;
+}
+
+.admin-tva-pdf__head small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.admin-tva-pdf__head small.is-warning {
+  color: #b45309;
+}
+
+.admin-tva-pdf__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  font-size: 13px;
+}
+
+.admin-tva-pdf__actions a {
+  color: #b45309;
+}
+
+.admin-tva-pdf__actions button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: rgba(67, 24, 5, 0.55);
+  cursor: pointer;
+}
+
+.admin-tva-pdf__actions button:hover {
+  color: #c0392b;
+}
+
+.admin-tva-pdf__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-tva-pdf__grid .admin-field .crm-input,
+.admin-tva-pdf__grid .admin-field .crm-select {
+  padding-top: 9px;
+  padding-bottom: 9px;
+  background-color: #fff;
+}
+
+.admin-tva-pdf__grid .admin-field .is-missing {
+  border-color: #e3897d;
+  background-color: #fff7f6;
+}
+
+.admin-tva-pdf__wide {
+  grid-column: span 2;
+}
+
+.admin-tva-pdf__detected {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #e8f3ea;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  color: #2f7a43;
+  vertical-align: 1px;
+}
+
+.admin-tva-pdf-list__note {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+@media (max-width: 640px) {
+  .admin-tva-pdf__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-tva-pdf__wide {
+    grid-column: auto;
+  }
+
+  .admin-tva-pdf__head {
+    flex-direction: column;
+  }
+}

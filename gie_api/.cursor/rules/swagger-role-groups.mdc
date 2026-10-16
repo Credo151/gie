@@ -1,0 +1,34 @@
+---
+description: Grouper la doc Swagger par bandeau de rôle (Super-admin, RH, Employé)
+globs: src/docs/**/*.js,src/routes/**/*.js,src/app.js
+alwaysApply: true
+---
+
+# Swagger — un bandeau = les routes de ce rôle
+
+La doc (`/api/docs`) a **3 bandeaux métier** + COMMUN (santé / auth). Chaque nouvelle route va dans **un seul** bandeau, celui de son audience.
+
+| Bandeau | Audience | Exemples de tags |
+|---|---|---|
+| SUPER-ADMIN | Plateforme GIE | Entreprises, Comptes, Modules, Utilisateurs GIE, Journal, Paramètres plateforme |
+| RH | Back-office entreprise | Employés, Congés, Paie, Paramètres entreprise, Documents RH, Groupe… |
+| EMPLOYÉ | Portail salarié | Profil, Mes congés, Bulletins, Formations |
+
+## À chaque nouvel endpoint
+
+1. Choisir le **tag module** (Paie, Congés…), pas le bandeau comme tag.
+2. Déclarer le tag dans `src/docs/swaggerTags.js` : `SWAGGER_TAGS`, `TAG_ROLE_MAP` **et** `SWAGGER_TAG_GROUPS`.
+3. Annoter `@openapi` avec ce tag. Le bandeau est déduit du mapping (injecté dans `swagger-custom.js`).
+4. Ne **jamais** laisser un tag hors mapping : il tombe dans **AUTRE** (interdit).
+
+## Exemples
+
+```js
+// ✅ route RH → tag module, mapping RH
+// tags: [Paie]  +  SWAGGER_TAGS.rhPaie dans le groupe RH
+
+// ❌ tag orphelin ou bandeau comme tag
+// tags: [RH]  /  tags: [AUTRE]  /  tag absent de swaggerTags.js
+```
+
+Ne pas aplatir un bandeau en un seul tag : garder les **sous-groupes par module** sous le même bandeau.

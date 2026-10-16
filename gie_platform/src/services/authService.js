@@ -1,0 +1,283 @@
+// Service d'authentification — mock JSON ou API backend
+
+import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
+import { ALL_MODULE_KEYS, DEMO_MODE, LOGIN, LOGIN_DEMO } from "../constants/routes";
+import { resolveUserModules } from "../constants/sidebarModules";
+
+const LOGIN_SOURCE_KEY = "authLoginSource";
+const LOGIN_SOURCE_DEMO = "demo";
+const LOGIN_SOURCE_PRODUCTION = "production";
+
+const SUPER_ADMIN_CREDENTIALS = {
+  username: "admin.gie",
+  password: "Admin@Pass@2026",
+  email: "admin.gie@k-polygone.fr",
+  user: {
+    id: "0",
+    username: "admin.gie",
+    email: "admin.gie@k-polygone.fr",
+    role: "super_admin",
+    fullName: "Super Administrateur GIE",
+  },
+};
+
+const DEFAULT_CREDENTIALS = {
+  username: "admin",
+  password: "admin123",
+  email: "admin@gie-platform.com",
+};
+
+const EMPLOYEE_CREDENTIALS = {
+  username: "employe",
+  password: "employe123",
+  email: "jeanne@gmail.com",
+  user: {
+    id: "2",
+    username: "employe",
+    email: "jeanne@gmail.com",
+    role: "employee",
+    fullName: "Jeanne Dubois",
+    employeeId: 2,
+    companyId: 1,
+  },
+};
+
+const USER_KEY = "user";
+// Ancien stockage du jeton (avant les cookies HttpOnly) : purgé s'il traîne encore.
+const LEGACY_TOKEN_KEYS = ["authToken", "tempToken"];
+
+const sessionListeners = new Set();
+
+function notifySessionChange() {
+  sessionListeners.forEach((listener) => listener());
+}
+
+/**
+ * Seul le profil (nom, rôle, modules) est gardé côté navigateur pour l'affichage.
+ * La session elle-même est un cookie HttpOnly posé par l'API ; les droits sont
+ * revérifiés côté serveur à chaque requête.
+ */
+function storeSession(user) {
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
+  LEGACY_TOKEN_KEYS.forEach((key) => localStorage.removeItem(key));
+  notifySessionChange();
+  return { user };
+}
+
+async function readError(response, fallback) {
+  const error = await response.json().catch(() => ({ message: fallback }));
+  return new Error(error.message || fallback);
+}
+
+function matchEmployeeLogin(username, password) {
+  const login = String(username || "").trim().toLowerCase();
+  const pwd = String(password || "");
+  const byUsername =
+    login === EMPLOYEE_CREDENTIALS.username &&
+    pwd === EMPLOYEE_CREDENTIALS.password;
+  const byEmail =
+    login === EMPLOYEE_CREDENTIALS.email &&
+    pwd === EMPLOYEE_CREDENTIALS.password;
+  return byUsername || byEmail ? EMPLOYEE_CREDENTIALS.user : null;
+}
+
+function matchSuperAdminLogin(username, password) {
+  const login = String(username || "").trim().toLowerCase();
+  const pwd = String(password || "");
+  const byUsername =
+    login === SUPER_ADMIN_CREDENTIALS.username &&
+    pwd === SUPER_ADMIN_CREDENTIALS.password;
+  const byEmail =
+    login === SUPER_ADMIN_CREDENTIALS.email &&
+    pwd === SUPER_ADMIN_CREDENTIALS.password;
+  return byUsername || byEmail ? SUPER_ADMIN_CREDENTIALS.user : null;
+}
+
+function mockCompanyAdminLogin() {
+  return storeSession({
+    id: "1",
+    username: "admin",
+    email: DEFAULT_CREDENTIALS.email,
+    role: "company_admin",
+    companyId: 1,
+    companyType: "standalone",
+    fullName: "Administrateur Entreprise",
+    modules: [...ALL_MODULE_KEYS],
+  });
+}
+
+class AuthService {
+  async login(username, password) {
+    if (!USE_MOCK_JSON) {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+
+      if (!response.ok) {
+        throw await readError(response, "Erreur de connexion");
+      }
+
+      const data = await response.json();
+      return storeSession(data.user);
+    }
+
+    const superAdmin = matchSuperAdminLogin(username, password);
+    if (superAdmin) {
+      return storeSession(superAdmin);
+    }
+
+    const employeeUser = matchEmployeeLogin(username, password);
+    if (employeeUser) {
+      return storeSession(employeeUser);
+    }
+
+    if (
+      username === DEFAULT_CREDENTIALS.username &&
+      password === DEFAULT_CREDENTIALS.password
+    ) {
+      return mockCompanyAdminLogin();
+    }
+
+    throw new Error("Nom d'utilisateur ou mot de passe incorrect");
+  }
+
+  /**
+   * Vérifie le cookie de session auprès de l'API et rafraîchit le profil
+   * (modules, obligation de changer le mot de passe…). Renvoie null si la
+   * session n'est plus valide.
+   */
+  async refreshSession() {
+    LEGACY_TOKEN_KEYS.forEach((key) => localStorage.removeItem(key));
+    if (USE_MOCK_JSON) return this.getUser();
+    if (!this.getUser()) return null;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/me`);
+      if (response.status === 401) {
+        this.clearLocalSession();
+        return null;
+      }
+      if (!response.ok) return this.getUser();
+      const data = await response.json();
+      storeSession(data.user);
+      return data.user;
+    } catch {
+      // API injoignable : on garde le profil, les appels suivants trancheront.
+      return this.getUser();
+    }
+  }
+
+  async changePassword({ currentPassword, newPassword, confirmPassword }) {
+    if (USE_MOCK_JSON) {
+      if (newPassword !== confirmPassword) {
+        throw new Error("La confirmation ne correspond pas au nouveau mot de passe");
+      }
+      const user = { ...this.getUser(), mustChangePassword: false };
+      storeSession(user);
+      return { user, message: "Mot de passe modifié avec succès" };
+    }
+
+    const response = await fetch(`${API_BASE_URL}/auth/change-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+    });
+    if (!response.ok) {
+      throw await readError(response, "Impossible de changer le mot de passe");
+    }
+    const data = await response.json();
+    storeSession(data.user);
+    return data;
+  }
+
+  /** L'API a signalé un mot de passe temporaire à changer. */
+  markPasswordChangeRequired() {
+    const user = this.getUser();
+    if (user && !user.mustChangePassword) {
+      storeSession({ ...user, mustChangePassword: true });
+    }
+  }
+
+  /** Marque la page de connexion utilisée (conservée après logout). */
+  setLoginSource(source) {
+    const value =
+      source === LOGIN_SOURCE_DEMO
+        ? LOGIN_SOURCE_DEMO
+        : LOGIN_SOURCE_PRODUCTION;
+    localStorage.setItem(LOGIN_SOURCE_KEY, value);
+  }
+
+  isDemoLoginSession() {
+    return localStorage.getItem(LOGIN_SOURCE_KEY) === LOGIN_SOURCE_DEMO;
+  }
+
+  /** Route de retour après déconnexion / session expirée. */
+  getLoginPath() {
+    return DEMO_MODE || this.isDemoLoginSession() ? LOGIN_DEMO : LOGIN;
+  }
+
+  /** Supprime le profil local sans appeler l'API (session déjà expirée). */
+  clearLocalSession() {
+    localStorage.removeItem(USER_KEY);
+    LEGACY_TOKEN_KEYS.forEach((key) => localStorage.removeItem(key));
+    notifySessionChange();
+  }
+
+  /** Profil brut stocké : instantané stable pour useSyncExternalStore. */
+  getStoredUserRaw() {
+    return localStorage.getItem(USER_KEY);
+  }
+
+  /**
+   * Prévient à chaque connexion / déconnexion, y compris depuis un autre onglet.
+   * @returns {() => void} désabonnement
+   */
+  subscribe(listener) {
+    const onStorage = (event) => {
+      if (event.key === null || event.key === USER_KEY) listener();
+    };
+    // Page restaurée par le bouton « Retour » après une déconnexion.
+    const onPageShow = (event) => {
+      if (event.persisted) listener();
+    };
+    sessionListeners.add(listener);
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      sessionListeners.delete(listener);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }
+
+  logout() {
+    if (!USE_MOCK_JSON) {
+      // keepalive : la requête part même si la page est quittée juste après.
+      fetch(`${API_BASE_URL}/auth/logout`, { method: "POST", keepalive: true }).catch(
+        () => {},
+      );
+    }
+    this.clearLocalSession();
+  }
+
+  isAuthenticated() {
+    return Boolean(this.getUser());
+  }
+
+  getUser() {
+    try {
+      const user = localStorage.getItem(USER_KEY);
+      return user ? JSON.parse(user) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  getEnabledModules() {
+    return resolveUserModules(this.getUser());
+  }
+}
+
+export default new AuthService();

@@ -1,0 +1,182 @@
+/* Changement de mot de passe (page imposée, fenêtre, profil) */
+
+.pwd-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.pwd-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pwd-form__field label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #753112;
+}
+
+.pwd-form__input {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 4px 0 12px;
+  border: 1px solid #c6c6c6;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.pwd-form__input:focus-within {
+  border-color: #f2b40d;
+  box-shadow: 0 0 0 3px rgba(242, 180, 13, 0.18);
+}
+
+.pwd-form__input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 15px;
+  color: #1f1f1f;
+}
+
+.pwd-form__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(67, 24, 5, 0.55);
+  cursor: pointer;
+}
+
+.pwd-form__toggle svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.pwd-form__toggle:hover {
+  background: #fefaec;
+  color: #431805;
+}
+
+.pwd-form__rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 4px 12px;
+  margin: -4px 0 0;
+  padding: 10px 12px;
+  list-style: none;
+  border-radius: 4px;
+  background: #fefaec;
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.pwd-form__rules li.is-ok {
+  color: #1f7a3d;
+}
+
+.pwd-form__match {
+  margin: -6px 0 0;
+  font-size: 13px;
+}
+
+.pwd-form__match.is-ok {
+  color: #1f7a3d;
+}
+
+.pwd-form__match.is-ko {
+  color: #c0392b;
+}
+
+.pwd-form__error {
+  padding: 8px 12px;
+  border: 1px solid rgba(239, 68, 68, 0.15);
+  border-radius: 4px;
+  background: rgba(239, 68, 68, 0.08);
+  color: #b42318;
+  font-size: 14px;
+}
+
+.pwd-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.pwd-form__success p {
+  margin: 0 0 8px;
+  color: #431805;
+}
+
+.pwd-form__hint {
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.6) !important;
+}
+
+/* Page imposée à la première connexion */
+
+.pwd-page .login-form {
+  max-width: 480px;
+  gap: 20px;
+}
+
+.pwd-page__intro {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(67, 24, 5, 0.7);
+}
+
+.pwd-page .pwd-form__actions .btn-primary {
+  width: 100%;
+}
+
+.pwd-page__logout {
+  align-self: center;
+  border: 0;
+  background: none;
+  color: #753112;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Carte « Sécurité du compte » (Mon profil) */
+
+.account-security-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.account-security-card h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #431805;
+}
+
+.account-security-card p {
+  margin: 0;
+  font-size: 14px;
+  color: rgba(67, 24, 5, 0.6);
+}

@@ -1,0 +1,53 @@
+/* —— Formulaires : pleine largeur dans la zone de contenu —— */
+
+.admin-form-card,
+.admin-panel.admin-form-card,
+.rh-entreprise-settings,
+.employee-form-card {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.admin-page-intro,
+.rh-group-intro {
+  max-width: none;
+}
+
+/* Grilles : 2 colonnes par défaut, plus sur grands écrans */
+@media (min-width: 1100px) {
+  .admin-form-grid,
+  .rh-form-grid,
+  .crm-form-grid,
+  .rh-conge-form-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .employee-form-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .rh-entreprise-settings__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1500px) {
+  .admin-modules-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.admin-modules-grid {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+.admin-type-options {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+@media (min-width: 1100px) {
+  .rh-offre-form__row2 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

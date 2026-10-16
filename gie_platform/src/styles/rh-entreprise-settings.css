@@ -1,0 +1,113 @@
+.rh-entreprise-settings {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.rh-entreprise-settings__lead {
+  margin: 0 0 1.5rem;
+  color: #5f6368;
+  line-height: 1.5;
+}
+
+.rh-entreprise-settings__grid {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.rh-entreprise-settings__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rh-entreprise-settings__field > span {
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-entreprise-settings__field input {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #ddd4cb;
+  border-radius: 10px;
+  font: inherit;
+}
+
+.rh-entreprise-settings__field small {
+  color: #7a7168;
+  line-height: 1.4;
+}
+
+.rh-entreprise-settings__prefix-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.rh-entreprise-settings__prefix-row input {
+  flex: 1;
+}
+
+.rh-entreprise-settings__suggest {
+  flex-shrink: 0;
+  padding: 0.65rem 1rem;
+  border: 1px solid #ddd4cb;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+
+.rh-entreprise-settings__suggest:hover {
+  background: #faf8f6;
+}
+
+.rh-entreprise-settings__preview {
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  background: #faf8f6;
+  border: 1px solid #ece4dc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.rh-entreprise-settings__preview-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #7a7168;
+}
+
+.rh-entreprise-settings__preview strong {
+  font-size: 1.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-entreprise-settings__actions {
+  margin-top: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.rh-entreprise-settings__saved {
+  color: #2e7d32;
+  font-size: 0.9rem;
+}
+
+.rh-input--readonly,
+.rh-input--readonly:disabled {
+  background: #f5f2ef;
+  color: #5f6368;
+  cursor: not-allowed;
+  border-color: #e8e0d8;
+}
+
+.rh-field-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.8125rem;
+  color: #7a7168;
+}

@@ -1,0 +1,89 @@
+/* Filtres listes RH — icône à droite du titre + barre repliable */
+
+.list-page-header__title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rh-list-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  width: auto;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--Couleurs-Primaire-950, #431805);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.rh-list-filter-toggle__label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.rh-list-filter-toggle:hover {
+  background: rgba(67, 24, 5, 0.06);
+}
+
+.rh-list-filter-toggle.is-active {
+  background: var(--primary-50, #fefaec);
+  border-color: rgba(238, 145, 18, 0.35);
+  color: var(--accent-500, #ee9112);
+}
+
+.rh-list-filter-toggle:focus-visible {
+  outline: 2px solid rgba(238, 145, 18, 0.45);
+  outline-offset: 2px;
+}
+
+.rh-list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+  align-items: flex-end;
+}
+
+.rh-list-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 180px;
+}
+
+.rh-list-filter--search {
+  width: 240px;
+  max-width: 100%;
+  flex: 0 0 auto;
+}
+
+.rh-list-filter span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.rh-list-filter .crm-input,
+.rh-list-filter .crm-select {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.rh-list-filter-reset {
+  display: flex;
+  align-items: flex-end;
+}
+
+.rh-list-filter-reset .btn-outline {
+  min-height: 44px;
+  white-space: nowrap;
+}

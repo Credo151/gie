@@ -1,0 +1,152 @@
+.topbar {
+  display: flex;
+  padding: 12px;
+  margin-bottom: 34px;
+  justify-content: space-between;
+  align-items: center;
+  flex: 0 0 1;
+  align-self: stretch;
+  border-radius: 4px;
+  background: var(--white);
+  position: sticky;
+  top: 0;
+  z-index: 15;
+}
+
+.subsidiary-context-banner {
+  position: sticky;
+  top: 0;
+  z-index: 16;
+  margin-bottom: 12px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #fef4d1 0%, #fff5d1 100%);
+  border: 1px solid rgba(249, 220, 133, 0.75);
+}
+
+.subsidiary-context-banner__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+}
+
+.subsidiary-context-banner__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.subsidiary-context-banner__text strong {
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.subsidiary-context-banner__btn {
+  border: 1px solid var(--Couleurs-Primaire-950, #431805);
+  background: #fff;
+  color: var(--Couleurs-Primaire-950, #431805);
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.subsidiary-context-banner__btn:hover {
+  background: #fffaf2;
+}
+
+.topbar-inner {
+  margin: 0 auto;
+  border-radius: 4px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.topbar-title {
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--primary-900);
+  margin: 0;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.mode-button {
+  display: flex;
+  padding: 8px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 4px;
+  background: var(--gray-50);
+  border: none;
+  cursor: pointer;
+  transition: var(--transition-base);
+}
+
+.mode-button:hover {
+  background: var(--gray-100);
+}
+
+.notifications-button {
+  position: relative;
+  display: flex;
+  padding: 8px;
+  align-items: center;
+  border-radius: 4px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.notification-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--error);
+  color: var(--white);
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--white);
+}
+
+.user-button {
+  display: flex;
+  padding: 4px 8px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 4px;
+  background: var(--gray-50);
+  border: 1px solid var(--gray-200);
+  cursor: pointer;
+  transition: var(--transition-base);
+}
+
+.user-button:hover {
+  background: var(--gray-100);
+  border-color: var(--gray-300);
+}

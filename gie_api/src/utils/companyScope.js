@@ -1,0 +1,91 @@
+import { SUPER_ADMIN_ROLES, COMPANY_ADMIN_ROLES } from "../constants/roles.js";
+import { HOLDING } from "../constants/companyTypes.js";
+import {
+  getCompanyRecord,
+  isHoldingCompany,
+  isSubsidiaryOf,
+} from "../services/companiesService.js";
+
+export function isSuperAdmin(user) {
+  return user?.role && SUPER_ADMIN_ROLES.includes(user.role);
+}
+
+export function isCompanyAdmin(user) {
+  return user?.role && COMPANY_ADMIN_ROLES.includes(user.role);
+}
+
+/** L'utilisateur appartient à un holding (siège groupe). */
+export async function isHoldingAdmin(user) {
+  if (!user?.companyId) return false;
+  if (!isCompanyAdmin(user)) return false;
+  return user.companyType === HOLDING || (await isHoldingCompany(user.companyId));
+}
+
+/** Vérifie si l'utilisateur peut accéder aux données d'une entreprise cible. */
+export async function canAccessCompany(user, targetCompanyId) {
+  if (!user || !targetCompanyId) return false;
+  const targetId = Number(targetCompanyId);
+
+  if (isSuperAdmin(user)) return true;
+
+  const userCompanyId = Number(user.companyId);
+  if (userCompanyId === targetId) return true;
+
+  if (await isHoldingAdmin(user)) {
+    return isSubsidiaryOf(userCompanyId, targetId);
+  }
+
+  return false;
+}
+
+/** Identifiant entreprise pour les requêtes scopées. */
+export async function resolveCompanyId(req) {
+  const user = req.user;
+  if (!user) return null;
+
+  const fromContext =
+    req.query?.companyId ?? req.headers["x-company-id"] ?? null;
+
+  if (isSuperAdmin(user)) {
+    if (fromContext != null && fromContext !== "") {
+      return Number(fromContext);
+    }
+    return null;
+  }
+
+  const userCompanyId =
+    user.companyId != null ? Number(user.companyId) : null;
+  if (!userCompanyId) return null;
+
+  if (fromContext != null && fromContext !== "") {
+    const targetId = Number(fromContext);
+    if (await canAccessCompany(user, targetId)) {
+      return targetId;
+    }
+    return userCompanyId;
+  }
+
+  return userCompanyId;
+}
+
+export async function requireResolvedCompanyId(req) {
+  const companyId = await resolveCompanyId(req);
+  if (!companyId || Number.isNaN(companyId)) {
+    const err = new Error("Entreprise non identifiée");
+    err.status = 400;
+    throw err;
+  }
+  return companyId;
+}
+
+export async function enrichUserWithCompanyType(userRow) {
+  if (!userRow?.company_id) {
+    return { ...userRow, company_type: null, parent_id: null };
+  }
+  const record = await getCompanyRecord(userRow.company_id);
+  return {
+    ...userRow,
+    company_type: record?.company_type ?? null,
+    parent_id: record?.parent_id ?? null,
+  };
+}

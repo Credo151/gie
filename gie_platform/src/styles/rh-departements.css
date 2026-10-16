@@ -1,0 +1,70 @@
+/* —— Liste des départements (RH) —— */
+
+.rh-liste-departements {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.rh-liste-departements-header {
+  align-items: flex-start;
+}
+
+.rh-liste-departements-header > div:last-child {
+  padding-top: 22px;
+}
+
+.rh-liste-departements .breadcrumb-trail {
+  color: rgba(67, 24, 5, 0.55);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.rh-liste-departements .breadcrumb-trail__link {
+  color: rgba(67, 24, 5, 0.55);
+  text-decoration: none;
+}
+
+.rh-liste-departements .breadcrumb-trail__link:hover {
+  color: var(--Couleurs-Primaire-900, #753112);
+  text-decoration: underline;
+}
+
+.rh-liste-departements .breadcrumb-trail__current {
+  color: var(--accent-500, #ee9112);
+  font-weight: 600;
+}
+
+.rh-liste-departements-header h3 {
+  margin: 0;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--Couleurs-Primaire-950, #431805);
+  letter-spacing: -0.02em;
+}
+
+.rh-liste-departements .crm-table-card {
+  padding: 0;
+  overflow: visible;
+  border-radius: 4px;
+  border: 1px solid rgba(67, 24, 5, 0.06);
+  box-shadow: none;
+  background: #fff;
+}
+
+.rh-dept-col-count,
+.rh-dept-col-statut {
+  text-align: center !important;
+  white-space: nowrap;
+}
+
+.rh-liste-departements .product-status-pill[data-status="active"] {
+  background: #e8f8f2;
+  color: #149084;
+}
+
+.rh-liste-departements__pagination {
+  margin-top: 14px;
+}

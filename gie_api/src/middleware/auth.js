@@ -1,0 +1,148 @@
+import jwt from "jsonwebtoken";
+import { config } from "../config.js";
+import { one } from "../db/client.js";
+import {
+  ACCESS_NONE,
+  ACCESS_READ,
+  ACCESS_WRITE,
+  COMPANY_STAFF_ROLES,
+  COMPANY_USER,
+  EMPLOYEE,
+  PLATFORM_FULL_ACCESS_ROLES,
+  PLATFORM_STAFF_ROLES,
+} from "../constants/roles.js";
+import { getCompanyUserAccess } from "../services/companyTeamService.js";
+import { readSessionToken } from "../utils/session.js";
+
+export const PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
+
+// Seules routes accessibles tant que le mot de passe temporaire n'est pas changé.
+const PASSWORD_CHANGE_ALLOWED_PATHS = new Set([
+  "/api/auth/me",
+  "/api/auth/change-password",
+  "/api/auth/logout",
+]);
+
+function requestPath(req) {
+  return String(req.originalUrl || "").split("?")[0].replace(/\/+$/, "");
+}
+
+export async function authenticate(req, res, next) {
+  const { token } = readSessionToken(req);
+
+  if (!token) {
+    return res.status(401).json({ message: "Authentification requise" });
+  }
+
+  let payload;
+  try {
+    payload = jwt.verify(token, config.jwtSecret, {
+      algorithms: [config.jwtAlgorithm],
+    });
+  } catch {
+    return res.status(401).json({ message: "Session invalide ou expirée" });
+  }
+
+  // Révocation : compte supprimé / désactivé, ou mot de passe changé depuis.
+  const account = await one(
+    "SELECT status, token_version, must_change_password FROM users WHERE id = ?",
+    [Number(payload.sub)],
+  );
+  if (
+    !account ||
+    (account.status || "active") === "disabled" ||
+    Number(account.token_version || 0) !== Number(payload.tv || 0)
+  ) {
+    return res.status(401).json({ message: "Session invalide ou expirée" });
+  }
+
+  req.user = { ...payload, mustChangePassword: Boolean(account.must_change_password) };
+
+  if (req.user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED_PATHS.has(requestPath(req))) {
+    return res.status(403).json({
+      code: PASSWORD_CHANGE_REQUIRED,
+      message: "Vous devez changer votre mot de passe avant de continuer",
+    });
+  }
+  return next();
+}
+
+export function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ message: "Accès refusé" });
+    }
+    return next();
+  };
+}
+
+/** Accès au portail / API admin — tout le staff plateforme. */
+export function requirePlatformStaff(req, res, next) {
+  if (!req.user || !PLATFORM_STAFF_ROLES.includes(req.user.role)) {
+    return res.status(403).json({ message: "Accès administration GIE requis" });
+  }
+  return next();
+}
+
+/** Actions critiques (création users, suppressions…) — PDG + Support / IT. */
+export function requireSuperAdmin(req, res, next) {
+  if (!req.user || !PLATFORM_FULL_ACCESS_ROLES.includes(req.user.role)) {
+    return res
+      .status(403)
+      .json({ message: "Action réservée au super-admin ou Support / IT" });
+  }
+  return next();
+}
+
+export function requireCompanyStaff(req, res, next) {
+  if (!req.user || !COMPANY_STAFF_ROLES.includes(req.user.role)) {
+    return res.status(403).json({ message: "Accès entreprise requis" });
+  }
+  if (!req.user.companyId) {
+    return res.status(403).json({ message: "Entreprise non associée au compte" });
+  }
+  return next();
+}
+
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * Droits d'un gestionnaire (COMPANY_USER) sur un module : lecture pour GET,
+ * « Modification » pour le reste. Les autres rôles passent sans restriction.
+ * @param {string} moduleKey — clé de COMPANY_PERMISSION_KEYS
+ * @param {{ openRead?: boolean }} [options] — openRead : lecture permise à tout le staff
+ */
+export function requireModuleAccess(moduleKey, { openRead = false } = {}) {
+  return async (req, res, next) => {
+    if (req.user?.role !== COMPANY_USER) return next();
+    const needWrite = !READ_METHODS.has(req.method);
+    if (!needWrite && openRead) return next();
+
+    const level = (await getCompanyUserAccess(req.user.sub)).permissions[moduleKey] || ACCESS_NONE;
+    if (level === ACCESS_WRITE || (!needWrite && level === ACCESS_READ)) {
+      return next();
+    }
+    return res.status(403).json({
+      message: needWrite
+        ? "Votre rôle ne permet pas de modifier ce module"
+        : "Votre rôle ne donne pas accès à ce module",
+    });
+  };
+}
+
+export function requireEmployee(req, res, next) {
+  if (!req.user || req.user.role !== EMPLOYEE) {
+    return res.status(403).json({ message: "Accès réservé au portail employé" });
+  }
+  if (!req.user.companyId) {
+    return res.status(403).json({ message: "Entreprise non associée au compte" });
+  }
+  if (req.user.employeeId == null) {
+    return res.status(403).json({ message: "Fiche employé non liée au compte" });
+  }
+  return next();
+}
+
+export function isEmployeeRole(user) {
+  return user?.role === EMPLOYEE;
+}

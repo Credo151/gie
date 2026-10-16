@@ -1,0 +1,546 @@
+/* —— Ajouter un employé — wizard 4 étapes (Figma) —— */
+
+.rh-nouvel-employe {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.rh-nouvel-employe__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.rh-nouvel-employe__back {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(67, 24, 5, 0.12);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.rh-nouvel-employe__back:hover {
+  background: #fefaec;
+  border-color: var(--Couleurs-bouton-defaut, #f9dc85);
+}
+
+.rh-nouvel-employe__title {
+  margin: 0;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--Couleurs-Primaire-950, #431805);
+  letter-spacing: -0.02em;
+}
+
+.rh-nouvel-employe__card {
+  background: #fff;
+  border-radius: 4px;
+  padding: 24px 28px 22px;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(67, 24, 5, 0.06);
+}
+
+/* Onglets wizard */
+.rh-wizard-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.rh-wizard-tab {
+  flex: none;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  border: 1px solid #e0dcd7;
+  background: #fff;
+  color: #9a8f88;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.rh-wizard-tab:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.rh-wizard-tab__icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  color: inherit;
+}
+
+.rh-wizard-tab__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.rh-wizard-tab__check {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.rh-wizard-tab--active {
+  background: var(--Couleurs-Primaire-50, #fefaec);
+  border-color: var(--Couleurs-bouton-defaut, #f9dc85);
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-wizard-tab--active .rh-wizard-tab__icon {
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.rh-wizard-tab--done:not(.rh-wizard-tab--active) {
+  background: var(--Couleurs-Primaire-50, #fefaec);
+  border-color: rgba(247, 200, 82, 0.65);
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.rh-wizard-tab--done:not(.rh-wizard-tab--active) .rh-wizard-tab__icon {
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+/* Grille formulaire */
+.rh-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 32px;
+  width: 100%;
+  padding-top: 4px;
+}
+
+.rh-form-grid--docs {
+  align-items: start;
+}
+
+.rh-form-grid__full {
+  grid-column: 1 / -1;
+}
+
+.rh-finance-top-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 24px;
+  align-items: start;
+}
+
+.rh-field__label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.rh-field__label-row > label {
+  margin-bottom: 0;
+}
+
+.rh-field-help {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--accent-500, #ee9112);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.rh-field-help:hover {
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.rh-remuneration-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rh-remuneration-list__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rh-remuneration-list__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-remuneration-list__empty {
+  margin: 0;
+  font-size: 13px;
+  color: #7a7168;
+}
+
+.rh-remuneration-list__row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) 36px;
+  gap: 10px;
+  align-items: center;
+}
+
+.rh-remuneration-list__row input:not([type="checkbox"]),
+.rh-remuneration-list__row select {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 11px 12px;
+  border: 1px solid #e0dcd7;
+  border-radius: 4px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--Couleurs-Primaire-950, #431805);
+  background: #fff;
+}
+
+.rh-remuneration-list__soumis {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--Couleurs-Primaire-950, #431805);
+  cursor: pointer;
+}
+
+.rh-remuneration-list__soumis input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #ee9112;
+}
+
+.rh-remuneration-list__hint {
+  font-size: 13px;
+  color: #7a7168;
+}
+
+.rh-remuneration-list__remove {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(67, 24, 5, 0.6);
+  cursor: pointer;
+}
+
+.rh-remuneration-list__remove:hover {
+  background: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
+}
+
+@media (max-width: 1100px) {
+  .rh-wizard-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .rh-finance-top-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .rh-wizard-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .rh-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rh-remuneration-list__row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.rh-field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+  margin-bottom: 6px;
+}
+
+.rh-field__label-row > label {
+  margin-bottom: 0;
+}
+
+.rh-field input,
+.rh-field select,
+.rh-field textarea,
+.rh-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border-radius: 4px;
+  border: 1px solid #e0dcd7;
+  font-size: 14px;
+  font-family: inherit;
+  background: #fff;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-field input::placeholder,
+.rh-field textarea::placeholder {
+  color: #b8b0a8;
+}
+
+.rh-field input:focus,
+.rh-field select:focus,
+.rh-field textarea:focus {
+  outline: 2px solid rgba(238, 145, 18, 0.35);
+  outline-offset: 1px;
+}
+
+.rh-input-date {
+  color-scheme: light;
+}
+
+.rh-field--full,
+.rh-form-divider--full {
+  grid-column: 1 / -1;
+}
+
+.rh-form-divider {
+  display: flex;
+  align-items: center;
+  margin: 8px 0 4px;
+  color: var(--Couleurs-Primaire-950, #431805);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rh-form-divider::before,
+.rh-form-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #e8e4df;
+}
+
+.rh-form-divider span {
+  padding: 0 16px;
+  white-space: nowrap;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .rh-form-divider span {
+    white-space: normal;
+    font-size: 13px;
+  }
+}
+
+/* Upload fichier */
+.rh-file-upload__zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 120px;
+  padding: 16px;
+  border-radius: 4px;
+  border: 1px dashed #d5d0ca;
+  background: #faf9f7;
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.rh-file-upload__zone:hover {
+  border-color: var(--Couleurs-bouton-defaut, #f9dc85);
+  background: #fefaec;
+}
+
+.rh-file-upload__error {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #b42318;
+}
+
+.rh-file-upload__hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #8a8078;
+  text-align: center;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.rh-file-upload__input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rh-textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.rh-nouvel-employe__footer {
+  border-top-color: #f0ebe5;
+}
+
+.rh-nouvel-employe .crm-btn-ghost:enabled {
+  cursor: pointer;
+  border-color: rgba(67, 24, 5, 0.25);
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-input--readonly,
+.rh-input--readonly:disabled {
+  background: #f5f2ef;
+  color: #5f6368;
+  cursor: not-allowed;
+  border-color: #e8e0d8;
+}
+
+.rh-field-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.8125rem;
+  color: #7a7168;
+}
+
+/* Modale compte employé créé */
+.rh-account-modal.products-modal {
+  max-width: 520px;
+  width: calc(100% - 2rem);
+  padding: 2rem 1.75rem 1.5rem;
+}
+
+.rh-account-modal__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: #e8f5e9;
+  color: #2e7d32;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.rh-account-modal__intro {
+  margin: 0.5rem 0 0;
+  text-align: center;
+  color: var(--text-secondary, #5f6368);
+  font-size: 0.95rem;
+}
+
+.rh-account-modal__hint {
+  margin: 0.75rem 0 1rem;
+  text-align: center;
+  color: var(--text-secondary, #5f6368);
+  font-size: 0.875rem;
+}
+
+.rh-account-modal__credentials {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  text-align: left;
+}
+
+.rh-account-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.rh-account-modal__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary, #5f6368);
+}
+
+.rh-account-modal__value-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rh-account-modal__value {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: #f5f7fa;
+  border: 1px solid #e0e4ea;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.875rem;
+  word-break: break-all;
+}
+
+.rh-account-modal__copy {
+  flex-shrink: 0;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.rh-account-modal__copy:hover {
+  background: #f6f8fa;
+}
+
+.rh-account-modal__mail-status {
+  margin: 0 0 1.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: #fff8e1;
+  color: #8d6e00;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.rh-account-modal__mail-status.is-success {
+  background: #e8f5e9;
+  color: #2e7d32;
+}

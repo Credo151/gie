@@ -1,0 +1,460 @@
+import crypto from "node:crypto";
+import { many, one, run, tx } from "../db/client.js";
+import { detectCurrency, normalizeCurrency } from "../utils/currency.js";
+
+const PAID_STATUS = "Payé";
+const DRAFT_STATUS = "Brouillon";
+const PAY_TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
+
+function httpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+function formatAmountFr(n) {
+  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(
+    Math.round(n),
+  );
+}
+
+export function parseAmount(s) {
+  if (s == null || s === "") return 0;
+  const t = String(s).replace(/\s/g, "").replace(/,/g, ".");
+  const n = parseFloat(t);
+  return Number.isFinite(n) ? n : 0;
+}
+
+export function computeTotals(lignes, rabaisFcfa) {
+  let totalHT = 0;
+  let montantTVA = 0;
+  for (const row of lignes) {
+    const ht = parseAmount(row.quantite) * parseAmount(row.prixUnitaire ?? row.prix);
+    const tvaPct = parseAmount(row.tva ?? row.taxe);
+    totalHT += ht;
+    montantTVA += ht * (tvaPct / 100);
+  }
+  const rabais = parseAmount(rabaisFcfa);
+  const montantTTC = Math.max(0, totalHT + montantTVA - rabais);
+  return {
+    totalHT,
+    montantTVA,
+    montantTTC,
+    totalDisplay: `${formatAmountFr(montantTTC)} FCFA`,
+  };
+}
+
+function todayLabel() {
+  const d = new Date();
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = d.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
+}
+
+function mapLigneRow(row) {
+  return {
+    id: row.id,
+    nom: row.nom || "",
+    quantite: row.quantite || "",
+    prixUnitaire: row.prix_unitaire || "",
+    tva: row.tva || "18",
+  };
+}
+
+function parsePaiement(raw) {
+  if (!raw) return null;
+  if (typeof raw === "object") return raw;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function serializePaiement(value) {
+  if (!value || typeof value !== "object") return null;
+  return JSON.stringify(value);
+}
+
+function withStoredToken(paiement, payToken) {
+  if (!paiement) return null;
+  return payToken ? { ...paiement, payToken } : paiement;
+}
+
+function generatePayToken() {
+  return `pay-${crypto.randomBytes(18).toString("base64url")}`;
+}
+
+/**
+ * Le jeton du lien public est attribué par l'API et conservé pour la vie de la facture :
+ * le jeton proposé par le client n'est jamais repris tel quel (il pourrait être faible
+ * ou appartenir à la facture d'une autre entreprise). Les liens qui le contiennent sont réécrits.
+ */
+function securePaiement(paiement, currentToken) {
+  if (!paiement || typeof paiement !== "object") return { paiement: null, payToken: null };
+  const payToken = currentToken || generatePayToken();
+  const proposed = String(paiement.payToken || "").trim();
+  const secured = { ...paiement, payToken };
+  if (PAY_TOKEN_PATTERN.test(proposed) && proposed !== payToken) {
+    for (const key of ["lienPaiement", "lienPublic"]) {
+      if (typeof secured[key] === "string") {
+        secured[key] = secured[key].split(proposed).join(payToken);
+      }
+    }
+  }
+  return { paiement: secured, payToken };
+}
+
+function mapFactureRow(row, lignes = null) {
+  if (!row) return null;
+  const base = {
+    id: row.id,
+    nom: row.nom,
+    facture: row.facture,
+    client: row.client || "",
+    clientId: row.client_id ?? null,
+    date: row.date || "",
+    total: row.total || "0 FCFA",
+    devise: row.devise || detectCurrency(row.total) || null,
+    statut: row.statut || "En attente",
+    description: row.description || "",
+    codePromo: row.code_promo || "",
+    rabaisFcfa: row.rabais_fcfa || "",
+    paiement: withStoredToken(parsePaiement(row.paiement_json), row.pay_token),
+    createdAt: row.created_at || null,
+    updatedAt: row.updated_at || null,
+  };
+  if (lignes != null) {
+    base.lignes = lignes;
+  }
+  return base;
+}
+
+async function listLignes(db, factureId, companyId) {
+  const rows = await db.many(
+    `SELECT * FROM facture_lignes
+     WHERE facture_id = ? AND company_id = ?
+     ORDER BY sort_order ASC, id ASC`,
+    [factureId, companyId],
+  );
+  return rows.map(mapLigneRow);
+}
+
+function normalizeLignes(payloadLignes) {
+  if (!Array.isArray(payloadLignes)) return [];
+  return payloadLignes
+    .map((r) => ({
+      nom: String(r.nom || "").trim(),
+      quantite: String(r.quantite ?? "").trim(),
+      prixUnitaire: String(r.prixUnitaire ?? r.prix ?? "").trim(),
+      tva: String(r.tva ?? r.taxe ?? "18").trim() || "18",
+    }))
+    .filter((r) => r.nom || r.quantite || r.prixUnitaire);
+}
+
+async function replaceLignes(db, factureId, companyId, lignes) {
+  await db.run(`DELETE FROM facture_lignes WHERE facture_id = ? AND company_id = ?`, [
+    factureId,
+    companyId,
+  ]);
+
+  for (const [index, ligne] of lignes.entries()) {
+    await db.run(
+      `INSERT INTO facture_lignes (
+        facture_id, company_id, nom, quantite, prix_unitaire, tva, sort_order
+      ) VALUES (
+        @factureId, @companyId, @nom, @quantite, @prixUnitaire, @tva, @sortOrder
+      )`,
+      {
+        factureId,
+        companyId,
+        nom: ligne.nom,
+        quantite: ligne.quantite,
+        prixUnitaire: ligne.prixUnitaire,
+        tva: ligne.tva,
+        sortOrder: index,
+      },
+    );
+  }
+}
+
+async function nextFactureNumero(db, companyId) {
+  const rows = await db.many(
+    `SELECT facture FROM factures
+     WHERE company_id = ? AND deleted_at IS NULL`,
+    [companyId],
+  );
+
+  let max = 1000;
+  for (const row of rows) {
+    const n = Number(String(row.facture || "").replace(/\D/g, ""));
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  return String(max + 1);
+}
+
+function normalizePayload(payload = {}, existing = {}) {
+  const lignes = normalizeLignes(
+    payload.lignes ?? payload.rows ?? existing.lignes,
+  );
+  const rabaisFcfa = String(
+    payload.rabaisFcfa ?? payload.rabais ?? existing.rabaisFcfa ?? "",
+  ).trim();
+  const totals = computeTotals(lignes, rabaisFcfa);
+  const total = String(payload.total ?? totals.totalDisplay).trim();
+
+  return {
+    nom: String(payload.nom ?? existing.nom ?? "").trim(),
+    facture: String(payload.facture ?? existing.facture ?? "").trim(),
+    client: String(
+      payload.client ?? payload.clientName ?? existing.client ?? "",
+    ).trim(),
+    clientId:
+      payload.clientId != null
+        ? Number(payload.clientId)
+        : existing.clientId ?? null,
+    date: String(payload.date ?? existing.date ?? todayLabel()).trim(),
+    total,
+    devise:
+      normalizeCurrency(payload.devise) ||
+      (payload.total != null ? detectCurrency(total) : "") ||
+      normalizeCurrency(existing.devise) ||
+      detectCurrency(total) ||
+      null,
+    statut: String(payload.statut ?? existing.statut ?? "En attente").trim(),
+    description: String(
+      payload.description ?? existing.description ?? "",
+    ).trim(),
+    codePromo: String(
+      payload.codePromo ?? existing.codePromo ?? "",
+    ).trim(),
+    rabaisFcfa,
+    lignes,
+    paiement:
+      payload.paiement !== undefined
+        ? payload.paiement
+        : existing.paiement ?? null,
+  };
+}
+
+const sharedClient = { many, one, run };
+
+export async function listFactures(companyId) {
+  const rows = await many(
+    `SELECT * FROM factures
+     WHERE company_id = ? AND deleted_at IS NULL
+     ORDER BY created_at DESC, id DESC`,
+    [companyId],
+  );
+  return rows.map((row) => mapFactureRow(row));
+}
+
+export async function getFactureById(id, companyId, db = sharedClient) {
+  const row = await db.one(
+    `SELECT * FROM factures
+     WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
+    [Number(id), companyId],
+  );
+  if (!row) return null;
+  const lignes = await listLignes(db, row.id, companyId);
+  return mapFactureRow(row, lignes);
+}
+
+export async function createFacture(companyId, payload) {
+  const fields = normalizePayload(payload);
+
+  if (!fields.client && !fields.lignes.length) {
+    throw httpError(400, "Client ou lignes de facture requis");
+  }
+
+  const { paiement, payToken } = securePaiement(fields.paiement, null);
+
+  return tx(async (db) => {
+    const facture = fields.facture || (await nextFactureNumero(db, companyId));
+    const nom = fields.nom || `Facture${facture}`;
+
+    const { id } = await db.run(
+      `INSERT INTO factures (
+        company_id, nom, facture, client, client_id, date, total, devise, statut,
+        description, code_promo, rabais_fcfa, paiement_json, pay_token
+      ) VALUES (
+        @companyId, @nom, @facture, @client, @clientId, @date, @total, @devise, @statut,
+        @description, @codePromo, @rabaisFcfa, @paiementJson, @payToken
+      )`,
+      {
+        companyId,
+        nom,
+        facture,
+        client: fields.client,
+        clientId: Number.isFinite(fields.clientId) ? fields.clientId : null,
+        date: fields.date,
+        total: fields.total,
+        devise: fields.devise,
+        statut: fields.statut || "En attente",
+        description: fields.description || null,
+        codePromo: fields.codePromo || null,
+        rabaisFcfa: fields.rabaisFcfa || null,
+        paiementJson: serializePaiement(paiement),
+        payToken,
+      },
+    );
+
+    await replaceLignes(db, id, companyId, fields.lignes);
+    return getFactureById(id, companyId, db);
+  });
+}
+
+export async function updateFacture(id, companyId, payload) {
+  const factureId = Number(id);
+  const existing = await getFactureById(factureId, companyId);
+  if (!existing) throw httpError(404, "Facture introuvable");
+
+  const fields = normalizePayload(payload, existing);
+  if (!fields.nom) fields.nom = existing.nom;
+  if (!fields.facture) fields.facture = existing.facture;
+
+  return tx(async (db) => {
+    const current = await db.one("SELECT pay_token FROM factures WHERE id = ?", [factureId]);
+    const { paiement, payToken } = securePaiement(fields.paiement, current?.pay_token || null);
+    await db.run(
+      `UPDATE factures SET
+        nom = @nom,
+        facture = @facture,
+        client = @client,
+        client_id = @clientId,
+        date = @date,
+        total = @total,
+        devise = @devise,
+        statut = @statut,
+        description = @description,
+        code_promo = @codePromo,
+        rabais_fcfa = @rabaisFcfa,
+        paiement_json = @paiementJson,
+        pay_token = @payToken,
+        updated_at = CURRENT_TIMESTAMP
+       WHERE id = @id AND company_id = @companyId AND deleted_at IS NULL`,
+      {
+        id: factureId,
+        companyId,
+        nom: fields.nom,
+        facture: fields.facture,
+        client: fields.client,
+        clientId: Number.isFinite(fields.clientId) ? fields.clientId : null,
+        date: fields.date,
+        total: fields.total,
+        devise: fields.devise,
+        statut: fields.statut,
+        description: fields.description || null,
+        codePromo: fields.codePromo || null,
+        rabaisFcfa: fields.rabaisFcfa || null,
+        paiementJson: serializePaiement(paiement),
+        payToken,
+      },
+    );
+
+    if (payload.lignes != null || payload.rows != null) {
+      await replaceLignes(db, factureId, companyId, fields.lignes);
+    }
+    return getFactureById(factureId, companyId, db);
+  });
+}
+
+export async function deleteFacture(id, companyId) {
+  const factureId = Number(id);
+  const existing = await getFactureById(factureId, companyId);
+  if (!existing) throw httpError(404, "Facture introuvable");
+
+  await run(
+    `UPDATE factures
+     SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ? AND company_id = ?`,
+    [factureId, companyId],
+  );
+
+  return { id: factureId, deleted: true };
+}
+
+/** Brouillons exclus : une facture non émise n'a pas de lien de paiement valide. */
+async function findFactureRowByPayToken(token) {
+  const tokenStr = String(token || "").trim();
+  if (!PAY_TOKEN_PATTERN.test(tokenStr)) return null;
+  return one(
+    `SELECT * FROM factures
+     WHERE pay_token = ? AND deleted_at IS NULL AND statut != ?`,
+    [tokenStr, DRAFT_STATUS],
+  );
+}
+
+export async function getFactureByPayToken(token) {
+  const row = await findFactureRowByPayToken(token);
+  if (!row) return null;
+  return mapFactureRow(row, await listLignes(sharedClient, row.id, row.company_id));
+}
+
+export async function confirmPaiementByToken(token, { ipAddress = "" } = {}) {
+  const row = await findFactureRowByPayToken(token);
+  if (!row) throw httpError(404, "Lien de paiement introuvable");
+  const facture = mapFactureRow(row);
+  if (facture.statut === PAID_STATUS) return facture;
+  if (!facture.paiement?.passerelleId) {
+    throw httpError(400, "Aucun paiement en ligne n'est associé à cette facture");
+  }
+  return updateFacture(row.id, row.company_id, {
+    statut: PAID_STATUS,
+    paiement: {
+      ...facture.paiement,
+      confirmation: { at: new Date().toISOString(), ipAddress, via: "lien_public" },
+    },
+  });
+}
+
+/**
+ * Remplace toutes les factures d'une entreprise (seed).
+ * @param {number} companyId
+ * @param {Array} factures
+ * @param {Record<string, {description?: string, lignes?: Array}>} [detailsById]
+ */
+export async function replaceCompanyFactures(companyId, factures, detailsById = {}) {
+  const list = Array.isArray(factures) ? factures : [];
+
+  await tx(async (db) => {
+    await db.run(`DELETE FROM facture_lignes WHERE company_id = ?`, [companyId]);
+    await db.run(`DELETE FROM factures WHERE company_id = ?`, [companyId]);
+
+    for (const item of list) {
+      const detail = detailsById[String(item.id)] || {};
+      const lignes = normalizeLignes(detail.lignes || item.lignes || []);
+      const totals = computeTotals(lignes, item.rabaisFcfa || "");
+
+      await db.run(
+        `INSERT INTO factures (
+          id, company_id, nom, facture, client, client_id, date, total, statut,
+          description, code_promo, rabais_fcfa
+        ) VALUES (
+          @id, @companyId, @nom, @facture, @client, @clientId, @date, @total, @statut,
+          @description, @codePromo, @rabaisFcfa
+        )`,
+        {
+          id: item.id,
+          companyId,
+          nom: item.nom || `Facture${item.facture || item.id}`,
+          facture: String(item.facture || item.id),
+          client: item.client || "",
+          clientId: item.clientId ?? null,
+          date: item.date || todayLabel(),
+          total: item.total || totals.totalDisplay,
+          statut: item.statut || "En attente",
+          description: detail.description || item.description || null,
+          codePromo: item.codePromo || null,
+          rabaisFcfa: item.rabaisFcfa || null,
+        },
+      );
+
+      await replaceLignes(db, item.id, companyId, lignes);
+    }
+  });
+
+  return listFactures(companyId);
+}

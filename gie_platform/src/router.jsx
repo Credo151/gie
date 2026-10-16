@@ -1,0 +1,331 @@
+// src/router.jsx
+import { Navigate, Route, Routes } from "react-router-dom";
+import { ACCUEIL, DEMO_MODE, LOGIN_DEMO } from "./constants/routes";
+import Login from "./pages/Login";
+import LoginDemo from "./pages/LoginDemo";
+import ChangerMotDePasse from "./pages/ChangerMotDePasse";
+import Accueil from "./pages/Accueil";
+import Inscription from "./pages/Inscription";
+import Dashboard from "./pages/Dashboard";
+import MainLayout from "./layouts/MainLayout";
+import EmployeeLayout from "./layouts/EmployeeLayout";
+import AdminLayout from "./layouts/AdminLayout";
+
+// Portail collaborateur
+import MonEspaceRhIndex from "./pages/MonEspaceRh/index";
+import AccueilRh from "./pages/MonEspaceRh/AccueilRh";
+import MonProfilRh from "./pages/MonEspaceRh/MonProfilRh";
+import MesCongesRh from "./pages/MonEspaceRh/MesCongesRh";
+import DetailCongeEmploye from "./pages/MonEspaceRh/DetailCongeEmploye";
+import NouvelleDemandeCongeEmploye from "./pages/MonEspaceRh/NouvelleDemandeCongeEmploye";
+import MesBulletinsRh from "./pages/MonEspaceRh/MesBulletinsRh";
+import MesFormationsRh from "./pages/MonEspaceRh/MesFormationsRh";
+
+// Gestion Produits
+import GestionProduitsIndex from "./pages/GestionProduits/index";
+import Produits from "./pages/GestionProduits/Produits";
+import Transferts from "./pages/GestionProduits/Transferts";
+import Categories from "./pages/GestionProduits/Categories";
+import CategoryDetails from "./pages/GestionProduits/CategoryDetails";
+import Entrepots from "./pages/GestionProduits/Entrepots";
+import BonsDeCommande from "./pages/GestionProduits/BonsDeCommande";
+import Rendement from "./pages/GestionProduits/Rendement";
+import Fournisseurs from "./pages/GestionProduits/Fournisseurs";
+import Etiquettes from "./pages/GestionProduits/Etiquettes";
+
+// Gestion Factures
+import GestionFacturesIndex from "./pages/GestionFactures/index";
+import ListInvoices from "./pages/GestionFactures/Factures/ListInvoices";
+import NewInvoice from "./pages/GestionFactures/Factures/NewInvoice";
+import InvoicePreview from "./pages/GestionFactures/Factures/InvoicePreview";
+import PaiementFacture from "./pages/GestionFactures/Factures/PaiementFacture";
+import CodePromo from "./pages/GestionFactures/CodePromo";
+import Abonnement from "./pages/GestionFactures/Abonnement";
+import CreditNote from "./pages/GestionFactures/CreditNote";
+
+// CRM
+import CRMIndex from "./pages/CRM/index";
+import NouveauClient from "./pages/CRM/NouveauClient";
+import ListeClients from "./pages/CRM/ListeClients";
+import DetailClient from "./pages/CRM/DetailClient";
+import GroupesClients from "./pages/CRM/GroupesClients";
+import DetailGroupe from "./pages/CRM/DetailGroupe";
+import TicketsAssistance from "./pages/CRM/TicketsAssistance";
+
+// Super-admin plateforme
+import SuperAdminIndex from "./pages/SuperAdmin/index";
+import AdminDashboard from "./pages/SuperAdmin/AdminDashboard";
+import ListeEntreprises from "./pages/SuperAdmin/ListeEntreprises";
+import NouvelleEntreprise from "./pages/SuperAdmin/NouvelleEntreprise";
+import DetailEntreprise from "./pages/SuperAdmin/DetailEntreprise";
+import ModulesAdmin from "./pages/SuperAdmin/ModulesAdmin";
+import UtilisateursGie from "./pages/SuperAdmin/UtilisateursGie";
+import NouvelUtilisateurGie from "./pages/SuperAdmin/NouvelUtilisateurGie";
+import {
+  DetailUtilisateurGie,
+  ModifierUtilisateurGie,
+} from "./pages/SuperAdmin/DetailUtilisateurGie";
+import JournalActivite from "./pages/SuperAdmin/JournalActivite";
+import ParametresPlateforme from "./pages/SuperAdmin/ParametresPlateforme";
+import FinancesAdmin from "./pages/SuperAdmin/FinancesAdmin";
+import ListeDemandes from "./pages/SuperAdmin/ListeDemandes";
+import DetailDemande from "./pages/SuperAdmin/DetailDemande";
+import LegacyRhRedirect from "./components/routing/LegacyRhRedirect";
+import RequireAuth from "./components/routing/RequireAuth";
+import FallbackRedirect from "./components/routing/FallbackRedirect";
+
+// Paramètres
+import ParametresIndex from "./pages/Parametres/index";
+import Entreprise from "./pages/Parametres/Entreprise";
+import ConfigurationsProduits from "./pages/Parametres/ConfigurationsProduits";
+import ConfigurationsPaiements from "./pages/Parametres/ConfigurationsPaiements";
+import ConfigurationsFiscales from "./pages/Parametres/ConfigurationsFiscales";
+
+// Gestion projets
+import ListeProjets from "./pages/GestionProjets/ListeProjets";
+import ProjetTableau from "./pages/GestionProjets/ProjetTableau";
+
+// Ressources Humaines
+import RessourcesHumainesIndex from "./pages/RessourcesHumaines/index";
+import DocumentsRh from "./pages/RessourcesHumaines/DocumentsRh";
+import TableauDeBordRh from "./pages/RessourcesHumaines/TableauDeBordRh";
+import ListeEmployes from "./pages/RessourcesHumaines/ListeEmployes";
+import NouvelEmploye from "./pages/RessourcesHumaines/NouvelEmploye";
+import DetailEmploye from "./pages/RessourcesHumaines/DetailEmploye";
+import EmployeDocsList from "./pages/RessourcesHumaines/EmployeDocsList";
+import ListeDepartements from "./pages/RessourcesHumaines/ListeDepartements";
+import NouveauDepartement from "./pages/RessourcesHumaines/NouveauDepartement";
+import DetailDepartement from "./pages/RessourcesHumaines/DetailDepartement";
+import ListePaie from "./pages/RessourcesHumaines/ListePaie";
+import ListePresences from "./pages/RessourcesHumaines/ListePresences";
+import DetailPresence from "./pages/RessourcesHumaines/DetailPresence";
+import ListeConges from "./pages/RessourcesHumaines/ListeConges";
+import DetailConge from "./pages/RessourcesHumaines/DetailConge";
+import NouvelleDemandeConge from "./pages/RessourcesHumaines/NouvelleDemandeConge";
+import ListeRecrutement from "./pages/RessourcesHumaines/ListeRecrutement";
+import DetailOffre from "./pages/RessourcesHumaines/DetailOffre";
+import NouvelleOffre from "./pages/RessourcesHumaines/NouvelleOffre";
+import ListePerformances from "./pages/RessourcesHumaines/ListePerformances";
+import DetailEvaluation from "./pages/RessourcesHumaines/DetailEvaluation";
+import ModifierEvaluation from "./pages/RessourcesHumaines/ModifierEvaluation";
+import FormationsBientot from "./pages/RessourcesHumaines/FormationsBientot";
+import VueGroupeRh from "./pages/RessourcesHumaines/VueGroupeRh";
+import NouvelleFilialeRh from "./pages/RessourcesHumaines/NouvelleFilialeRh";
+import AdministrationsIndex from "./pages/Administrations/index";
+import ClientsPartenaires from "./pages/Administrations/ClientsPartenaires";
+import GestionContrats from "./pages/Administrations/GestionContrats";
+import AgendasRendezVous from "./pages/Administrations/AgendasRendezVous";
+import GestionDocumentsInternes from "./pages/Administrations/GestionDocumentsInternes";
+import ModuleBientot from "./pages/ModuleBientot";
+
+export default function Router() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to={DEMO_MODE ? LOGIN_DEMO : ACCUEIL} replace />} />
+      <Route path="/accueil" element={<Accueil />} />
+      <Route path="/inscription" element={<Inscription />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/connexxionn" element={<LoginDemo />} />
+      <Route path="/changer-mot-de-passe" element={<ChangerMotDePasse />} />
+      <Route path="/paiement/:token" element={<PaiementFacture />} />
+
+      {/* Portail collaborateur (employé) */}
+      <Route
+        element={
+          <RequireAuth portal="employee">
+            <EmployeeLayout />
+          </RequireAuth>
+        }
+      >
+        <Route path="/mon-espace" element={<MonEspaceRhIndex />}>
+          <Route index element={<AccueilRh />} />
+          <Route path="profil" element={<MonProfilRh />} />
+          <Route path="conges" element={<MesCongesRh />} />
+          <Route path="conges/nouveau" element={<NouvelleDemandeCongeEmploye />} />
+          <Route path="conges/:congeId" element={<DetailCongeEmploye />} />
+          <Route path="bulletins" element={<MesBulletinsRh />} />
+          <Route path="formations" element={<MesFormationsRh />} />
+        </Route>
+      </Route>
+
+      {/* Portail super-admin GIE */}
+      <Route
+        element={
+          <RequireAuth portal="admin">
+            <AdminLayout />
+          </RequireAuth>
+        }
+      >
+        <Route path="/admin" element={<SuperAdminIndex />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="entreprises" element={<ListeEntreprises />} />
+          <Route path="entreprises/nouvelle" element={<NouvelleEntreprise />} />
+          <Route path="entreprises/:companyId" element={<DetailEntreprise />} />
+          <Route path="demandes" element={<ListeDemandes />} />
+          <Route path="demandes/:applicationId" element={<DetailDemande />} />
+          <Route
+            path="comptes"
+            element={<Navigate to="/admin/entreprises" replace />}
+          />
+          <Route path="modules" element={<ModulesAdmin />} />
+          <Route path="finances" element={<FinancesAdmin />} />
+          <Route path="utilisateurs-gie/new" element={<NouvelUtilisateurGie />} />
+          <Route
+            path="utilisateurs-gie/:userId/modifier"
+            element={<ModifierUtilisateurGie />}
+          />
+          <Route
+            path="utilisateurs-gie/:userId"
+            element={<DetailUtilisateurGie />}
+          />
+          <Route path="utilisateurs-gie" element={<UtilisateursGie />} />
+          <Route path="journal" element={<JournalActivite />} />
+          <Route path="parametres" element={<ParametresPlateforme />} />
+        </Route>
+      </Route>
+
+      {/* Back-office entreprise : Topbar + Sidebar */}
+      <Route
+        element={
+          <RequireAuth portal="company">
+            <MainLayout />
+          </RequireAuth>
+        }
+      >
+        <Route path="/dashboard" element={<Dashboard />} />
+
+        <Route path="/gestion-projets/:projectId" element={<ProjetTableau />} />
+        <Route path="/gestion-projets" element={<ListeProjets />} />
+
+        {/* Gestion Produits */}
+        <Route path="/gestion-produits" element={<GestionProduitsIndex />}>
+          <Route index element={<Navigate to="produits" replace />} />
+          <Route path="produits" element={<Produits />} />
+          <Route path="transferts" element={<Transferts />} />
+          <Route path="categories" element={<Categories />} />
+          <Route path="categories/:id" element={<CategoryDetails />} />
+          <Route path="entrepots" element={<Entrepots />} />
+          <Route path="bons-de-commande" element={<BonsDeCommande />} />
+          <Route path="rendement" element={<Rendement />} />
+          <Route path="fournisseurs" element={<Fournisseurs />} />
+          <Route path="etiquettes" element={<Etiquettes />} />
+        </Route>
+
+        {/* Gestion Factures */}
+        <Route path="/gestion-factures" element={<GestionFacturesIndex />}>
+          <Route index element={<Navigate to="factures/gerer" replace />} />
+          {/* Sous-section Factures */}
+          <Route path="factures">
+            <Route index element={<Navigate to="gerer" replace />} />
+            <Route path="gerer" element={<ListInvoices />} />
+            <Route path="nouvelle" element={<NewInvoice />} />
+            <Route path="visualiser" element={<InvoicePreview />} />
+          </Route>
+          {/* Autres sous-sections */}
+          <Route path="codes-promo" element={<CodePromo />} />
+          <Route path="abonnement" element={<Abonnement />} />
+          <Route path="note-credit" element={<CreditNote />} />
+        </Route>
+
+        <Route path="/crm" element={<CRMIndex />}>
+          <Route index element={<Navigate to="clients" replace />} />
+          <Route path="nouveau-client" element={<NouveauClient />} />
+          <Route
+            path="clients/:clientId/modifier"
+            element={<NouveauClient />}
+          />
+          <Route path="clients" element={<ListeClients />} />
+          <Route path="clients/:clientId" element={<DetailClient />} />
+          <Route path="groupes/:groupId" element={<DetailGroupe />} />
+          <Route path="groupes" element={<GroupesClients />} />
+          <Route path="tickets" element={<TicketsAssistance />} />
+        </Route>
+
+        <Route path="/rh" element={<RessourcesHumainesIndex />}>
+          <Route index element={<Navigate to="tableau-de-bord" replace />} />
+          <Route path="tableau-de-bord" element={<TableauDeBordRh />} />
+          <Route path="vue-groupe/new" element={<NouvelleFilialeRh />} />
+          <Route path="vue-groupe" element={<VueGroupeRh />} />
+          <Route path="employes" element={<ListeEmployes />} />
+          <Route path="employes/nouveau" element={<NouvelEmploye />} />
+          <Route
+            path="employes/:employeId/modifier"
+            element={<NouvelEmploye />}
+          />
+          <Route
+            path="employes/:employeId/docs-list"
+            element={<EmployeDocsList />}
+          />
+          <Route path="employes/:employeId" element={<DetailEmploye />} />
+          <Route path="departements" element={<ListeDepartements />} />
+          <Route path="departements/nouveau" element={<NouveauDepartement />} />
+          <Route
+            path="departements/:departementId/modifier"
+            element={<NouveauDepartement />}
+          />
+          <Route
+            path="departements/:departementId"
+            element={<DetailDepartement />}
+          />
+          <Route path="paie" element={<ListePaie />} />
+          <Route path="presences" element={<ListePresences />} />
+          <Route path="presences/:presenceId" element={<DetailPresence />} />
+          <Route path="conges" element={<ListeConges />} />
+          <Route path="conges/nouveau" element={<NouvelleDemandeConge />} />
+          <Route
+            path="conges/:congeId/modifier"
+            element={<NouvelleDemandeConge />}
+          />
+          <Route path="conges/:congeId" element={<DetailConge />} />
+          <Route path="recrutement" element={<ListeRecrutement />} />
+          <Route path="recrutement/nouveau" element={<NouvelleOffre />} />
+          <Route
+            path="recrutement/:offreId/modifier"
+            element={<NouvelleOffre />}
+          />
+          <Route path="recrutement/:offreId" element={<DetailOffre />} />
+          <Route path="documents-rh" element={<DocumentsRh />} />
+          <Route path="performances" element={<ListePerformances />} />
+          <Route path="performances/nouveau" element={<ModifierEvaluation />} />
+          <Route
+            path="performances/:evaluationId/modifier"
+            element={<ModifierEvaluation />}
+          />
+          <Route
+            path="performances/:evaluationId"
+            element={<DetailEvaluation />}
+          />
+          <Route path="developpement" element={<FormationsBientot />} />
+          <Route
+            path="developpement/*"
+            element={<Navigate to="/rh/developpement" replace />}
+          />
+        </Route>
+
+        {/* Rétrocompatibilité anciennes URLs RH */}
+        <Route path="/rh/*" element={<LegacyRhRedirect />} />
+
+        <Route path="/gestion-financiere" element={<ModuleBientot />} />
+        <Route path="/statistiques" element={<ModuleBientot />} />
+
+        <Route path="/administrations" element={<AdministrationsIndex />}>
+          <Route index element={<Navigate to="clients-partenaires" replace />} />
+          <Route path="clients-partenaires" element={<ClientsPartenaires />} />
+          <Route path="gestion-contrats" element={<GestionContrats />} />
+          <Route path="agendas-rendez-vous" element={<AgendasRendezVous />} />
+          <Route path="documents-internes" element={<GestionDocumentsInternes />} />
+        </Route>
+
+        <Route path="/parametres" element={<ParametresIndex />}> 
+          <Route index element={<Navigate to="entreprise" replace />} />
+          <Route path="entreprise" element={<Entreprise />} />
+          <Route path="configurations-produits" element={<ConfigurationsProduits />} />
+          <Route path="configurations-paiements" element={<ConfigurationsPaiements />} />
+          <Route path="configurations-fiscales" element={<ConfigurationsFiscales />} />
+        </Route>
+      </Route>
+
+      <Route path="*" element={<FallbackRedirect />} />
+    </Routes>
+  );
+}

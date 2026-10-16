@@ -1,0 +1,33 @@
+{
+  "name": "gie_api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "seed": "node scripts/seed.js",
+    "seed:minimal": "node scripts/seed.js",
+    "demo:prepare": "node scripts/demo-prepare.js",
+    "test": "node --test --test-concurrency=1 scripts/test-db-client.js scripts/test-payroll.js scripts/test-portals.js scripts/test-rh.js scripts/test-core.js scripts/test-security.js",
+    "test:db": "node --test scripts/test-db-client.js",
+    "db:migrate:pg": "node scripts/migrate-pg.js",
+    "test:pg": "node --test scripts/test-pg-schema.js scripts/test-pg-client.js scripts/test-pg-copy.js",
+    "db:copy-to-pg": "node scripts/copy-sqlite-to-pg.js",
+    "paie:recalc": "node scripts/recalc-bulletins.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "better-sqlite3": "^12.2.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.0",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^9.0.6",
+    "pg": "^8.23.1",
+    "swagger-jsdoc": "^6.3.0",
+    "swagger-ui-express": "^5.0.1"
+  }
+}

@@ -1,0 +1,35 @@
+[
+  {
+    "id": 1,
+    "code": "GIE10",
+    "description": "Remise 10%",
+    "type": "%",
+    "valeur": "10%",
+    "conditions": "Min 20 000 FCFA",
+    "expireAt": "30/10/2025",
+    "utilisations": "18/50",
+    "statut": "Actif"
+  },
+  {
+    "id": 2,
+    "code": "VIP500",
+    "description": "Remise VIP",
+    "type": "Montant",
+    "valeur": "500 FCFA",
+    "conditions": "Client VIP",
+    "expireAt": "12/12/2025",
+    "utilisations": "5/5",
+    "statut": "Expiré"
+  },
+  {
+    "id": 3,
+    "code": "PROMO15",
+    "description": "Promo 15%",
+    "type": "%",
+    "valeur": "15%",
+    "conditions": "Commande > 50 000",
+    "expireAt": "15/01/2026",
+    "utilisations": "3/20",
+    "statut": "Actif"
+  }
+]

@@ -1,0 +1,292 @@
+import fs from "fs";
+import bcrypt from "bcryptjs";
+import { config } from "../src/config.js";
+import { closeDb, initDb, tx } from "../src/db/client.js";
+import { replaceCompanyDocuments } from "../src/services/documentsService.js";
+import { replaceCompanyDepartements } from "../src/services/departementsService.js";
+import { replaceCompanyOffres } from "../src/services/offresService.js";
+import { replaceCompanyPresences } from "../src/services/presencesService.js";
+import { replaceCompanyEvaluations } from "../src/services/evaluationsService.js";
+import { replaceCompanyFactures } from "../src/services/facturesService.js";
+import { replaceCompanyCodesPromo } from "../src/services/codesPromoService.js";
+
+const DEFAULT_COMPANY_ID = 1;
+const DEMO_COMPANY_NAME = "K-POLYGONE GROUP";
+const DEMO_COMPANY_SLUG = "k-polygone";
+const DEMO_MODULES = ["rh", "crm", "factures", "produits", "projets"];
+
+const SUPER_ADMIN = {
+  username: "admin.gie",
+  email: "admin.gie@k-polygone.fr",
+  password: "Admin@Pass@2026",
+  role: "super_admin",
+  employeeId: null,
+  companyId: null,
+  fullName: "Super Administrateur GIE",
+};
+
+async function ensureDemoCompany(db) {
+  const existing = await db.one("SELECT id FROM companies WHERE id = ?", [DEFAULT_COMPANY_ID]);
+
+  if (existing) {
+    await db.run(
+      `UPDATE companies
+       SET status = 'active',
+           deleted_at = NULL,
+           name = CASE WHEN name IS NULL OR name = '' OR name = 'Test' THEN ? ELSE name END,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [DEMO_COMPANY_NAME, DEFAULT_COMPANY_ID],
+    );
+  } else {
+    await db.run(
+      `INSERT INTO companies (id, name, slug, status, company_type)
+       VALUES (?, ?, ?, 'active', 'holding')`,
+      [DEFAULT_COMPANY_ID, DEMO_COMPANY_NAME, DEMO_COMPANY_SLUG],
+    );
+  }
+
+  for (const key of DEMO_MODULES) {
+    await db.run(
+      `INSERT INTO company_modules (company_id, module_key, enabled)
+       VALUES (?, ?, 1)
+       ON CONFLICT DO NOTHING`,
+      [DEFAULT_COMPANY_ID, key],
+    );
+  }
+  await db.run(`UPDATE company_modules SET enabled = 1 WHERE company_id = ?`, [
+    DEFAULT_COMPANY_ID,
+  ]);
+}
+
+function loadJson(path) {
+  const raw = fs.readFileSync(path, "utf8");
+  const data = JSON.parse(raw);
+  if (!Array.isArray(data)) {
+    throw new Error(`${path} must be an array`);
+  }
+  return data;
+}
+
+function loadDocumentsJson(path) {
+  const raw = fs.readFileSync(path, "utf8");
+  const data = JSON.parse(raw);
+  return {
+    dossiers: Array.isArray(data.dossiers) ? data.dossiers : [],
+    fichiers: Array.isArray(data.fichiers) ? data.fichiers : [],
+  };
+}
+
+async function seedAll(employes, conges) {
+  const deleteConges = "DELETE FROM conges";
+  const deleteBulletins = "DELETE FROM bulletins_paie";
+  const deleteFichiers = "DELETE FROM document_fichiers";
+  const deleteDossiers = "DELETE FROM document_dossiers";
+  const deleteDepartements = "DELETE FROM departements";
+  const deleteOffres = "DELETE FROM offres_emploi";
+  const deletePresences = "DELETE FROM presences";
+  const deleteEvaluations = "DELETE FROM evaluations";
+  const deleteFactureLignes = "DELETE FROM facture_lignes";
+  const deleteFactures = "DELETE FROM factures";
+  const deleteCodesPromo = "DELETE FROM codes_promo";
+  const deleteEmployes = "DELETE FROM employes";
+  const deleteUsers = "DELETE FROM users WHERE role != 'super_admin'";
+
+  const insertEmploye = `
+    INSERT INTO employes (
+      id, company_id, matricule, full_name, poste, departement, contrat, statut, avatar_url, form_data
+    ) VALUES (
+      @id, @companyId, @matricule, @fullName, @poste, @departement, @contrat, @statut, @avatarUrl, @formData
+    )
+  `;
+
+  const insertConge = `
+    INSERT INTO conges (
+      id, company_id, reference, employe_id, full_name, departement, type_conge,
+      date_debut, date_fin, date_debut_label, date_fin_label, nb_jours,
+      motif, statut, date_demande, valide_par, commentaire_rh, avatar_url, extra_data
+    ) VALUES (
+      @id, @companyId, @reference, @employeId, @fullName, @departement, @typeConge,
+      @dateDebut, @dateFin, @dateDebutLabel, @dateFinLabel, @nbJours,
+      @motif, @statut, @dateDemande, @validePar, @commentaireRh, @avatarUrl, @extraData
+    )
+  `;
+
+  const insertUser = `
+    INSERT INTO users (username, email, password_hash, role, employee_id, company_id, full_name)
+    VALUES (@username, @email, @passwordHash, @role, @employeeId, @companyId, @fullName)
+  `;
+
+  const users = [
+    SUPER_ADMIN,
+    {
+      username: "admin",
+      email: "admin@gie-platform.com",
+      password: "admin123",
+      role: "company_admin",
+      employeeId: null,
+      companyId: DEFAULT_COMPANY_ID,
+      fullName: "Administrateur Entreprise",
+    },
+    {
+      username: "employe",
+      email: "jeanne@gmail.com",
+      password: "employe123",
+      role: "employee",
+      employeeId: 2,
+      companyId: DEFAULT_COMPANY_ID,
+      fullName: "Jeanne Dubois",
+    },
+  ];
+
+  await tx(async (db) => {
+    await db.run(deleteConges);
+    await db.run(deleteBulletins);
+    await db.run(deleteFichiers);
+    await db.run(deleteDossiers);
+    await db.run(deleteDepartements);
+    await db.run(deleteOffres);
+    await db.run(deletePresences);
+    await db.run(deleteEvaluations);
+    await db.run(deleteFactureLignes);
+    await db.run(deleteFactures);
+    await db.run(deleteCodesPromo);
+    await db.run(deleteEmployes);
+    await db.run(deleteUsers);
+
+    const superPasswordHash = bcrypt.hashSync(SUPER_ADMIN.password, 10);
+    const superExists = await db.one("SELECT id FROM users WHERE role = 'super_admin' LIMIT 1");
+    if (!superExists) {
+      await db.run(insertUser, {
+        username: SUPER_ADMIN.username,
+        email: SUPER_ADMIN.email,
+        passwordHash: superPasswordHash,
+        role: SUPER_ADMIN.role,
+        employeeId: null,
+        companyId: null,
+        fullName: SUPER_ADMIN.fullName,
+      });
+    } else {
+      await db.run(
+        `UPDATE users
+         SET username = ?, email = ?, password_hash = ?, full_name = ?
+         WHERE id = ?`,
+        [SUPER_ADMIN.username, SUPER_ADMIN.email, superPasswordHash, SUPER_ADMIN.fullName, superExists.id],
+      );
+    }
+
+    for (const emp of employes) {
+      await db.run(insertEmploye, {
+        id: emp.id,
+        companyId: DEFAULT_COMPANY_ID,
+        matricule: emp.matricule,
+        fullName: emp.fullName,
+        poste: emp.poste || null,
+        departement: emp.departement || null,
+        contrat: emp.contrat || null,
+        statut: emp.statut || null,
+        avatarUrl: emp.avatarUrl ?? null,
+        formData: emp.formData ? JSON.stringify(emp.formData) : null,
+      });
+    }
+
+    for (const c of conges) {
+      const extra = {};
+      if (c.chronologie) extra.chronologie = c.chronologie;
+      if (c.justificatif) extra.justificatif = c.justificatif;
+      if (c.demiJournee) extra.demiJournee = c.demiJournee;
+
+      await db.run(insertConge, {
+        id: c.id,
+        companyId: DEFAULT_COMPANY_ID,
+        reference: c.reference,
+        employeId: c.employeId,
+        fullName: c.fullName || null,
+        departement: c.departement || null,
+        typeConge: c.typeConge,
+        dateDebut: c.dateDebut || null,
+        dateFin: c.dateFin || null,
+        dateDebutLabel: c.dateDebutLabel || null,
+        dateFinLabel: c.dateFinLabel || null,
+        nbJours: c.nbJours,
+        motif: c.motif || null,
+        statut: c.statut || "En attente",
+        dateDemande: c.dateDemande || null,
+        validePar: c.validePar || "—",
+        commentaireRh: c.commentaireRh || "",
+        avatarUrl: c.avatarUrl ?? null,
+        extraData: Object.keys(extra).length ? JSON.stringify(extra) : null,
+      });
+    }
+
+    for (const user of users.filter((u) => u.role !== "super_admin")) {
+      await db.run(insertUser, {
+        username: user.username,
+        email: user.email,
+        passwordHash: bcrypt.hashSync(user.password, 10),
+        role: user.role,
+        employeeId: user.employeeId,
+        companyId: user.companyId,
+        fullName: user.fullName,
+      });
+    }
+  });
+}
+
+async function main() {
+  await initDb();
+  await tx((db) => ensureDemoCompany(db));
+
+  const employes = loadJson(config.employesJsonPath);
+  const conges = loadJson(config.congesJsonPath);
+  const documents = loadDocumentsJson(config.documentsJsonPath);
+  const departements = loadJson(config.departementsJsonPath);
+  const offres = loadJson(config.offresJsonPath);
+  const presences = loadJson(config.presencesJsonPath);
+  const evaluations = loadJson(config.evaluationsJsonPath);
+  const factures = loadJson(config.facturesJsonPath);
+  const facturesDetail = JSON.parse(
+    fs.readFileSync(config.facturesDetailJsonPath, "utf8"),
+  );
+  const codesPromo = loadJson(config.codesPromoJsonPath);
+
+  await seedAll(employes, conges);
+  await replaceCompanyDocuments(DEFAULT_COMPANY_ID, documents);
+  await replaceCompanyDepartements(DEFAULT_COMPANY_ID, departements);
+  await replaceCompanyOffres(DEFAULT_COMPANY_ID, offres);
+  await replaceCompanyPresences(DEFAULT_COMPANY_ID, presences);
+  await replaceCompanyEvaluations(DEFAULT_COMPANY_ID, evaluations);
+  await replaceCompanyFactures(DEFAULT_COMPANY_ID, factures, facturesDetail);
+  await replaceCompanyCodesPromo(DEFAULT_COMPANY_ID, codesPromo);
+
+  console.log(`Seeded ${employes.length} employés depuis:`);
+  console.log(`  ${config.employesJsonPath}`);
+  console.log(`Seeded ${conges.length} congés depuis:`);
+  console.log(`  ${config.congesJsonPath}`);
+  console.log(
+    `Seeded ${documents.dossiers.length} dossiers / ${documents.fichiers.length} fichiers RH`,
+  );
+  console.log(`Seeded ${departements.length} départements depuis:`);
+  console.log(`  ${config.departementsJsonPath}`);
+  console.log(`Seeded ${offres.length} offres d'emploi depuis:`);
+  console.log(`  ${config.offresJsonPath}`);
+  console.log(`Seeded ${presences.length} présences depuis:`);
+  console.log(`  ${config.presencesJsonPath}`);
+  console.log(`Seeded ${evaluations.length} évaluations depuis:`);
+  console.log(`  ${config.evaluationsJsonPath}`);
+  console.log(`Seeded ${factures.length} factures depuis:`);
+  console.log(`  ${config.facturesJsonPath}`);
+  console.log(`Seeded ${codesPromo.length} codes promo depuis:`);
+  console.log(`  ${config.codesPromoJsonPath}`);
+  console.log("");
+  console.log("Comptes :");
+  console.log(`  /login        → ${SUPER_ADMIN.email} (super_admin)`);
+  console.log("  /connexxionn  → admin / admin123 (entreprise)");
+  console.log("  /connexxionn  → employe / employe123 (employé)");
+}
+
+try {
+  await main();
+} finally {
+  await closeDb();
+}

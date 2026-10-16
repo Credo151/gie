@@ -1,0 +1,70 @@
+import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
+
+const MOCK_ERROR = "La gestion des comptes gestionnaires nécessite l'API (mode démo JSON).";
+
+async function call(path, { method = "GET", body } = {}) {
+  if (USE_MOCK_JSON) {
+    if (method === "GET") return null;
+    throw new Error(MOCK_ERROR);
+  }
+  const res = await fetch(`${API_BASE_URL}/settings${path}`, {
+    method,
+    headers: body !== undefined ? { "Content-Type": "application/json" } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.message || `Erreur API (${res.status})`);
+  }
+  return data;
+}
+
+/** @returns {Promise<{ roles: Array, modules: string[] }>} */
+export async function getCompanyRoles() {
+  const data = await call("/roles");
+  return {
+    roles: Array.isArray(data?.roles) ? data.roles : [],
+    modules: Array.isArray(data?.modules) ? data.modules : [],
+  };
+}
+
+export function createCompanyRole(payload) {
+  return call("/roles", { method: "POST", body: payload });
+}
+
+export function updateCompanyRole(id, payload) {
+  return call(`/roles/${id}`, { method: "PUT", body: payload });
+}
+
+export function deleteCompanyRole(id) {
+  return call(`/roles/${id}`, { method: "DELETE" });
+}
+
+/** @returns {Promise<Array>} */
+export async function getCompanyUsers() {
+  const data = await call("/users");
+  return Array.isArray(data) ? data : [];
+}
+
+/** @returns {Promise<{ user: object, account: object }>} */
+export function createCompanyUser(payload) {
+  return call("/users", { method: "POST", body: payload });
+}
+
+export function updateCompanyUser(id, payload) {
+  return call(`/users/${id}`, { method: "PATCH", body: payload });
+}
+
+export function setCompanyUserStatus(id, status) {
+  return call(`/users/${id}/status`, { method: "PATCH", body: { status } });
+}
+
+/** @returns {Promise<{ user: object, account: object }>} */
+export function resetCompanyUserPassword(id) {
+  return call(`/users/${id}/reset-password`, { method: "POST" });
+}
+
+export function deleteCompanyUser(id) {
+  return call(`/users/${id}`, { method: "DELETE" });
+}

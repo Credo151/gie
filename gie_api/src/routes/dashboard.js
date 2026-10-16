@@ -1,0 +1,42 @@
+import { Router } from "express";
+import { authenticate, requireCompanyStaff } from "../middleware/auth.js";
+import { requireResolvedCompanyId } from "../utils/companyScope.js";
+import { assertCompanyActive } from "../services/companiesService.js";
+import { getCompanyDashboardStats } from "../services/dashboardService.js";
+
+const router = Router();
+
+router.use(authenticate, requireCompanyStaff);
+
+async function getCompanyId(req, res) {
+  try {
+    const companyId = await requireResolvedCompanyId(req);
+    await assertCompanyActive(companyId);
+    return companyId;
+  } catch (err) {
+    res.status(err.status || 400).json({ message: err.message });
+    return null;
+  }
+}
+
+/**
+ * @openapi
+ * /api/dashboard/stats:
+ *   get:
+ *     tags: [Dashboard]
+ *     summary: Statistiques du tableau de bord général
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Liste de cartes stats
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+router.get("/stats", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  return res.json(await getCompanyDashboardStats(companyId));
+});
+
+export default router;

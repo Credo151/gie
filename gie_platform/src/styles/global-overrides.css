@@ -1,0 +1,70 @@
+/* Overrides globaux — radius 4px, sans ombre */
+
+html,
+body,
+#root {
+  background-color: var(--Couleurs-fond-plateforme, #F6F6F6);
+  min-height: 100%;
+}
+
+/* Login / page commerciale : fond crème (hors gris plateforme) */
+html:has(.login-page),
+body:has(.login-page),
+#root:has(.login-page),
+html:has(.accueil-page),
+body:has(.accueil-page),
+#root:has(.accueil-page) {
+  background-color: var(--Couleurs-Primaire-50, #fefaec);
+}
+
+.login-page {
+  min-height: 100vh;
+  width: 100%;
+  background-color: var(--Couleurs-Primaire-50, #fefaec);
+}
+
+*,
+*::before,
+*::after {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+/* Boutons et liens-boutons : texte marron GIE (évite le bleu des <a> par défaut) */
+a.btn-primary,
+a.btn-outline,
+a.btn-secondary,
+button.btn-primary,
+button.btn-outline,
+button.btn-secondary,
+.btn-primary,
+.btn-outline,
+.btn-secondary {
+  color: var(--Couleurs-Primaire-950, #431805);
+  text-decoration: none;
+}
+
+a.btn-primary:hover,
+a.btn-primary:visited,
+a.btn-outline:hover,
+a.btn-outline:visited,
+a.btn-secondary:hover,
+a.btn-secondary:visited {
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+/* Fil d'Ariane et descriptifs sous les titres — masqués partout */
+.ui-breadcrumb,
+.breadcrumb-trail,
+.nouvelle-formation__breadcrumb,
+.admin-page-intro,
+.rh-group-intro,
+.employee-page__intro {
+  display: none !important;
+}
+
+/* drop-shadow via filter */
+*[style*="drop-shadow"],
+.filter-drop-shadow {
+  filter: none !important;
+}

@@ -1,0 +1,261 @@
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  getPaiementConfig,
+  updatePaiementSection,
+} from "../../services/paiementConfigService";
+import PaiementTableTab from "./paiements/PaiementTableTab";
+import PaiementPasserellesTab from "./paiements/PaiementPasserellesTab";
+import PaiementSecuriteTab from "./paiements/PaiementSecuriteTab";
+import {
+  IconModes,
+  IconPasserelles,
+  IconComptes,
+  IconConditions,
+  IconSecurite,
+} from "./paiements/paiementIcons";
+import "../../styles/produits.css";
+import "../../styles/parametres-entreprise.css";
+import "../../styles/parametres-paiements.css";
+
+const TABS = [
+  { id: "modes", label: "Modes", Icon: IconModes },
+  { id: "passerelles", label: "Passerelles", Icon: IconPasserelles },
+  { id: "comptes", label: "Comptes bancaires", Icon: IconComptes },
+  { id: "conditions", label: "Conditions", Icon: IconConditions },
+  { id: "securite", label: "Sécurité", Icon: IconSecurite },
+];
+
+const MODE_FIELDS = [
+  { key: "nom", label: "Nom du mode", required: true, placeholder: "Ex. Espèces" },
+  {
+    key: "categorie",
+    label: "Catégorie",
+    type: "select",
+    options: ["Espèces", "Bancaire", "Chèque", "Mobile Money", "Carte"],
+    required: true,
+  },
+  {
+    key: "type",
+    label: "Type",
+    type: "select",
+    options: ["Physique", "Électronique", "Bancaire"],
+    required: true,
+  },
+  {
+    key: "operateur",
+    label: "Opérateur",
+    type: "select",
+    options: ["MTN", "Moov", "Orange", "Wave"],
+    showWhen: (draft) => draft.categorie === "Mobile Money",
+  },
+  {
+    key: "numero",
+    label: "N° Mobile Money",
+    placeholder: "07 00 00 00 00",
+    showWhen: (draft) => draft.categorie === "Mobile Money",
+  },
+  {
+    key: "ordre",
+    label: "À l'ordre de",
+    placeholder: "Raison sociale du bénéficiaire",
+    showWhen: (draft) => draft.categorie === "Chèque",
+  },
+  {
+    key: "adresseCheque",
+    label: "Adresse du chèque",
+    full: true,
+    placeholder: "Ville, pays",
+    showWhen: (draft) => draft.categorie === "Chèque",
+  },
+  { key: "devises", label: "Devise supportée", placeholder: "XOF, EUR, USD" },
+  { key: "statut", label: "Statut", type: "select", options: ["Actif", "Inactif"] },
+];
+
+const COMPTE_FIELDS = [
+  { key: "banque", label: "Banque", required: true, placeholder: "Nom de la banque" },
+  { key: "titulaire", label: "Titulaire", placeholder: "Intitulé du compte" },
+  { key: "numero", label: "IBAN / N° de compte", full: true },
+  { key: "devise", label: "Devise", placeholder: "XOF" },
+  { key: "statut", label: "Statut", type: "select", options: ["Actif", "Inactif"] },
+];
+
+const CONDITION_FIELDS = [
+  { key: "nom", label: "Nom", required: true, placeholder: "Ex. Net 30" },
+  { key: "delai", label: "Délai", placeholder: "30 jours" },
+  { key: "description", label: "Description", full: true },
+  { key: "statut", label: "Statut", type: "select", options: ["Actif", "Inactif"] },
+];
+
+export default function ConfigurationsPaiements() {
+  const [activeTab, setActiveTab] = useState("modes");
+  const [config, setConfig] = useState(() => getPaiementConfig());
+
+  useEffect(() => {
+    setConfig(getPaiementConfig());
+  }, []);
+
+  const updateSection = useCallback((section, value) => {
+    setConfig(updatePaiementSection(section, value));
+  }, []);
+
+  return (
+    <div className="pp-page">
+      <nav className="pp-tabs" aria-label="Configurations de paiement">
+        {TABS.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              className={`pp-tab${isActive ? " is-active" : ""}`}
+              onClick={() => setActiveTab(tab.id)}
+              aria-current={isActive ? "page" : undefined}
+            >
+              <tab.Icon className="pp-tab__icon" />
+              <span className="pp-tab__label">{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="pp-tab-panel">
+        {activeTab === "modes" ? (
+          <PaiementTableTab
+            title="Mode"
+            newLabel="Nouveau mode de paiement"
+            exportFilename="modes-paiement.csv"
+            exportFields={[
+              "nom",
+              "categorie",
+              "type",
+              "operateur",
+              "numero",
+              "ordre",
+              "devises",
+              "statut",
+            ]}
+            rows={config.modes}
+            onChange={(rows) => updateSection("modes", rows)}
+            nameKey="nom"
+            idPrefix="mode"
+            emptyLabel="Aucun mode de paiement configuré."
+            fields={MODE_FIELDS}
+            mapImported={(row) => ({
+              nom: row.nom || row["Nom du mode"],
+              categorie: row.categorie || row.Catégorie || "",
+              type: row.type || row.Type || "Électronique",
+              operateur: row.operateur || row.Opérateur || "",
+              numero: row.numero || row.Numéro || "",
+              ordre: row.ordre || row.Ordre || "",
+              adresseCheque: row.adresseCheque || "",
+              devises: row.devises || row["Devise supportée"] || "XOF",
+              statut: row.statut || row.Statut || "Actif",
+            })}
+            columns={[
+              { key: "nom", header: "Nom du mode", render: (row) => row.nom },
+              {
+                key: "categorie",
+                header: "Catégorie",
+                render: (row) => row.categorie || row.type || "—",
+              },
+              {
+                key: "details",
+                header: "Détails",
+                render: (row) =>
+                  row.categorie === "Mobile Money"
+                    ? [row.operateur, row.numero].filter(Boolean).join(" · ") || "—"
+                    : row.categorie === "Chèque"
+                      ? row.ordre || "—"
+                      : row.devises || "—",
+              },
+            ]}
+          />
+        ) : null}
+
+        {activeTab === "passerelles" ? <PaiementPasserellesTab /> : null}
+
+        {activeTab === "comptes" ? (
+          <PaiementTableTab
+            title="Compte bancaire"
+            newLabel="Nouveau compte bancaire"
+            exportFilename="comptes-bancaires.csv"
+            exportFields={["banque", "titulaire", "numero", "devise", "statut"]}
+            rows={config.comptes}
+            onChange={(rows) => updateSection("comptes", rows)}
+            nameKey="banque"
+            idPrefix="bank"
+            emptyLabel="Aucun compte bancaire enregistré."
+            tableWrapClassName="pp-comptes-table"
+            fields={COMPTE_FIELDS}
+            mapImported={(row) => ({
+              banque: row.banque || row.Banque,
+              titulaire: row.titulaire || row.Titulaire || "",
+              numero: row.numero || row.IBAN || row["N°"] || "",
+              devise: row.devise || row.Devise || "XOF",
+              statut: row.statut || row.Statut || "Actif",
+            })}
+            columns={[
+              { key: "banque", header: "Banque", render: (row) => row.banque },
+              {
+                key: "titulaire",
+                header: "Titulaire",
+                render: (row) => row.titulaire || "—",
+              },
+              {
+                key: "numero",
+                header: "IBAN / N°",
+                headerClassName: "pp-col-iban",
+                cellClassName: "pp-col-iban",
+                render: (row) => row.numero || "—",
+              },
+              {
+                key: "devise",
+                header: "Devise",
+                headerClassName: "pp-col-devise",
+                cellClassName: "pp-col-devise",
+                render: (row) => row.devise || "—",
+              },
+            ]}
+          />
+        ) : null}
+
+        {activeTab === "conditions" ? (
+          <PaiementTableTab
+            title="Condition"
+            newLabel="Nouvelle condition"
+            exportFilename="conditions-paiement.csv"
+            exportFields={["nom", "delai", "description", "statut"]}
+            rows={config.conditions}
+            onChange={(rows) => updateSection("conditions", rows)}
+            nameKey="nom"
+            idPrefix="cond"
+            emptyLabel="Aucune condition de paiement définie."
+            fields={CONDITION_FIELDS}
+            mapImported={(row) => ({
+              nom: row.nom || row.Nom,
+              delai: row.delai || row["Délai"] || "",
+              description: row.description || row.Description || "",
+              statut: row.statut || row.Statut || "Actif",
+            })}
+            columns={[
+              { key: "nom", header: "Nom", render: (row) => row.nom },
+              { key: "delai", header: "Délai", render: (row) => row.delai || "—" },
+              {
+                key: "description",
+                header: "Description",
+                render: (row) => row.description || "—",
+              },
+            ]}
+          />
+        ) : null}
+
+        {activeTab === "securite" ? (
+          <PaiementSecuriteTab
+            value={config.securite}
+            onChange={(value) => updateSection("securite", value)}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}

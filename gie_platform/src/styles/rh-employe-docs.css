@@ -1,0 +1,208 @@
+/* —— Liste documents d'embauche employé —— */
+
+.rh-employe-docs {
+  width: 100%;
+  max-width: 100%;
+  animation: fadeIn 0.35s ease-out;
+}
+
+.rh-employe-docs--loading {
+  padding: 40px 16px;
+  text-align: center;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.rh-employe-docs .breadcrumb-trail {
+  color: rgba(67, 24, 5, 0.55);
+  font-size: 13px;
+}
+
+.rh-employe-docs .breadcrumb-trail__current {
+  color: var(--accent-500, #ee9112);
+  font-weight: 600;
+}
+
+.rh-employe-docs__title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0 20px;
+}
+
+.rh-employe-docs__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(67, 24, 5, 0.18);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.rh-employe-docs__back:hover {
+  background: #fffaf2;
+  border-color: rgba(238, 145, 18, 0.45);
+}
+
+.rh-employe-docs__title {
+  margin: 0 0 4px;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-docs__subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.rh-employe-docs__card {
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+  border-radius: 4px;
+  padding: 20px 24px;
+}
+
+.rh-employe-docs__empty {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.rh-employe-docs__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.rh-employe-docs__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 4px;
+  background: #f6f6f6;
+}
+
+.rh-employe-docs__item--empty {
+  opacity: 0.72;
+}
+
+.rh-employe-docs__meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rh-employe-docs__label {
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.rh-employe-docs__name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--Couleurs-Primaire-950, #431805);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rh-employe-docs__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.rh-employe-docs__preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid rgba(117, 49, 18, 0.18);
+  border-radius: 4px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+  cursor: pointer;
+}
+
+.rh-employe-docs__preview:disabled,
+.rh-employe-docs__download:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rh-employe-docs__download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.rh-employe-docs__download:hover:not(:disabled),
+.rh-employe-docs__preview:hover:not(:disabled) {
+  background: rgba(117, 49, 18, 0.06);
+}
+
+.rh-employe-docs__footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.rh-employe-docs .rh-employe-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border-radius: 4px;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.rh-employe-docs .rh-employe-btn--primary {
+  border: none;
+  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-docs .rh-employe-btn--outline {
+  border: 1px solid rgba(67, 24, 5, 0.35);
+  background: #fff;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+@media (max-width: 640px) {
+  .rh-employe-docs__item {
+    flex-wrap: wrap;
+  }
+
+  .rh-employe-docs__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

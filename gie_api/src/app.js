@@ -1,0 +1,182 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import swaggerUi from "swagger-ui-express";
+import { config } from "./config.js";
+import { openApiSpec } from "./docs/swagger.js";
+import { TAG_ROLE_MAP } from "./docs/swaggerTags.js";
+import { getPermissionsMatrixResponse } from "./docs/permissionsMatrix.js";
+import authRoutes from "./routes/auth.js";
+import employesRoutes from "./routes/rh/employes.js";
+import congesRoutes from "./routes/rh/conges.js";
+import entrepriseSettingsRoutes from "./routes/settings/entreprise.js";
+import fiscalSettingsRoutes from "./routes/settings/fiscal.js";
+import { rolesRouter as companyRolesRoutes, usersRouter as companyUsersRoutes } from "./routes/settings/team.js";
+import adminCompaniesRoutes from "./routes/admin/companies.js";
+import adminPlatformRoutes from "./routes/admin/platform.js";
+import employeeRoutes from "./routes/employee/index.js";
+import groupRoutes from "./routes/group/index.js";
+import paieRoutes from "./routes/rh/paie.js";
+import documentsRoutes from "./routes/rh/documents.js";
+import departementsRoutes from "./routes/rh/departements.js";
+import offresRoutes from "./routes/rh/offres.js";
+import presencesRoutes from "./routes/rh/presences.js";
+import evaluationsRoutes from "./routes/rh/evaluations.js";
+import dashboardRoutes from "./routes/dashboard.js";
+import facturesRoutes from "./routes/factures/factures.js";
+import codesPromoRoutes from "./routes/factures/codesPromo.js";
+import publicApplicationsRoutes from "./routes/public/applications.js";
+import publicPaiementRoutes from "./routes/public/paiement.js";
+import kppayRoutes from "./routes/paiement/kppay.js";
+import adminApplicationsRoutes from "./routes/admin/applications.js";
+import exchangeRatesRoutes from "./routes/exchangeRates.js";
+import { apiLimiter, publicFormLimiter } from "./middleware/rateLimits.js";
+import { errorHandler, maskServerErrors } from "./middleware/errorHandling.js";
+import { requireCsrfHeader } from "./utils/session.js";
+
+// Routes qui reçoivent des fichiers en base64 (5 × 5 Mo ≈ 34 Mo encodés).
+const UPLOAD_ROUTES = [
+  "/api/rh/documents",
+  "/api/rh/employes",
+  "/api/admin/companies/:id/factures-recues/import",
+];
+const UPLOAD_BODY_LIMIT = "40mb";
+const DEFAULT_BODY_LIMIT = "3mb";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const docsAssetsDir = path.join(__dirname, "docs");
+
+function mountApiDocs(app) {
+  app.get("/api/openapi.json", (_req, res) => {
+    res.json(openApiSpec);
+  });
+
+  app.get("/api/permissions/matrix", (_req, res) => {
+    res.json(getPermissionsMatrixResponse());
+  });
+
+  app.get("/api/docs/swagger-custom.css", (_req, res) => {
+    res.type("text/css");
+    res.sendFile(path.join(docsAssetsDir, "swagger-custom.css"));
+  });
+
+  app.get("/api/docs/swagger-custom.js", (_req, res) => {
+    res.type("application/javascript");
+    const template = fs.readFileSync(
+      path.join(docsAssetsDir, "swagger-custom.js"),
+      "utf8",
+    );
+    const injected = template.replace(
+      /const TAG_ROLE_MAP = \/\*GIE_TAG_ROLE_MAP\*\/[\s\S]*?;/,
+      `const TAG_ROLE_MAP = /*GIE_TAG_ROLE_MAP*/ ${JSON.stringify(TAG_ROLE_MAP)};`,
+    );
+    res.send(injected);
+  });
+
+  app.use(
+    "/api/docs",
+    swaggerUi.serve,
+    swaggerUi.setup(openApiSpec, {
+      customSiteTitle: "GIE API — Documentation",
+      customCss: "/* GIE swagger overrides */",
+      customCssUrl: "/api/docs/swagger-custom.css",
+      customJs: "/api/docs/swagger-custom.js",
+      swaggerOptions: {
+        persistAuthorization: true,
+        displayRequestDuration: true,
+        docExpansion: "none",
+        filter: true,
+        operationsSorter: "alpha",
+      },
+    }),
+  );
+}
+
+export function createApp() {
+  const app = express();
+
+  app.set("trust proxy", 1);
+  app.disable("x-powered-by");
+  app.use(
+    helmet({
+      // API JSON + Swagger UI (scripts inline) : CSP gérée côté front / Nginx.
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    }),
+  );
+  app.use(
+    cors({
+      origin: config.corsOrigins,
+      credentials: true,
+    }),
+  );
+  app.use(maskServerErrors);
+  app.use(UPLOAD_ROUTES, express.json({ limit: UPLOAD_BODY_LIMIT }));
+  app.use(express.json({ limit: DEFAULT_BODY_LIMIT }));
+  app.use("/api", apiLimiter);
+  app.use("/api", requireCsrfHeader);
+
+  app.get("/", (_req, res) => {
+    if (config.enableApiDocs) return res.redirect("/api/docs");
+    return res.json({ status: "ok" });
+  });
+
+  if (config.enableApiDocs) {
+    mountApiDocs(app);
+  }
+
+  /**
+   * @openapi
+   * /api/health:
+   *   get:
+   *     tags: [Santé]
+   *     summary: Santé de l'API
+   *     description: Vérifie que le serveur répond.
+   *     responses:
+   *       200:
+   *         description: API disponible
+   *         content:
+   *           application/json:
+   *             example:
+   *               status: ok
+   */
+  app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+
+  app.use("/api/dashboard", dashboardRoutes);
+  app.use("/api/auth", authRoutes);
+  app.use("/api/public/applications", publicFormLimiter, publicApplicationsRoutes);
+  app.use("/api/public", publicPaiementRoutes);
+  app.use("/api/paiement/kppay", kppayRoutes);
+  app.use("/api/admin/companies", adminCompaniesRoutes);
+  app.use("/api/admin/applications", adminApplicationsRoutes);
+  app.use("/api/admin/platform", adminPlatformRoutes);
+  app.use("/api/group", groupRoutes);
+  app.use("/api/employee", employeeRoutes);
+  app.use("/api/rh/employes", employesRoutes);
+  app.use("/api/rh/conges", congesRoutes);
+  app.use("/api/rh/paie", paieRoutes);
+  app.use("/api/rh/documents", documentsRoutes);
+  app.use("/api/rh/departements", departementsRoutes);
+  app.use("/api/rh/offres", offresRoutes);
+  app.use("/api/rh/presences", presencesRoutes);
+  app.use("/api/rh/evaluations", evaluationsRoutes);
+  app.use("/api/settings/entreprise", entrepriseSettingsRoutes);
+  app.use("/api/settings/fiscal", fiscalSettingsRoutes);
+  app.use("/api/settings/roles", companyRolesRoutes);
+  app.use("/api/settings/users", companyUsersRoutes);
+  app.use("/api/exchange-rates", exchangeRatesRoutes);
+  app.use("/api/factures/codes-promo", codesPromoRoutes);
+  app.use("/api/factures", facturesRoutes);
+
+  app.use((_req, res) => {
+    res.status(404).json({ message: "Route introuvable" });
+  });
+  app.use(errorHandler);
+
+  return app;
+}

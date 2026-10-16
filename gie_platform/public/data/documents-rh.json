@@ -1,0 +1,63 @@
+{
+  "dossiers": [
+    { "id": 1, "nom": "Les contrats internes" },
+    { "id": 2, "nom": "Dossier comptable" },
+    { "id": 3, "nom": "Dossier des ressources" }
+  ],
+  "fichiers": [
+    {
+      "id": 1,
+      "dossierId": 1,
+      "nom": "Contrat commercial",
+      "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+    },
+    {
+      "id": 2,
+      "dossierId": 1,
+      "nom": "Contrat de service",
+      "url": "https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf"
+    },
+    {
+      "id": 3,
+      "dossierId": 1,
+      "nom": "Contrat de travail",
+      "url": "https://unecoleouverte.org/wp-content/uploads/2021/01/Modele-de-contrat-de-travail.pdf"
+    },
+    {
+      "id": 4,
+      "dossierId": 2,
+      "nom": "Balance comptable T2",
+      "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+    },
+    {
+      "id": 5,
+      "dossierId": 2,
+      "nom": "Rapport fiscal 2025",
+      "url": "https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf"
+    },
+    {
+      "id": 6,
+      "dossierId": 3,
+      "nom": "Politique RH",
+      "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+    },
+    {
+      "id": 7,
+      "dossierId": 3,
+      "nom": "Guide onboarding",
+      "url": "https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf"
+    },
+    {
+      "id": 8,
+      "dossierId": 3,
+      "nom": "Charte entreprise",
+      "url": "https://unecoleouverte.org/wp-content/uploads/2021/01/Modele-de-contrat-de-travail.pdf"
+    },
+    {
+      "id": 9,
+      "dossierId": 3,
+      "nom": "Procédure congés",
+      "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+    }
+  ]
+}

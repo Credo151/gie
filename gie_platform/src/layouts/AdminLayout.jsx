@@ -1,0 +1,40 @@
+import React from "react";
+import { Outlet, useNavigate, useLocation } from "react-router-dom";
+import authService from "../services/authService";
+import { getAdminPageLabel } from "../constants/adminMenu";
+import AdminSidebar from "../components/navigation/AdminSidebar";
+import Topbar from "../components/navigation/Topbar";
+import "../styles/dashboard.css";
+import "../styles/sidebar.css";
+import "../styles/topbar.css";
+import "../styles/super-admin.css";
+
+export default function AdminLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const user = authService.getUser();
+
+  const handleLogout = () => {
+    const loginPath = authService.getLoginPath();
+    authService.logout();
+    navigate(loginPath, { replace: true });
+  };
+
+  return (
+    <div className="dashboard-layout">
+      <div className="sidebar-wrapper">
+        <AdminSidebar />
+      </div>
+      <div className="main-content">
+        <Topbar
+          currentPage={getAdminPageLabel(location.pathname)}
+          onLogout={handleLogout}
+          user={user}
+        />
+        <div className="content-area">
+          <Outlet />
+        </div>
+      </div>
+    </div>
+  );
+}

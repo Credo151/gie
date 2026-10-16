@@ -1,0 +1,28 @@
+@import "./ui-tokens.css";
+
+/*
+ * Selects natifs — convention projet
+ * Utiliser la classe .crm-select (ou .app-native-select) sur tout nouveau <select>.
+ * Les selects dans .crm-field héritent automatiquement de ce style.
+ */
+
+:root {
+  --select-chevron-icon: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23431805' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+}
+
+.crm-select,
+.crm-field select,
+.app-native-select,
+.nouvelle-formation__select,
+.nouvelle-facture-client-details-select,
+.code-promo-form select,
+.administrations-agendas-add-event-modal__field select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: var(--select-chevron-padding-right);
+  background-image: var(--select-chevron-icon);
+  background-repeat: no-repeat;
+  background-position: right var(--select-chevron-offset) center;
+  background-size: var(--select-chevron-size) var(--select-chevron-size);
+}

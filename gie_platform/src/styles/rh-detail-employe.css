@@ -1,0 +1,644 @@
+/* —— Fiche détail employé RH (maquette Figma) —— */
+
+.rh-detail-employe {
+  width: 100%;
+  max-width: 100%;
+  animation: fadeIn 0.35s ease-out;
+}
+
+.rh-detail-employe--loading {
+  padding: 40px 16px;
+  text-align: center;
+  color: rgba(67, 24, 5, 0.6);
+}
+
+.rh-detail-employe .breadcrumb-trail {
+  color: rgba(67, 24, 5, 0.55);
+  font-size: 13px;
+}
+
+.rh-detail-employe .breadcrumb-trail__link {
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.rh-detail-employe .breadcrumb-trail__current {
+  color: var(--accent-500, #ee9112);
+  font-weight: 600;
+}
+
+.rh-detail-employe__title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 20px;
+}
+
+.rh-detail-employe__page-title {
+  margin: 0;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-detail-employe__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(67, 24, 5, 0.18);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.rh-detail-employe__back:hover {
+  background: #fffaf2;
+  border-color: rgba(238, 145, 18, 0.45);
+}
+
+/* —— En-tête profil —— */
+.rh-employe-profile-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  box-sizing: border-box;
+  padding: 24px;
+  margin-bottom: 16px;
+  background: #fff;
+  border-radius: 4px;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+}
+
+.rh-employe-profile-header__left {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.rh-employe-profile-avatar.product-image-stub,
+.rh-employe-profile-avatar.product-image-preview {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.rh-employe-profile-avatar.product-image-stub {
+  background: rgba(249, 220, 133, 0.45);
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-profile-header__identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 0;
+}
+
+.rh-employe-profile-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 6px;
+}
+
+.rh-employe-profile-name {
+  margin: 0;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #000;
+}
+
+.rh-employe-contrat-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #fff;
+  background: #6b7280;
+}
+
+.rh-employe-contrat-badge--actif {
+  background: #4dbba0;
+}
+
+.rh-employe-profile-poste {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.rh-employe-profile-contrat {
+  margin: 0;
+  font-size: 13px;
+  color: #000;
+}
+
+.rh-employe-profile-header__right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.rh-employe-profile-contact {
+  margin: 0;
+  font-size: 13px;
+  color: #000;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rh-employe-profile-contact__sep {
+  margin: 0 10px;
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.rh-employe-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.rh-employe-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border-radius: 4px;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.rh-employe-btn--primary {
+  border: none;
+  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-btn--primary:hover {
+  filter: brightness(0.98);
+}
+
+.rh-employe-btn--outline {
+  border: 1px solid rgba(67, 24, 5, 0.35);
+  background: #fff;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-btn--outline:hover {
+  background: rgba(117, 49, 18, 0.04);
+}
+
+/* —— Solde + dernier salaire —— */
+.rh-employe-summary-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.rh-employe-summary-card {
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+  border-radius: 4px;
+  padding: 20px 24px;
+}
+
+.rh-employe-summary-card__title {
+  margin: 0 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-summary-card--salary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rh-employe-summary-card__date {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.rh-employe-summary-card__amount {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+  white-space: nowrap;
+}
+
+.rh-employe-leave-bar {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: #efe8df;
+  margin: 28px 0 10px;
+}
+
+.rh-employe-leave-bar__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f9dc85 0%, #ee9112 100%);
+  min-width: 4px;
+}
+
+.rh-employe-leave-bar__marker {
+  position: absolute;
+  top: -26px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+  white-space: nowrap;
+}
+
+.rh-employe-leave-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+/* —— Chart + demandes —— */
+.rh-employe-panels-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.rh-employe-panel {
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+  border-radius: 4px;
+  padding: 20px 24px;
+}
+
+.rh-employe-panel h3,
+.rh-employe-panel__head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.rh-employe-panel__period {
+  min-width: 120px;
+}
+
+.rh-employe-panel__period .crm-select {
+  min-height: 40px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 13px;
+}
+
+.rh-employe-salary-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.rh-employe-salary-chart__label {
+  fill: rgba(67, 24, 5, 0.55);
+  font-size: 11px;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+}
+
+.rh-employe-salary-tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.12);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(67, 24, 5, 0.1);
+  font-size: 12px;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-salary-tooltip strong {
+  text-transform: capitalize;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Graphe interactif évolution salaire */
+.rh-salary-chart {
+  position: relative;
+  width: 100%;
+  min-height: 220px;
+}
+
+.rh-salary-chart__svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.rh-salary-chart__grid {
+  stroke: rgba(67, 24, 5, 0.08);
+  stroke-dasharray: 3 5;
+}
+
+.rh-salary-chart__guide {
+  stroke: rgba(67, 24, 5, 0.22);
+  stroke-dasharray: 4 4;
+}
+
+.rh-salary-chart__y-label {
+  fill: rgba(67, 24, 5, 0.42);
+  font-size: 10px;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+}
+
+.rh-salary-chart__x-label {
+  fill: rgba(67, 24, 5, 0.55);
+  font-size: 11px;
+  font-family: var(--Typo, "DM Sans"), sans-serif;
+}
+
+.rh-salary-chart__dot {
+  fill: #fff;
+  stroke: #eac66d;
+  stroke-width: 2.5;
+  transition: r 0.15s ease;
+}
+
+.rh-salary-chart__dot.is-active {
+  fill: #eac66d;
+  stroke: #753112;
+}
+
+.rh-salary-chart__hit {
+  cursor: pointer;
+}
+
+.rh-salary-chart__tooltip {
+  position: absolute;
+  z-index: 2;
+  min-width: 140px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.1);
+  box-shadow: 0 8px 24px rgba(67, 24, 5, 0.12);
+  pointer-events: none;
+  transform: translateY(-100%);
+}
+
+.rh-salary-chart__tooltip-month {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(67, 24, 5, 0.65);
+}
+
+.rh-salary-chart__tooltip-month i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #eac66d;
+  display: inline-block;
+}
+
+.rh-salary-chart__tooltip strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  color: #431805;
+  letter-spacing: -0.02em;
+}
+
+.rh-employe-panel--requests h3 {
+  margin-bottom: 14px;
+}
+
+.rh-employe-requests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.rh-employe-requests__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #f7f4f0;
+  border-radius: 4px;
+  font-size: 14px;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-requests__item--empty {
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.rh-employe-requests__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #ee9112;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* —— Infos personnelles —— */
+.rh-employe-info-card {
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+  border-radius: 4px;
+  padding: 24px;
+  margin-bottom: 16px;
+}
+
+.rh-employe-info-card__title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.rh-employe-info-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 12px 16px 0;
+  border-bottom: 1px solid #ebe6e0;
+}
+
+.rh-employe-info-cell:nth-child(even) {
+  padding-left: 24px;
+}
+
+.rh-employe-info-cell__label {
+  font-size: 12px;
+  color: rgba(67, 24, 5, 0.55);
+}
+
+.rh-employe-info-cell__value {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-info-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+/* —— Document —— */
+.rh-employe-doc-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+  border-radius: 4px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+}
+
+.rh-employe-doc-card__body h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.rh-employe-doc-card__body p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(67, 24, 5, 0.6);
+  max-width: 64ch;
+}
+
+.rh-detail-employe .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 960px) {
+  .rh-employe-profile-header {
+    flex-direction: column;
+  }
+
+  .rh-employe-profile-header__right {
+    align-items: flex-start;
+  }
+
+  .rh-employe-profile-contact {
+    text-align: left;
+    white-space: normal;
+  }
+
+  .rh-employe-profile-actions {
+    justify-content: flex-start;
+  }
+
+  .rh-employe-summary-row,
+  .rh-employe-panels-row,
+  .rh-employe-info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rh-employe-info-cell:nth-child(even) {
+    padding-left: 0;
+  }
+
+  .rh-employe-doc-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 520px) {
+  .rh-employe-profile-header__left {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .rh-employe-profile-header__identity,
+  .rh-employe-profile-name-row {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .rh-employe-profile-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .rh-employe-btn {
+    width: 100%;
+  }
+
+  .rh-employe-summary-card--salary {
+    flex-direction: column;
+  }
+}

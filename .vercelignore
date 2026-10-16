@@ -1,0 +1,10 @@
+**/node_modules
+**/.DS_Store
+**/.env
+**/.env.*
+!**/.env.example
+gie_platform/dist
+gie_platform/*.png
+gie_platform/*.pdf
+gie_platform/*.code-workspace
+gie_api/data

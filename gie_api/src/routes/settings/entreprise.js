@@ -1,0 +1,141 @@
+import { Router } from "express";
+import {
+  authenticate,
+  requireCompanyStaff,
+  requireModuleAccess,
+  requireRole,
+} from "../../middleware/auth.js";
+import { COMPANY_STAFF_ROLES } from "../../constants/roles.js";
+import { requireResolvedCompanyId } from "../../utils/companyScope.js";
+import { assertCompanyActive } from "../../services/companiesService.js";
+import {
+  getCompanySettings,
+  suggestMatriculePrefix,
+  updateCompanyProfile,
+  updateCompanySettings,
+} from "../../services/companySettingsService.js";
+
+const router = Router();
+
+router.use(authenticate, requireCompanyStaff, requireModuleAccess("parametres", { openRead: true }));
+
+async function getCompanyId(req, res) {
+  try {
+    const companyId = await requireResolvedCompanyId(req);
+    await assertCompanyActive(companyId);
+    return companyId;
+  } catch (err) {
+    res.status(err.status || 400).json({ message: err.message });
+    return null;
+  }
+}
+
+/**
+ * @openapi
+ * /api/settings/entreprise:
+ *   get:
+ *     tags: [Paramètres entreprise]
+ *     summary: Paramètres RH de l'entreprise
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Paramètres (nom, préfixe matricule, etc.)
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *   put:
+ *     tags: [Paramètres entreprise]
+ *     summary: Mettre à jour nom et préfixe matricule
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               companyName: { type: string }
+ *               matriculePrefix: { type: string }
+ *     responses:
+ *       200:
+ *         description: Paramètres mis à jour
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+router.get("/", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  return res.json(await getCompanySettings(companyId));
+});
+
+/**
+ * @openapi
+ * /api/settings/entreprise/suggest-prefix:
+ *   get:
+ *     tags: [Paramètres entreprise]
+ *     summary: Suggérer un préfixe matricule
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: companyName
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Préfixe suggéré
+ */
+router.get("/suggest-prefix", async (req, res) => {
+  const companyName = String(req.query.companyName || "");
+  return res.json({ matriculePrefix: suggestMatriculePrefix(companyName) });
+});
+
+router.put("/", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+
+  const body = req.body || {};
+
+  try {
+    const updated = await updateCompanySettings(companyId, {
+      companyName: body.companyName,
+      matriculePrefix: body.matriculePrefix,
+    });
+    return res.json(updated);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/settings/entreprise/profile:
+ *   put:
+ *     tags: [Paramètres entreprise]
+ *     summary: Mettre à jour le profil entreprise (adresse, contacts…)
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             additionalProperties: true
+ *     responses:
+ *       200:
+ *         description: Profil mis à jour
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+router.put("/profile", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+
+  try {
+    const updated = await updateCompanyProfile(companyId, req.body || {});
+    return res.json(updated);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+export default router;

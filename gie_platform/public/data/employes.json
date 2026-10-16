@@ -1,0 +1,196 @@
+[
+  {
+    "id": 1,
+    "matricule": "EMP-001",
+    "fullName": "Aminata Koné",
+    "poste": "Comptable",
+    "departement": "Comptabilité",
+    "contrat": "CDI",
+    "statut": "Actif",
+    "avatarUrl": null
+  },
+  {
+    "id": 2,
+    "matricule": "EMP-321876",
+    "fullName": "Jeanne Dubois",
+    "poste": "UX Designer",
+    "departement": "Marketing",
+    "contrat": "CDD",
+    "statut": "Actif",
+    "avatarUrl": null,
+    "formData": {
+      "personnel": {
+        "nom": "DUBOIS",
+        "prenoms": "Jeanne",
+        "phoneCountry": "+229",
+        "phone": "65 76 55 00",
+        "email": "jeanne@gmail.com"
+      },
+      "professionnel": {
+        "matricule": "EMP-321876",
+        "poste": "UX Designer",
+        "dateEmbauche": "2023-01-05",
+        "dateFinContrat": "2024-01-05",
+        "typeContrat": "CDD",
+        "statutInitial": "Actif",
+        "departement": "Marketing"
+      },
+      "academique": {
+        "niveauEtudes": "Master (Bac+5)",
+        "diplomeObtenu": "Master Design d'interaction",
+        "dateObtention": "2021-09-15",
+        "ecoleUniversite": "École de Design de Nantes"
+      },
+      "financier": {
+        "salaireBase": "550000",
+        "devise": "FCFA",
+        "modePaiement": "Virement bancaire"
+      },
+      "documents": {
+        "contrat": {
+          "name": "Contrat_CDD_Jeanne_Dubois.pdf",
+          "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+        },
+        "identite": {
+          "name": "CNI_Jeanne_Dubois.pdf",
+          "url": "https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf"
+        },
+        "diplomes": {
+          "name": "Diplome_UX_Design.pdf",
+          "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"
+        },
+        "certificatMedical": null,
+        "commentaireRh": "Dossier d'embauche complet hors certificat médical."
+      }
+    }
+  },
+  {
+    "id": 3,
+    "matricule": "EMP-003",
+    "fullName": "Fatou Diallo",
+    "poste": "Responsable RH",
+    "departement": "Ressources humaines",
+    "contrat": "CDI",
+    "statut": "Actif",
+    "avatarUrl": null,
+    "formData": {
+      "financier": { "salaireBase": "680000", "devise": "FCFA" }
+    }
+  },
+  {
+    "id": 4,
+    "matricule": "EMP-004",
+    "fullName": "Koffi N'Guessan",
+    "poste": "Développeur full-stack",
+    "departement": "Informatique",
+    "contrat": "CDI",
+    "statut": "Actif",
+    "avatarUrl": null
+  },
+  {
+    "id": 5,
+    "matricule": "EMP-005",
+    "fullName": "Aïcha Traoré",
+    "poste": "Chargée de communication",
+    "departement": "Marketing",
+    "contrat": "CDD",
+    "statut": "Actif",
+    "avatarUrl": null
+  },
+  {
+    "id": 6,
+    "matricule": "EMP-006",
+    "fullName": "Yao Kouassi",
+    "poste": "Technicien maintenance",
+    "departement": "Exploitation",
+    "contrat": "CDI",
+    "statut": "Inactif",
+    "avatarUrl": null
+  },
+  {
+    "id": 7,
+    "matricule": "EMP-007",
+    "fullName": "Mariam Ouattara",
+    "poste": "Assistante de direction",
+    "departement": "Direction",
+    "contrat": "CDI",
+    "statut": "Actif",
+    "avatarUrl": null
+  },
+  {
+    "id": 8,
+    "matricule": "EMP-008",
+    "fullName": "Serge Bamba",
+    "poste": "Commercial terrain",
+    "departement": "Ventes",
+    "contrat": "CDI",
+    "statut": "En congé",
+    "avatarUrl": null
+  },
+  {
+    "id": 9,
+    "matricule": "EMP-009",
+    "fullName": "Clarisse Yao",
+    "poste": "Contrôleur de gestion",
+    "departement": "Finance",
+    "contrat": "CDI",
+    "statut": "Actif",
+    "avatarUrl": null
+  },
+  {
+    "id": 10,
+    "matricule": "EMP-010",
+    "fullName": "Ibrahim Sanogo",
+    "poste": "Stagiaire juridique",
+    "departement": "Juridique",
+    "contrat": "Stage",
+    "statut": "Actif",
+    "avatarUrl": null
+  },
+  {
+    "id": 11,
+    "matricule": "EMP-011",
+    "fullName": "Adjoua N'Dri",
+    "poste": "Chef comptable",
+    "departement": "Comptabilité",
+    "contrat": "CDI",
+    "statut": "Actif",
+    "avatarUrl": null
+  },
+  {
+    "id": 12,
+    "matricule": "EMP-012",
+    "fullName": "Patrick Ehouman",
+    "poste": "Data analyst",
+    "departement": "Informatique",
+    "contrat": "CDI",
+    "statut": "Actif",
+    "avatarUrl": null
+  },
+  {
+    "id": 13,
+    "matricule": "EMP-013",
+    "fullName": "Romuald Wadoukpon",
+    "poste": "Assistante RH",
+    "departement": "Ressources humaines",
+    "contrat": "CDI",
+    "statut": "Actif",
+    "avatarUrl": null,
+    "formData": {
+      "financier": { "salaireBase": "700000", "devise": "FCFA" }
+    }
+  },
+  {
+    "id": 14,
+    "matricule": "EMP-014",
+    "fullName": "Claud Wapon",
+    "poste": "Responsable Recrutement",
+    "departement": "Ressources humaines",
+    "contrat": "CDI",
+    "statut": "Actif",
+    "avatarUrl": null,
+    "formData": {
+      "financier": { "salaireBase": "770000", "devise": "FCFA" }
+    }
+  }
+]
