@@ -10,13 +10,14 @@ import TablePagination from "../../components/ui/TablePagination";
 import { buildCrmClientsListTableColumns } from "./crmClientsListTableColumns";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
-import { normalizeClient } from "../../services/clientService";
+import {
+  createClientsBatch,
+  deleteClient,
+  normalizeClient,
+} from "../../services/clientService";
 import {
   getCrmListRows,
   CLIENTS_UPDATED_EVENT,
-  deleteClientFromUnifiedList,
-  appendCreatedClientsBatch,
-  computeNextClientId,
 } from "../../services/unifiedClientRegistry";
 import RhListFilterToggle from "../../components/features/ressources-humaines/RhListFilterToggle";
 
@@ -120,27 +121,23 @@ export default function ListeClients() {
 
   const handleImport = async (rows) => {
     if (!rows || !rows.length) return;
-    const parsed = rows.map((r) => ({
-      fullName: r.fullName || r["Nom & Prénom"] || r.Nom || r.name || "Import",
-      address: r.address || r.Adresse || "",
-      email: r.email || r["Adresse mail"] || "",
-      phone: r.phone || r.Téléphone || "",
-    }));
-    const baseId = await computeNextClientId();
-    const batch = parsed.map((p, i) =>
+    const batch = rows.map((r) =>
       normalizeClient({
-        id: baseId + i,
-        nom: p.fullName,
-        adresse: p.address,
-        email: p.email,
-        telephone: p.phone,
+        nom: r.fullName || r["Nom & Prénom"] || r.Nom || r.name || "Import",
+        adresse: r.address || r.Adresse || "",
+        email: r.email || r["Adresse mail"] || "",
+        telephone: r.phone || r.Téléphone || "",
         entrepotId: "",
-      })
+      }),
     );
-    appendCreatedClientsBatch(batch);
-    const fresh = await getCrmListRows();
-    setItems(sortClientsNewestFirst(fresh));
-    setPage(1);
+    try {
+      await createClientsBatch(batch);
+      const fresh = await getCrmListRows();
+      setItems(sortClientsNewestFirst(fresh));
+      setPage(1);
+    } catch (e) {
+      window.alert(e?.message || "Impossible d'importer les clients.");
+    }
   };
 
   const columns = useMemo(
@@ -166,11 +163,15 @@ export default function ListeClients() {
           setDeleteOpen(false);
           setSelectedId(null);
         }}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (selectedId != null) {
-            deleteClientFromUnifiedList(selectedId);
-            setItems((prev) => prev.filter((c) => c.id !== selectedId));
-            setSuccessOpen(true);
+            try {
+              await deleteClient(selectedId);
+              setItems((prev) => prev.filter((c) => c.id !== selectedId));
+              setSuccessOpen(true);
+            } catch (e) {
+              window.alert(e?.message || "Impossible de supprimer le client.");
+            }
           }
           setDeleteOpen(false);
           setSelectedId(null);

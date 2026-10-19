@@ -28,6 +28,11 @@ import evaluationsRoutes from "./routes/rh/evaluations.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import facturesRoutes from "./routes/factures/factures.js";
 import codesPromoRoutes from "./routes/factures/codesPromo.js";
+import clientsRoutes from "./routes/crm/clients.js";
+import clientGroupsRoutes from "./routes/crm/clientGroups.js";
+import entrepotsRoutes from "./routes/crm/entrepots.js";
+import supportTicketsRoutes from "./routes/crm/supportTickets.js";
+import projectsRoutes from "./routes/projets/projects.js";
 import publicApplicationsRoutes from "./routes/public/applications.js";
 import publicPaiementRoutes from "./routes/public/paiement.js";
 import kppayRoutes from "./routes/paiement/kppay.js";
@@ -41,6 +46,8 @@ import { requireCsrfHeader } from "./utils/session.js";
 const UPLOAD_ROUTES = [
   "/api/rh/documents",
   "/api/rh/employes",
+  "/api/clients",
+  "/api/client-groups",
   "/api/admin/companies/:id/factures-recues/import",
 ];
 const UPLOAD_BODY_LIMIT = "40mb";
@@ -172,6 +179,14 @@ export function createApp() {
   app.use("/api/exchange-rates", exchangeRatesRoutes);
   app.use("/api/factures/codes-promo", codesPromoRoutes);
   app.use("/api/factures", facturesRoutes);
+  app.use("/api/clients", clientsRoutes);
+  app.use("/api/client-groups", clientGroupsRoutes);
+  app.use("/api/entrepots", entrepotsRoutes);
+  app.use("/api/support-tickets", supportTicketsRoutes);
+  // Alias FR (sidebar CRM)
+  app.use("/api/tickets-assistance", supportTicketsRoutes);
+  app.use("/api/projects", projectsRoutes);
+  app.use("/api/projets", projectsRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ message: "Route introuvable" });

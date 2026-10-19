@@ -2,105 +2,323 @@
   {
     "id": 1,
     "nom": "Sinotech",
-    "adresse": "Cotonou, secteur Informatique",
+    "adresse": "Cotonou, secteur Informatique, Bénin",
     "telephone": "+229 01 66 65 86 81",
     "email": "client@email.com",
-    "entrepotId": "benin"
+    "entrepotId": "benin",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Koffi Adjovi",
+        "entreprise": "Sinotech",
+        "address": "Cotonou, secteur Informatique",
+        "city": "Cotonou",
+        "countryIso2": "BJ",
+        "country": "Bénin"
+      },
+      "shipping": {
+        "contactName": "Koffi Adjovi",
+        "entreprise": "Sinotech",
+        "address": "Cotonou, secteur Informatique",
+        "city": "Cotonou",
+        "countryIso2": "BJ",
+        "country": "Bénin"
+      },
+      "other": { "devise": "XOF", "groupeClient": "a" },
+      "documents": [
+        { "id": "d-1-1", "name": "RCCM_Sinotech.pdf", "date": "12/01/2026", "type": "Justificatif d'entreprise" }
+      ]
+    }
   },
   {
     "id": 2,
     "nom": "Jean Dupont",
-    "adresse": "12 rue des Commerce, Lomé",
+    "adresse": "12 rue des Commerce, Lomé, Togo",
     "telephone": "+228 90 12 34 56",
     "email": "jean.dupont@example.com",
-    "entrepotId": "togo"
+    "entrepotId": "togo",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Jean Dupont",
+        "entreprise": "Dupont Trading",
+        "address": "12 rue des Commerce",
+        "city": "Lomé",
+        "countryIso2": "TG",
+        "country": "Togo"
+      },
+      "shipping": {
+        "contactName": "Jean Dupont",
+        "entreprise": "Dupont Trading",
+        "address": "12 rue des Commerce",
+        "city": "Lomé",
+        "countryIso2": "TG",
+        "country": "Togo"
+      },
+      "other": { "devise": "XOF", "groupeClient": "a" }
+    }
   },
   {
     "id": 3,
     "nom": "Alice Martin",
-    "adresse": "Abidjan, Cocody",
+    "adresse": "Abidjan, Cocody, Côte d'Ivoire",
     "telephone": "+225 07 88 99 00",
     "email": "alice.martin@example.com",
-    "entrepotId": "cote-ivoire"
+    "entrepotId": "cote-ivoire",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Alice Martin",
+        "entreprise": "Martin Conseil",
+        "address": "Cocody",
+        "city": "Abidjan",
+        "countryIso2": "CI",
+        "country": "Côte d'Ivoire"
+      },
+      "shipping": {
+        "contactName": "Alice Martin",
+        "entreprise": "Martin Conseil",
+        "address": "Cocody",
+        "city": "Abidjan",
+        "countryIso2": "CI",
+        "country": "Côte d'Ivoire"
+      },
+      "other": { "devise": "XOF", "groupeClient": "a" }
+    }
   },
   {
     "id": 4,
     "nom": "Sophie Dubois",
-    "adresse": "Dakar, Plateau",
+    "adresse": "Dakar, Plateau, Sénégal",
     "telephone": "+221 77 123 45 67",
     "email": "sophie.dubois@example.com",
-    "entrepotId": "senegal"
+    "entrepotId": "senegal",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Sophie Dubois",
+        "entreprise": "Dubois SARL",
+        "address": "Plateau",
+        "city": "Dakar",
+        "countryIso2": "SN",
+        "country": "Sénégal"
+      },
+      "shipping": {
+        "contactName": "Sophie Dubois",
+        "entreprise": "Dubois SARL",
+        "address": "Plateau",
+        "city": "Dakar",
+        "countryIso2": "SN",
+        "country": "Sénégal"
+      },
+      "other": { "devise": "XOF", "groupeClient": "defaut" }
+    }
   },
   {
     "id": 5,
     "nom": "Pierre Noir",
-    "adresse": "Porto-Novo, centre-ville",
+    "adresse": "Porto-Novo, centre-ville, Bénin",
     "telephone": "+229 97 11 22 33",
     "email": "pierre.noir@example.com",
-    "entrepotId": "benin"
+    "entrepotId": "benin",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Pierre Noir",
+        "entreprise": "",
+        "address": "centre-ville",
+        "city": "Porto-Novo",
+        "countryIso2": "BJ",
+        "country": "Bénin"
+      },
+      "other": { "devise": "XOF", "groupeClient": "defaut" }
+    }
   },
   {
     "id": 6,
     "nom": "Marc Leroy",
-    "adresse": "Parakou",
+    "adresse": "Parakou, Bénin",
     "telephone": "+229 96 44 55 66",
     "email": "marc.leroy@example.com",
-    "entrepotId": "benin"
+    "entrepotId": "benin",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Marc Leroy",
+        "entreprise": "Leroy Logistic",
+        "address": "Parakou",
+        "city": "Parakou",
+        "countryIso2": "BJ",
+        "country": "Bénin"
+      },
+      "other": { "devise": "XOF", "groupeClient": "defaut" }
+    }
   },
   {
     "id": 7,
     "nom": "Clara Brousseau",
-    "adresse": "Cotonou, Haie Vive",
+    "adresse": "Cotonou, Haie Vive, Bénin",
     "telephone": "+229 98 77 88 99",
     "email": "clara.b@example.com",
-    "entrepotId": "benin"
+    "entrepotId": "benin",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Clara Brousseau",
+        "entreprise": "CB Design",
+        "address": "Haie Vive",
+        "city": "Cotonou",
+        "countryIso2": "BJ",
+        "country": "Bénin"
+      },
+      "other": { "devise": "XOF", "groupeClient": "c" },
+      "documents": [
+        { "id": "d-7-1", "name": "CNI_Clara.pdf", "date": "03/02/2026", "type": "Pièce d'identité" }
+      ]
+    }
   },
   {
     "id": 8,
     "nom": "Lucas Petit",
-    "adresse": "Ouidah",
+    "adresse": "Ouidah, Bénin",
     "telephone": "+229 95 00 11 22",
     "email": "lucas.petit@example.com",
-    "entrepotId": "togo"
+    "entrepotId": "togo",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Lucas Petit",
+        "entreprise": "",
+        "address": "Ouidah",
+        "city": "Ouidah",
+        "countryIso2": "BJ",
+        "country": "Bénin"
+      },
+      "other": { "devise": "XOF", "groupeClient": "c" }
+    }
   },
   {
     "id": 9,
     "nom": "Juliette Roy",
-    "adresse": "Grand-Bassam",
+    "adresse": "Grand-Bassam, Côte d'Ivoire",
     "telephone": "+225 05 66 77 88",
     "email": "juliette.roy@example.com",
-    "entrepotId": "cote-ivoire"
+    "entrepotId": "cote-ivoire",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Juliette Roy",
+        "entreprise": "Roy Events",
+        "address": "Grand-Bassam",
+        "city": "Grand-Bassam",
+        "countryIso2": "CI",
+        "country": "Côte d'Ivoire"
+      },
+      "other": { "devise": "XOF", "groupeClient": "vip" }
+    }
   },
   {
     "id": 10,
     "nom": "Antoine Martin",
-    "adresse": "Natitingou",
+    "adresse": "Natitingou, Bénin",
     "telephone": "+229 94 33 44 55",
     "email": "antoine.m@example.com",
-    "entrepotId": "benin"
+    "entrepotId": "benin",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Antoine Martin",
+        "entreprise": "",
+        "address": "Natitingou",
+        "city": "Natitingou",
+        "countryIso2": "BJ",
+        "country": "Bénin"
+      },
+      "other": { "devise": "XOF", "groupeClient": "vip" }
+    }
   },
   {
     "id": 11,
     "nom": "Emma Faure",
-    "adresse": "Thiès",
+    "adresse": "Thiès, Sénégal",
     "telephone": "+221 76 99 88 77",
     "email": "emma.faure@example.com",
-    "entrepotId": "senegal"
+    "entrepotId": "senegal",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Emma Faure",
+        "entreprise": "Faure & Co",
+        "address": "Thiès",
+        "city": "Thiès",
+        "countryIso2": "SN",
+        "country": "Sénégal"
+      },
+      "other": { "devise": "XOF", "groupeClient": "b" }
+    }
   },
   {
     "id": 12,
     "nom": "Guillaume Moreau",
-    "adresse": "Bohicon",
+    "adresse": "Bohicon, Bénin",
     "telephone": "+229 93 22 11 00",
     "email": "guillaume.m@example.com",
-    "entrepotId": "benin"
+    "entrepotId": "benin",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Guillaume Moreau",
+        "entreprise": "GM Tech",
+        "address": "Bohicon",
+        "city": "Bohicon",
+        "countryIso2": "BJ",
+        "country": "Bénin"
+      },
+      "other": { "devise": "XOF", "groupeClient": "b" }
+    }
   },
   {
     "id": 13,
     "nom": "Chloé Richard",
-    "adresse": "San-Pédro",
+    "adresse": "San-Pédro, Côte d'Ivoire",
     "telephone": "+225 07 55 44 33",
     "email": "chloe.richard@example.com",
-    "entrepotId": "cote-ivoire"
+    "entrepotId": "cote-ivoire",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Chloé Richard",
+        "entreprise": "",
+        "address": "San-Pédro",
+        "city": "San-Pédro",
+        "countryIso2": "CI",
+        "country": "Côte d'Ivoire"
+      },
+      "other": { "devise": "XOF", "groupeClient": "b" }
+    }
+  },
+  {
+    "id": 14,
+    "nom": "Romuald Wadoukpon",
+    "adresse": "07898 Nancy Junction, Fort Smith, Arkansas, États-Unis",
+    "telephone": "+229 65 76 55 00",
+    "email": "romuald.wadoukpon@example.com",
+    "entrepotId": "benin",
+    "crmExtended": {
+      "billing": {
+        "contactName": "Romuald Wadoukpon",
+        "entreprise": "SANTFF",
+        "address": "07898 Nancy Junction",
+        "region": "Arkansas",
+        "mailbox": "72916",
+        "taxId": "FR-908776655",
+        "city": "Fort Smith",
+        "countryIso2": "US",
+        "country": "États-Unis"
+      },
+      "shipping": {
+        "entreprise": "SANTFF",
+        "address": "07898 Nancy Junction",
+        "region": "Arkansas",
+        "mailbox": "72916",
+        "taxId": "FR-908776655",
+        "city": "Fort Smith",
+        "countryIso2": "US",
+        "country": "États-Unis"
+      },
+      "other": { "devise": "XOF", "nif": "IFU-2026-001", "groupeClient": "vip", "rabais": "5" },
+      "documents": [
+        { "id": "d1", "name": "CNI_Romuald_Wadoukpon.pdf", "date": "08/01/2026", "type": "Pièce d'identité" },
+        { "id": "d2", "name": "KBIS_SANTFF_2025.pdf", "date": "10/01/2026", "type": "Justificatif d'entreprise" },
+        { "id": "d3", "name": "RIB_Entreprise.pdf", "date": "11/01/2026", "type": "Coordonnées bancaires" }
+      ]
+    }
   }
 ]

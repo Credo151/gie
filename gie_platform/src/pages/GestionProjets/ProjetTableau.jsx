@@ -1,14 +1,24 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { BoiteReceptionModal } from "../../components/features/projects/boite-reception";
 import { IconBackArrow } from "../../components/features/projects/icons/ProjectUiIcons";
 import { TaskDetailModal } from "../../components/features/projects/task-detail";
 import RowActionsMenu from "../../components/ui/RowActionsMenu";
-import { getKanbanBoard } from "../../mocks/gestionProjetsSample";
-import { getTaskDetailFromKanban } from "../../mocks/projetTaskDetailSample";
+import {
+  getProjectById,
+  buildKanbanBoard,
+  buildTaskDetail,
+  createTask,
+  updateTask,
+  deleteTask,
+  updateProject,
+  PROJECTS_UPDATED_EVENT,
+} from "../../services/projetService";
+import TaskFormModal from "./TaskFormModal";
 import "../../styles/projet-tableau.css";
 
 const AVATAR_PALETTE = ["#E8D4B8", "#C9D8F0", "#D8E8D4", "#E8D0E0", "#D4E4EE", "#F0E0C4"];
+const COLUMN_CYCLE = ["todo", "doing", "done"];
 
 function makeAvatars(seed, count) {
   const initials = ["AK", "ML", "JP", "SB", "TN", "RC", "VD", "HF"];
@@ -70,11 +80,36 @@ function IconBubbleSmall() {
   );
 }
 
-function KanbanTaskCard({ task, menuOpenId, setMenuOpenId }) {
-  const avatars = makeAvatars(task.title.length + task.id.length, task.visibleAvatars);
+function nextColumn(current) {
+  const i = COLUMN_CYCLE.indexOf(current);
+  return COLUMN_CYCLE[(i + 1) % COLUMN_CYCLE.length];
+}
+
+function KanbanTaskCard({
+  task,
+  menuOpenId,
+  setMenuOpenId,
+  onOpen,
+  onEdit,
+  onMove,
+  onDelete,
+  locked,
+}) {
+  const avatars = makeAvatars(task.title.length + String(task.id).length, task.visibleAvatars);
 
   return (
-    <div className="kanban-task-card">
+    <div
+      className="kanban-task-card"
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen?.(task)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen?.(task);
+        }
+      }}
+    >
       <div className="kanban-task-card__top">
         <span className="kanban-task-card__priority" data-p={task.priority}>
           {task.priority}
@@ -92,15 +127,38 @@ function KanbanTaskCard({ task, menuOpenId, setMenuOpenId }) {
               { key: "delete", label: "Supprimer", icon: "trash", danger: true },
             ]}
             onAction={(key) => {
-              if (key === "edit") window.alert(`Modifier (démo) : ${task.title}`);
-              else if (key === "move") window.alert(`Déplacer (démo) : ${task.title}`);
-              else if (key === "delete") window.alert(`Supprimer (démo) : ${task.title}`);
+              setMenuOpenId(null);
+              if (locked) {
+                window.alert("Projet verrouillé.");
+                return;
+              }
+              if (key === "edit") onEdit?.(task);
+              else if (key === "move") onMove?.(task);
+              else if (key === "delete") onDelete?.(task);
             }}
           />
         </div>
       </div>
       <h3 className="kanban-task-card__title">{task.title}</h3>
       <p className="kanban-task-card__desc">{task.description}</p>
+      {task.tags?.length ? (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}>
+          {task.tags.slice(0, 3).map((tag) => (
+            <span
+              key={tag}
+              style={{
+                fontSize: 11,
+                padding: "2px 8px",
+                borderRadius: 999,
+                background: "rgba(142,59,18,0.1)",
+                color: "#8e3b12",
+              }}
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className="kanban-task-card__deadline">{task.deadlineLine}</div>
       <div className="kanban-task-card__footer">
         <div className="kanban-task-card__avatars">
@@ -120,7 +178,7 @@ function KanbanTaskCard({ task, menuOpenId, setMenuOpenId }) {
           </span>
           <span>
             <IconFile />
-            {fichiersLabel(task.filesCount)}
+            {fichiersLabel(task.filesCount || (task.attachment ? 1 : 0))}
           </span>
         </div>
       </div>
@@ -131,19 +189,161 @@ function KanbanTaskCard({ task, menuOpenId, setMenuOpenId }) {
 export default function ProjetTableau() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const board = useMemo(() => getKanbanBoard(projectId), [projectId]);
+  const [project, setProject] = useState(null);
+  const [sortBy, setSortBy] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
   const [colMenuId, setColMenuId] = useState(null);
   const [taskMenuId, setTaskMenuId] = useState(null);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [taskDetailOpen, setTaskDetailOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
+  const [taskFormOpen, setTaskFormOpen] = useState(false);
+  const [taskFormInitial, setTaskFormInitial] = useState(null);
+  const [taskFormColumn, setTaskFormColumn] = useState("todo");
 
-  if (!board) {
+  const reload = useCallback(() => {
+    if (projectId == null || projectId === "") {
+      setNotFound(true);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    getProjectById(projectId)
+      .then((p) => {
+        if (!p) {
+          setNotFound(true);
+          setProject(null);
+          return;
+        }
+        setNotFound(false);
+        setProject(p);
+        setSelectedTask((prev) => {
+          if (!prev) return prev;
+          const fresh = (p.tasks || []).find((t) => String(t.id) === String(prev.id));
+          return fresh || prev;
+        });
+      })
+      .catch(() => {
+        setNotFound(true);
+        setProject(null);
+      })
+      .finally(() => setLoading(false));
+  }, [projectId]);
+
+  useEffect(() => {
+    reload();
+    const onUpd = () => reload();
+    window.addEventListener(PROJECTS_UPDATED_EVENT, onUpd);
+    return () => window.removeEventListener(PROJECTS_UPDATED_EVENT, onUpd);
+  }, [reload]);
+
+  if (loading) {
+    return (
+      <div className="projet-tableau">
+        <div className="projet-tableau__inner">
+          <p className="crm-detail-empty">Chargement du tableau…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound || !project) {
     return <Navigate to="/gestion-projets" replace />;
   }
 
-  const { project, backgroundImageUrl, columns } = board;
-  const crumbProject = `Projets ${project.name}`;
+  const board = buildKanbanBoard(project, { sortBy });
+  const { backgroundImageUrl, columns } = board;
+  const locked = Boolean(project.locked);
+
+  const openTask = (task) => {
+    setSelectedTask(task);
+    setTaskDetailOpen(true);
+  };
+
+  const handleMoveTask = async (task) => {
+    try {
+      await updateTask(project.id, task.id, {
+        ...task,
+        columnKey: nextColumn(task.columnKey),
+      });
+      reload();
+    } catch (e) {
+      window.alert(e?.message || "Impossible de déplacer la tâche.");
+    }
+  };
+
+  const handleDeleteTask = async (task) => {
+    if (!window.confirm(`Supprimer la tâche « ${task.title} » ?`)) return;
+    try {
+      await deleteTask(project.id, task.id);
+      setTaskDetailOpen(false);
+      reload();
+    } catch (e) {
+      window.alert(e?.message || "Impossible de supprimer la tâche.");
+    }
+  };
+
+  const handleColumnAction = async (key, col) => {
+    setColMenuId(null);
+    if (locked && key !== "sort") {
+      window.alert("Projet verrouillé.");
+      return;
+    }
+    if (key === "rename") {
+      const next = window.prompt("Nouveau nom de la colonne :", col.title);
+      if (next == null || !String(next).trim()) return;
+      try {
+        await updateProject(project.id, {
+          ...project,
+          columnTitles: {
+            ...(project.columnTitles || {}),
+            [col.id]: String(next).trim(),
+          },
+        });
+        reload();
+      } catch (e) {
+        window.alert(e?.message || "Impossible de renommer.");
+      }
+      return;
+    }
+    if (key === "sort") {
+      setSortBy((prev) => (prev === "priority" ? "title" : prev === "title" ? null : "priority"));
+      return;
+    }
+    if (key === "archive") {
+      if (!window.confirm(`Archiver la colonne « ${col.title} » ? (masquée du tableau)`)) return;
+      try {
+        const archived = [...new Set([...(project.archivedColumns || []), col.id])];
+        await updateProject(project.id, { ...project, archivedColumns: archived });
+        reload();
+      } catch (e) {
+        window.alert(e?.message || "Impossible d'archiver.");
+      }
+    }
+  };
+
+  const handleSaveTaskForm = async (payload) => {
+    if (taskFormInitial?.id) {
+      await updateTask(project.id, taskFormInitial.id, {
+        ...taskFormInitial,
+        ...payload,
+      });
+    } else {
+      await createTask(project.id, payload);
+    }
+    reload();
+  };
+
+  const handleTaskDetailSave = async (patch) => {
+    if (!selectedTask) return;
+    const updated = await updateTask(project.id, selectedTask.id, {
+      ...selectedTask,
+      ...patch,
+    });
+    setSelectedTask(updated);
+    reload();
+  };
 
   return (
     <div className="projet-tableau">
@@ -156,7 +356,7 @@ export default function ProjetTableau() {
           <span className="projet-tableau__crumb-sep">/</span>
           <Link to="/gestion-projets">Listes des projets</Link>
           <span className="projet-tableau__crumb-sep">/</span>
-          <span className="projet-tableau__crumb-current">{crumbProject}</span>
+          <span className="projet-tableau__crumb-current">Projets {project.name}</span>
         </nav>
 
         <header className="projet-tableau__toolbar">
@@ -167,15 +367,45 @@ export default function ProjetTableau() {
               </button>
               <div className="projet-tableau__toolbar-title">
                 <span className="projet-tableau__toolbar-tableau">Tableau</span>
-                <span className="projet-tableau__toolbar-pill">{project.name}</span>
+                <span className="projet-tableau__toolbar-pill">
+                  {project.name}
+                  {locked ? " · Verrouillé" : ""}
+                </span>
               </div>
             </div>
-            <button type="button" className="projet-tableau__inbox" onClick={() => setInboxOpen(true)}>
-              <IconInbox />
-              Boîte de réception
-            </button>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              {project.nextSessionAt ? (
+                <span style={{ fontSize: 13, color: "#431805" }}>
+                  Séance : {project.nextSessionAt}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="projet-tableau__inbox"
+                onClick={async () => {
+                  try {
+                    await updateProject(project.id, { locked: !locked });
+                    reload();
+                  } catch (e) {
+                    window.alert(e?.message || "Verrouillage impossible.");
+                  }
+                }}
+              >
+                {locked ? "Déverrouiller" : "Verrouiller"}
+              </button>
+              <button type="button" className="projet-tableau__inbox" onClick={() => setInboxOpen(true)}>
+                <IconInbox />
+                Boîte de réception
+              </button>
+            </div>
           </div>
         </header>
+
+        {sortBy ? (
+          <p style={{ color: "#fff", margin: "0 0 8px", fontSize: 13 }}>
+            Tri local : {sortBy === "priority" ? "priorité" : "titre"} (recliquer « Trier » pour changer)
+          </p>
+        ) : null}
 
         <div className="projet-tableau__board">
           {columns.map((col) => (
@@ -195,7 +425,7 @@ export default function ProjetTableau() {
                       { key: "sort", label: "Trier les cartes", icon: "refresh" },
                       { key: "archive", label: "Archiver la colonne", icon: "trash", danger: true },
                     ]}
-                    onAction={(key) => window.alert(`${key} (démo) — ${col.title}`)}
+                    onAction={(key) => handleColumnAction(key, col)}
                   />
                 </div>
               </div>
@@ -207,16 +437,34 @@ export default function ProjetTableau() {
                     className="projet-tableau__add-slot"
                     aria-label="Ajouter une tâche"
                     onClick={() => {
-                      const firstTask = col.tasks[0];
-                      setSelectedTask(firstTask || null);
-                      setTaskDetailOpen(true);
+                      if (locked) {
+                        window.alert("Projet verrouillé.");
+                        return;
+                      }
+                      setTaskFormInitial(null);
+                      setTaskFormColumn(col.id);
+                      setTaskFormOpen(true);
                     }}
                   >
                     <span aria-hidden>+</span>
                   </button>
                 ) : null}
                 {col.tasks.map((task) => (
-                  <KanbanTaskCard key={task.id} task={task} menuOpenId={taskMenuId} setMenuOpenId={setTaskMenuId} />
+                  <KanbanTaskCard
+                    key={task.id}
+                    task={task}
+                    menuOpenId={taskMenuId}
+                    setMenuOpenId={setTaskMenuId}
+                    locked={locked}
+                    onOpen={openTask}
+                    onEdit={(t) => {
+                      setTaskFormInitial(t);
+                      setTaskFormColumn(t.columnKey);
+                      setTaskFormOpen(true);
+                    }}
+                    onMove={handleMoveTask}
+                    onDelete={handleDeleteTask}
+                  />
                 ))}
               </div>
             </section>
@@ -225,10 +473,19 @@ export default function ProjetTableau() {
       </div>
 
       <BoiteReceptionModal open={inboxOpen} onClose={() => setInboxOpen(false)} />
+      <TaskFormModal
+        open={taskFormOpen}
+        onClose={() => setTaskFormOpen(false)}
+        initial={taskFormInitial}
+        defaultColumn={taskFormColumn}
+        onSave={handleSaveTaskForm}
+      />
       <TaskDetailModal
         open={taskDetailOpen}
         onClose={() => setTaskDetailOpen(false)}
-        detail={selectedTask ? getTaskDetailFromKanban(selectedTask, project.name) : null}
+        detail={selectedTask ? buildTaskDetail(selectedTask, project) : null}
+        onSave={handleTaskDetailSave}
+        onDelete={() => selectedTask && handleDeleteTask(selectedTask)}
       />
     </div>
   );

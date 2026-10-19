@@ -132,6 +132,8 @@ export function runMigrations(db) {
   ensureEvaluationsTable(db);
   ensureFacturesTables(db);
   ensureCodesPromoTable(db);
+  ensureClientsTables(db);
+  ensureProjectsTables(db);
   ensureCompanyApplicationsTable(db);
   ensureActivityLogsTable(db);
 
@@ -520,6 +522,151 @@ function ensureCodesPromoTable(db) {
 
   if (!hasColumn(db, "codes_promo", "deleted_at")) {
     db.exec("ALTER TABLE codes_promo ADD COLUMN deleted_at TEXT");
+  }
+}
+
+function ensureClientsTables(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS client_groups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Actif',
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_client_groups_company_slug
+      ON client_groups (company_id, slug)
+      WHERE deleted_at IS NULL;
+
+    CREATE TABLE IF NOT EXISTS clients (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      nom TEXT NOT NULL,
+      adresse TEXT,
+      telephone TEXT,
+      email TEXT,
+      entrepot_id TEXT,
+      avatar_url TEXT,
+      crm_extended_json TEXT,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_clients_company
+      ON clients (company_id, deleted_at);
+  `);
+
+  if (!hasColumn(db, "clients", "deleted_at")) {
+    db.exec("ALTER TABLE clients ADD COLUMN deleted_at TEXT");
+  }
+  if (!hasColumn(db, "clients", "crm_extended_json")) {
+    db.exec("ALTER TABLE clients ADD COLUMN crm_extended_json TEXT");
+  }
+  if (!hasColumn(db, "client_groups", "deleted_at")) {
+    db.exec("ALTER TABLE client_groups ADD COLUMN deleted_at TEXT");
+  }
+  if (!hasColumn(db, "client_groups", "documents_json")) {
+    db.exec("ALTER TABLE client_groups ADD COLUMN documents_json TEXT");
+  }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS support_tickets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      subject TEXT NOT NULL,
+      description TEXT,
+      client_id INTEGER,
+      client_name TEXT,
+      status TEXT NOT NULL DEFAULT 'Ouvert',
+      priority TEXT NOT NULL DEFAULT 'Normale',
+      assignee TEXT,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE SET NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_support_tickets_company
+      ON support_tickets (company_id, deleted_at);
+  `);
+}
+
+function ensureProjectsTables(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Actif',
+      deadline TEXT,
+      description TEXT,
+      cover_index INTEGER NOT NULL DEFAULT 0,
+      comments_count INTEGER NOT NULL DEFAULT 0,
+      visible_members INTEGER NOT NULL DEFAULT 0,
+      extra_members INTEGER NOT NULL DEFAULT 0,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_projects_company
+      ON projects (company_id, deleted_at);
+
+    CREATE TABLE IF NOT EXISTS project_tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL,
+      column_key TEXT NOT NULL DEFAULT 'todo',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      priority TEXT NOT NULL DEFAULT 'Moyen',
+      title TEXT NOT NULL,
+      description TEXT,
+      deadline_line TEXT,
+      comments_count INTEGER NOT NULL DEFAULT 0,
+      files_count INTEGER NOT NULL DEFAULT 0,
+      visible_avatars INTEGER NOT NULL DEFAULT 0,
+      extra_avatars INTEGER NOT NULL DEFAULT 0,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_project_tasks_project
+      ON project_tasks (project_id, deleted_at, column_key, sort_order);
+  `);
+
+  if (!hasColumn(db, "projects", "members_json")) {
+    db.exec("ALTER TABLE projects ADD COLUMN members_json TEXT");
+  }
+  if (!hasColumn(db, "projects", "locked")) {
+    db.exec("ALTER TABLE projects ADD COLUMN locked INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!hasColumn(db, "projects", "column_titles_json")) {
+    db.exec("ALTER TABLE projects ADD COLUMN column_titles_json TEXT");
+  }
+  if (!hasColumn(db, "projects", "archived_columns_json")) {
+    db.exec("ALTER TABLE projects ADD COLUMN archived_columns_json TEXT");
+  }
+  if (!hasColumn(db, "projects", "next_session_at")) {
+    db.exec("ALTER TABLE projects ADD COLUMN next_session_at TEXT");
+  }
+  if (!hasColumn(db, "project_tasks", "tags_json")) {
+    db.exec("ALTER TABLE project_tasks ADD COLUMN tags_json TEXT");
+  }
+  if (!hasColumn(db, "project_tasks", "checklist_json")) {
+    db.exec("ALTER TABLE project_tasks ADD COLUMN checklist_json TEXT");
+  }
+  if (!hasColumn(db, "project_tasks", "attachment_json")) {
+    db.exec("ALTER TABLE project_tasks ADD COLUMN attachment_json TEXT");
   }
 }
 

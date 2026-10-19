@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
-import { getClientById } from "../../services/clientService";
-import { appendCreatedClient, computeNextClientId, upsertCreatedClient } from "../../services/unifiedClientRegistry";
+import {
+  createClient,
+  getClientById,
+  updateClient,
+} from "../../services/clientService";
 import {
   getActiveGroups,
   getGroups,
+  loadGroups,
   GROUPS_UPDATED_EVENT,
 } from "../../services/crmClientGroupsService";
 import { COUNTRIES_FOR_SELECT, getCountryLabelFr } from "../../utils/countryIso";
@@ -203,10 +207,14 @@ export default function NouveauClient() {
   const [editBase, setEditBase] = useState(null);
   const [editLoadError, setEditLoadError] = useState(false);
   const [formError, setFormError] = useState("");
-  const [groupOptions, setGroupOptions] = useState(() => getActiveGroups());
+  const [groupOptions, setGroupOptions] = useState([]);
 
   useEffect(() => {
-    const reloadGroups = () => setGroupOptions(getActiveGroups());
+    const reloadGroups = () => {
+      loadGroups()
+        .then(() => setGroupOptions(getActiveGroups()))
+        .catch(() => setGroupOptions([]));
+    };
     reloadGroups();
     window.addEventListener(GROUPS_UPDATED_EVENT, reloadGroups);
     return () => window.removeEventListener(GROUPS_UPDATED_EVENT, reloadGroups);
@@ -350,38 +358,39 @@ export default function NouveauClient() {
       documents: Array.isArray(baseEx.documents) ? baseEx.documents : [],
     };
 
-    if (isEdit) {
-      if (!editBase) return;
-      const payload = {
-        id: editBase.id,
+    try {
+      if (isEdit) {
+        if (!editBase) return;
+        const payload = {
+          nom,
+          adresse,
+          telephone,
+          email,
+          entrepotId: String(editBase.entrepotId || "").trim(),
+          crmExtended,
+        };
+        if (editBase.avatarUrl) payload.avatarUrl = editBase.avatarUrl;
+        await updateClient(editBase.id, payload);
+        navigate(`/crm/clients/${editBase.id}`);
+        return;
+      }
+
+      await createClient({
         nom,
         adresse,
         telephone,
         email,
-        entrepotId: String(editBase.entrepotId || "").trim(),
-        crmExtended,
-      };
-      if (editBase.avatarUrl) payload.avatarUrl = editBase.avatarUrl;
-      upsertCreatedClient(payload);
-      navigate(`/crm/clients/${editBase.id}`);
-      return;
+        entrepotId: "",
+        crmExtended: {
+          ...crmExtended,
+          stats: defaultStats,
+          documents: [],
+        },
+      });
+      navigate("/crm/clients", { state: { clientCreated: true } });
+    } catch (e) {
+      window.alert(e?.message || "Impossible d'enregistrer le client.");
     }
-
-    const nextId = await computeNextClientId();
-    appendCreatedClient({
-      id: nextId,
-      nom,
-      adresse,
-      telephone,
-      email,
-      entrepotId: "",
-      crmExtended: {
-        ...crmExtended,
-        stats: defaultStats,
-        documents: [],
-      },
-    });
-    navigate("/crm/clients", { state: { clientCreated: true } });
   };
 
   if (isEdit && editLoadError) {

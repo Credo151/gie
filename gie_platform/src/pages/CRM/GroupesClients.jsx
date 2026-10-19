@@ -80,12 +80,12 @@ export default function GroupesClients() {
     };
   }, [reloadGroups]);
 
-  const handleSaveGroup = (payload) => {
+  const handleSaveGroup = async (payload) => {
     try {
       if (editing) {
-        updateGroup(editing.id, payload);
+        await updateGroup(editing.id, payload);
       } else {
-        createGroup(payload);
+        await createGroup(payload);
       }
       setCreating(false);
       setEditing(null);
@@ -95,10 +95,14 @@ export default function GroupesClients() {
     }
   };
 
-  const handleImport = (rows) => {
+  const handleImport = async (rows) => {
     if (!rows || !rows.length) return;
-    importGroups(rows);
-    reloadGroups();
+    try {
+      await importGroups(rows);
+      reloadGroups();
+    } catch (e) {
+      window.alert(e?.message || "Impossible d'importer les groupes.");
+    }
   };
 
   const columns = useMemo(
@@ -157,12 +161,11 @@ export default function GroupesClients() {
                   return;
                 }
                 if (key === "status") {
-                  try {
-                    toggleGroupStatus(row.id);
-                    reloadGroups();
-                  } catch (e) {
-                    window.alert(e?.message || "Statut impossible à changer.");
-                  }
+                  toggleGroupStatus(row.id)
+                    .then(() => reloadGroups())
+                    .catch((e) =>
+                      window.alert(e?.message || "Statut impossible à changer."),
+                    );
                   return;
                 }
                 if (key === "edit") {
@@ -185,11 +188,15 @@ export default function GroupesClients() {
           setDeleteOpen(false);
           setSelectedId(null);
         }}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (selectedId != null) {
-            deleteGroup(selectedId);
-            setSuccessOpen(true);
-            reloadGroups();
+            try {
+              await deleteGroup(selectedId);
+              setSuccessOpen(true);
+              reloadGroups();
+            } catch (e) {
+              window.alert(e?.message || "Impossible de supprimer le groupe.");
+            }
           }
           setDeleteOpen(false);
           setSelectedId(null);

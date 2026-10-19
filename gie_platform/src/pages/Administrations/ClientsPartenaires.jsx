@@ -10,10 +10,10 @@ import TablePagination from "../../components/ui/TablePagination";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
 import RowActionsMenu from "../../components/ui/RowActionsMenu";
+import { deleteClient } from "../../services/clientService";
 import {
   getCrmListRows,
   CLIENTS_UPDATED_EVENT,
-  deleteClientFromUnifiedList,
 } from "../../services/unifiedClientRegistry";
 import "../../styles/crm.css";
 
@@ -165,11 +165,15 @@ export default function ClientsPartenaires() {
           setDeleteOpen(false);
           setSelectedId(null);
         }}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (selectedId != null) {
-            deleteClientFromUnifiedList(selectedId);
-            setItems((prev) => prev.filter((item) => item.id !== selectedId));
-            setSuccessOpen(true);
+            try {
+              await deleteClient(selectedId);
+              setItems((prev) => prev.filter((item) => item.id !== selectedId));
+              setSuccessOpen(true);
+            } catch (e) {
+              window.alert(e?.message || "Impossible de supprimer le contact.");
+            }
           }
           setDeleteOpen(false);
           setSelectedId(null);

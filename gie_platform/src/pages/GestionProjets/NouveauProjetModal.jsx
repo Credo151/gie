@@ -30,29 +30,48 @@ function initialsFromName(name) {
 }
 
 /**
- * @param {{ open: boolean, onClose: () => void, onSave: (draft: { name: string, userStatus: string, deadline: string, description: string, members: Array<{ id: string, name: string }> }) => void }} props
+ * Création / édition projet.
  */
-export default function NouveauProjetModal({ open, onClose, onSave }) {
+export default function NouveauProjetModal({
+  open,
+  onClose,
+  onSave,
+  initial = null,
+  title = null,
+}) {
+  const isEdit = Boolean(initial?.id);
   const [nomProjet, setNomProjet] = useState("");
-  const [statutUtilisateur, setStatutUtilisateur] = useState("");
+  const [statut, setStatut] = useState("Actif");
   const [dateLimite, setDateLimite] = useState("");
   const [membreQuery, setMembreQuery] = useState("");
   const [members, setMembers] = useState([]);
   const [description, setDescription] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    setNomProjet("");
-    setStatutUtilisateur("");
-    setDateLimite("");
+    setNomProjet(initial?.name || "");
+    setStatut(
+      ["Actif", "En attente", "Terminé"].includes(initial?.status)
+        ? initial.status
+        : "Actif",
+    );
+    setDateLimite(initial?.deadline || "");
     setMembreQuery("");
-    setMembers([]);
-    setDescription("");
-  }, [open]);
+    setMembers(Array.isArray(initial?.members) ? initial.members : []);
+    setDescription(initial?.desc || "");
+    setError("");
+    setSaving(false);
+  }, [open, initial]);
 
   const addMember = () => {
     const name = membreQuery.trim();
     if (!name) return;
+    if (members.some((m) => m.name.toLowerCase() === name.toLowerCase())) {
+      setMembreQuery("");
+      return;
+    }
     const id = `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setMembers((prev) => [
       ...prev,
@@ -69,23 +88,43 @@ export default function NouveauProjetModal({ open, onClose, onSave }) {
     setMembers((prev) => prev.filter((m) => m.id !== id));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const name = nomProjet.trim();
-    if (!name) return;
-    onSave({
-      name,
-      userStatus: statutUtilisateur.trim() || "Actif",
-      deadline: dateLimite.trim() || new Date().toISOString().slice(0, 10),
-      description: description.trim(),
-      members,
-    });
+    if (!name) {
+      setError("Le nom du projet est requis.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await onSave({
+        name,
+        userStatus: statut,
+        status: statut,
+        deadline: dateLimite.trim() || new Date().toISOString().slice(0, 10),
+        description: description.trim(),
+        members,
+      });
+    } catch (err) {
+      setError(err?.message || "Enregistrement impossible.");
+      setSaving(false);
+      return;
+    }
+    setSaving(false);
   };
 
   return (
-    <SurfaceModal open={open} onClose={onClose} className="nouvelle-projet-modal" ariaLabel="Nouveau projet">
+    <SurfaceModal
+      open={open}
+      onClose={onClose}
+      className="nouvelle-projet-modal"
+      ariaLabel={title || (isEdit ? "Modifier le projet" : "Nouveau projet")}
+    >
       <div className="nouvelle-projet-modal__header products-modal-header">
-        <h2 className="products-modal-title nouvelle-projet-modal__title">Nouveau projet</h2>
+        <h2 className="products-modal-title nouvelle-projet-modal__title">
+          {title || (isEdit ? "Modifier le projet" : "Nouveau projet")}
+        </h2>
         <button type="button" className="products-modal-close" onClick={onClose} aria-label="Fermer">
           ✕
         </button>
@@ -98,33 +137,33 @@ export default function NouveauProjetModal({ open, onClose, onSave }) {
             type="text"
             value={nomProjet}
             onChange={(e) => setNomProjet(e.target.value)}
-            placeholder="..."
+            placeholder="Ex. Refonte site"
             className="nouvelle-projet-modal__input"
             autoComplete="off"
+            autoFocus
           />
         </label>
 
         <div className="nouvelle-projet-modal__row2">
           <label className="nouvelle-projet-modal__field">
-            <span className="nouvelle-projet-modal__label">Statut de l&apos;utilisateur</span>
-            <input
-              type="text"
-              value={statutUtilisateur}
-              onChange={(e) => setStatutUtilisateur(e.target.value)}
-              placeholder="..."
-              className="nouvelle-projet-modal__input"
-              autoComplete="off"
-            />
+            <span className="nouvelle-projet-modal__label">Statut</span>
+            <select
+              className="nouvelle-projet-modal__input crm-select"
+              value={statut}
+              onChange={(e) => setStatut(e.target.value)}
+            >
+              <option value="Actif">Actif</option>
+              <option value="En attente">En attente</option>
+              <option value="Terminé">Terminé</option>
+            </select>
           </label>
           <label className="nouvelle-projet-modal__field">
             <span className="nouvelle-projet-modal__label">Date limite</span>
             <input
-              type="text"
+              type="date"
               value={dateLimite}
               onChange={(e) => setDateLimite(e.target.value)}
-              placeholder="..."
               className="nouvelle-projet-modal__input"
-              autoComplete="off"
             />
           </label>
         </div>
@@ -144,7 +183,7 @@ export default function NouveauProjetModal({ open, onClose, onSave }) {
                     addMember();
                   }
                 }}
-                placeholder="Ajouter des équipes"
+                placeholder="Nom puis Entrée"
                 className="nouvelle-projet-modal__members-input"
                 autoComplete="off"
               />
@@ -186,18 +225,33 @@ export default function NouveauProjetModal({ open, onClose, onSave }) {
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="..."
+            placeholder="Objectifs, périmètre…"
             className="nouvelle-projet-modal__textarea"
             rows={5}
           />
         </label>
 
+        {error ? (
+          <p className="admin-feedback" style={{ color: "#ed3c14" }}>
+            {error}
+          </p>
+        ) : null}
+
         <div className="nouvelle-projet-modal__footer">
-          <button type="button" className="nouvelle-projet-modal__btn nouvelle-projet-modal__btn--cancel" onClick={onClose}>
+          <button
+            type="button"
+            className="nouvelle-projet-modal__btn nouvelle-projet-modal__btn--cancel"
+            onClick={onClose}
+            disabled={saving}
+          >
             Annuler
           </button>
-          <button type="submit" className="nouvelle-projet-modal__btn nouvelle-projet-modal__btn--save" disabled={!nomProjet.trim()}>
-            Enregistrer
+          <button
+            type="submit"
+            className="nouvelle-projet-modal__btn nouvelle-projet-modal__btn--save"
+            disabled={!nomProjet.trim() || saving}
+          >
+            {saving ? "Enregistrement…" : "Enregistrer"}
           </button>
         </div>
       </form>

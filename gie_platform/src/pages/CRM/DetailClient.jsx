@@ -6,10 +6,14 @@ import RowActionsMenu from "../../components/ui/RowActionsMenu";
 import ZebraDataTable from "../../components/ui/ZebraDataTable";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import Badge from "../../components/ui/Badge";
-import { getClientById, getEntrepots } from "../../services/clientService";
+import {
+  deleteClient,
+  getClientById,
+  getEntrepots,
+  updateClient,
+} from "../../services/clientService";
 import {
   CLIENTS_UPDATED_EVENT,
-  deleteClientFromUnifiedList,
   getClientDisplayContactName,
 } from "../../services/unifiedClientRegistry";
 import { getFactures, getFactureById } from "../../services/factureService";
@@ -26,6 +30,20 @@ import {
   IconTotalDue,
   IconTotalDiscount,
 } from "../../components/icons/CrmClientDetailStatIcons";
+import CrmDocumentModal from "./CrmDocumentModal";
+import PlusIcon from "../../components/icons/PlusIcon";
+import { ActionsDropdown } from "../../components/OptionAction";
+import {
+  EyeIcon,
+  DownloadIcon,
+  TrashIcon,
+} from "../../components/OptionAction/InvoiceActionIcons";
+
+const CLIENT_DOCUMENT_ACTIONS = [
+  { id: "visualiser", icon: EyeIcon, label: "Visualiser" },
+  { id: "telecharger", icon: DownloadIcon, label: "Télécharger" },
+  { id: "supprimer", icon: TrashIcon, label: "Supprimer", variant: "danger" },
+];
 
 const DETAIL_TABS = [
   { id: "billing", label: "Adresse de facturation" },
@@ -100,6 +118,8 @@ export default function DetailClient() {
   const [tab, setTab] = useState("billing");
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [addDocOpen, setAddDocOpen] = useState(false);
+  const [deleteDocRow, setDeleteDocRow] = useState(null);
 
   const reloadClient = useCallback(() => {
     if (clientId == null || clientId === "") {
@@ -259,13 +279,51 @@ export default function DetailClient() {
     [openInvoice],
   );
 
+  const handleDocumentAction = useCallback((actionId, doc) => {
+    if (actionId === "visualiser" || actionId === "telecharger") {
+      if (doc.fileDataUrl) {
+        const a = document.createElement("a");
+        a.href = doc.fileDataUrl;
+        a.download = doc.name || "document";
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.click();
+        return;
+      }
+      window.alert(
+        actionId === "telecharger"
+          ? `Aucun fichier joint pour « ${doc.name} ».`
+          : `Pas de prévisualisation pour « ${doc.name} » (métadonnées uniquement).`,
+      );
+      return;
+    }
+    if (actionId === "supprimer") setDeleteDocRow(doc);
+  }, []);
+
   const dossierColumns = useMemo(
     () => [
       { key: "name", header: "Document", render: (row) => row.name },
       { key: "type", header: "Type", render: (row) => row.type },
       { key: "date", header: "Date d'ajout", render: (row) => row.date },
+      {
+        key: "actions",
+        header: "Actions",
+        align: "center",
+        headerClassName: "categories-col-actions",
+        cellClassName: "categories-col-actions",
+        render: (row) => (
+          <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            <ActionsDropdown
+              actions={CLIENT_DOCUMENT_ACTIONS}
+              item={row}
+              onAction={handleDocumentAction}
+              align="right"
+            />
+          </div>
+        ),
+      },
     ],
-    []
+    [handleDocumentAction],
   );
 
   const dossierRows = ex?.documents && Array.isArray(ex.documents) ? ex.documents : [];
@@ -304,14 +362,61 @@ export default function DetailClient() {
       <ConfirmDangerModal
         open={deleteOpen}
         onCancel={() => setDeleteOpen(false)}
-        onConfirm={() => {
-          deleteClientFromUnifiedList(client.id);
-          setDeleteOpen(false);
-          navigate("/crm/clients", { replace: true });
+        onConfirm={async () => {
+          try {
+            await deleteClient(client.id);
+            setDeleteOpen(false);
+            navigate("/crm/clients", { replace: true });
+          } catch (e) {
+            window.alert(e?.message || "Impossible de supprimer le client.");
+          }
         }}
         ariaLabel="Supprimer le client"
         subjectType="client"
         message={`Supprimer ${getClientDisplayContactName(client)} ? Cette action est irréversible.`}
+      />
+      <ConfirmDangerModal
+        open={!!deleteDocRow}
+        onCancel={() => setDeleteDocRow(null)}
+        onConfirm={async () => {
+          if (!deleteDocRow || !client) return;
+          try {
+            const docs = (client.crmExtended?.documents || []).filter(
+              (d) => String(d.id) !== String(deleteDocRow.id),
+            );
+            await updateClient(client.id, {
+              ...client,
+              crmExtended: { ...(client.crmExtended || {}), documents: docs },
+            });
+            setDeleteDocRow(null);
+            reloadClient();
+          } catch (e) {
+            window.alert(e?.message || "Impossible de supprimer le document.");
+          }
+        }}
+        ariaLabel="Supprimer le document"
+        subjectType="document"
+        message={`Supprimer « ${deleteDocRow?.name ?? ""} » ?`}
+      />
+      <CrmDocumentModal
+        open={addDocOpen}
+        onClose={() => setAddDocOpen(false)}
+        title="Ajouter un document"
+        onSave={async (doc) => {
+          const payload = {
+            id: doc.id,
+            name: doc.name,
+            type: doc.type,
+            date: doc.date,
+            fileDataUrl: doc.fileDataUrl || null,
+          };
+          const docs = [...(client.crmExtended?.documents || []), payload];
+          await updateClient(client.id, {
+            ...client,
+            crmExtended: { ...(client.crmExtended || {}), documents: docs },
+          });
+          reloadClient();
+        }}
       />
 
       <BreadcrumbTrail
@@ -499,6 +604,16 @@ export default function DetailClient() {
 
           {tab === "dossier" && (
             <div className="crm-detail-table-wrap">
+              <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setAddDocOpen(true)}
+                >
+                  <PlusIcon />
+                  <span> Ajouter un document </span>
+                </button>
+              </div>
               {dossierRows.length ? (
                 <ZebraDataTable columns={dossierColumns} rows={dossierRows} getRowKey={(r) => r.id} />
               ) : (

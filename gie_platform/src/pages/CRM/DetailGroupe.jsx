@@ -18,13 +18,20 @@ import {
   IconTotalDue,
   IconTotalDiscount,
 } from "../../components/icons/CrmClientDetailStatIcons";
-import { getGroupDetailForPage, updateGroup, GROUPS_UPDATED_EVENT } from "../../services/crmClientGroupsService";
 import {
-  CLIENTS_UPDATED_EVENT,
-  deleteClientFromUnifiedList,
-} from "../../services/unifiedClientRegistry";
+  getGroupDetailForPage,
+  updateGroup,
+  addMembersToGroup,
+  removeMemberFromGroup,
+  GROUPS_UPDATED_EVENT,
+} from "../../services/crmClientGroupsService";
+import { getClientById, updateClient } from "../../services/clientService";
+import { CLIENTS_UPDATED_EVENT } from "../../services/unifiedClientRegistry";
 import { buildCrmClientsListTableColumns } from "./crmClientsListTableColumns";
 import GroupeItemModal from "./GroupeItemModal";
+import AddGroupMembersModal from "./AddGroupMembersModal";
+import CrmDocumentModal from "./CrmDocumentModal";
+import PlusIcon from "../../components/icons/PlusIcon";
 import "../../styles/produits.css";
 
 const INVOICE_STATUT_VARIANT = {
@@ -65,6 +72,8 @@ export default function DetailGroupe() {
   const [group, setGroup] = useState(null);
   const [groupLoading, setGroupLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
+  const [addMembersOpen, setAddMembersOpen] = useState(false);
+  const [addDocOpen, setAddDocOpen] = useState(false);
 
   const reloadGroup = useCallback(() => {
     if (groupId == null || groupId === "") {
@@ -96,7 +105,7 @@ export default function DetailGroupe() {
   useEffect(() => {
     if (group) {
       setInvoiceRows([...(group.invoices || [])]);
-      setDocumentRows([...(group.documents || [])]);
+      setDocumentRows([...(group.documentRows || [])]);
     } else {
       setInvoiceRows([]);
       setDocumentRows([]);
@@ -160,12 +169,21 @@ export default function DetailGroupe() {
   );
 
   const handleDocumentAction = useCallback((actionId, doc) => {
-    if (actionId === "visualiser") {
-      window.alert(`Visualisation (démo) : ${doc.name}`);
-      return;
-    }
-    if (actionId === "telecharger") {
-      window.alert(`Téléchargement (démo) : ${doc.name}`);
+    if (actionId === "visualiser" || actionId === "telecharger") {
+      if (doc.fileDataUrl) {
+        const a = document.createElement("a");
+        a.href = doc.fileDataUrl;
+        a.download = doc.name || "document";
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.click();
+        return;
+      }
+      window.alert(
+        actionId === "telecharger"
+          ? `Aucun fichier joint pour « ${doc.name} ».`
+          : `Pas de prévisualisation pour « ${doc.name} » (métadonnées uniquement).`,
+      );
       return;
     }
     if (actionId === "supprimer") {
@@ -212,6 +230,12 @@ export default function DetailGroupe() {
     () => [
       { key: "name", header: "Document", render: (row) => row.name },
       { key: "type", header: "Type", render: (row) => row.type },
+      {
+        key: "owner",
+        header: "Rattaché à",
+        render: (row) =>
+          row.scope === "group" ? "Groupe" : row.clientName || "—",
+      },
       { key: "date", header: "Date d'ajout", render: (row) => row.date },
       {
         key: "actions",
@@ -241,12 +265,46 @@ export default function DetailGroupe() {
         setMenuOpenId: setMenuOpenMemberId,
         navigate,
         includeDelete: true,
+        deleteLabel: "Retirer du groupe",
         onDeleteRow: (row) => {
           setMemberDeleteTargetId(row.id);
           setMemberDeleteOpen(true);
         },
       }),
     [menuOpenMemberId, navigate]
+  );
+
+  const docMemberOptions = useMemo(() => {
+    const opts = [{ id: "group", label: `Dossier du groupe` }];
+    for (const m of group?.members || []) {
+      opts.push({ id: m.id, label: m.fullName || m.nom || `Client #${m.id}` });
+    }
+    return opts;
+  }, [group?.members]);
+
+  const persistDeleteDocument = useCallback(
+    async (doc) => {
+      if (!group || !doc) return;
+      if (doc.scope === "group" || (!doc.clientId && doc.scope !== "client")) {
+        const next = (group.documents || []).filter(
+          (d) => String(d.id) !== String(doc.id),
+        );
+        await updateGroup(group.id, { documents: next });
+        return;
+      }
+      if (doc.clientId) {
+        const client = await getClientById(doc.clientId);
+        if (!client) throw new Error("Client introuvable");
+        const docs = (client.crmExtended?.documents || []).filter(
+          (d) => String(d.id) !== String(doc.id),
+        );
+        await updateClient(client.id, {
+          ...client,
+          crmExtended: { ...(client.crmExtended || {}), documents: docs },
+        });
+      }
+    },
+    [group],
   );
 
   const memberDeleteLabel = useMemo(() => {
@@ -309,10 +367,15 @@ export default function DetailGroupe() {
       <ConfirmDangerModal
         open={!!deleteDocRow}
         onCancel={() => setDeleteDocRow(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (deleteDocRow) {
-            setDocumentRows((prev) => prev.filter((r) => r.id !== deleteDocRow.id));
-            setDocDeleteSuccessOpen(true);
+            try {
+              await persistDeleteDocument(deleteDocRow);
+              setDocDeleteSuccessOpen(true);
+              reloadGroup();
+            } catch (e) {
+              window.alert(e?.message || "Impossible de supprimer le document.");
+            }
           }
           setDeleteDocRow(null);
         }}
@@ -335,14 +398,52 @@ export default function DetailGroupe() {
         title="Modifier le groupe"
         initial={group}
         onClose={() => setEditOpen(false)}
-        onSave={(payload) => {
+        onSave={async (payload) => {
           try {
-            updateGroup(group.id, payload);
+            await updateGroup(group.id, payload);
             setEditOpen(false);
             reloadGroup();
           } catch (e) {
             window.alert(e?.message || "Impossible d'enregistrer le groupe.");
           }
+        }}
+      />
+      <AddGroupMembersModal
+        open={addMembersOpen}
+        onClose={() => setAddMembersOpen(false)}
+        groupName={group?.name}
+        memberIds={(group?.members || []).map((m) => m.id)}
+        onConfirm={async (clientIds) => {
+          await addMembersToGroup(group.id, clientIds);
+          reloadGroup();
+        }}
+      />
+      <CrmDocumentModal
+        open={addDocOpen}
+        onClose={() => setAddDocOpen(false)}
+        title="Ajouter un document"
+        memberOptions={docMemberOptions}
+        onSave={async (doc) => {
+          const payload = {
+            id: doc.id,
+            name: doc.name,
+            type: doc.type,
+            date: doc.date,
+            fileDataUrl: doc.fileDataUrl || null,
+          };
+          if (String(doc.memberId) === "group") {
+            const current = Array.isArray(group.documents) ? group.documents : [];
+            await updateGroup(group.id, { documents: [...current, payload] });
+          } else {
+            const client = await getClientById(doc.memberId);
+            if (!client) throw new Error("Client introuvable");
+            const docs = [...(client.crmExtended?.documents || []), payload];
+            await updateClient(client.id, {
+              ...client,
+              crmExtended: { ...(client.crmExtended || {}), documents: docs },
+            });
+          }
+          reloadGroup();
         }}
       />
       <ConfirmDangerModal
@@ -351,27 +452,31 @@ export default function DetailGroupe() {
           setMemberDeleteOpen(false);
           setMemberDeleteTargetId(null);
         }}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (memberDeleteTargetId != null) {
-            deleteClientFromUnifiedList(memberDeleteTargetId);
-            setMemberDeleteSuccessOpen(true);
-            reloadGroup();
+            try {
+              await removeMemberFromGroup(group.id, memberDeleteTargetId);
+              setMemberDeleteSuccessOpen(true);
+              reloadGroup();
+            } catch (e) {
+              window.alert(e?.message || "Impossible de retirer le membre.");
+            }
           }
           setMemberDeleteOpen(false);
           setMemberDeleteTargetId(null);
         }}
-        ariaLabel="Supprimer le client"
+        ariaLabel="Retirer le membre du groupe"
         subjectType="client"
         message={
           memberDeleteLabel
-            ? `Supprimer ${memberDeleteLabel} ? Cette action est irréversible.`
-            : "Cette action est irréversible. Confirmez-vous la suppression ?"
+            ? `Retirer ${memberDeleteLabel} de ce groupe ? Le client ne sera pas supprimé.`
+            : "Retirer ce client du groupe ? Le client ne sera pas supprimé."
         }
       />
       <SuccessFeedbackModal
         open={memberDeleteSuccessOpen}
         onClose={() => setMemberDeleteSuccessOpen(false)}
-        ariaLabel="Suppression réussie"
+        ariaLabel="Membre retiré"
       />
 
       <BreadcrumbTrail
@@ -482,10 +587,28 @@ export default function DetailGroupe() {
         <div className="crm-detail-tab-panel" role="tabpanel">
           {tab === "membres" && (
             <div className="crm-detail-table-wrap crm-liste-clients">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  marginBottom: 12,
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setAddMembersOpen(true)}
+                >
+                  <PlusIcon />
+                  <span> Ajouter un client </span>
+                </button>
+              </div>
               {group.members?.length ? (
                 <ZebraDataTable columns={memberColumns} rows={group.members} getRowKey={(r) => r.id} />
               ) : (
-                <p className="crm-detail-empty">Aucun membre dans ce groupe pour le moment.</p>
+                <p className="crm-detail-empty">
+                  Aucun membre dans ce groupe pour le moment. Ajoutez un client existant ci-dessus.
+                </p>
               )}
             </div>
           )}
@@ -502,6 +625,22 @@ export default function DetailGroupe() {
 
           {tab === "dossier" && (
             <div className="crm-detail-table-wrap">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  marginBottom: 12,
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setAddDocOpen(true)}
+                >
+                  <PlusIcon />
+                  <span> Ajouter un document </span>
+                </button>
+              </div>
               {documentRows.length ? (
                 <ZebraDataTable columns={dossierColumns} rows={documentRows} getRowKey={(r) => r.id} />
               ) : (

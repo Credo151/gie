@@ -1,10 +1,15 @@
 import { SAMPLE_CLIENT_GROUPS } from "../mocks/crmClientGroupsSample";
 import {
-  DEMO_GROUP_STATS,
-  DEMO_GROUP_INVOICES,
-  DEMO_GROUP_DOCUMENTS,
-} from "../mocks/crmGroupDetailSample";
-import { mergeAllClientsForInvoice, invoiceClientToCrmRow } from "./unifiedClientRegistry";
+  mergeAllClientsForInvoice,
+  invoiceClientToCrmRow,
+  CLIENTS_UPDATED_EVENT,
+} from "./unifiedClientRegistry";
+import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
+import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { getFactures } from "./factureService";
+import { formatCurrency, resolveCompanyCurrency } from "../utils/currency";
+import { getFiscalConfig } from "./fiscalConfigService";
+import { parseAmountFr } from "../utils/invoiceAmounts";
 
 const LS_KEY = "gie_crm_client_groups";
 export const GROUPS_UPDATED_EVENT = "gie-crm-groups-updated";
@@ -15,7 +20,7 @@ const SEED_GROUPS = [
   { id: 2, name: "Groupe A", slug: "a", status: "Actif" },
   { id: 3, name: "Groupe B", slug: "b", status: "Inactif" },
   { id: 4, name: "Groupe C", slug: "c", status: "Actif" },
-  { id: 5, name: "Groupe VIP", slug: "vip", status: "Inactif" },
+  { id: 5, name: "Groupe VIP", slug: "vip", status: "Actif" },
 ];
 
 /** @deprecated Conservé pour compat ; préférer getGroups() / slug sur chaque groupe. */
@@ -27,18 +32,28 @@ export const GROUPE_CLIENT_SLUG_TO_ID = Object.freeze({
   vip: 5,
 });
 
+function authHeaders() {
+  return subsidiaryAwareHeaders();
+}
+
 function notifyGroupsUpdated() {
   window.dispatchEvent(new Event(GROUPS_UPDATED_EVENT));
 }
 
+function notifyClientsUpdated() {
+  window.dispatchEvent(new Event(CLIENTS_UPDATED_EVENT));
+}
+
 function slugify(name) {
-  return String(name || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48) || "groupe";
+  return (
+    String(name || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "groupe"
+  );
 }
 
 function normalizeGroup(raw) {
@@ -48,7 +63,10 @@ function normalizeGroup(raw) {
   const name = String(raw.name || "").trim() || `Groupe ${id}`;
   const slug = String(raw.slug || slugify(name)).trim() || slugify(name);
   const status = raw.status === "Inactif" ? "Inactif" : "Actif";
-  return { id, name, slug, status };
+  const group = { id, name, slug, status };
+  if (raw.clientCount != null) group.clientCount = Number(raw.clientCount) || 0;
+  if (Array.isArray(raw.documents)) group.documents = raw.documents;
+  return group;
 }
 
 function loadGroupsFromStorage() {
@@ -85,13 +103,35 @@ function ensureUniqueSlug(slug, groups, excludeId = null) {
   return candidate;
 }
 
-/** Liste des groupes (hors comptage membres). */
+let groupsCache = null;
+
+async function fetchGroupsFromApi() {
+  const res = await fetch(`${API_BASE_URL}/client-groups`, {
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+  });
+  if (!res.ok) throw new Error("Erreur API groupes clients");
+  const list = await res.json();
+  groupsCache = (Array.isArray(list) ? list : []).map(normalizeGroup).filter(Boolean);
+  return groupsCache;
+}
+
+/** Liste des groupes (hors comptage membres en mock ; avec clientCount en API). */
 export function getGroups() {
+  if (!USE_MOCK_JSON) {
+    return groupsCache || [];
+  }
   const stored = loadGroupsFromStorage();
   if (stored) return stored;
   const seeded = SEED_GROUPS.map((g) => ({ ...g }));
   saveGroupsToStorage(seeded);
   return seeded;
+}
+
+export async function loadGroups() {
+  if (!USE_MOCK_JSON) {
+    return fetchGroupsFromApi();
+  }
+  return getGroups();
 }
 
 export function getActiveGroups() {
@@ -117,7 +157,23 @@ function nextGroupId(groups) {
   return groups.reduce((m, g) => Math.max(m, Number(g.id) || 0), 0) + 1;
 }
 
-export function createGroup({ name, status = "Actif" } = {}) {
+export async function createGroup({ name, status = "Actif" } = {}) {
+  if (!USE_MOCK_JSON) {
+    const res = await fetch(`${API_BASE_URL}/client-groups`, {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ name, status }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || "Erreur création groupe");
+    }
+    const group = normalizeGroup(await res.json());
+    await fetchGroupsFromApi();
+    notifyGroupsUpdated();
+    return group;
+  }
+
   const groups = getGroups();
   const trimmed = String(name || "").trim();
   if (!trimmed) throw new Error("Le nom du groupe est requis");
@@ -129,17 +185,31 @@ export function createGroup({ name, status = "Actif" } = {}) {
   return group;
 }
 
-export function updateGroup(id, patch = {}) {
+export async function updateGroup(id, patch = {}) {
+  if (!USE_MOCK_JSON) {
+    const res = await fetch(`${API_BASE_URL}/client-groups/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || "Erreur mise à jour groupe");
+    }
+    const group = normalizeGroup(await res.json());
+    await fetchGroupsFromApi();
+    notifyGroupsUpdated();
+    return group;
+  }
+
   const groups = getGroups();
   const idx = groups.findIndex((g) => Number(g.id) === Number(id));
   if (idx < 0) throw new Error("Groupe introuvable");
   const current = groups[idx];
   const name =
     patch.name != null ? String(patch.name).trim() || current.name : current.name;
+  // Slug stable sauf override explicite (évite de décrocher les membres).
   let slug = current.slug;
-  if (patch.name != null && String(patch.name).trim()) {
-    slug = ensureUniqueSlug(slugify(name), groups, id);
-  }
   if (patch.slug != null && String(patch.slug).trim()) {
     slug = ensureUniqueSlug(String(patch.slug).trim(), groups, id);
   }
@@ -156,7 +226,21 @@ export function updateGroup(id, patch = {}) {
   return next;
 }
 
-export function deleteGroup(id) {
+export async function deleteGroup(id) {
+  if (!USE_MOCK_JSON) {
+    const res = await fetch(`${API_BASE_URL}/client-groups/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || "Erreur suppression groupe");
+    }
+    await fetchGroupsFromApi();
+    notifyGroupsUpdated();
+    return true;
+  }
+
   const groups = getGroups();
   const next = groups.filter((g) => Number(g.id) !== Number(id));
   if (next.length === groups.length) return false;
@@ -165,36 +249,104 @@ export function deleteGroup(id) {
   return true;
 }
 
-export function toggleGroupStatus(id) {
-  const g = getGroupById(id);
+export async function toggleGroupStatus(id) {
+  const g = getGroupById(id) || (await loadGroups()).find((x) => Number(x.id) === Number(id));
   if (!g) throw new Error("Groupe introuvable");
   return updateGroup(id, {
     status: g.status === "Actif" ? "Inactif" : "Actif",
   });
 }
 
-export function importGroups(rows) {
+/**
+ * Ajoute des clients existants au groupe (depuis la fiche groupe).
+ * @param {number|string} groupId
+ * @param {Array<number|string>} clientIds
+ */
+export async function addMembersToGroup(groupId, clientIds = []) {
+  const ids = (Array.isArray(clientIds) ? clientIds : []).map(String).filter(Boolean);
+  if (!ids.length) throw new Error("Aucun client sélectionné");
+
+  if (!USE_MOCK_JSON) {
+    const res = await fetch(
+      `${API_BASE_URL}/client-groups/${encodeURIComponent(groupId)}/members`,
+      {
+        method: "POST",
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({ clientIds: ids.map(Number) }),
+      },
+    );
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || "Impossible d'ajouter les membres");
+    }
+    const result = await res.json();
+    notifyClientsUpdated();
+    notifyGroupsUpdated();
+    return result;
+  }
+
+  const group = getGroupById(groupId);
+  if (!group) throw new Error("Groupe introuvable");
+  const { getClientById, updateClient } = await import("./clientService");
+  for (const id of ids) {
+    const client = await getClientById(id);
+    if (!client) continue;
+    const crmExtended = {
+      ...(client.crmExtended || {}),
+      other: { ...(client.crmExtended?.other || {}), groupeClient: group.slug },
+    };
+    await updateClient(id, { ...client, crmExtended });
+  }
+  notifyClientsUpdated();
+  notifyGroupsUpdated();
+  return { groupId, slug: group.slug };
+}
+
+/** Retire un client du groupe sans le supprimer. */
+export async function removeMemberFromGroup(groupId, clientId) {
+  if (!USE_MOCK_JSON) {
+    const res = await fetch(
+      `${API_BASE_URL}/client-groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(clientId)}`,
+      { method: "DELETE", headers: authHeaders() },
+    );
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || "Impossible de retirer le membre");
+    }
+    const result = await res.json();
+    notifyClientsUpdated();
+    notifyGroupsUpdated();
+    return result;
+  }
+
+  const { getClientById, updateClient } = await import("./clientService");
+  const client = await getClientById(clientId);
+  if (!client) throw new Error("Client introuvable");
+  const other = { ...(client.crmExtended?.other || {}) };
+  delete other.groupeClient;
+  await updateClient(clientId, {
+    ...client,
+    crmExtended: { ...(client.crmExtended || {}), other },
+  });
+  notifyClientsUpdated();
+  notifyGroupsUpdated();
+  return true;
+}
+
+export async function importGroups(rows) {
   if (!Array.isArray(rows) || !rows.length) return [];
-  const groups = getGroups();
   const created = [];
   for (const r of rows) {
     const name = String(r.name || r.Nom || "").trim();
     if (!name) continue;
     const status = r.status || r.Statut || "Actif";
-    const id = nextGroupId([...groups, ...created]);
-    const slug = ensureUniqueSlug(slugify(name), [...groups, ...created]);
     created.push(
-      normalizeGroup({
-        id,
+      await createGroup({
         name,
-        slug,
         status: status === "Inactif" ? "Inactif" : "Actif",
       }),
     );
   }
-  if (!created.length) return [];
-  saveGroupsToStorage([...groups, ...created]);
-  notifyGroupsUpdated();
   return created;
 }
 
@@ -211,6 +363,13 @@ async function memberCountsBySlug() {
 
 /** Lignes liste « Groupes de clients » avec effectifs. */
 export async function getClientGroupsListRows() {
+  if (!USE_MOCK_JSON) {
+    const groups = await fetchGroupsFromApi();
+    return groups.map((g) => ({
+      ...g,
+      clientCount: g.clientCount || 0,
+    }));
+  }
   const groups = getGroups();
   const counts = await memberCountsBySlug();
   return groups.map((g) => ({
@@ -219,39 +378,151 @@ export async function getClientGroupsListRows() {
   }));
 }
 
+function moneyLabel(amount) {
+  return formatCurrency(
+    Math.max(0, Number(amount) || 0),
+    resolveCompanyCurrency(getFiscalConfig()),
+  );
+}
+
+function facturesForMembers(memberIds, memberNames, factures) {
+  const idSet = new Set(memberIds.map(String));
+  const nameSet = new Set(
+    memberNames.map((n) => String(n || "").trim().toLowerCase()).filter(Boolean),
+  );
+  return (factures || []).filter((f) => {
+    if (f.clientId != null && idSet.has(String(f.clientId))) return true;
+    const fc = String(f.client || "").trim().toLowerCase();
+    return Boolean(fc && nameSet.has(fc));
+  });
+}
+
+function computeGroupStats(invoices) {
+  let paid = 0;
+  let due = 0;
+  let discount = 0;
+  for (const f of invoices) {
+    const statut = String(f.statut || "").trim();
+    if (statut === "Brouillon" || statut === "Refusée") continue;
+    const amount = parseAmountFr(f.total);
+    const rabais = parseAmountFr(f.rabaisFcfa || "");
+    if (statut === "Payé" || statut === "Payée") {
+      paid += amount;
+      discount += rabais;
+    } else if (statut === "En attente") {
+      due += amount;
+      discount += rabais;
+    }
+  }
+  return {
+    wallet: moneyLabel(0),
+    expenses: moneyLabel(paid),
+    totalDue: moneyLabel(due),
+    discount: moneyLabel(discount),
+  };
+}
+
 /**
  * Détail groupe : membres = clients dont le slug groupe correspond.
+ * Factures / docs / stats dérivés des données réelles (plus de mocks DEMO_*).
  * @param {string|number} rawId
  */
 export async function getGroupDetailForPage(rawId) {
   const id = Number(rawId);
   if (Number.isNaN(id)) return null;
-  const base = getGroupById(id);
-  if (!base) {
-    // Fallback sample (anciennes URLs) si jamais
+
+  if (!USE_MOCK_JSON) {
+    await fetchGroupsFromApi();
+  }
+
+  let group = getGroupById(id);
+  if (!USE_MOCK_JSON) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/client-groups/${encodeURIComponent(id)}`, {
+        headers: authHeaders(),
+      });
+      if (res.ok) {
+        group = normalizeGroup(await res.json()) || group;
+      }
+    } catch {
+      /* keep cache */
+    }
+  }
+  if (!group) {
     const legacy = SAMPLE_CLIENT_GROUPS.find((g) => g.id === id);
     if (!legacy) return null;
+    group = normalizeGroup(legacy);
   }
-  const group = base || normalizeGroup(SAMPLE_CLIENT_GROUPS.find((g) => g.id === id));
   if (!group) return null;
 
   const all = await mergeAllClientsForInvoice();
-  const members = all
-    .filter(
-      (c) => String(c.crmExtended?.other?.groupeClient || "").trim() === group.slug,
-    )
-    .map((c) => invoiceClientToCrmRow(c));
+  const memberClients = all.filter(
+    (c) => String(c.crmExtended?.other?.groupeClient || "").trim() === group.slug,
+  );
+  const members = memberClients.map((c) => invoiceClientToCrmRow(c));
+
+  let factures = [];
+  try {
+    factures = await getFactures();
+  } catch {
+    factures = [];
+  }
+  const invoices = facturesForMembers(
+    memberClients.map((c) => c.id),
+    memberClients.flatMap((c) => [
+      c.nom,
+      c.crmExtended?.billing?.contactName,
+      c.crmExtended?.billing?.entreprise,
+    ]),
+    factures,
+  ).map((f) => ({
+    id: f.id,
+    facture: f.facture || f.nom || `F-${f.id}`,
+    client: f.client || "",
+    date: f.date || "",
+    total: f.total || "",
+    statut: f.statut || "",
+  }));
+
+  const groupDocumentsRaw = Array.isArray(group.documents) ? group.documents : [];
+  const documents = [];
+  for (const d of groupDocumentsRaw) {
+    documents.push({
+      id: d.id || `g-${group.id}-${d.name}`,
+      name: d.name || "Document",
+      date: d.date || "",
+      type: d.type || "Document",
+      scope: "group",
+      fileDataUrl: d.fileDataUrl || null,
+    });
+  }
+  for (const c of memberClients) {
+    const docs = Array.isArray(c.crmExtended?.documents) ? c.crmExtended.documents : [];
+    for (const d of docs) {
+      documents.push({
+        id: d.id || `${c.id}-${d.name}`,
+        name: d.name || "Document",
+        date: d.date || "",
+        type: d.type || "Document",
+        scope: "client",
+        clientId: c.id,
+        clientName: c.nom,
+        fileDataUrl: d.fileDataUrl || null,
+      });
+    }
+  }
 
   const displayId =
     group.id === 1 ? "32ju76" : `G-${String(group.id).padStart(4, "0")}`;
 
   return {
     ...group,
+    documents: groupDocumentsRaw,
     clientCount: members.length,
     displayId,
-    stats: { ...DEMO_GROUP_STATS },
+    stats: computeGroupStats(invoices),
     members,
-    invoices: [...DEMO_GROUP_INVOICES],
-    documents: [...DEMO_GROUP_DOCUMENTS],
+    invoices,
+    documentRows: documents,
   };
 }

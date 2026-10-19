@@ -1,6 +1,7 @@
 import { SAMPLE_CRM_CLIENTS } from "../mocks/crmClientsSample";
 import { formatClientMatricule, resolveBillingCountryIso2 } from "../utils/countryIso";
-import { USE_MOCK_JSON } from "./dataConfig";
+import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
+import { subsidiaryAwareHeaders } from "./subsidiaryContext";
 
 const LS_CREATED_KEY = "gie_crm_created_clients";
 const LS_HIDDEN_KEY = "gie_crm_hidden_client_ids";
@@ -133,9 +134,18 @@ function sampleCrmAsInvoiceClients() {
 
 /**
  * Tous les clients au format facturation (autocomplete + getClientById).
- * Fusion : clients.json + démo CRM échantillon + créés depuis le CRM (localStorage).
+ * Mode API : source = backend. Mode mock : JSON + échantillon + localStorage.
  */
 export async function mergeAllClientsForInvoice() {
+  if (!USE_MOCK_JSON) {
+    const res = await fetch(`${API_BASE_URL}/clients`, {
+      headers: { ...subsidiaryAwareHeaders(), "Content-Type": "application/json" },
+    });
+    if (!res.ok) throw new Error("Erreur API clients");
+    const list = await res.json();
+    return (Array.isArray(list) ? list : []).map((r) => normalizeInvoiceClient(r));
+  }
+
   const fromJson = (await fetchJsonClientsRaw()).map((r) => normalizeInvoiceClient(r));
   const fromSample = sampleCrmAsInvoiceClients();
   const fromLs = loadCreatedClientsFromStorage();
@@ -164,10 +174,14 @@ export async function computeNextClientId() {
 }
 
 /**
- * Enregistre un client créé depuis le CRM (persisté + événement de rafraîchissement).
+ * Enregistre un client créé depuis le CRM.
  * @param {import('./clientService').Client} client — déjà normalisé, avec id unique
  */
 export function appendCreatedClient(client) {
+  if (!USE_MOCK_JSON) {
+    notifyClientsUpdated();
+    return;
+  }
   const n = normalizeInvoiceClient(client);
   const cur = loadCreatedClientsFromStorage();
   saveCreatedClientsToStorage([...cur, n]);
@@ -175,10 +189,13 @@ export function appendCreatedClient(client) {
 }
 
 /**
- * Crée ou met à jour un client dans le stockage CRM (même id).
- * Les entrées écrasent la fusion JSON/échantillon pour le même id (comportement mock voulu).
+ * Crée ou met à jour un client (mock localStorage uniquement).
  */
 export function upsertCreatedClient(client) {
+  if (!USE_MOCK_JSON) {
+    notifyClientsUpdated();
+    return;
+  }
   const n = normalizeInvoiceClient(client);
   if (n.id === "" || n.id == null) return;
   const cur = loadCreatedClientsFromStorage();
@@ -189,8 +206,12 @@ export function upsertCreatedClient(client) {
   notifyClientsUpdated();
 }
 
-/** Ajoute plusieurs clients CRM en une seule écriture localStorage. */
+/** Ajoute plusieurs clients CRM (mock). */
 export function appendCreatedClientsBatch(clients) {
+  if (!USE_MOCK_JSON) {
+    notifyClientsUpdated();
+    return;
+  }
   if (!clients || !clients.length) return;
   const cur = loadCreatedClientsFromStorage();
   const added = clients.map((c) => normalizeInvoiceClient(c));
@@ -199,6 +220,7 @@ export function appendCreatedClientsBatch(clients) {
 }
 
 export function removeCreatedClientIfExists(id) {
+  if (!USE_MOCK_JSON) return false;
   const cur = loadCreatedClientsFromStorage();
   const next = cur.filter((c) => String(c.id) !== String(id));
   if (next.length === cur.length) return false;
@@ -207,8 +229,12 @@ export function removeCreatedClientIfExists(id) {
   return true;
 }
 
-/** Retire un client de la liste unifiée (CRM + factures) : retrait du stockage créé + masquage. */
+/** Retire un client de la liste unifiée (CRM + factures). */
 export function deleteClientFromUnifiedList(id) {
+  if (!USE_MOCK_JSON) {
+    notifyClientsUpdated();
+    return;
+  }
   const cur = loadCreatedClientsFromStorage();
   saveCreatedClientsToStorage(cur.filter((c) => String(c.id) !== String(id)));
   const hidden = loadHiddenIds();

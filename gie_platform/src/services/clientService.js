@@ -1,8 +1,6 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import {
-  mergeAllClientsForInvoice,
-  loadCreatedClientsFromStorage,
-} from "./unifiedClientRegistry";
+import { mergeAllClientsForInvoice } from "./unifiedClientRegistry";
+import { subsidiaryAwareHeaders } from "./subsidiaryContext";
 
 /**
  * @typedef {Object} Client
@@ -21,7 +19,7 @@ import {
  */
 
 function authHeaders() {
-  return {};
+  return subsidiaryAwareHeaders();
 }
 
 /**
@@ -51,8 +49,6 @@ export function normalizeClient(raw) {
 
 /**
  * Liste des clients (recherche / autocomplete).
- * Le backend peut renvoyer des champs complets ou seulement id + nom ;
- * hydratez avec {@link getClientById} si besoin.
  * @returns {Promise<Client[]>}
  */
 export async function getClients() {
@@ -60,28 +56,16 @@ export async function getClients() {
     return mergeAllClientsForInvoice();
   }
 
-  try {
-    const res = await fetch(`${API_BASE_URL}/clients`, {
-      headers: { ...authHeaders(), "Content-Type": "application/json" },
-    });
-    if (!res.ok) throw new Error("Erreur API clients");
-    const list = await res.json();
-    const api = Array.isArray(list) ? list.map(normalizeClient) : [];
-    const created = loadCreatedClientsFromStorage();
-    const byId = new Map();
-    [...api, ...created].forEach((c) => {
-      if (c.id === "" || c.id == null) return;
-      byId.set(String(c.id), c);
-    });
-    return Array.from(byId.values());
-  } catch {
-    // API indisponible : fallback registre CRM (mock / localStorage)
-    return mergeAllClientsForInvoice();
-  }
+  const res = await fetch(`${API_BASE_URL}/clients`, {
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+  });
+  if (!res.ok) throw new Error("Erreur API clients");
+  const list = await res.json();
+  return Array.isArray(list) ? list.map(normalizeClient) : [];
 }
 
 /**
- * Détail d'un client (équivalent lecture BDD par id).
+ * Détail d'un client.
  * @param {number|string} id
  * @returns {Promise<Client>}
  */
@@ -100,13 +84,117 @@ export async function getClientById(id) {
   const res = await fetch(`${API_BASE_URL}/clients/${encodeURIComponent(id)}`, {
     headers: { ...authHeaders(), "Content-Type": "application/json" },
   });
-  if (!res.ok) {
-    const found = loadCreatedClientsFromStorage().find((c) => String(c.id) === String(id));
-    if (found) return normalizeClient(found);
-    throw new Error("Erreur API client");
-  }
+  if (!res.ok) throw new Error("Erreur API client");
   const raw = await res.json();
   return normalizeClient(raw);
+}
+
+/**
+ * @param {Partial<Client>} payload
+ * @returns {Promise<Client>}
+ */
+export async function createClient(payload) {
+  if (USE_MOCK_JSON) {
+    const { appendCreatedClient, computeNextClientId } = await import(
+      "./unifiedClientRegistry"
+    );
+    const nextId = await computeNextClientId();
+    const client = normalizeClient({ ...payload, id: nextId });
+    appendCreatedClient(client);
+    return client;
+  }
+
+  const res = await fetch(`${API_BASE_URL}/clients`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Erreur création client");
+  }
+  return normalizeClient(await res.json());
+}
+
+/**
+ * @param {number|string} id
+ * @param {Partial<Client>} payload
+ * @returns {Promise<Client>}
+ */
+export async function updateClient(id, payload) {
+  if (USE_MOCK_JSON) {
+    const { upsertCreatedClient } = await import("./unifiedClientRegistry");
+    const client = normalizeClient({ ...payload, id });
+    upsertCreatedClient(client);
+    return client;
+  }
+
+  const res = await fetch(`${API_BASE_URL}/clients/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Erreur mise à jour client");
+  }
+  const client = normalizeClient(await res.json());
+  const { CLIENTS_UPDATED_EVENT } = await import("./unifiedClientRegistry");
+  window.dispatchEvent(new Event(CLIENTS_UPDATED_EVENT));
+  return client;
+}
+
+/**
+ * @param {number|string} id
+ */
+export async function deleteClient(id) {
+  if (USE_MOCK_JSON) {
+    const { deleteClientFromUnifiedList } = await import("./unifiedClientRegistry");
+    deleteClientFromUnifiedList(id);
+    return { id, deleted: true };
+  }
+
+  const res = await fetch(`${API_BASE_URL}/clients/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Erreur suppression client");
+  }
+  return res.json();
+}
+
+/**
+ * @param {Partial<Client>[]} clients
+ * @returns {Promise<Client[]>}
+ */
+export async function createClientsBatch(clients) {
+  if (USE_MOCK_JSON) {
+    const { appendCreatedClientsBatch, computeNextClientId } = await import(
+      "./unifiedClientRegistry"
+    );
+    let nextId = await computeNextClientId();
+    const batch = (clients || []).map((c) => {
+      const n = normalizeClient({ ...c, id: nextId });
+      nextId += 1;
+      return n;
+    });
+    appendCreatedClientsBatch(batch);
+    return batch;
+  }
+
+  const res = await fetch(`${API_BASE_URL}/clients/batch`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ clients }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Erreur import clients");
+  }
+  const list = await res.json();
+  return Array.isArray(list) ? list.map(normalizeClient) : [];
 }
 
 /**

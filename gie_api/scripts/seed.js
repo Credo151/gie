@@ -9,6 +9,61 @@ import { replaceCompanyPresences } from "../src/services/presencesService.js";
 import { replaceCompanyEvaluations } from "../src/services/evaluationsService.js";
 import { replaceCompanyFactures } from "../src/services/facturesService.js";
 import { replaceCompanyCodesPromo } from "../src/services/codesPromoService.js";
+import { replaceCompanyClients } from "../src/services/clientsService.js";
+import { replaceCompanyClientGroups } from "../src/services/clientGroupsService.js";
+import { replaceCompanyTickets } from "../src/services/supportTicketsService.js";
+import { replaceCompanyProjects } from "../src/services/projectsService.js";
+
+const DEMO_CLIENT_GROUPS = [
+  { id: 1, name: "Groupe par défaut", slug: "defaut", status: "Actif" },
+  { id: 2, name: "Groupe A", slug: "a", status: "Actif" },
+  { id: 3, name: "Groupe B", slug: "b", status: "Inactif" },
+  { id: 4, name: "Groupe C", slug: "c", status: "Actif" },
+  { id: 5, name: "Groupe VIP", slug: "vip", status: "Actif" },
+];
+
+const DEMO_SUPPORT_TICKETS = [
+  {
+    id: 1,
+    subject: "Accès portail client bloqué",
+    description: "Le client ne peut plus se connecter depuis hier soir.",
+    clientId: 14,
+    clientName: "Romuald Wadoukpon",
+    status: "Ouvert",
+    priority: "Haute",
+    assignee: "Support N1",
+  },
+  {
+    id: 2,
+    subject: "Facture 1014 — erreur de montant",
+    description: "Le total affiché ne correspond pas au devis signé.",
+    clientId: 14,
+    clientName: "Romuald Wadoukpon",
+    status: "En cours",
+    priority: "Normale",
+    assignee: "Facturation",
+  },
+  {
+    id: 3,
+    subject: "Demande de devis Groupe A",
+    description: "Besoin d'un devis groupé pour 3 sites.",
+    clientId: 1,
+    clientName: "Sinotech",
+    status: "Ouvert",
+    priority: "Normale",
+    assignee: "",
+  },
+  {
+    id: 4,
+    subject: "Mise à jour coordonnées bancaires",
+    description: "Nouveau RIB à enregistrer dans le dossier.",
+    clientId: 7,
+    clientName: "Clara Brousseau",
+    status: "Résolu",
+    priority: "Basse",
+    assignee: "Support N1",
+  },
+];
 
 const DEFAULT_COMPANY_ID = 1;
 const DEMO_COMPANY_NAME = "K-POLYGONE GROUP";
@@ -280,6 +335,8 @@ async function main() {
     fs.readFileSync(config.facturesDetailJsonPath, "utf8"),
   );
   const codesPromo = loadJson(config.codesPromoJsonPath);
+  const clients = loadJson(config.clientsJsonPath);
+  const projets = loadJson(config.projetsJsonPath);
 
   await seedAll(employes, conges);
   await replaceCompanyDocuments(DEFAULT_COMPANY_ID, documents);
@@ -289,6 +346,10 @@ async function main() {
   await replaceCompanyEvaluations(DEFAULT_COMPANY_ID, evaluations);
   await replaceCompanyFactures(DEFAULT_COMPANY_ID, factures, facturesDetail);
   await replaceCompanyCodesPromo(DEFAULT_COMPANY_ID, codesPromo);
+  await replaceCompanyClientGroups(DEFAULT_COMPANY_ID, DEMO_CLIENT_GROUPS);
+  await replaceCompanyClients(DEFAULT_COMPANY_ID, clients);
+  await replaceCompanyTickets(DEFAULT_COMPANY_ID, DEMO_SUPPORT_TICKETS);
+  await replaceCompanyProjects(DEFAULT_COMPANY_ID, projets);
 
   console.log(`Seeded ${employes.length} employés depuis:`);
   console.log(`  ${config.employesJsonPath}`);
@@ -309,6 +370,12 @@ async function main() {
   console.log(`  ${config.facturesJsonPath}`);
   console.log(`Seeded ${codesPromo.length} codes promo depuis:`);
   console.log(`  ${config.codesPromoJsonPath}`);
+  console.log(`Seeded ${clients.length} clients + ${DEMO_CLIENT_GROUPS.length} groupes CRM`);
+  console.log(`  ${config.clientsJsonPath}`);
+  console.log(`Seeded ${DEMO_SUPPORT_TICKETS.length} tickets d'assistance CRM`);
+  console.log(
+    `Seeded ${projets.length} projets (+ tâches) depuis:\n  ${config.projetsJsonPath}`,
+  );
   console.log("");
   console.log("Comptes :");
   console.log(`  /login        → ${SUPER_ADMIN.email} (super_admin)`);

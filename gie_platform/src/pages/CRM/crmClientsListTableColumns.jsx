@@ -12,6 +12,7 @@ export function buildCrmClientsListTableColumns({
   navigate,
   includeDelete = true,
   onDeleteRow,
+  deleteLabel = "Supprimer",
 }) {
   const actionItems = [
     { key: "view", label: "Voir détails", icon: "eye" },
@@ -20,7 +21,12 @@ export function buildCrmClientsListTableColumns({
     { key: "sms", label: "Envoyez un SMS", icon: "sms" },
   ];
   if (includeDelete) {
-    actionItems.push({ key: "delete", label: "Supprimer", icon: "trash", danger: true });
+    actionItems.push({
+      key: "delete",
+      label: deleteLabel,
+      icon: "trash",
+      danger: true,
+    });
   }
 
   return [

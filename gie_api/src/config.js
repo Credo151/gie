@@ -188,4 +188,22 @@ export const config = {
     "data",
     "codes-promo.json",
   ),
+  clientsJsonPath: path.join(
+    __dirname,
+    "..",
+    "..",
+    "gie_platform",
+    "public",
+    "data",
+    "clients.json",
+  ),
+  projetsJsonPath: path.join(
+    __dirname,
+    "..",
+    "..",
+    "gie_platform",
+    "public",
+    "data",
+    "projets.json",
+  ),
 };

@@ -1,9 +1,16 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PlusIcon from "../../components/icons/PlusIcon";
 import RowActionsMenu from "../../components/ui/RowActionsMenu";
 import TablePagination from "../../components/ui/TablePagination";
-import { COVER_URLS, SAMPLE_PROJECTS } from "../../mocks/gestionProjetsSample";
+import {
+  COVER_URLS,
+  listProjects,
+  createProject,
+  updateProject,
+  deleteProject,
+  PROJECTS_UPDATED_EVENT,
+} from "../../services/projetService";
 import "../../styles/gestion-projets.css";
 import NouveauProjetModal from "./NouveauProjetModal";
 
@@ -129,11 +136,28 @@ function nextStatus(current) {
 
 export default function ListeProjets() {
   const navigate = useNavigate();
-  const [projects, setProjects] = useState(SAMPLE_PROJECTS);
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [nouveauProjetOpen, setNouveauProjetOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState(null);
   const perPage = 6;
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    listProjects()
+      .then(setProjects)
+      .catch(() => setProjects([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    reload();
+    const onUpd = () => reload();
+    window.addEventListener(PROJECTS_UPDATED_EVENT, onUpd);
+    return () => window.removeEventListener(PROJECTS_UPDATED_EVENT, onUpd);
+  }, [reload]);
 
   const pageCount = Math.max(1, Math.ceil(projects.length / perPage));
   const paginated = useMemo(() => {
@@ -141,53 +165,124 @@ export default function ListeProjets() {
     return projects.slice(start, start + perPage);
   }, [projects, page]);
 
-  const handleMenuAction = (key, project) => {
-    if (key === "edit") window.alert(`Éditer le projet (démo) : ${project.name}`);
-    else if (key === "status") {
-      setProjects((prev) =>
-        prev.map((p) => (p.id === project.id ? { ...p, status: nextStatus(p.status) } : p))
-      );
-    } else if (key === "member") window.alert(`Ajouter un membre (démo) : ${project.name}`);
-    else if (key === "session") window.alert(`Programme une séance (démo) : ${project.name}`);
-    else if (key === "lock") window.alert(`Verrouiller le projet (démo) : ${project.name}`);
-    else if (key === "delete") {
-      if (window.confirm(`Supprimer le projet « ${project.name} » ?`)) {
-        setProjects((prev) => {
-          const next = prev.filter((p) => p.id !== project.id);
-          const pc = Math.max(1, Math.ceil(next.length / perPage));
-          setPage((pg) => Math.min(pg, pc));
-          return next;
+  const handleMenuAction = async (key, project) => {
+    setMenuOpenId(null);
+    if (key === "edit" || key === "member") {
+      if (project.locked && key === "edit") {
+        window.alert("Projet verrouillé. Déverrouillez-le avant de le modifier.");
+        return;
+      }
+      setEditingProject(project);
+      return;
+    }
+    if (key === "status") {
+      try {
+        await updateProject(project.id, {
+          ...project,
+          status: nextStatus(project.status),
         });
+        reload();
+      } catch (e) {
+        window.alert(e?.message || "Impossible de changer le statut.");
+      }
+      return;
+    }
+    if (key === "session") {
+      const current = project.nextSessionAt || "";
+      const value = window.prompt(
+        "Date / heure de la prochaine séance (ex. 2026-10-20 14:00) :",
+        current,
+      );
+      if (value == null) return;
+      try {
+        await updateProject(project.id, {
+          ...project,
+          nextSessionAt: String(value).trim(),
+        });
+        reload();
+      } catch (e) {
+        window.alert(e?.message || "Impossible d'enregistrer la séance.");
+      }
+      return;
+    }
+    if (key === "lock") {
+      try {
+        await updateProject(project.id, { locked: !project.locked });
+        reload();
+      } catch (e) {
+        window.alert(e?.message || "Impossible de changer le verrouillage.");
+      }
+      return;
+    }
+    if (key === "delete") {
+      if (project.locked) {
+        window.alert("Projet verrouillé. Déverrouillez-le avant de le supprimer.");
+        return;
+      }
+      if (!window.confirm(`Supprimer le projet « ${project.name} » ?`)) return;
+      try {
+        await deleteProject(project.id);
+        reload();
+      } catch (e) {
+        window.alert(e?.message || "Impossible de supprimer le projet.");
       }
     }
   };
 
-  const handleSaveNouveauProjet = (draft) => {
-    const n = draft.members.length;
-    const visibleMembers = Math.min(n, 4);
-    const extraMembers = Math.max(0, n - visibleMembers);
-    const id = `p-${Date.now()}`;
-    setProjects((prev) => [
-      {
-        id,
-        name: draft.name,
-        status: normalizeProjectStatus(draft.userStatus),
-        deadline: parseDeadlineToIso(draft.deadline),
-        cover: Math.floor(Math.random() * COVER_URLS.length),
-        comments: 0,
-        extraMembers,
-        visibleMembers: n === 0 ? 0 : visibleMembers,
-        desc: draft.description.trim() || FALLBACK_DESC,
-      },
-      ...prev,
-    ]);
-    setPage(1);
+  const payloadFromDraft = (draft, existing = null) => {
+    const members = draft.members || [];
+    const visibleMembers = Math.min(members.length, 4);
+    const extraMembers = Math.max(0, members.length - visibleMembers);
+    return {
+      name: draft.name,
+      status: normalizeProjectStatus(draft.status || draft.userStatus),
+      deadline: parseDeadlineToIso(draft.deadline),
+      cover: existing?.cover ?? Math.floor(Math.random() * COVER_URLS.length),
+      comments: existing?.comments ?? 0,
+      members,
+      visibleMembers,
+      extraMembers,
+      desc: draft.description.trim() || existing?.desc || FALLBACK_DESC,
+      locked: existing?.locked ?? false,
+      columnTitles: existing?.columnTitles || {},
+      archivedColumns: existing?.archivedColumns || [],
+      nextSessionAt: existing?.nextSessionAt || "",
+    };
+  };
+
+  const handleSaveNouveauProjet = async (draft) => {
+    const created = await createProject(payloadFromDraft(draft));
     setNouveauProjetOpen(false);
+    setPage(1);
+    reload();
+    if (created?.id != null) navigate(`/gestion-projets/${created.id}`);
+  };
+
+  const handleSaveEditProjet = async (draft) => {
+    if (!editingProject) return;
+    await updateProject(editingProject.id, payloadFromDraft(draft, editingProject));
+    setEditingProject(null);
+    reload();
   };
 
   return (
     <div className="gestion-projets-page">
-      <NouveauProjetModal open={nouveauProjetOpen} onClose={() => setNouveauProjetOpen(false)} onSave={handleSaveNouveauProjet} />
+      <NouveauProjetModal
+        open={nouveauProjetOpen}
+        onClose={() => setNouveauProjetOpen(false)}
+        onSave={handleSaveNouveauProjet}
+      />
+      <NouveauProjetModal
+        open={!!editingProject}
+        initial={editingProject}
+        title={
+          editingProject
+            ? `Modifier — ${editingProject.name}`
+            : "Modifier le projet"
+        }
+        onClose={() => setEditingProject(null)}
+        onSave={handleSaveEditProjet}
+      />
 
       <header className="gestion-projets-page__head">
         <h1 className="gestion-projets-page__title">Liste des projets</h1>
@@ -201,14 +296,32 @@ export default function ListeProjets() {
         </button>
       </header>
 
+      {loading ? <p className="crm-detail-empty">Chargement des projets…</p> : null}
+
       <div className="projects-grid">
+        {!loading && !paginated.length ? (
+          <p className="crm-detail-empty">Aucun projet pour le moment.</p>
+        ) : null}
         {paginated.map((project) => {
           const coverUrl = COVER_URLS[project.cover % COVER_URLS.length];
-          const members = makeMembers(project.name.length, project.visibleMembers);
+          const realMembers = Array.isArray(project.members) ? project.members : [];
+          const members =
+            realMembers.length > 0
+              ? realMembers.slice(0, project.visibleMembers || 4).map((m, i) => ({
+                  initials: String(m.name || "?")
+                    .split(/\s+/)
+                    .map((p) => p[0])
+                    .join("")
+                    .slice(0, 2)
+                    .toUpperCase(),
+                  bg: AVATAR_PALETTE[i % AVATAR_PALETTE.length],
+                  photo: m.photo,
+                }))
+              : makeMembers(project.name.length, project.visibleMembers);
           return (
             <article
               key={project.id}
-              className="project-card project-card--clickable"
+              className={`project-card project-card--clickable${project.locked ? " project-card--locked" : ""}`}
               role="button"
               tabIndex={0}
               onClick={() => navigate(`/gestion-projets/${project.id}`)}
@@ -224,7 +337,10 @@ export default function ListeProjets() {
                 style={{ backgroundImage: `url(${coverUrl})` }}
               >
                 <div className="project-card__header-top">
-                  <h2 className="project-card__title">{project.name}</h2>
+                  <h2 className="project-card__title">
+                    {project.name}
+                    {project.locked ? " 🔒" : ""}
+                  </h2>
                   <div className="project-card__header-right">
                     <span className="project-card__badge" data-status={statusToBadgeKey(project.status)}>
                       {project.status}
@@ -240,11 +356,21 @@ export default function ListeProjets() {
                         triggerClassName="project-card__actions-trigger products-actions-trigger"
                         panelClassName="gestion-projets-actions-panel"
                         items={[
-                          { key: "edit", label: "Editer le projet", icon: "edit" },
-                          { key: "status", label: "Changer la statut du projet", icon: "refresh" },
-                          { key: "member", label: "Ajouter un membre", icon: <IconAddMember /> },
-                          { key: "session", label: "Programme une séance", icon: <IconSchedule /> },
-                          { key: "lock", label: "Verrouiller le projet", icon: <IconLock /> },
+                          { key: "edit", label: "Éditer le projet", icon: "edit" },
+                          { key: "status", label: "Changer le statut", icon: "refresh" },
+                          { key: "member", label: "Gérer les membres", icon: <IconAddMember /> },
+                          {
+                            key: "session",
+                            label: project.nextSessionAt
+                              ? `Séance : ${project.nextSessionAt}`
+                              : "Programmer une séance",
+                            icon: <IconSchedule />,
+                          },
+                          {
+                            key: "lock",
+                            label: project.locked ? "Déverrouiller" : "Verrouiller",
+                            icon: <IconLock />,
+                          },
                           { key: "delete", label: "Supprimer le projet", icon: "trash", danger: true },
                         ]}
                         onAction={(k) => handleMenuAction(k, project)}

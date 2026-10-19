@@ -95,7 +95,7 @@ export const SWAGGER_TAG_DEFINITIONS = [
   { name: SWAGGER_TAGS.rhPaie, description: "Bulletins de paie et génération" },
   { name: SWAGGER_TAGS.rhParametres, description: "Paramètres entreprise" },
   { name: SWAGGER_TAGS.rhFactures, description: "Factures et codes promo" },
-  { name: SWAGGER_TAGS.rhCrm, description: "À venir" },
+  { name: SWAGGER_TAGS.rhCrm, description: "Clients, groupes et entrepôts" },
   { name: SWAGGER_TAGS.rhProduits, description: "À venir" },
   { name: SWAGGER_TAGS.rhProjets, description: "À venir" },
   { name: SWAGGER_TAGS.rhDocuments, description: "Dossiers et fichiers internes" },
