@@ -37,6 +37,42 @@ export const NON_RH_BUSINESS_MODULES = [
 ];
 
 /**
+ * Entrées menu encore stub / coquille vide — masquées pour la démo prospects.
+ * Clés = id menu principal ou `to` de sous-menu.
+ */
+export const DEMO_HIDDEN_SIDEBAR_IDS = new Set([
+  "gestion-financiere",
+  "statistiques",
+]);
+
+export const DEMO_HIDDEN_SUBMENU_TOS = new Set([
+  // Produits
+  "rendement",
+  "fournisseurs",
+  "etiquettes",
+  // Factures
+  "abonnement",
+  "note-credit",
+  // RH
+  "developpement",
+  // Administrations (hors clients CRM)
+  "gestion-contrats",
+  "agendas-rendez-vous",
+  "documents-internes",
+  // Paramètres
+  "configurations-produits",
+]);
+
+/** Filtre les stubs coquille vide hors sidebar démo. */
+export function filterDemoReadyMenuItems(items) {
+  return (items || []).filter((item) => !DEMO_HIDDEN_SIDEBAR_IDS.has(item.id));
+}
+
+export function filterDemoReadySubmenuItems(items) {
+  return (items || []).filter((item) => !DEMO_HIDDEN_SUBMENU_TOS.has(item.to));
+}
+
+/**
  * Modules réellement activés pour l’utilisateur / entreprise.
  * - Mock : tous les modules (démo UI)
  * - API sans liste : `rh` seul (déploiement sûr)

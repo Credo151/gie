@@ -7,8 +7,8 @@
   "regions": ["cdg1"],
   "functions": {
     "api/index.js": {
-      "maxDuration": 30,
-      "includeFiles": "gie_api/src/**"
+      "maxDuration": 60,
+      "includeFiles": "{gie_api/src/**,gie_api/scripts/**,gie_platform/public/data/**}"
     }
   },
   "rewrites": [

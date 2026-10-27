@@ -38,6 +38,7 @@ import publicPaiementRoutes from "./routes/public/paiement.js";
 import kppayRoutes from "./routes/paiement/kppay.js";
 import adminApplicationsRoutes from "./routes/admin/applications.js";
 import exchangeRatesRoutes from "./routes/exchangeRates.js";
+import demoResetRoutes from "./routes/demoReset.js";
 import { apiLimiter, publicFormLimiter } from "./middleware/rateLimits.js";
 import { errorHandler, maskServerErrors } from "./middleware/errorHandling.js";
 import { requireCsrfHeader } from "./utils/session.js";
@@ -153,6 +154,9 @@ export function createApp() {
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
   });
+
+  // Reseed démo (activé seulement si DEMO_RESET_SECRET est défini).
+  app.use("/api/demo", demoResetRoutes);
 
   app.use("/api/dashboard", dashboardRoutes);
   app.use("/api/auth", authRoutes);

@@ -5,10 +5,13 @@
  * bulletins « En attente » du mois en cours, factures émises et reçues de ces
  * mêmes mois (pour un chiffre d'affaires et un bénéfice cohérents au tableau de bord).
  *
- *   npm run seed && npm run demo:prepare
+ *   npm run demo:reset
+ *   # ou : npm run seed && npm run demo:prepare
  *
  * Jamais sur la base de production : le seed efface les données de l'entreprise.
  */
+import path from "path";
+import { fileURLToPath } from "url";
 import { closeDb, initDb, many, one, run } from "../src/db/client.js";
 import { createFacture } from "../src/services/facturesService.js";
 import { getFiscalSettings, saveFiscalSettings } from "../src/services/fiscalConfigService.js";
@@ -150,8 +153,13 @@ function previousMonths(count, from = new Date()) {
   });
 }
 
-try {
-  await initDb();
+/**
+ * Enrichit la base démo (paie, fiscalité Bénin, factures CA).
+ * Prérequis : `runSeed()` déjà exécuté. L'appelant gère `initDb` / `closeDb`
+ * sauf exécution CLI directe.
+ */
+export async function runDemoPrepare({ init = true } = {}) {
+  if (init) await initDb();
   await run("UPDATE companies SET country = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [
     DEMO_COUNTRY,
     DEMO_COMPANY_ID,
@@ -180,6 +188,17 @@ try {
 
   const { ventes, achats } = await addDemoInvoices(DEMO_COMPANY_ID, months);
   console.log(`Factures de démo : ${ventes} émise(s), ${achats} reçue(s) ajoutées`);
-} finally {
-  await closeDb();
+  return { ventes, achats };
+}
+
+const isCli =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isCli) {
+  try {
+    await runDemoPrepare();
+  } finally {
+    await closeDb();
+  }
 }

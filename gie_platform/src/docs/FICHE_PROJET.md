@@ -369,9 +369,11 @@ gie_api/src/
 cd gie_api
 npm install
 cp .env.example .env
-npm run seed          # super-admin + comptes / données démo
+npm run demo:reset    # seed + paie démo (ou : npm run seed)
 npm run dev           # http://localhost:3001
 ```
+
+Démo Vercel : après push, reseed Postgres — voir `DEPLOY_DEMO.md`.
 
 ### Terminal 2 — Frontend
 

@@ -19,9 +19,12 @@ npm run dev
 
 ```bash
 rm -f data/gie.sqlite data/gie.sqlite-wal data/gie.sqlite-shm
-npm run seed
+npm run demo:reset    # seed + paie / CA fictifs (préféré pour une démo)
+# ou : npm run seed && npm run demo:prepare
 npm run dev
 ```
+
+Déploiement Vercel démo (reseed Postgres après push) : `gie_platform/src/docs/DEPLOY_DEMO.md`.
 
 L'API écoute sur `http://localhost:3001`.
 

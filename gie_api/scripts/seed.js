@@ -1,4 +1,6 @@
 import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import bcrypt from "bcryptjs";
 import { config } from "../src/config.js";
 import { closeDb, initDb, tx } from "../src/db/client.js";
@@ -319,8 +321,13 @@ async function seedAll(employes, conges) {
   });
 }
 
-async function main() {
-  await initDb();
+/**
+ * Charge les JSON démo et remplit la base (entreprise id=1).
+ * N'ouvre/ne ferme pas la connexion : l'appelant gère `initDb` / `closeDb`
+ * (sauf exécution CLI directe en bas de fichier).
+ */
+export async function runSeed({ init = true } = {}) {
+  if (init) await initDb();
   await tx((db) => ensureDemoCompany(db));
 
   const employes = loadJson(config.employesJsonPath);
@@ -381,10 +388,23 @@ async function main() {
   console.log(`  /login        → ${SUPER_ADMIN.email} (super_admin)`);
   console.log("  /connexxionn  → admin / admin123 (entreprise)");
   console.log("  /connexxionn  → employe / employe123 (employé)");
+
+  return {
+    employes: employes.length,
+    clients: clients.length,
+    projets: projets.length,
+    tickets: DEMO_SUPPORT_TICKETS.length,
+  };
 }
 
-try {
-  await main();
-} finally {
-  await closeDb();
+const isCli =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isCli) {
+  try {
+    await runSeed();
+  } finally {
+    await closeDb();
+  }
 }

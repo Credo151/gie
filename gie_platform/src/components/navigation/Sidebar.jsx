@@ -8,7 +8,11 @@ import "../../styles/sidebar.css";
 import Submenu from "./Submenu";
 import authService from "../../services/authService";
 import { canShowGroupView } from "../../constants/companyTypes";
-import { filterSidebarMenuItems } from "../../constants/sidebarModules";
+import {
+  filterSidebarMenuItems,
+  filterDemoReadyMenuItems,
+  filterDemoReadySubmenuItems,
+} from "../../constants/sidebarModules";
 import {
   SvgDashboard,
   SvgGestionProduit,
@@ -47,68 +51,70 @@ export default function Sidebar({ currentPage = "dashboard" }) {
   const current = String(currentPage || "dashboard").toLowerCase();
   const location = useLocation();
 
-  const menuItems = filterSidebarMenuItems(
-    [
-    {
-      id: "dashboard",
-      label: "Dashboard",
-      icon: SvgDashboard,
-      hasSubmenu: false,
-    },
-    {
-      id: "gestion-factures",
-      label: "Gestions factures",
-      icon: SvgGestionFactures,
-      hasSubmenu: true,
-    },
-    {
-      id: "gestion-produits",
-      label: "Gestion produits",
-      icon: SvgGestionProduit,
-      hasSubmenu: true,
-    },
-    { id: "crm", label: "CRM", icon: SvgCRM, hasSubmenu: true },
-    {
-      id: "gestion-projets",
-      label: "Gestion projets",
-      icon: SvgCommun,
-      hasSubmenu: false,
-    },
-    {
-      id: "gestion-financiere",
-      label: "Gestion financière",
-      icon: SvgCommun,
-      hasSubmenu: false,
-    },
-    {
-      id: "statistiques",
-      label: "Statistiques",
-      icon: SvgCommun,
-      hasSubmenu: false,
-    },
-    {
-      id: "administrations",
-      label: "Administrations",
-      icon: SvgCommun,
-      hasSubmenu: true,
-    },
-    {
-      id: "rh",
-      label: "Ressources Humaines",
-      icon: SvgCommun,
-      hasSubmenu: true,
-    },
-    {
-      id: "parametres",
-      label: "Paramètres",
-      icon: SvgCommun,
-      hasSubmenu: true,
-    },
-  ],
-    authService.getEnabledModules(),
+  const menuItems = filterDemoReadyMenuItems(
+    filterSidebarMenuItems(
+      [
+        {
+          id: "dashboard",
+          label: "Dashboard",
+          icon: SvgDashboard,
+          hasSubmenu: false,
+        },
+        {
+          id: "gestion-factures",
+          label: "Gestions factures",
+          icon: SvgGestionFactures,
+          hasSubmenu: true,
+        },
+        {
+          id: "gestion-produits",
+          label: "Gestion produits",
+          icon: SvgGestionProduit,
+          hasSubmenu: true,
+        },
+        { id: "crm", label: "CRM", icon: SvgCRM, hasSubmenu: true },
+        {
+          id: "gestion-projets",
+          label: "Gestion projets",
+          icon: SvgCommun,
+          hasSubmenu: false,
+        },
+        {
+          id: "gestion-financiere",
+          label: "Gestion financière",
+          icon: SvgCommun,
+          hasSubmenu: false,
+        },
+        {
+          id: "statistiques",
+          label: "Statistiques",
+          icon: SvgCommun,
+          hasSubmenu: false,
+        },
+        {
+          id: "administrations",
+          label: "Administrations",
+          icon: SvgCommun,
+          hasSubmenu: true,
+        },
+        {
+          id: "rh",
+          label: "Ressources Humaines",
+          icon: SvgCommun,
+          hasSubmenu: true,
+        },
+        {
+          id: "parametres",
+          label: "Paramètres",
+          icon: SvgCommun,
+          hasSubmenu: true,
+        },
+      ],
+      authService.getEnabledModules(),
+    ),
   );
 
-  const gestionProduitsItems = [
+  const gestionProduitsItems = filterDemoReadySubmenuItems([
     { to: "produits", label: "Produits", icon: SvgProduits },
     { to: "transferts", label: "Transferts", icon: SvgTransferts },
     { to: "categories", label: "Catégories", icon: SvgCategories },
@@ -121,9 +127,9 @@ export default function Sidebar({ currentPage = "dashboard" }) {
     { to: "rendement", label: "Rendement", icon: SvgRendement },
     { to: "fournisseurs", label: "Fournisseurs", icon: SvgFournisseurs },
     { to: "etiquettes", label: "Étiquettes", icon: SvgEtiquettes },
-  ];
+  ]);
 
-  const gestionFacturesItems = [
+  const gestionFacturesItems = filterDemoReadySubmenuItems([
     {
       to: "factures",
       label: "Factures",
@@ -140,9 +146,9 @@ export default function Sidebar({ currentPage = "dashboard" }) {
     },
     { to: "abonnement", label: "Abonnement", icon: SvgGestionFactures },
     { to: "note-credit", label: "Note de crédit", icon: SvgGestionFactures },
-  ];
+  ]);
 
-  const crmItems = [
+  const crmItems = filterDemoReadySubmenuItems([
     {
       to: "nouveau-client",
       label: "Nouveau client",
@@ -151,9 +157,9 @@ export default function Sidebar({ currentPage = "dashboard" }) {
     { to: "clients", label: "Gérer les clients", icon: SvgCrmGererClients },
     { to: "groupes", label: "Groupes de clients", icon: SvgCrmGroupesClients },
     { to: "tickets", label: "Tickets d'assistance", icon: SvgCrmTickets },
-  ];
+  ]);
 
-  const ressourcesHumainesItems = [
+  const ressourcesHumainesItems = filterDemoReadySubmenuItems([
     { to: "tableau-de-bord", label: "Tableau de bord RH", icon: SvgSubmenuRh },
     ...(canShowGroupView(authService.getUser())
       ? [{ to: "vue-groupe", label: "Vue groupe", icon: SvgSubmenuRh }]
@@ -167,16 +173,16 @@ export default function Sidebar({ currentPage = "dashboard" }) {
     { to: "documents-rh", label: "Documents RH", icon: SvgSubmenuRh },
     { to: "performances", label: "Performances", icon: SvgSubmenuRh },
     { to: "developpement", label: "Développement", icon: SvgSubmenuRh },
-  ];
+  ]);
 
-  const administrationsItems = [
+  const administrationsItems = filterDemoReadySubmenuItems([
     { to: "clients-partenaires", label: "Clients & partenaires", icon: SvgCommun },
     { to: "gestion-contrats", label: "Gestion des contrats", icon: SvgCommun },
     { to: "agendas-rendez-vous", label: "Agendas et rendez-vous", icon: SvgCommun },
     { to: "documents-internes", label: "Documents internes", icon: SvgCommun },
-  ];
+  ]);
 
-  const parametresItems = [
+  const parametresItems = filterDemoReadySubmenuItems([
     { to: "entreprise", label: "Entreprise", icon: SvgCommun },
     {
       to: "configurations-produits",
@@ -193,7 +199,7 @@ export default function Sidebar({ currentPage = "dashboard" }) {
       label: "Configurations Fiscales",
       icon: SvgCommun,
     },
-  ];
+  ]);
 
   const submenuConfig = {
     "gestion-produits": {
