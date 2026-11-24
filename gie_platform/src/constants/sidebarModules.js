@@ -37,31 +37,14 @@ export const NON_RH_BUSINESS_MODULES = [
 ];
 
 /**
- * Entrées menu encore stub / coquille vide — masquées pour la démo prospects.
+ * Entrées menu volontairement masquées (liste vide).
+ * Les modules encore en cours de développement restent visibles et affichent
+ * un écran « Disponible bientôt » (voir ComingSoonNotice / ModuleBientot).
  * Clés = id menu principal ou `to` de sous-menu.
  */
-export const DEMO_HIDDEN_SIDEBAR_IDS = new Set([
-  "gestion-financiere",
-  "statistiques",
-]);
+export const DEMO_HIDDEN_SIDEBAR_IDS = new Set();
 
-export const DEMO_HIDDEN_SUBMENU_TOS = new Set([
-  // Produits
-  "rendement",
-  "fournisseurs",
-  "etiquettes",
-  // Factures
-  "abonnement",
-  "note-credit",
-  // RH
-  "developpement",
-  // Administrations (hors clients CRM)
-  "gestion-contrats",
-  "agendas-rendez-vous",
-  "documents-internes",
-  // Paramètres
-  "configurations-produits",
-]);
+export const DEMO_HIDDEN_SUBMENU_TOS = new Set();
 
 /** Filtre les stubs coquille vide hors sidebar démo. */
 export function filterDemoReadyMenuItems(items) {

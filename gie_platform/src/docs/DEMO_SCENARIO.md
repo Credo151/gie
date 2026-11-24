@@ -39,7 +39,7 @@ Le super-admin (`/login`) n’est **pas** dans le parcours démo prospects.
 | 15–17 | **Factures** | Gérer les factures → ouvrir / prévisualiser une facture |
 | 17–20 | **Projets** | Liste → ouvrir un projet (ex. Adoddle) → Kanban, ouvrir une tâche |
 
-*Éviter* : Finances, Statistiques, Fournisseurs / Étiquettes / Rendement (masqués), Formations RH, Abonnement / Note de crédit.
+*Éviter de démontrer* : Finances, Statistiques, Fournisseurs / Étiquettes / Rendement, Abonnement / Note de crédit, Configurations produits : ces écrans sont visibles mais affichent « Bientôt disponible » (module en cours de développement). Formations RH idem.
 
 ### 2 — Portail employé (8 min)
 
@@ -66,7 +66,7 @@ Le super-admin (`/login`) n’est **pas** dans le parcours démo prospects.
 
 - [ ] Déploiement Vercel Ready **puis** `demo:reset` (HTTP ou CLI) — clients, factures, **projets** visibles
 - [ ] Login entreprise + employé OK sur `/connexxionn`
-- [ ] Sidebar sans stubs vides (Fournisseurs, Finances, etc.)
+- [ ] Sidebar complète : modules cochés en super-admin = entrées visibles (Finances et Statistiques en « Bientôt disponible »)
 - [ ] Parcours Adoddle / Romuald fumé une fois à froid
 
 ## Notes orateur

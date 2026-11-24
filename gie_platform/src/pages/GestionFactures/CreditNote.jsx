@@ -1,5 +1,6 @@
 import React from "react";
 import Breadcrumb from "../../components/navigation/Breadcrumb";
+import ComingSoonNotice from "../../components/ui/ComingSoonNotice";
 
 const breadcrumbItems = [
     { label: "Gestions factures", href: "#" },
@@ -13,9 +14,9 @@ export default function CreditNote() {
             <h1 style={{ margin: "8px 0 24px", fontSize: "20px", fontWeight: "700", color: "#23140f" }}>
                 Note de crédit
             </h1>
-            <div style={{ background: "#fff", borderRadius: "16px", padding: "32px", color: "#8b6b56" }}>
-                Gestion des notes de crédit - à implémenter
-            </div>
+            <ComingSoonNotice title="Notes de crédit">
+                Ce module est en cours de développement.
+            </ComingSoonNotice>
         </div>
     );
 }

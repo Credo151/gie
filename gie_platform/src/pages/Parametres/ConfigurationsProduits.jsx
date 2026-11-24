@@ -1,5 +1,6 @@
 import React from "react";
 import "../../styles/administrations.css";
+import ComingSoonNotice from "../../components/ui/ComingSoonNotice";
 
 export default function ConfigurationsProduits() {
   return (
@@ -8,7 +9,9 @@ export default function ConfigurationsProduits() {
         <h1>Configurations Produits</h1>
       </div>
       <div className="administrations-page-content">
-        <p>Contenu du paramètre configurations produits à définir.</p>
+        <ComingSoonNotice title="Configurations produits">
+          Ce paramétrage est en cours de développement.
+        </ComingSoonNotice>
       </div>
     </div>
   );

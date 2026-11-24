@@ -1,10 +1,13 @@
 import React from "react";
+import ComingSoonNotice from "../../components/ui/ComingSoonNotice";
 
 export default function Rendement() {
   return (
     <div>
       <h2>Rendement</h2>
-      <p>Page des bons de commande - contenu placeholder.</p>
+      <ComingSoonNotice title="Rendement">
+        Ce module est en cours de développement.
+      </ComingSoonNotice>
     </div>
   );
 }
