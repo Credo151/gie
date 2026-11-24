@@ -39,6 +39,7 @@ import kppayRoutes from "./routes/paiement/kppay.js";
 import adminApplicationsRoutes from "./routes/admin/applications.js";
 import exchangeRatesRoutes from "./routes/exchangeRates.js";
 import demoResetRoutes from "./routes/demoReset.js";
+import quitusComptabiliteRoutes from "./routes/quitus/comptabilite.js";
 import { apiLimiter, publicFormLimiter } from "./middleware/rateLimits.js";
 import { errorHandler, maskServerErrors } from "./middleware/errorHandling.js";
 import { requireCsrfHeader } from "./utils/session.js";
@@ -191,6 +192,8 @@ export function createApp() {
   app.use("/api/tickets-assistance", supportTicketsRoutes);
   app.use("/api/projects", projectsRoutes);
   app.use("/api/projets", projectsRoutes);
+  // Pont lecture seule vers Quitus (compte technique côté serveur).
+  app.use("/api/quitus", quitusComptabiliteRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ message: "Route introuvable" });

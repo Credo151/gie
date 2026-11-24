@@ -206,4 +206,12 @@ export const config = {
     "data",
     "projets.json",
   ),
+  // --- Intégration Quitus (lecture seule) ---
+  // Le serveur GIE se connecte à Quitus avec un compte technique.
+  // Le chef GIE n'utilise jamais ces identifiants dans le navigateur.
+  quitus: {
+    apiUrl: String(process.env.QUITUS_API_URL || "").replace(/\/+$/, ""),
+    email: process.env.QUITUS_EMAIL || "",
+    password: process.env.QUITUS_PASSWORD || "",
+  },
 };

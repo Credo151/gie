@@ -35,6 +35,7 @@ export const SWAGGER_TAGS = {
   empConges: "Mes congés",
   empBulletins: "Bulletins",
   empFormations: "Formations",
+  quitus: "Quitus",
 };
 
 /** Mapping module → rôle (pour les bandeaux Swagger UI). */
@@ -63,6 +64,7 @@ export const TAG_ROLE_MAP = Object.fromEntries([
     SWAGGER_TAGS.rhProjets,
     SWAGGER_TAGS.rhDocuments,
     SWAGGER_TAGS.rhGroupe,
+    SWAGGER_TAGS.quitus,
   ].map((t) => [t, SWAGGER_ROLES.rh]),
   ...[
     SWAGGER_TAGS.empProfil,
@@ -100,6 +102,10 @@ export const SWAGGER_TAG_DEFINITIONS = [
   { name: SWAGGER_TAGS.rhProjets, description: "À venir" },
   { name: SWAGGER_TAGS.rhDocuments, description: "Dossiers et fichiers internes" },
   { name: SWAGGER_TAGS.rhGroupe, description: "Siège et filiales" },
+  {
+    name: SWAGGER_TAGS.quitus,
+    description: "Résumé comptable Quitus (lecture seule, compte technique serveur)",
+  },
   { name: SWAGGER_TAGS.empProfil, description: "Ma fiche personnelle" },
   { name: SWAGGER_TAGS.empConges, description: "Mes demandes de congé" },
   { name: SWAGGER_TAGS.empBulletins, description: "Mes bulletins de paie" },
@@ -137,6 +143,7 @@ export const SWAGGER_TAG_GROUPS = [
       SWAGGER_TAGS.rhProjets,
       SWAGGER_TAGS.rhDocuments,
       SWAGGER_TAGS.rhGroupe,
+      SWAGGER_TAGS.quitus,
     ],
   },
   {
