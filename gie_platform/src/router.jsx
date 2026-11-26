@@ -117,6 +117,11 @@ import GestionContrats from "./pages/Administrations/GestionContrats";
 import AgendasRendezVous from "./pages/Administrations/AgendasRendezVous";
 import GestionDocumentsInternes from "./pages/Administrations/GestionDocumentsInternes";
 import ModuleBientot from "./pages/ModuleBientot";
+import ComptabiliteIndex from "./pages/Comptabilite/index";
+import TableauDeBordCompta from "./pages/Comptabilite/TableauDeBordCompta";
+import ClientsQuitus from "./pages/Comptabilite/ClientsQuitus";
+import FournisseursQuitus from "./pages/Comptabilite/FournisseursQuitus";
+import EtatsComptaBientot from "./pages/Comptabilite/EtatsComptaBientot";
 
 export default function Router() {
   return (
@@ -305,7 +310,22 @@ export default function Router() {
         {/* Rétrocompatibilité anciennes URLs RH */}
         <Route path="/rh/*" element={<LegacyRhRedirect />} />
 
-        <Route path="/gestion-financiere" element={<ModuleBientot />} />
+        {/* Comptabilité ← Quitus (lecture seule) : dropdown comme RH */}
+        <Route path="/comptabilite" element={<ComptabiliteIndex />}>
+          <Route index element={<Navigate to="tableau-de-bord" replace />} />
+          <Route path="tableau-de-bord" element={<TableauDeBordCompta />} />
+          <Route path="clients" element={<ClientsQuitus />} />
+          <Route path="fournisseurs" element={<FournisseursQuitus />} />
+          <Route path="etats" element={<EtatsComptaBientot />} />
+          <Route
+            path="a-valider"
+            element={<Navigate to="/comptabilite/tableau-de-bord" replace />}
+          />
+        </Route>
+        <Route
+          path="/gestion-financiere"
+          element={<Navigate to="/comptabilite/tableau-de-bord" replace />}
+        />
         <Route path="/statistiques" element={<ModuleBientot />} />
 
         <Route path="/administrations" element={<AdministrationsIndex />}>

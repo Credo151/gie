@@ -11,6 +11,7 @@
  * 1) POST /api/common/sessions  → token Bearer
  * 2) GET  /api/plateforme/societes
  * 3) GET  /api/comptabilite/societes/{id}/resume-gie
+ * 4) GET  /api/comptabilite/societes/{id}/resume-gie-tiers
  * Si 401 → on refait le login une fois, puis on réessaie.
  */
 
@@ -135,4 +136,13 @@ export async function listQuitusSocietes() {
 export async function getResumeGie(societeId) {
   const id = encodeURIComponent(String(societeId));
   return quitusFetch(`/api/comptabilite/societes/${id}/resume-gie`);
+}
+
+/**
+ * Clients / fournisseurs + soldes (contrat resume-gie-tiers).
+ * @param {string|number} societeId
+ */
+export async function getResumeGieTiers(societeId) {
+  const id = encodeURIComponent(String(societeId));
+  return quitusFetch(`/api/comptabilite/societes/${id}/resume-gie-tiers`);
 }

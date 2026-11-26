@@ -18,6 +18,7 @@ export const SIDEBAR_MODULE_KEY = {
   crm: "crm",
   "gestion-projets": "projets",
   "gestion-financiere": "finances",
+  comptabilite: "finances",
   statistiques: "statistiques",
   administrations: "administrations",
   rh: "rh",

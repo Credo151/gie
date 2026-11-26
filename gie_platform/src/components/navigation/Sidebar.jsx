@@ -38,6 +38,7 @@ const MODULES_WITH_SUBMENU = [
   "gestion-produits",
   "gestion-factures",
   "crm",
+  "comptabilite",
   "rh",
   "ressources-humaines",
   "parametres",
@@ -80,10 +81,10 @@ export default function Sidebar({ currentPage = "dashboard" }) {
           hasSubmenu: false,
         },
         {
-          id: "gestion-financiere",
-          label: "Gestion financière",
+          id: "comptabilite",
+          label: "Comptabilité",
           icon: SvgCommun,
-          hasSubmenu: false,
+          hasSubmenu: true,
         },
         {
           id: "statistiques",
@@ -175,6 +176,17 @@ export default function Sidebar({ currentPage = "dashboard" }) {
     { to: "developpement", label: "Développement", icon: SvgSubmenuRh },
   ]);
 
+  const comptabiliteItems = filterDemoReadySubmenuItems([
+    {
+      to: "tableau-de-bord",
+      label: "Tableau de bord",
+      icon: SvgSubmenuRh,
+    },
+    { to: "clients", label: "Clients", icon: SvgCrmGererClients },
+    { to: "fournisseurs", label: "Fournisseurs", icon: SvgFournisseurs },
+    { to: "etats", label: "États", icon: SvgSubmenuRh },
+  ]);
+
   const administrationsItems = filterDemoReadySubmenuItems([
     { to: "clients-partenaires", label: "Clients & partenaires", icon: SvgCommun },
     { to: "gestion-contrats", label: "Gestion des contrats", icon: SvgCommun },
@@ -211,6 +223,10 @@ export default function Sidebar({ currentPage = "dashboard" }) {
       basePath: "/gestion-factures",
     },
     crm: { items: crmItems, basePath: "/crm" },
+    comptabilite: {
+      items: comptabiliteItems,
+      basePath: "/comptabilite",
+    },
     rh: {
       items: ressourcesHumainesItems,
       basePath: "/rh",
@@ -245,10 +261,12 @@ export default function Sidebar({ currentPage = "dashboard" }) {
     const panelEl = submenuRef.current;
     const panelHeight = panelEl?.offsetHeight ?? 0;
 
-    let top = itemRect.top;
+    // Centre le panneau sur l’entrée cliquée (évite qu’il tombe trop bas
+    // pour les modules en bas du sidebar, ex. Comptabilité).
+    const preferredTop = itemRect.top + itemRect.height / 2 - panelHeight / 2;
     const left = sidebarRect.right + SUBMENU_GAP;
     const maxTop = Math.max(16, window.innerHeight - panelHeight - 16);
-    top = Math.min(Math.max(16, top), maxTop);
+    const top = Math.min(Math.max(16, preferredTop), maxTop);
 
     setPanelPos({ top, left });
   }, []);

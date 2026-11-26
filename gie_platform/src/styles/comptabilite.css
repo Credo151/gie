@@ -1,0 +1,1477 @@
+/* Module Comptabilité — résumé Quitus */
+
+.comptabilite-page {
+  width: 100%;
+}
+
+.compta-dashboard.rh-dashboard .breadcrumb-trail {
+  margin-bottom: 8px;
+}
+
+.compta-dashboard__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 16px;
+}
+
+.compta-dashboard__intro {
+  min-width: min(100%, 280px);
+  flex: 1 1 280px;
+}
+
+.compta-dashboard__title {
+  margin: 0 0 4px;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.compta-dashboard__meta {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #5c5c5c;
+}
+
+.compta-dashboard__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.compta-dashboard__select-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-900, #753112);
+}
+
+.compta-dashboard__select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  min-width: 220px;
+  padding: 9px 40px 9px 12px;
+  border: 1px solid rgba(117, 49, 18, 0.22);
+  border-radius: 8px;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%23753112' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+  font-size: 14px;
+  color: #1a1a1a;
+  cursor: pointer;
+}
+
+.compta-dashboard__select::-ms-expand {
+  display: none;
+}
+
+.compta-dashboard__select:focus {
+  outline: 2px solid rgba(117, 49, 18, 0.35);
+  outline-offset: 1px;
+}
+
+.compta-dashboard__select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.compta-dashboard__btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(117, 49, 18, 0.35);
+  background: #fff;
+  color: var(--Couleurs-Primaire-900, #753112);
+  border-radius: 8px;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.compta-dashboard__btn:hover:not(:disabled) {
+  background: rgba(117, 49, 18, 0.06);
+  border-color: rgba(117, 49, 18, 0.5);
+}
+
+.compta-dashboard__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.compta-dashboard__status {
+  margin: 8px 0 12px;
+  font-size: 14px;
+}
+
+.compta-dashboard__status--error {
+  color: #b42318;
+}
+
+.compta-dashboard__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 14px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(180, 35, 24, 0.2);
+  background: rgba(254, 242, 242, 0.9);
+}
+
+.compta-dashboard__error-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #b42318;
+}
+
+.compta-dashboard__error-copy {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.compta-dashboard__error-title {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #7f1d1d;
+}
+
+.compta-dashboard__error-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #991b1b;
+}
+
+.compta-skeleton__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.compta-skeleton {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.compta-skeleton__banner,
+.compta-skeleton__stats span,
+.compta-skeleton__chart,
+.compta-skeleton__side,
+.compta-skeleton__compare span,
+.compta-skeleton__chip,
+.compta-skeleton__title,
+.compta-skeleton__text,
+.compta-skeleton__tiles span {
+  background: linear-gradient(
+    90deg,
+    rgba(117, 49, 18, 0.06) 0%,
+    rgba(117, 49, 18, 0.12) 45%,
+    rgba(117, 49, 18, 0.06) 100%
+  );
+  background-size: 200% 100%;
+  animation: compta-shimmer 1.2s ease-in-out infinite;
+  border-radius: 10px;
+}
+
+.compta-skeleton__banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid rgba(117, 49, 18, 0.08);
+  background: rgba(254, 250, 236, 0.55);
+  animation: none;
+}
+
+.compta-skeleton__lines {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.compta-skeleton__chip {
+  width: 88px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.compta-skeleton__lines .compta-skeleton__chip:nth-child(2) {
+  width: 64px;
+}
+
+.compta-skeleton__lines .compta-skeleton__chip:nth-child(3) {
+  width: 100px;
+}
+
+.compta-skeleton__title {
+  display: block;
+  width: min(240px, 70%);
+  height: 22px;
+  margin-top: 4px;
+}
+
+.compta-skeleton__text {
+  display: block;
+  width: min(320px, 90%);
+  height: 14px;
+}
+
+.compta-skeleton__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.compta-skeleton__tiles span {
+  height: 72px;
+}
+
+.compta-skeleton__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.compta-skeleton__stats span {
+  height: 96px;
+}
+
+.compta-skeleton__perf {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.85fr);
+  gap: 14px;
+}
+
+.compta-skeleton__chart {
+  height: 280px;
+}
+
+.compta-skeleton__side {
+  height: 280px;
+}
+
+.compta-skeleton__compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.compta-skeleton__compare span {
+  height: 140px;
+}
+
+@keyframes compta-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@media (max-width: 960px) {
+  .compta-skeleton__banner,
+  .compta-skeleton__perf,
+  .compta-skeleton__compare,
+  .compta-skeleton__stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Contexte société */
+.compta-context {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 18px 24px;
+  margin: 0 0 22px;
+  padding: 20px 22px;
+  border-radius: 10px;
+  background:
+    linear-gradient(
+      120deg,
+      var(--Couleurs-Primaire-50, #fefaec) 0%,
+      #fff 55%
+    );
+  border: 1px solid rgba(117, 49, 18, 0.12);
+}
+
+.compta-context__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.compta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #fff;
+  background: var(--Couleurs-Primaire-900, #753112);
+}
+
+.compta-chip--soft {
+  color: var(--Couleurs-Primaire-900, #753112);
+  background: rgba(117, 49, 18, 0.1);
+}
+
+.compta-context__name {
+  margin: 0 0 6px;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.compta-context__period {
+  margin: 0;
+  font-size: 14px;
+  color: #5c5c5c;
+}
+
+.compta-context__highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.compta-highlight {
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(117, 49, 18, 0.1);
+  overflow: hidden;
+}
+
+.compta-highlight--muted {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.compta-highlight__label {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(117, 49, 18, 0.75);
+}
+
+.compta-highlight__value {
+  margin: 0;
+  font-size: clamp(0.82rem, 1.15vw, 1.02rem);
+  font-weight: 700;
+  color: #1a1a1a;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.compta-highlight__value--sm {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.compta-highlight.is-positive .compta-highlight__value,
+.compta-insight.is-positive strong {
+  color: #1f7a3a;
+}
+
+.compta-highlight.is-negative .compta-highlight__value,
+.compta-insight.is-negative strong,
+.compta-bar__fill--resultat.is-negative {
+  color: #b42318;
+}
+
+.compta-bar__fill--resultat.is-negative {
+  background: #c2410c;
+}
+
+.compta-bar__fill--resultat.is-positive {
+  background: #2f7d4a;
+}
+
+@media (max-width: 1100px) {
+  .compta-context__highlights {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 960px) {
+  .compta-context {
+    grid-template-columns: 1fr;
+  }
+
+  .compta-context__highlights {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Sections */
+.compta-section {
+  margin-bottom: 8px;
+}
+
+.compta-section__head {
+  margin: 4px 0 12px;
+}
+
+.compta-section__title {
+  margin: 0 0 2px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.compta-section__desc {
+  margin: 0;
+  font-size: 13px;
+  color: #6b6b6b;
+}
+
+.compta-dashboard .rh-dashboard__stats--group {
+  margin-bottom: 18px;
+}
+
+.compta-dashboard .rh-stat-card__value {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.compta-perf-board {
+  margin-bottom: 18px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(67, 24, 5, 0.1);
+  background:
+    linear-gradient(
+      165deg,
+      rgba(254, 250, 236, 0.95) 0%,
+      #fff 42%,
+      #fff 100%
+    );
+}
+
+.compta-perf-board__split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(240px, 0.85fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.compta-perf-board__chart {
+  min-width: 0;
+  padding: 14px 14px 10px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+}
+
+.compta-perf-board__chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  padding: 0 2px;
+}
+
+.compta-perf-board__chart-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #431805;
+}
+
+.compta-perf-board__chart-head span {
+  font-size: 12px;
+  color: #7a6a60;
+}
+
+.compta-perf-board__chart-body {
+  width: 100%;
+  min-height: 280px;
+}
+
+.compta-perf-summary {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 16px 14px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.08);
+}
+
+.compta-perf-summary__head {
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(67, 24, 5, 0.08);
+}
+
+.compta-perf-summary__head h3 {
+  margin: 0 0 2px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #431805;
+}
+
+.compta-perf-summary__head p {
+  margin: 0;
+  font-size: 12px;
+  color: #7a6a60;
+}
+
+.compta-perf-summary__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  flex: 1;
+}
+
+.compta-perf-summary__list li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.compta-perf-summary__dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 999px;
+}
+
+.compta-perf-summary__label {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(67, 24, 5, 0.58);
+}
+
+.compta-perf-summary__list strong {
+  display: block;
+  margin: 0 0 2px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1a1a1a;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.compta-perf-summary__list strong.is-positive {
+  color: #1f6b3a;
+}
+
+.compta-perf-summary__list strong.is-negative {
+  color: #b42318;
+}
+
+.compta-perf-summary__hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #6b5b52;
+}
+
+.compta-perf-summary__verdict {
+  margin: 14px 0 0;
+  padding: 12px 12px;
+  border-radius: 10px;
+  background: rgba(254, 250, 236, 0.9);
+  border: 1px solid rgba(117, 49, 18, 0.1);
+  font-size: 13px;
+  line-height: 1.45;
+  color: #431805;
+}
+
+@media (max-width: 960px) {
+  .compta-perf-board__split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.compta-chart-tooltip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 220px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.12);
+  box-shadow: 0 10px 28px rgba(67, 24, 5, 0.1);
+}
+
+.compta-chart-tooltip--list {
+  display: block;
+}
+
+.compta-chart-tooltip__title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #7a6a60;
+}
+
+.compta-chart-tooltip__title strong {
+  color: #431805;
+}
+
+.compta-chart-tooltip--list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.compta-chart-tooltip--list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: #6b5b52;
+}
+
+.compta-chart-tooltip--list li.is-active {
+  color: #431805;
+  font-weight: 700;
+}
+
+.compta-chart-tooltip--list li strong {
+  font-variant-numeric: tabular-nums;
+  color: #1a1a1a;
+}
+
+.compta-chart-tooltip--list li strong.is-positive {
+  color: #1f6b3a;
+}
+
+.compta-chart-tooltip--list li strong.is-negative {
+  color: #b42318;
+}
+
+.compta-chart-tooltip__swatch {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.compta-chart-tooltip__label {
+  margin: 0 0 2px;
+  font-size: 12px;
+  color: #753112;
+  font-weight: 650;
+}
+
+.compta-chart-tooltip__value {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1a1a1a;
+}
+
+.compta-compare {
+  display: grid;
+  gap: 14px;
+}
+
+.compta-compare__cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.compta-compare__col {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(254, 250, 236, 0.45);
+  border: 1px solid rgba(67, 24, 5, 0.08);
+}
+
+.compta-compare__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #431805;
+}
+
+.compta-compare__col > strong {
+  display: block;
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1a1a1a;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.compta-compare__hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: #6b5b52;
+}
+
+.compta-compare__pct {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  color: rgba(67, 24, 5, 0.62);
+}
+
+.compta-compare__verdict {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid rgba(117, 49, 18, 0.12);
+  font-size: 13px;
+  line-height: 1.45;
+  color: #431805;
+}
+
+@media (max-width: 700px) {
+  .compta-compare__cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+.compta-tiers-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin: 0 0 16px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(67, 24, 5, 0.1);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(254, 250, 236, 0.95) 0%,
+      #fff 55%
+    );
+}
+
+.compta-tiers-hero__main {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  min-width: min(100%, 280px);
+}
+
+.compta-tiers-hero__icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #753112;
+  background: rgba(117, 49, 18, 0.1);
+}
+
+.compta-tiers-hero__name {
+  margin: 8px 0 4px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #431805;
+}
+
+.compta-tiers-hero__period {
+  margin: 0;
+  font-size: 13px;
+  color: #6b5b52;
+}
+
+.compta-tiers-hero__note {
+  margin: 0;
+  max-width: 340px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #7a6a60;
+}
+
+.compta-tiers-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.compta-tiers-kpi {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid rgba(67, 24, 5, 0.1);
+}
+
+.compta-tiers-kpi--in {
+  border-top: 3px solid #1f6b3a;
+}
+
+.compta-tiers-kpi--out {
+  border-top: 3px solid #c2410c;
+}
+
+.compta-tiers-kpi--net {
+  border-top: 3px solid #753112;
+  background:
+    linear-gradient(
+      165deg,
+      rgba(254, 250, 236, 0.9) 0%,
+      #fff 70%
+    );
+}
+
+.compta-tiers-kpi__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(67, 24, 5, 0.58);
+}
+
+.compta-tiers-kpi__head svg {
+  color: rgba(117, 49, 18, 0.7);
+}
+
+.compta-tiers-kpi > strong {
+  display: block;
+  margin: 0 0 6px;
+  font-size: clamp(1rem, 1.5vw, 1.2rem);
+  font-weight: 700;
+  color: #1a1a1a;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.compta-tiers-kpi.is-positive > strong {
+  color: #1f6b3a;
+}
+
+.compta-tiers-kpi.is-negative > strong {
+  color: #b42318;
+}
+
+.compta-tiers-kpi > p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #6b5b52;
+}
+
+.compta-tiers-panel {
+  border-radius: 14px;
+  border: 1px solid rgba(67, 24, 5, 0.1);
+  background: #fff;
+  overflow: hidden;
+}
+
+.compta-tiers-panel__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(67, 24, 5, 0.08);
+  background: rgba(254, 250, 236, 0.35);
+}
+
+.compta-tiers-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 340px);
+  flex: 0 1 340px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(117, 49, 18, 0.18);
+  background: #fff;
+  color: #753112;
+}
+
+.compta-tiers-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 10px 0;
+  font: inherit;
+  font-size: 14px;
+  color: #1a1a1a;
+}
+
+.compta-tiers-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.compta-tiers-filters__legend {
+  padding: 0;
+  margin-right: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: rgba(67, 24, 5, 0.58);
+}
+
+.compta-tiers-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #431805;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.compta-tiers-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #753112;
+  cursor: pointer;
+}
+
+@keyframes compta-tiers-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.compta-tiers-reveal {
+  animation: compta-tiers-reveal 0.28s ease both;
+}
+
+.compta-tiers-table tbody tr {
+  animation: compta-tiers-reveal 0.32s ease both;
+}
+
+.compta-tiers-table tbody tr:nth-child(1) {
+  animation-delay: 0.02s;
+}
+
+.compta-tiers-table tbody tr:nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.compta-tiers-table tbody tr:nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+.compta-tiers-table tbody tr:nth-child(4) {
+  animation-delay: 0.11s;
+}
+
+.compta-tiers-table tbody tr:nth-child(5) {
+  animation-delay: 0.14s;
+}
+
+.compta-tiers-table tbody tr:nth-child(n + 6) {
+  animation-delay: 0.16s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compta-tiers-reveal,
+  .compta-tiers-table tbody tr {
+    animation: none;
+  }
+}
+
+.compta-tiers-empty {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  padding: 48px 20px;
+  text-align: center;
+  color: #7a6a60;
+}
+
+.compta-tiers-empty p {
+  margin: 0;
+  max-width: 360px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.compta-tiers-table-wrap {
+  overflow-x: auto;
+}
+
+.compta-tiers-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 720px;
+}
+
+.compta-tiers-table th,
+.compta-tiers-table td {
+  padding: 14px 16px;
+  text-align: left;
+  border-bottom: 1px solid rgba(67, 24, 5, 0.07);
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.compta-tiers-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(67, 24, 5, 0.62);
+  background: #fffaf0;
+}
+
+.compta-tiers-table tbody tr:hover {
+  background: rgba(254, 250, 236, 0.55);
+}
+
+.compta-tiers-table .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.compta-tiers-table .is-positive {
+  color: #1f6b3a;
+}
+
+.compta-tiers-table .is-negative {
+  color: #b42318;
+}
+
+.compta-tiers-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.compta-tiers-identity strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1a1a1a;
+}
+
+.compta-tiers-identity span {
+  display: block;
+  font-size: 12px;
+  color: #7a6a60;
+}
+
+.compta-tiers-th-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.compta-tiers-th-btn.is-num {
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.compta-tiers-th-btn:hover {
+  color: #753112;
+}
+
+.compta-tiers-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.compta-tiers-badge.is-in {
+  color: #166534;
+  background: rgba(34, 197, 94, 0.12);
+}
+
+.compta-tiers-badge.is-out {
+  color: #9a3412;
+  background: rgba(194, 65, 12, 0.12);
+}
+
+.compta-tiers-badge.is-mix {
+  color: #753112;
+  background: rgba(117, 49, 18, 0.1);
+}
+
+.compta-tiers-badge.is-neutral {
+  color: #6b5b52;
+  background: rgba(107, 91, 82, 0.1);
+}
+
+.compta-tiers-table tfoot td {
+  font-weight: 700;
+  background: rgba(254, 250, 236, 0.7);
+  border-bottom: none;
+}
+
+.compta-tiers-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 12px 16px;
+  border-top: 1px solid rgba(67, 24, 5, 0.08);
+  background: rgba(254, 250, 236, 0.28);
+}
+
+.compta-tiers-pagination__meta {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b5b52;
+}
+
+.compta-tiers-pagination__size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #753112;
+}
+
+.compta-tiers-pagination__size select {
+  appearance: none;
+  padding: 7px 32px 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(117, 49, 18, 0.18);
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%23753112' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  font: inherit;
+  font-size: 13px;
+  color: #1a1a1a;
+  cursor: pointer;
+}
+
+.compta-tiers-pagination__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.compta-tiers-pagination__page {
+  min-width: 4.5rem;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #431805;
+  font-variant-numeric: tabular-nums;
+}
+
+.compta-tiers-pagination__btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(117, 49, 18, 0.18);
+  background: #fff;
+  color: #753112;
+  cursor: pointer;
+}
+
+.compta-tiers-pagination__btn:hover:not(:disabled) {
+  background: rgba(117, 49, 18, 0.08);
+}
+
+.compta-tiers-pagination__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.compta-tiers-skeleton-table {
+  display: grid;
+  gap: 10px;
+}
+
+.compta-tiers-skeleton-table span {
+  display: block;
+  height: 48px;
+  border-radius: 10px;
+  background: linear-gradient(
+    90deg,
+    rgba(117, 49, 18, 0.06) 0%,
+    rgba(117, 49, 18, 0.12) 45%,
+    rgba(117, 49, 18, 0.06) 100%
+  );
+  background-size: 200% 100%;
+  animation: compta-shimmer 1.2s ease-in-out infinite;
+}
+
+@media (max-width: 900px) {
+  .compta-tiers-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .compta-tiers-hero {
+    flex-direction: column;
+  }
+
+  .compta-tiers-hero__note {
+    max-width: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .compta-perf-board__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .compta-perf-board__metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Panneaux */
+.compta-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 4px 0 8px;
+}
+
+.compta-panel {
+  padding: 18px 18px 16px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid rgba(117, 49, 18, 0.1);
+}
+
+.compta-panel--wide {
+  grid-column: 1 / -1;
+}
+
+.compta-panel__head {
+  margin-bottom: 14px;
+}
+
+.compta-panel__title {
+  margin: 0 0 2px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.compta-panel__hint {
+  margin: 0;
+  font-size: 13px;
+  color: #6b6b6b;
+}
+
+.compta-bar__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: #444;
+}
+
+.compta-bar__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.compta-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.compta-dot--creances,
+.compta-dot--ca {
+  background: var(--Couleurs-Primaire-900, #753112);
+}
+
+.compta-dot--dettes {
+  background: rgba(117, 49, 18, 0.45);
+}
+
+.compta-dot--resultat {
+  background: #2f7d4a;
+}
+
+.compta-bar__row strong {
+  color: #1a1a1a;
+  font-weight: 650;
+}
+
+.compta-bar__track {
+  height: 9px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  background: rgba(117, 49, 18, 0.08);
+  overflow: hidden;
+}
+
+.compta-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  min-width: 0;
+  transition: width 0.35s ease;
+}
+
+.compta-bar__fill--creances,
+.compta-bar__fill--ca {
+  background: var(--Couleurs-Primaire-900, #753112);
+}
+
+.compta-bar__fill--dettes {
+  background: rgba(117, 49, 18, 0.45);
+}
+
+.compta-bar__fill--resultat {
+  background: #2f7d4a;
+}
+
+.compta-insights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.compta-insight {
+  padding: 14px;
+  border-radius: 8px;
+  background:
+    linear-gradient(
+      180deg,
+      var(--Couleurs-Primaire-50, #fefaec) 0%,
+      #fff 70%
+    );
+  border: 1px solid rgba(117, 49, 18, 0.08);
+}
+
+.compta-insight__label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: rgba(117, 49, 18, 0.75);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.compta-insight strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 1.05rem;
+  color: var(--Couleurs-Primaire-950, #431805);
+}
+
+.compta-insight p {
+  margin: 0;
+  font-size: 13px;
+  color: #5c5c5c;
+  line-height: 1.35;
+}
+
+@media (max-width: 900px) {
+  .compta-panels {
+    grid-template-columns: 1fr;
+  }
+
+  .compta-insights {
+    grid-template-columns: 1fr;
+  }
+}

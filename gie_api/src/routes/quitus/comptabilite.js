@@ -9,6 +9,7 @@ import { Router } from "express";
 import { authenticate, requireCompanyStaff } from "../../middleware/auth.js";
 import {
   getResumeGie,
+  getResumeGieTiers,
   listQuitusSocietes,
 } from "../../services/quitusClient.js";
 
@@ -66,6 +67,38 @@ router.get("/societes", async (_req, res) => {
 router.get("/societes/:id/resume-gie", async (req, res) => {
   try {
     const data = await getResumeGie(req.params.id);
+    return res.json(data);
+  } catch (err) {
+    return res.status(err.status || 502).json({
+      message: err.message || "Erreur Quitus",
+      ...(err.payload ? { detail: err.payload } : {}),
+    });
+  }
+});
+
+/**
+ * @openapi
+ * /api/quitus/societes/{id}/resume-gie-tiers:
+ *   get:
+ *     tags: [Quitus]
+ *     summary: Clients / fournisseurs Quitus (soldes lecture seule)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: JSON resume-gie-tiers
+ *       503:
+ *         description: Variables QUITUS_* manquantes
+ */
+router.get("/societes/:id/resume-gie-tiers", async (req, res) => {
+  try {
+    const data = await getResumeGieTiers(req.params.id);
     return res.json(data);
   } catch (err) {
     return res.status(err.status || 502).json({

@@ -70,7 +70,7 @@ const DEMO_SUPPORT_TICKETS = [
 const DEFAULT_COMPANY_ID = 1;
 const DEMO_COMPANY_NAME = "K-POLYGONE GROUP";
 const DEMO_COMPANY_SLUG = "k-polygone";
-const DEMO_MODULES = ["rh", "crm", "factures", "produits", "projets"];
+const DEMO_MODULES = ["rh", "crm", "factures", "produits", "projets", "finances"];
 
 const SUPER_ADMIN = {
   username: "admin.gie",

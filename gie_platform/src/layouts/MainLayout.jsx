@@ -35,18 +35,23 @@ export default function MainLayout() {
     "gestion-produits": "Gestion produits",
     "gestion-factures": "Gestions factures",
     "ressources-humaines": "Ressources Humaines",
-    "gestion-financiere": "Gestion financière",
+    "gestion-financiere": "Comptabilité",
+    comptabilite: "Comptabilité",
     statistiques: "Statistiques",
     administrations: "Administrations",
   };
   const currentPageLabel =
     path === "rh/tableau-de-bord" || path === "rh"
       ? "Tableau de bord RH"
-      : pageLabels[currentPage] ||
-        (currentPage.charAt(0).toUpperCase() + currentPage.slice(1)).replace(
-          /-/g,
-          " ",
-        );
+      : path === "comptabilite/tableau-de-bord" || path === "comptabilite"
+        ? "Tableau de bord comptabilité"
+        : path === "comptabilite/etats"
+          ? "États"
+          : pageLabels[currentPage] ||
+            (currentPage.charAt(0).toUpperCase() + currentPage.slice(1)).replace(
+              /-/g,
+              " ",
+            );
 
   return (
     <div className="dashboard-layout">

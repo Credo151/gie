@@ -1,0 +1,131 @@
+/**
+ * Étape 2 — appels front vers l'API GIE (pas vers Quitus directement).
+ *
+ * Le navigateur appelle :
+ *   GET /api/quitus/societes
+ *   GET /api/quitus/societes/:id/resume-gie
+ *
+ * C'est gie_api (quitusClient.js, étape 1) qui parle ensuite à Quitus.
+ */
+
+import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
+
+/** Cold start Render / réseau lent — au-delà, on arrête le spinner. */
+const QUITUS_FETCH_TIMEOUT_MS = 20_000;
+
+function authHeaders() {
+  return { "Content-Type": "application/json" };
+}
+
+function assertApiMode() {
+  if (USE_MOCK_JSON) {
+    throw new Error(
+      "Mode mock actif : désactiver VITE_USE_MOCK_JSON et pointer VITE_API_BASE_URL vers gie_api.",
+    );
+  }
+}
+
+function messageErreurHttp(status, body) {
+  const detail = body?.message || body?.detail;
+  if (typeof detail === "string" && detail.trim()) return detail.trim();
+  if (status === 401) {
+    return "Session GIE expirée ou non autorisée. Reconnectez-vous puis réessayez.";
+  }
+  if (status === 403) {
+    return "Droits insuffisants pour lire les données comptables Quitus.";
+  }
+  if (status === 404) {
+    return "Société ou résumé introuvable côté Quitus.";
+  }
+  if (status === 503) {
+    return "Quitus n’est pas configuré ou temporairement indisponible.";
+  }
+  if (status >= 500) {
+    return "Service Quitus temporairement indisponible. Réessayez dans un instant.";
+  }
+  return `Impossible de récupérer les données Quitus (${status}).`;
+}
+
+async function fetchQuitusJson(path) {
+  assertApiMode();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), QUITUS_FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      headers: authHeaders(),
+      credentials: "include",
+      signal: ctrl.signal,
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(messageErreurHttp(res.status, body));
+      err.status = res.status;
+      throw err;
+    }
+    return body;
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw new Error(
+        "Quitus ne répond pas assez vite (délai dépassé). Réessayez — le serveur peut être en démarrage.",
+      );
+    }
+    if (err instanceof TypeError) {
+      throw new Error(
+        "Impossible de joindre l’API GIE. Vérifiez que le serveur local tourne.",
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Liste des sociétés Quitus visibles par le compte service.
+ * @returns {Promise<Array<{ id: string, legal_name?: string, currency_code?: string }>>}
+ */
+export async function listQuitusSocietes() {
+  const body = await fetchQuitusJson("/quitus/societes");
+  return Array.isArray(body) ? body : body.items || body.societes || [];
+}
+
+/**
+ * Résumé comptable lecture seule pour une société Quitus.
+ * @param {string} societeId
+ */
+export async function getResumeGie(societeId) {
+  if (!societeId) {
+    throw new Error("Identifiant de société Quitus manquant");
+  }
+  return fetchQuitusJson(
+    `/quitus/societes/${encodeURIComponent(societeId)}/resume-gie`,
+  );
+}
+
+/**
+ * Clients / fournisseurs + soldes pour une société Quitus.
+ * @param {string} societeId
+ */
+export async function getResumeGieTiers(societeId) {
+  if (!societeId) {
+    throw new Error("Identifiant de société Quitus manquant");
+  }
+  return fetchQuitusJson(
+    `/quitus/societes/${encodeURIComponent(societeId)}/resume-gie-tiers`,
+  );
+}
+
+/** Affiche un montant entier (contrat resume-gie) avec la devise. */
+export function formatMontantQuitus(value, devise = "XAF") {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  try {
+    return new Intl.NumberFormat("fr-FR", {
+      style: "currency",
+      currency: devise || "XAF",
+      maximumFractionDigits: 0,
+    }).format(n);
+  } catch {
+    return `${n.toLocaleString("fr-FR")} ${devise || ""}`.trim();
+  }
+}
