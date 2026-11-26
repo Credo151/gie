@@ -83,7 +83,7 @@
 }
 
 .rh-liste-conges .product-status-pill[data-status="busy"] {
-  background: rgba(238, 145, 18, 0.18);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 18%, transparent);
   color: #8e3b12;
 }
 
@@ -278,7 +278,7 @@
 }
 
 .rh-conge-detail-info .product-status-pill[data-status="busy"] {
-  background: rgba(238, 145, 18, 0.18);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 18%, transparent);
   color: #8e3b12;
 }
 
@@ -445,7 +445,7 @@
   width: 2px;
   min-height: 24px;
   margin: 3px 0;
-  background: rgba(238, 145, 18, 0.35);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 35%, transparent);
 }
 
 .rh-conge-detail-timeline__content {

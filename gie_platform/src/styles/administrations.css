@@ -149,7 +149,7 @@
 }
 
 .administrations-documents-action-btn:hover {
-  background: rgba(238, 145, 18, 0.08);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 8%, transparent);
 }
 
 .administrations-documents-action-btn--danger {
@@ -196,12 +196,12 @@
 .administrations-documents-card:hover,
 .administrations-documents-card--selected {
   transform: translateY(-2px);
-  border-color: rgba(238, 145, 18, 0.25);
+  border-color: color-mix(in srgb, var(--brand-primary, #2563EB) 25%, transparent);
   box-shadow: none;
 }
 
 .administrations-documents-card--selected {
-  background: #fff3d8;
+  background: var(--primary-50, #EFF6FF);
 }
 
 .administrations-documents-card__icon {
@@ -257,7 +257,7 @@
 }
 
 .row-actions-popover__item:hover {
-  background: rgba(238, 145, 18, 0.08);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 8%, transparent);
 }
 
 .row-actions-popover__item--danger {
@@ -287,7 +287,7 @@
 
 .administrations-agendas-view-switch__button--active {
   border-color: var(--brand-primary, #2563EB);
-  background: #fff4df;
+  background: var(--primary-50, #EFF6FF);
   color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
@@ -403,7 +403,7 @@
 }
 
 .administrations-agendas-calendar__cell--selected {
-  background: #fff4df;
+  background: var(--primary-50, #EFF6FF);
   border-color: #f1d5a8;
 }
 
@@ -449,7 +449,7 @@
 }
 
 .administrations-agendas-event--orange {
-  background: #e8911a;
+  background: var(--brand-primary, #2563EB);
 }
 
 .administrations-agendas-event--green {
@@ -469,7 +469,7 @@
 }
 
 .administrations-agendas-day-badge--orange {
-  background: #e8911a;
+  background: var(--brand-primary, #2563EB);
 }
 
 .administrations-agendas-day-badge--green {
@@ -481,8 +481,8 @@
 }
 
 .administrations-agendas-day-badge--more {
-  background: #f1e2c5;
-  color: #5c4d45;
+  background: var(--brand-select, #DBEAFE);
+  color: var(--brand-secondary, #1E3A8A);
 }
 
 .administrations-agendas-status {
@@ -511,7 +511,7 @@
 }
 
 .administrations-agendas-year-card--active {
-  background: #fff4df;
+  background: var(--primary-50, #EFF6FF);
   border-color: #f1d5a8;
 }
 
@@ -546,14 +546,14 @@
   justify-content: center;
   border-radius: 4px;
   border: none;
-  background: #ffd966;
+  background: var(--Couleurs-bouton-defaut, #DBEAFE);
   color: var(--Couleurs-Primaire-950, #1E3A8A);
   cursor: pointer;
   box-shadow: none;
 }
 
 .administrations-agendas-add-event-button:hover {
-  background: #f5c44b;
+  background: var(--primary-200, #BFDBFE);
 }
 
 .administrations-agendas-add-event-button svg.plus-icon {
@@ -697,7 +697,7 @@
 }
 
 .administrations-agendas-week-day__header--active {
-  background: #fff4df;
+  background: var(--primary-50, #EFF6FF);
   color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
@@ -771,7 +771,7 @@
 }
 
 .administrations-agendas-day-card__chip--orange {
-  background: #e8911a;
+  background: var(--brand-primary, #2563EB);
 }
 
 .administrations-agendas-day-card__chip--green {
@@ -981,7 +981,7 @@
   gap: 8px;
   padding: 8px 12px;
   border-radius: 4px;
-  background: #fff4df;
+  background: var(--primary-50, #EFF6FF);
   color: #8a5e30;
   font-size: 0.85rem;
   font-weight: 600;
@@ -1001,7 +1001,7 @@
   gap: 12px;
   padding: 14px 16px;
   border-radius: 4px;
-  background: #fbf7f2;
+  background: var(--brand-bg, #F8FAFC);
   border: 1px solid #e8e1d7;
 }
 
@@ -1069,7 +1069,7 @@
 
 .administrations-agendas-add-event-modal__weekday--active {
   border-color: #ddb76b;
-  background: #fff4df;
+  background: var(--primary-50, #EFF6FF);
   color: #8a5e30;
 }
 
@@ -1112,8 +1112,8 @@
 }
 
 .administrations-agendas-add-event-modal__weekday:last-child {
-  border-color: #e8911a;
-  background: #fff4df;
+  border-color: var(--brand-primary, #2563EB);
+  background: var(--primary-50, #EFF6FF);
   color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
@@ -1155,7 +1155,7 @@
 }
 
 .administrations-agendas-add-event-modal__save:hover {
-  background: #f5c844;
+  background: var(--Couleurs-bouton-hover, #BFDBFE);
 }
 
 .administrations-agendas-list {
@@ -1174,8 +1174,8 @@
 
 .administrations-agendas-list__header {
   font-weight: 700;
-  color: #5c4d45;
-  background: #f8f4ed;
+  color: var(--brand-secondary, #1E3A8A);
+  background: var(--brand-select, #DBEAFE);
   border-radius: 4px;
 }
 
@@ -1197,7 +1197,7 @@
 }
 
 .administrations-agendas-chip--orange {
-  background: #e8911a;
+  background: var(--brand-primary, #2563EB);
 }
 
 .administrations-agendas-chip--green {

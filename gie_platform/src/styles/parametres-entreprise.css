@@ -76,7 +76,7 @@
 }
 
 .pe-tab:focus-visible {
-  outline: 2px solid rgba(238, 145, 18, 0.45);
+  outline: 2px solid color-mix(in srgb, var(--brand-primary, #2563EB) 45%, transparent);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -170,7 +170,7 @@
 }
 
 .pe-btn--edit {
-  background: #f5c842;
+  background: var(--Couleurs-bouton-defaut, #DBEAFE);
   color: var(--Couleurs-Primaire-950, #1E3A8A);
   padding: 8px 14px;
 }
@@ -463,7 +463,7 @@
   padding: 0 14px;
   border-radius: 8px;
   background: rgba(191, 219, 254, 0.35);
-  border: 1px solid rgba(238, 145, 18, 0.2);
+  border: 1px solid color-mix(in srgb, var(--brand-primary, #2563EB) 20%, transparent);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 15px;
   font-weight: 700;
@@ -724,7 +724,7 @@
   padding: 16px;
   border: 1px dashed #ddd4cb;
   border-radius: 10px;
-  background: #faf8f6;
+  background: var(--brand-bg, #F8FAFC);
 }
 
 .pe-edit-logo-preview .pe-logo-card__logo--default {
@@ -846,7 +846,7 @@
   align-items: center;
   padding: 6px 10px;
   border-radius: 6px;
-  background: #faf8f6;
+  background: var(--brand-bg, #F8FAFC);
 }
 
 .pe-perm-row__label {
@@ -881,8 +881,8 @@
 }
 
 .pe-status-badge.is-pending {
-  background: #fff4e0;
-  color: #b26a00;
+  background: var(--brand-select, #DBEAFE);
+  color: var(--brand-secondary, #1E3A8A);
 }
 
 .pe-role-builtin {

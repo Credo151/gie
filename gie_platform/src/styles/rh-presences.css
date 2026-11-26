@@ -109,7 +109,7 @@
 }
 
 .rh-liste-presences .product-status-pill[data-status="busy"] {
-  background: rgba(238, 145, 18, 0.18);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 18%, transparent);
   color: #8e3b12;
 }
 

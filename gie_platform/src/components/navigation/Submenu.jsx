@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, useLocation } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
 
 const NESTED_GAP = 16;
 
-function NestedFlyout({ open, anchorEl, children }) {
+function NestedFlyout({ open, anchorEl, children, onKeyDown }) {
   const panelRef = useRef(null);
   const [pos, setPos] = useState({ top: 0, left: 0 });
 
@@ -17,7 +18,6 @@ function NestedFlyout({ open, anchorEl, children }) {
     const flyoutEl = panelRef.current;
     const flyoutHeight = flyoutEl?.offsetHeight ?? 0;
 
-    /* Aligné verticalement sur l’item, horizontalement à droite du panneau parent (pas dessus). */
     let top = itemRect.top;
     const left = (parentRect?.right ?? itemRect.right) + NESTED_GAP;
     const maxTop = Math.max(16, window.innerHeight - flyoutHeight - 16);
@@ -41,6 +41,12 @@ function NestedFlyout({ open, anchorEl, children }) {
     };
   }, [open, anchorEl, updatePosition]);
 
+  useEffect(() => {
+    if (!open) return;
+    const first = panelRef.current?.querySelector("a.submenu-link");
+    first?.focus?.();
+  }, [open]);
+
   if (!open) return null;
 
   return createPortal(
@@ -50,18 +56,32 @@ function NestedFlyout({ open, anchorEl, children }) {
       style={{ top: pos.top, left: pos.left }}
       role="menu"
       onMouseDown={(e) => e.stopPropagation()}
+      onKeyDown={onKeyDown}
     >
       {children}
     </div>,
-    document.body
+    document.body,
   );
 }
 
-export default function Submenu({ items = [], basePath = "", onNavigate }) {
+function SubmenuIcon({ icon: Icon }) {
+  if (!Icon) return null;
+  if (React.isValidElement(Icon)) {
+    return <span className="submenu-icon">{Icon}</span>;
+  }
+  return (
+    <span className="submenu-icon">
+      <Icon size={18} strokeWidth={1.75} aria-hidden />
+    </span>
+  );
+}
+
+export default function Submenu({ items = [], basePath = "", onNavigate, onRequestClose }) {
   const location = useLocation();
   const [activeNested, setActiveNested] = useState(null);
   const itemRefs = useRef({});
   const closeTimerRef = useRef(null);
+  const rootRef = useRef(null);
 
   const base = basePath.replace(/\/$/, "");
 
@@ -98,13 +118,41 @@ export default function Submenu({ items = [], basePath = "", onNavigate }) {
       e.preventDefault();
       handleNestedClick(e, index);
     }
+    if (e.key === "ArrowRight" && items[index]?.submenu?.length) {
+      e.preventDefault();
+      openNested(index);
+    }
+    if (e.key === "ArrowLeft" || e.key === "Escape") {
+      e.preventDefault();
+      if (activeNested != null) {
+        setActiveNested(null);
+        itemRefs.current[activeNested]
+          ?.querySelector?.("[role='button'], a")
+          ?.focus?.();
+      } else {
+        onRequestClose?.();
+      }
+    }
+  };
+
+  const handlePanelKeyDown = (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (activeNested != null) {
+        setActiveNested(null);
+      } else {
+        onRequestClose?.();
+      }
+    }
   };
 
   useEffect(() => {
     const idx = items.findIndex(
       (it) =>
         it.submenu?.length &&
-        it.submenu.some((sub) => location.pathname.startsWith(`${base}/${it.to}/${sub.to}`))
+        it.submenu.some((sub) =>
+          location.pathname.startsWith(`${base}/${it.to}/${sub.to}`),
+        ),
     );
     if (idx >= 0) setActiveNested(idx);
   }, [items, base, location.pathname]);
@@ -112,11 +160,17 @@ export default function Submenu({ items = [], basePath = "", onNavigate }) {
   useEffect(() => () => clearCloseTimer(), []);
 
   const nestedItem = activeNested != null ? items[activeNested] : null;
-  const nestedAnchor = activeNested != null ? itemRefs.current[activeNested] : null;
+  const nestedAnchor =
+    activeNested != null ? itemRefs.current[activeNested] : null;
 
   return (
-    <nav className="submenu" aria-label="Sous-modules">
-      <ul className="submenu__list">
+    <nav
+      ref={rootRef}
+      className="submenu"
+      aria-label="Sous-modules"
+      onKeyDown={handlePanelKeyDown}
+    >
+      <ul className="submenu__list" role="menu">
         {items.map((it, idx) => {
           const hasNested = it.submenu && it.submenu.length > 0;
           const isNestedOpen = activeNested === idx;
@@ -126,6 +180,7 @@ export default function Submenu({ items = [], basePath = "", onNavigate }) {
             <li
               key={it.to}
               className="submenu__item"
+              role="none"
               ref={(el) => {
                 itemRefs.current[idx] = el;
               }}
@@ -137,22 +192,31 @@ export default function Submenu({ items = [], basePath = "", onNavigate }) {
                   className={`submenu-link submenu-link--expandable${isNestedOpen ? " active" : ""}`}
                   onClick={(e) => handleNestedClick(e, idx)}
                   onKeyDown={(e) => handleNestedKeyDown(e, idx)}
-                  role="button"
+                  role="menuitem"
                   tabIndex={0}
                   aria-expanded={isNestedOpen}
                   aria-haspopup="menu"
                 >
-                  {it.icon ? <span className="submenu-icon">{it.icon}</span> : null}
+                  <SubmenuIcon icon={it.icon} />
                   <span className="submenu-label">{it.label}</span>
+                  <ChevronRight
+                    className="submenu-link__chevron"
+                    size={14}
+                    strokeWidth={2}
+                    aria-hidden
+                  />
                 </div>
               ) : (
                 <NavLink
                   to={fullPath}
-                  className={({ isActive }) => `submenu-link${isActive ? " active" : ""}`}
+                  className={({ isActive }) =>
+                    `submenu-link${isActive ? " active" : ""}`
+                  }
                   end
+                  role="menuitem"
                   onClick={handleNavigate}
                 >
-                  {it.icon ? <span className="submenu-icon">{it.icon}</span> : null}
+                  <SubmenuIcon icon={it.icon} />
                   <span className="submenu-label">{it.label}</span>
                 </NavLink>
               )}
@@ -162,19 +226,26 @@ export default function Submenu({ items = [], basePath = "", onNavigate }) {
       </ul>
 
       {nestedItem?.submenu?.length ? (
-        <NestedFlyout open={activeNested != null} anchorEl={nestedAnchor}>
+        <NestedFlyout
+          open={activeNested != null}
+          anchorEl={nestedAnchor}
+          onKeyDown={handlePanelKeyDown}
+        >
           <nav
             className="submenu"
             aria-label="Sous-options"
             onMouseEnter={clearCloseTimer}
             onMouseLeave={scheduleCloseNested}
           >
-            <ul className="submenu__list submenu__list--nested">
+            <ul className="submenu__list submenu__list--nested" role="menu">
               {nestedItem.submenu.map((subIt) => (
-                <li key={subIt.to} className="submenu__item">
+                <li key={subIt.to} className="submenu__item" role="none">
                   <NavLink
                     to={`${base}/${nestedItem.to}/${subIt.to}`}
-                    className={({ isActive }) => `submenu-link${isActive ? " active" : ""}`}
+                    className={({ isActive }) =>
+                      `submenu-link${isActive ? " active" : ""}`
+                    }
+                    role="menuitem"
                     onClick={handleNavigate}
                   >
                     <span className="submenu-label">{subIt.label}</span>

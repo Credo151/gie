@@ -62,15 +62,15 @@
 }
 
 .ui-badge--success {
-    background: var(--primary-50);
-    color: var(--success);
-    border: 1px solid rgba(77, 187, 160, 0.2);
+    background: color-mix(in srgb, var(--success, #10B981) 12%, transparent);
+    color: var(--success, #10B981);
+    border: 1px solid color-mix(in srgb, var(--success, #10B981) 28%, transparent);
 }
 
 .ui-badge--warning {
-    background: var(--primary-50, #EFF6FF);
-    color: var(--warning);
-    border: 1px solid rgba(245, 158, 11, 0.2);
+    background: var(--brand-select, #DBEAFE);
+    color: var(--brand-secondary, #1E3A8A);
+    border: 1px solid color-mix(in srgb, var(--brand-primary, #2563EB) 28%, transparent);
 }
 
 .ui-badge--error {
@@ -539,7 +539,7 @@
 }
 
 .ui-input-field:focus {
-    outline: 2px solid rgba(238, 145, 18, 0.35);
+    outline: 2px solid color-mix(in srgb, var(--brand-primary, #2563EB) 35%, transparent);
     outline-offset: 1px;
     border-color: var(--primary-500);
 }
@@ -579,7 +579,7 @@
 
 .ui-table-th {
     padding: 12px 8px;
-    background: #F9E2A1;
+    background: var(--brand-select, #DBEAFE);
     color: var(--Couleurs-Primaire-950, #1E3A8A);
     font-family: var(--Typo, "DM Sans"), sans-serif;
     font-size: var(--Police-Tailles-sm-2, 14px);

@@ -44,7 +44,7 @@ export default function TablePagination({
             onClick={() => onPageChange(i + 1)}
             style={{
               padding: "6px 10px",
-              background: page === i + 1 ? "#EEE0B5" : "transparent",
+              background: page === i + 1 ? "var(--brand-select, #DBEAFE)" : "transparent",
               outline: "none",
             }}
           >

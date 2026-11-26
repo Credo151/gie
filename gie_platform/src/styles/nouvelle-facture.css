@@ -545,7 +545,7 @@
 }
 
 .nouvelle-facture-btn-create:hover {
-  background: rgba(238, 145, 18, 0.06);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 6%, transparent);
 }
 
 .nouvelle-facture-paiement {
@@ -620,7 +620,7 @@
 }
 
 .nouvelle-facture-paiement__canal.is-active {
-  border-color: rgba(238, 145, 18, 0.55);
+  border-color: color-mix(in srgb, var(--brand-primary, #2563EB) 55%, transparent);
   background: var(--primary-50, #EFF6FF);
 }
 

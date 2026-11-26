@@ -172,7 +172,7 @@
 
 .crm-form-grid--muted input:not(:disabled),
 .crm-form-grid--muted select:not(:disabled) {
-  background: #faf9f8;
+  background: var(--brand-bg, #F8FAFC);
   color: #5c534d;
 }
 
@@ -223,7 +223,7 @@
 
 .crm-field input:focus,
 .crm-field select:focus {
-  outline: 2px solid rgba(238, 145, 18, 0.35);
+  outline: 2px solid color-mix(in srgb, var(--brand-primary, #2563EB) 35%, transparent);
   outline-offset: 1px;
 }
 
@@ -301,7 +301,7 @@
 }
 
 .crm-btn-ghost:enabled:hover {
-  background: #faf9f7;
+  background: var(--brand-bg, #F8FAFC);
 }
 
 .crm-btn-next {
@@ -434,7 +434,7 @@
 
 .products-actions-panel--crm
   .crm-row-actions__item.products-actions-item:hover:not(:disabled) {
-  background: #faf6ef;
+  background: var(--brand-bg, #F8FAFC);
 }
 
 .products-actions-panel--crm
@@ -513,7 +513,7 @@
 
 .crm-detail-back:hover {
   background: var(--primary-50, #EFF6FF);
-  border-color: rgba(238, 145, 18, 0.45);
+  border-color: color-mix(in srgb, var(--brand-primary, #2563EB) 45%, transparent);
 }
 
 .crm-detail-page-title {

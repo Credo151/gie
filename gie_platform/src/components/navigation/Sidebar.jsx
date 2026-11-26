@@ -5,6 +5,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 import SidebarItem from "./SidebarItem";
 import BrandLogo from "./BrandLogo";
 import "../../styles/sidebar.css";
@@ -18,7 +19,7 @@ import {
 
 const SUBMENU_GAP = 12;
 
-export default function Sidebar() {
+export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   const navigate = useNavigate();
   const location = useLocation();
   const user = authService.getUser();
@@ -33,6 +34,7 @@ export default function Sidebar() {
   const sidebarRef = useRef(null);
   const submenuRef = useRef(null);
   const itemRefs = useRef({});
+  const lastFocusedItemRef = useRef(null);
 
   const updatePanelPosition = useCallback((menuId) => {
     const itemNode = itemRefs.current[menuId]?.current;
@@ -44,8 +46,6 @@ export default function Sidebar() {
     const panelEl = submenuRef.current;
     const panelHeight = panelEl?.offsetHeight ?? 0;
 
-    // Centre le panneau sur l’entrée cliquée (évite qu’il tombe trop bas
-    // pour les modules en bas du sidebar, ex. Comptabilité).
     const preferredTop = itemRect.top + itemRect.height / 2 - panelHeight / 2;
     const left = sidebarRect.right + SUBMENU_GAP;
     const maxTop = Math.max(16, window.innerHeight - panelHeight - 16);
@@ -54,10 +54,14 @@ export default function Sidebar() {
     setPanelPos({ top, left });
   }, []);
 
+  const closeSubmenu = useCallback(() => {
+    setOpenSubmenu(null);
+    lastFocusedItemRef.current?.focus?.();
+  }, []);
+
   const handleMenuClick = (menuId, hasSubmenu) => {
     if (hasSubmenu) {
-      // Ne pas refermer au 2e clic sur le même module (sinon le surlignage
-      // retombe sur l’ancienne route, ex. Factures alors qu’on veut CRM).
+      lastFocusedItemRef.current = itemRefs.current[menuId]?.current;
       setOpenSubmenu((prev) => {
         if (prev === menuId) return prev;
         requestAnimationFrame(() => {
@@ -70,6 +74,7 @@ export default function Sidebar() {
     }
 
     setOpenSubmenu(null);
+    onMobileClose?.();
     navigate(menuId === "dashboard" ? "/dashboard" : `/${menuId}`);
   };
 
@@ -77,12 +82,8 @@ export default function Sidebar() {
     location.pathname.split("/").filter(Boolean)[0] || "dashboard";
   const activeModuleId = resolveNavModule(pathModule)?.id || pathModule;
 
-  const closeSubmenu = useCallback(() => setOpenSubmenu(null), []);
-
-  /** Un seul module “actif” : panneau ouvert, sinon module de la route. */
   const highlightModuleId = openSubmenu || activeModuleId;
 
-  /* Ferme le panneau après navigation — pas avant (évite le flash vers l’ancien actif). */
   useEffect(() => {
     setOpenSubmenu(null);
   }, [location.pathname]);
@@ -103,7 +104,9 @@ export default function Sidebar() {
 
   useEffect(() => {
     if (!openSubmenu) return;
-    const firstLink = submenuRef.current?.querySelector("a.submenu-link");
+    const firstLink = submenuRef.current?.querySelector(
+      "a.submenu-link, [role='menuitem']",
+    );
     firstLink?.focus?.();
   }, [openSubmenu]);
 
@@ -121,9 +124,23 @@ export default function Sidebar() {
       setOpenSubmenu(null);
     }
 
+    function onKey(e) {
+      if (e.key !== "Escape") return;
+      if (openSubmenu) {
+        e.preventDefault();
+        closeSubmenu();
+        return;
+      }
+      if (mobileOpen) onMobileClose?.();
+    }
+
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [openSubmenu, closeSubmenu, mobileOpen, onMobileClose]);
 
   const activeConfig = openSubmenu
     ? getSubmenuConfig(openSubmenu, { user })
@@ -137,7 +154,7 @@ export default function Sidebar() {
               className="submenu-backdrop"
               onMouseDown={(e) => {
                 e.preventDefault();
-                setOpenSubmenu(null);
+                closeSubmenu();
               }}
               aria-hidden
             />
@@ -146,10 +163,17 @@ export default function Sidebar() {
               className="submenu-panel submenu-panel--floating"
               style={{ top: panelPos.top, left: panelPos.left }}
               tabIndex={-1}
+              role="dialog"
+              aria-label={`Sous-menu ${activeConfig.basePath}`}
             >
               <Submenu
                 items={activeConfig.items}
                 basePath={activeConfig.basePath}
+                onNavigate={() => {
+                  closeSubmenu();
+                  onMobileClose?.();
+                }}
+                onRequestClose={closeSubmenu}
               />
             </div>
           </>,
@@ -161,13 +185,22 @@ export default function Sidebar() {
     <>
       <aside
         ref={sidebarRef}
-        className="sidebar"
+        className={`sidebar${mobileOpen ? " sidebar--mobile-open" : ""}`}
         role="navigation"
         aria-label="Sidebar"
+        id="app-sidebar"
       >
         <div className="sidebar-scroll-area">
           <div className="sidebar-header">
             <BrandLogo />
+            <button
+              type="button"
+              className="sidebar-mobile-close"
+              onClick={onMobileClose}
+              aria-label="Fermer le menu"
+            >
+              <X size={20} aria-hidden />
+            </button>
           </div>
 
           <hr className="sidebar-separator" />
@@ -194,7 +227,6 @@ export default function Sidebar() {
           </nav>
         </div>
 
-        {/* Décor vagues bas de menu — maquette bleu royal */}
         <div className="sidebar-waves" aria-hidden="true">
           <svg
             className="sidebar-waves__svg"

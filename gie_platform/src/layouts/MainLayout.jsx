@@ -2,7 +2,7 @@
  * Layout principal : Sidebar + Topbar et Outlet pour le contenu dynamique.
  * Titres Topbar dérivés de navigationConfig (même source que le menu).
  */
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import authService from "../services/authService";
 import { syncFiscalConfig } from "../services/fiscalConfigService";
@@ -18,10 +18,24 @@ export default function MainLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const user = authService.getUser();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
     syncFiscalConfig().catch(() => {});
   }, []);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [mobileNavOpen]);
 
   const handleLogout = () => {
     const loginPath = authService.getLoginPath();
@@ -32,9 +46,21 @@ export default function MainLayout() {
   const currentPageLabel = getPageTitle(location.pathname);
 
   return (
-    <div className="dashboard-layout">
+    <div className={`dashboard-layout${mobileNavOpen ? " nav-mobile-open" : ""}`}>
+      {mobileNavOpen ? (
+        <button
+          type="button"
+          className="sidebar-mobile-backdrop"
+          aria-label="Fermer le menu"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      ) : null}
+
       <div className="sidebar-wrapper">
-        <Sidebar />
+        <Sidebar
+          mobileOpen={mobileNavOpen}
+          onMobileClose={() => setMobileNavOpen(false)}
+        />
       </div>
 
       <div className="main-content">
@@ -42,6 +68,7 @@ export default function MainLayout() {
           currentPage={currentPageLabel}
           onLogout={handleLogout}
           user={user}
+          onMobileMenuOpen={() => setMobileNavOpen(true)}
         />
 
         <div className="content-area">

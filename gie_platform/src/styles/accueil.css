@@ -270,11 +270,11 @@ body:has(.accueil-page),
 }
 
 .accueil-mock__bar span:nth-child(2) {
-  background: #93C5FD;
+  background: var(--primary-300, #93C5FD);
 }
 
 .accueil-mock__bar span:nth-child(3) {
-  background: #4dbba0;
+  background: var(--brand-secondary, #1E3A8A);
 }
 
 .accueil-mock__bar p {

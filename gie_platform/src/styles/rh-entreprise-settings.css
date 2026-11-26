@@ -59,14 +59,14 @@
 }
 
 .rh-entreprise-settings__suggest:hover {
-  background: #faf8f6;
+  background: var(--brand-bg, #F8FAFC);
 }
 
 .rh-entreprise-settings__preview {
   margin-top: 1.5rem;
   padding: 1rem 1.25rem;
   border-radius: 12px;
-  background: #faf8f6;
+  background: var(--brand-bg, #F8FAFC);
   border: 1px solid #ece4dc;
   display: flex;
   flex-direction: column;

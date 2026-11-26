@@ -195,7 +195,14 @@
   flex: 0 0 auto;
   font-size: 18px;
   line-height: 1;
-  color: rgba(30, 58, 138, 0.35);
+  color: var(--brand-secondary, #1E3A8A);
+  opacity: 0.55;
+}
+
+.admin-dash-list__row:hover .admin-dash-list__chevron,
+.admin-dash-list__item:hover .admin-dash-list__chevron {
+  opacity: 1;
+  color: var(--brand-primary, #2563EB);
 }
 
 @media (max-width: 560px) {
@@ -445,7 +452,7 @@
 }
 
 .admin-gie-role--super_admin {
-  background: rgba(238, 145, 18, 0.16);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 16%, transparent);
   color: var(--brand-primary, #2563EB);
 }
 
@@ -1206,7 +1213,7 @@
 }
 
 .admin-mail-notice.is-warning {
-  background: #fff4e0;
+  background: var(--primary-50, #EFF6FF);
   color: #8a5300;
 }
 
@@ -1278,7 +1285,7 @@
   padding: 3px;
   border: 1px solid #e0dcd7;
   border-radius: 6px;
-  background: #faf7f3;
+  background: var(--brand-bg, #F8FAFC);
 }
 
 .admin-tva__segmented button {
@@ -1364,7 +1371,7 @@
 }
 
 .admin-tva__kpi--balance strong.is-due small {
-  color: #b45309;
+  color: var(--brand-secondary, #1E3A8A);
 }
 
 .admin-tva__kpi--balance strong.is-credit small {
@@ -1419,7 +1426,7 @@
   margin-bottom: 12px;
   padding: 12px 14px;
   border-radius: 6px;
-  background: #fff4e0;
+  background: var(--primary-50, #EFF6FF);
 }
 
 .admin-tva-card__total span {
@@ -1459,7 +1466,7 @@
   position: sticky;
   top: 0;
   padding: 8px 7px;
-  background: #faf7f3;
+  background: var(--brand-bg, #F8FAFC);
   font-size: 12px;
   font-weight: 600;
   text-align: left;
@@ -1528,7 +1535,7 @@
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #b45309;
+  color: var(--brand-secondary, #1E3A8A);
   vertical-align: 1px;
   cursor: pointer;
 }
@@ -1600,7 +1607,7 @@
   background: none;
   font: inherit;
   font-size: 13px;
-  color: #b45309;
+  color: var(--brand-secondary, #1E3A8A);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -1677,7 +1684,7 @@
 }
 
 .admin-tva-pdf__head small.is-warning {
-  color: #b45309;
+  color: var(--brand-secondary, #1E3A8A);
 }
 
 .admin-tva-pdf__actions {
@@ -1689,7 +1696,7 @@
 }
 
 .admin-tva-pdf__actions a {
-  color: #b45309;
+  color: var(--brand-secondary, #1E3A8A);
 }
 
 .admin-tva-pdf__actions button {

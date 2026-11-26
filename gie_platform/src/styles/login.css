@@ -143,9 +143,12 @@ body {
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: #fff;
+  background: var(--Couleurs-bouton-defaut, #DBEAFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}
 
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-200, #BFDBFE);
 }
 
 .btn-primary:disabled {

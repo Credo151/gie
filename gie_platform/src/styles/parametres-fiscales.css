@@ -57,8 +57,8 @@
 .pf-field select:focus,
 .pf-field textarea:focus {
   outline: none;
-  border-color: rgba(238, 145, 18, 0.55);
-  box-shadow: 0 0 0 3px rgba(238, 145, 18, 0.12);
+  border-color: color-mix(in srgb, var(--brand-primary, #2563EB) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary, #2563EB) 12%, transparent);
 }
 
 .pf-field input[readonly] {

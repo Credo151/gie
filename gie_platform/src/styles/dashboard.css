@@ -72,9 +72,21 @@
   transition: left 0.5s ease;
 }
 
-.stat-card:hover {
+.stat-card:hover,
+.stat-card:focus-visible {
   transform: translateY(-5px);
+}
 
+button.stat-card {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.stat-card:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand-primary, #2563eb) 45%, transparent);
+  outline-offset: 2px;
 }
 
 .stat-card:hover::before {
@@ -166,21 +178,31 @@
   height: 28px;
   border-radius: 8px;
   background: var(--brand-select, #dbeafe);
-  transition: all 0.2s ease;
+  /* Secondaire sombre : contraste fort sur fond soft (bleu / violet) */
+  color: var(--brand-secondary, #1e3a8a);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
 }
 
-.stat-card:hover .stat-arrow {
+.stat-card:hover .stat-arrow,
+.stat-card:focus-visible .stat-arrow {
   background: var(--brand-primary, #2563eb);
+  color: #ffffff;
   transform: translateX(3px);
 }
 
 .stat-arrow svg {
-  fill: var(--brand-primary, #2563eb);
   width: 12px;
   height: 12px;
-  transition: fill 0.2s ease;
+  color: inherit;
+  fill: currentColor;
+  stroke: currentColor;
+  transition: color 0.2s ease, fill 0.2s ease, stroke 0.2s ease;
 }
 
-.stat-card:hover .stat-arrow svg {
-  fill: #ffffff;
+.stat-arrow svg path {
+  fill: currentColor;
+  stroke: currentColor;
 }

@@ -73,12 +73,12 @@
 
 .rh-liste-employes-filter-toggle.is-active {
   background: var(--primary-50, #EFF6FF);
-  border-color: rgba(238, 145, 18, 0.35);
+  border-color: color-mix(in srgb, var(--brand-primary, #2563EB) 35%, transparent);
   color: var(--accent-500, #2563EB);
 }
 
 .rh-liste-employes-filter-toggle:focus-visible {
-  outline: 2px solid rgba(238, 145, 18, 0.45);
+  outline: 2px solid color-mix(in srgb, var(--brand-primary, #2563EB) 45%, transparent);
   outline-offset: 2px;
 }
 
@@ -140,7 +140,7 @@
 
 .rh-employes-filter .crm-input:focus,
 .rh-employes-filter .crm-select:focus {
-  outline: 2px solid rgba(238, 145, 18, 0.35);
+  outline: 2px solid color-mix(in srgb, var(--brand-primary, #2563EB) 35%, transparent);
   outline-offset: 1px;
 }
 

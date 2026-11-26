@@ -30,7 +30,7 @@ body:has(.accueil-page),
   text-shadow: none !important;
 }
 
-/* Boutons et liens-boutons : texte marron GIE (évite le bleu des <a> par défaut) */
+/* Boutons CTA — tokens marque (soft primary + hover) */
 a.btn-primary,
 a.btn-outline,
 a.btn-secondary,
@@ -42,15 +42,46 @@ button.btn-secondary,
 .btn-secondary {
   color: var(--Couleurs-Primaire-950, #1E3A8A);
   text-decoration: none;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+a.btn-primary,
+button.btn-primary,
+.btn-primary {
+  background: var(--Couleurs-bouton-defaut, #DBEAFE);
+  border: 1px solid transparent;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 a.btn-primary:hover,
 a.btn-primary:visited,
+button.btn-primary:hover,
+.btn-primary:hover {
+  background: var(--primary-200, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}
+
+a.btn-primary:focus-visible,
+button.btn-primary:focus-visible,
+.btn-primary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand-primary, #2563EB) 45%, transparent);
+  outline-offset: 2px;
+}
+
 a.btn-outline:hover,
 a.btn-outline:visited,
 a.btn-secondary:hover,
-a.btn-secondary:visited {
+a.btn-secondary:visited,
+button.btn-outline:hover,
+button.btn-secondary:hover,
+.btn-outline:hover,
+.btn-secondary:hover {
   color: var(--Couleurs-Primaire-950, #1E3A8A);
+  border-color: var(--brand-primary, #2563EB);
+  background: var(--brand-select, #DBEAFE);
 }
 
 /* Fil d'Ariane et descriptifs sous les titres — masqués partout */
@@ -67,4 +98,22 @@ a.btn-secondary:visited {
 *[style*="drop-shadow"],
 .filter-drop-shadow {
   filter: none !important;
+}
+
+/*
+ * Flèches / icônes sur fond soft marque :
+ * toujours currentColor — évite fill blanc ou primaire trop clair (surtout violet).
+ */
+.stat-arrow,
+.rh-stat-card__arrow,
+.pe-tab__arrow,
+.admin-dash-list__chevron {
+  color: var(--brand-secondary, #1E3A8A);
+}
+
+.stat-card:hover .stat-arrow,
+.stat-card:focus-visible .stat-arrow,
+.rh-stat-card--clickable:hover .rh-stat-card__arrow,
+.rh-stat-card--clickable:focus-visible .rh-stat-card__arrow {
+  color: #ffffff;
 }

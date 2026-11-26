@@ -1,6 +1,5 @@
 /**
- * Topbar — titre de page + actions (palette marque, notifs, profil).
- * Icône palette : bascule Bleu royal ↔ Violet indigo.
+ * Topbar — titre de page + actions (menu mobile, palette, notifs, profil).
  */
 import React, { useEffect, useState } from "react";
 import {
@@ -8,6 +7,7 @@ import {
   ChevronDown,
   KeyRound,
   LogOut,
+  Menu,
   Palette,
   UserRound,
 } from "lucide-react";
@@ -20,7 +20,13 @@ import {
 import SubsidiaryContextBanner from "./SubsidiaryContextBanner";
 import ProfileModal from "../features/profile/ProfileModal";
 import ChangePasswordModal from "../features/account/ChangePasswordModal";
+import NotificationsPanel from "./NotificationsPanel";
 import { Avatar, DropdownMenu } from "../ui";
+import {
+  getUnreadCount,
+  listNotifications,
+  subscribeNotifications,
+} from "../../services/notificationsService";
 import "../../styles/topbar.css";
 
 const BRAND_STORAGE_KEY = "gie_brand_palette";
@@ -40,11 +46,17 @@ function applyBrand(brand) {
   document.documentElement.setAttribute("data-brand", brand);
 }
 
-export default function Topbar({ currentPage = "Dashboard" }) {
+export default function Topbar({
+  currentPage = "Dashboard",
+  onMobileMenuOpen,
+}) {
   const [brand, setBrand] = useState(readStoredBrand);
   const [paletteSpinning, setPaletteSpinning] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isPasswordOpen, setIsPasswordOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState(listNotifications);
+  const [unread, setUnread] = useState(getUnreadCount);
   const [avatarUrl, setAvatarUrl] = useState(
     () => localStorage.getItem("profileAvatar") || null,
   );
@@ -69,6 +81,13 @@ export default function Topbar({ currentPage = "Dashboard" }) {
       /* ignore */
     }
   }, [brand]);
+
+  useEffect(() => {
+    return subscribeNotifications((list) => {
+      setNotifications(list);
+      setUnread(list.filter((n) => !n.read).length);
+    });
+  }, []);
 
   const handleAvatarChange = (newAvatarUrl) => {
     setAvatarUrl(newAvatarUrl);
@@ -132,6 +151,15 @@ export default function Topbar({ currentPage = "Dashboard" }) {
       <div className="topbar">
         <div className="topbar-inner">
           <div className="topbar-left">
+            <button
+              type="button"
+              className="topbar-icon-btn topbar-icon-btn--menu"
+              onClick={onMobileMenuOpen}
+              aria-label="Ouvrir le menu"
+              aria-controls="app-sidebar"
+            >
+              <Menu size={18} aria-hidden />
+            </button>
             <h1 className="topbar-title">{currentPage}</h1>
           </div>
 
@@ -158,14 +186,38 @@ export default function Topbar({ currentPage = "Dashboard" }) {
               <Palette size={16} aria-hidden />
             </button>
 
-            <button
-              type="button"
-              className="topbar-icon-btn topbar-icon-btn--notif"
-              aria-label="Notifications"
-            >
-              <Bell size={16} aria-hidden />
-              <span className="topbar-icon-btn__badge">4</span>
-            </button>
+            <div className="topbar-notif-wrap">
+              <button
+                type="button"
+                className={`topbar-icon-btn topbar-icon-btn--notif${
+                  notifOpen ? " is-open" : ""
+                }`}
+                aria-label={
+                  unread > 0
+                    ? `Notifications, ${unread} non lues`
+                    : "Notifications"
+                }
+                aria-expanded={notifOpen}
+                aria-haspopup="dialog"
+                onClick={() => setNotifOpen((v) => !v)}
+              >
+                <Bell size={16} aria-hidden />
+                {unread > 0 ? (
+                  <span className="topbar-icon-btn__badge">
+                    {unread > 9 ? "9+" : unread}
+                  </span>
+                ) : null}
+              </button>
+              <NotificationsPanel
+                open={notifOpen}
+                onClose={() => setNotifOpen(false)}
+                items={notifications}
+                onChange={(list) => {
+                  setNotifications(list);
+                  setUnread(list.filter((n) => !n.read).length);
+                }}
+              />
+            </div>
 
             <DropdownMenu
               trigger={

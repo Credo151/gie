@@ -313,7 +313,7 @@
   padding: 8px 12px;
   border-radius: 4px;
   border: 1px solid color-mix(in srgb, var(--brand-primary, #2563EB) 15%, transparent);
-  background: #faf8f4;
+  background: var(--brand-bg, #F8FAFC);
 }
 
 .chat-composer__input {

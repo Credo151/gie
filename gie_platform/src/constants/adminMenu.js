@@ -1,68 +1,70 @@
-import { ADMIN_BASE } from "./routes";
 import {
-  SvgCommun,
-  SvgCrmGererClients,
-  SvgCRM,
-  SvgDashboard,
-  SvgGestionFactures,
-  SvgSubmenuRh,
-} from "../components/icons/SidebarIcons";
+  LayoutDashboard,
+  Building2,
+  ClipboardList,
+  Boxes,
+  Wallet,
+  Users,
+  ScrollText,
+  Settings,
+} from "lucide-react";
+import { ADMIN_BASE } from "./routes";
 
-/** Entrées du menu latéral super-admin. */
+/** Entrées du menu latéral super-admin (icônes Lucide ligne). */
 export const ADMIN_MENU_ITEMS = [
   {
     id: "dashboard",
     label: "Tableau de bord",
-    icon: SvgDashboard,
+    icon: LayoutDashboard,
     to: ADMIN_BASE,
     match: (path) => path === ADMIN_BASE || path === `${ADMIN_BASE}/`,
   },
   {
     id: "entreprises",
     label: "Entreprises",
-    icon: SvgCommun,
+    icon: Building2,
     to: `${ADMIN_BASE}/entreprises`,
     match: (path) => path.startsWith(`${ADMIN_BASE}/entreprises`),
   },
   {
     id: "demandes",
     label: "Demandes",
-    icon: SvgSubmenuRh,
+    icon: ClipboardList,
     to: `${ADMIN_BASE}/demandes`,
     match: (path) => path.startsWith(`${ADMIN_BASE}/demandes`),
   },
   {
     id: "modules",
     label: "Modules",
-    icon: SvgCRM,
+    icon: Boxes,
     to: `${ADMIN_BASE}/modules`,
     match: (path) => path.startsWith(`${ADMIN_BASE}/modules`),
   },
   {
     id: "finances",
     label: "Finances",
-    icon: SvgGestionFactures,
+    icon: Wallet,
     to: `${ADMIN_BASE}/finances`,
     match: (path) => path.startsWith(`${ADMIN_BASE}/finances`),
   },
   {
     id: "utilisateurs-gie",
     label: "Utilisateurs et Rôles",
-    icon: SvgCrmGererClients,
+    icon: Users,
     to: `${ADMIN_BASE}/utilisateurs-gie`,
     match: (path) => path.startsWith(`${ADMIN_BASE}/utilisateurs-gie`),
   },
   {
     id: "journal",
     label: "Journal d'activité",
-    icon: SvgGestionFactures,
+    icon: ScrollText,
     to: `${ADMIN_BASE}/journal`,
     match: (path) => path.startsWith(`${ADMIN_BASE}/journal`),
   },
   {
     id: "parametres",
     label: "Paramètres",
-    icon: SvgCommun,
+    icon: Settings,
     to: `${ADMIN_BASE}/parametres`,
     match: (path) => path.startsWith(`${ADMIN_BASE}/parametres`),
   },

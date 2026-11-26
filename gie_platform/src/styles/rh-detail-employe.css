@@ -57,7 +57,7 @@
 
 .rh-detail-employe__back:hover {
   background: var(--primary-50, #EFF6FF);
-  border-color: rgba(238, 145, 18, 0.45);
+  border-color: color-mix(in srgb, var(--brand-primary, #2563EB) 45%, transparent);
 }
 
 /* —— En-tête profil —— */

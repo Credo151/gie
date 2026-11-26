@@ -321,7 +321,7 @@
 .rh-field input:focus,
 .rh-field select:focus,
 .rh-field textarea:focus {
-  outline: 2px solid rgba(238, 145, 18, 0.35);
+  outline: 2px solid color-mix(in srgb, var(--brand-primary, #2563EB) 35%, transparent);
   outline-offset: 1px;
 }
 
@@ -376,7 +376,7 @@
   padding: 16px;
   border-radius: 4px;
   border: 1px dashed #d5d0ca;
-  background: #faf9f7;
+  background: var(--brand-bg, #F8FAFC);
   cursor: pointer;
   font-family: inherit;
   transition:

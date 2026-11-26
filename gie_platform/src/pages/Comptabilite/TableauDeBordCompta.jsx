@@ -426,17 +426,17 @@ export default function TableauDeBordCompta() {
                         <CartesianGrid
                           strokeDasharray="4 6"
                           vertical={false}
-                          stroke="rgba(30, 58, 138, 0.08)"
+                          stroke="color-mix(in srgb, var(--brand-secondary, #1E3A8A) 8%, transparent)"
                         />
                         <XAxis
                           dataKey="label"
                           tick={{ fill: "var(--Couleurs-Primaire-950, #1E3A8A)", fontSize: 12, fontWeight: 600 }}
-                          axisLine={{ stroke: "rgba(30, 58, 138, 0.18)" }}
+                          axisLine={{ stroke: "color-mix(in srgb, var(--brand-secondary, #1E3A8A) 18%, transparent)" }}
                           tickLine={false}
                           dy={8}
                         />
                         <YAxis
-                          tick={{ fill: "#5F7A76", fontSize: 11 }}
+                          tick={{ fill: "var(--gray-500, #64748B)", fontSize: 11 }}
                           axisLine={false}
                           tickLine={false}
                           width={64}
@@ -444,11 +444,11 @@ export default function TableauDeBordCompta() {
                         />
                         <ReferenceLine
                           y={0}
-                          stroke="rgba(30, 58, 138, 0.28)"
+                          stroke="color-mix(in srgb, var(--brand-secondary, #1E3A8A) 28%, transparent)"
                           strokeDasharray="3 3"
                         />
                         <Tooltip
-                          cursor={{ stroke: "rgba(37, 99, 235, 0.25)", strokeWidth: 1 }}
+                          cursor={{ stroke: "color-mix(in srgb, var(--brand-primary, #2563EB) 25%, transparent)", strokeWidth: 1 }}
                           content={
                             <PerfTooltip devise={devise} series={perfChartData} />
                           }
@@ -508,7 +508,10 @@ export default function TableauDeBordCompta() {
                       <span
                         className="compta-perf-summary__dot"
                         style={{
-                          background: derived.resultat >= 0 ? "#1f6b3a" : "#c2410c",
+                          background:
+                            derived.resultat >= 0
+                              ? "var(--success, #10B981)"
+                              : "var(--error, #EF4444)",
                         }}
                       />
                       <div>
@@ -533,7 +536,9 @@ export default function TableauDeBordCompta() {
                         className="compta-perf-summary__dot"
                         style={{
                           background:
-                            derived.positionNette >= 0 ? "#1f6b3a" : "#c2410c",
+                            derived.positionNette >= 0
+                              ? "var(--success, #10B981)"
+                              : "var(--error, #EF4444)",
                         }}
                       />
                       <div>

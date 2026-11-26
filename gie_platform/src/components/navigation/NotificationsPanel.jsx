@@ -1,0 +1,107 @@
+import React, { useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { CheckCheck } from "lucide-react";
+import {
+  listNotifications,
+  markAllAsRead,
+  markAsRead,
+} from "../../services/notificationsService";
+
+function formatRelative(iso) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.round(diff / 60000);
+  if (mins < 1) return "À l’instant";
+  if (mins < 60) return `Il y a ${mins} min`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `Il y a ${hours} h`;
+  const days = Math.round(hours / 24);
+  return `Il y a ${days} j`;
+}
+
+export default function NotificationsPanel({ open, onClose, items, onChange }) {
+  const panelRef = useRef(null);
+  const navigate = useNavigate();
+  const list = items ?? listNotifications();
+  const unread = list.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    const onDoc = (e) => {
+      if (panelRef.current?.contains(e.target)) return;
+      if (e.target.closest?.(".topbar-icon-btn--notif")) return;
+      onClose?.();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDoc);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDoc);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const handleOpen = (n) => {
+    const next = markAsRead(n.id);
+    onChange?.(next);
+    onClose?.();
+    if (n.href) navigate(n.href);
+  };
+
+  const handleMarkAll = () => {
+    onChange?.(markAllAsRead());
+  };
+
+  return (
+    <div
+      ref={panelRef}
+      className="notif-panel"
+      role="dialog"
+      aria-label="Notifications"
+    >
+      <div className="notif-panel__head">
+        <div>
+          <p className="notif-panel__title">Notifications</p>
+          <p className="notif-panel__meta">
+            {unread > 0 ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Tout est à jour"}
+          </p>
+        </div>
+        {unread > 0 ? (
+          <button
+            type="button"
+            className="notif-panel__mark-all"
+            onClick={handleMarkAll}
+          >
+            <CheckCheck size={14} aria-hidden />
+            Tout lire
+          </button>
+        ) : null}
+      </div>
+
+      <ul className="notif-panel__list">
+        {list.length === 0 ? (
+          <li className="notif-panel__empty">Aucune notification</li>
+        ) : (
+          list.map((n) => (
+            <li key={n.id}>
+              <button
+                type="button"
+                className={`notif-panel__item${n.read ? "" : " is-unread"}`}
+                onClick={() => handleOpen(n)}
+              >
+                <span className="notif-panel__item-title">{n.title}</span>
+                <span className="notif-panel__item-body">{n.body}</span>
+                <span className="notif-panel__item-time">
+                  {formatRelative(n.createdAt)}
+                </span>
+              </button>
+            </li>
+          ))
+        )}
+      </ul>
+    </div>
+  );
+}

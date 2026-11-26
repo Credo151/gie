@@ -168,7 +168,7 @@ body {
 }
 
 .btn-primary {
-  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  background: var(--Couleurs-bouton-defaut, #DBEAFE);
   color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
@@ -178,7 +178,7 @@ body {
 }
 
 .btn-primary:hover {
-  background: var(--Couleurs-sidebar-active, #93C5FD);
+  background: var(--primary-200, #BFDBFE);
 }
 
 .btn-secondary {
@@ -193,7 +193,7 @@ body {
 }
 
 .btn-secondary:hover {
-  background: var(--Couleurs-bouton-hover, #fff0c4);
+  background: var(--Couleurs-bouton-hover, var(--primary-100, #DBEAFE));
 }
 
 /* Nouvelle classe pour regrouper les boutons
@@ -239,7 +239,7 @@ body {
   line-height: 1.35;
   color: var(--brand-primary, #2563EB);
   background: rgba(191, 219, 254, 0.45);
-  border: 1px solid rgba(238, 145, 18, 0.35);
+  border: 1px solid color-mix(in srgb, var(--brand-primary, #2563EB) 35%, transparent);
   border-radius: 4px;
 }
 
@@ -257,7 +257,7 @@ body {
 }
 
 .login-quick-btn:hover:not(:disabled) {
-  background: var(--Couleurs-bouton-hover, #fff0c4);
+  background: var(--Couleurs-bouton-hover, var(--primary-100, #DBEAFE));
 }
 
 .login-quick-btn.is-active {

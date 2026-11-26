@@ -42,7 +42,7 @@
 
 .rh-select__trigger:hover:not(:disabled),
 .rh-datepicker__trigger:hover:not(:disabled) {
-  border-color: rgba(238, 145, 18, 0.45);
+  border-color: color-mix(in srgb, var(--brand-primary, #2563EB) 45%, transparent);
 }
 
 .rh-select--open .rh-select__trigger,
@@ -226,7 +226,7 @@
 }
 
 .rh-datepicker__day--today:not(.rh-datepicker__day--selected) {
-  border: 1px solid rgba(238, 145, 18, 0.5);
+  border: 1px solid color-mix(in srgb, var(--brand-primary, #2563EB) 50%, transparent);
 }
 
 .rh-datepicker__day--selected {

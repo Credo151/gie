@@ -148,8 +148,8 @@
 }
 
 .project-card__badge[data-status="attente"] {
-  background: #fff4d4;
-  color: #8a6500;
+  background: var(--brand-select, #DBEAFE);
+  color: var(--brand-secondary, #1E3A8A);
 }
 
 .project-card__badge[data-status="termine"] {
@@ -215,7 +215,7 @@
 .project-card__comments-pill {
   display: inline-flex;
   align-items: center;
-  background: #faf3e8;
+  background: var(--brand-bg, #F8FAFC);
   border-radius: 4px;
   padding: 4px 10px 4px 4px;
   border: 1px solid rgba(210, 109, 13, 0.1);

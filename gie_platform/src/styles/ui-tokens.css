@@ -73,6 +73,7 @@ html[data-brand="blue"] {
     --Couleurs-Blanc: #FFFFFF;
 
     --Couleurs-bouton-defaut: #DBEAFE;
+    --Couleurs-bouton-hover: #BFDBFE;
     --Couleurs-Primaire-400: #60A5FA;
     --Couleurs-sidebar-active: #2563EB;
     --Couleurs-menu-actif-employe: #DBEAFE;
@@ -98,7 +99,8 @@ html[data-brand="blue"] {
 
     --success: #10B981;
     --error: #EF4444;
-    --warning: #F59E0B;
+    /* Warning UI = secondaire marque (plus de jaune chrome) */
+    --warning: #1E3A8A;
     --info: #3B82F6;
 
     --Radius-bloc: 8px;
@@ -172,6 +174,7 @@ html[data-brand="violet"] {
     --Couleurs-Primaire-950: #312E81;
 
     --Couleurs-bouton-defaut: #EDE9FE;
+    --Couleurs-bouton-hover: #DDD6FE;
     --Couleurs-Primaire-400: #A78BFA;
     --Couleurs-sidebar-active: #7C3AED;
     --Couleurs-menu-actif-employe: #EDE9FE;
@@ -184,6 +187,7 @@ html[data-brand="violet"] {
     --Couleurs-fond-plateforme: #F8F7FC;
     --gray-50: #F8F7FC;
     --info: #7C3AED;
+    --warning: #312E81;
 
     --submenu-flyout-shadow: 0 8px 24px rgba(49, 46, 129, 0.18);
     --fond-stastique: linear-gradient(
