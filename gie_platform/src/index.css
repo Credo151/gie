@@ -7,7 +7,7 @@
   line-height: 1.5;
   font-weight: 400;
   color: #213547;
-  background-color: var(--Couleurs-fond-plateforme, #F6F6F6);
+  background-color: var(--Couleurs-fond-plateforme, #F8FAFC);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -17,19 +17,29 @@
 
 a {
   font-weight: 500;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   text-decoration: inherit;
 }
 
 a:hover {
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-width: 320px;
+  min-height: 100%;
+  height: 100%;
+  background-color: var(--brand-bg, #f8fafc);
 }
 
 body {
-  margin: 0;
-  min-width: 320px;
   font-family: var(--Typo);
-  background-color: var(--Couleurs-fond-plateforme, #F6F6F6);
+  background-color: var(--brand-bg, #f8fafc);
+  overflow-x: hidden;
 }
 
 h1 {
@@ -44,7 +54,8 @@ button {
   font-size: 1em;
   font-weight: 500;
   font-family: inherit;
-  background-color: #1a1a1a;
+  background-color: transparent;
+  color: inherit;
   cursor: pointer;
   transition: border-color 0.25s;
 }
@@ -72,11 +83,11 @@ button::-moz-focus-inner {
 @media (prefers-color-scheme: light) {
   :root {
     color: #213547;
-    background-color: var(--Couleurs-fond-plateforme, #F6F6F6);
+    background-color: var(--Couleurs-fond-plateforme, #F8FAFC);
   }
 
   a:hover {
-    color: var(--Couleurs-Primaire-900, #753112);
+    color: var(--Couleurs-Primaire-900, #2563EB);
   }
 
   button {

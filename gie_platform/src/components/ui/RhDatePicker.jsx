@@ -77,10 +77,10 @@ function buildCalendarGrid(viewYear, viewMonth) {
 function IconCalendar() {
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
-      <rect x="2.5" y="3.5" width="13" height="12" rx="2" stroke="#753112" strokeWidth="1.3" />
-      <path d="M2.5 7H15.5" stroke="#753112" strokeWidth="1.3" />
-      <path d="M6 2V5" stroke="#753112" strokeWidth="1.3" strokeLinecap="round" />
-      <path d="M12 2V5" stroke="#753112" strokeWidth="1.3" strokeLinecap="round" />
+      <rect x="2.5" y="3.5" width="13" height="12" rx="2" stroke="var(--brand-primary, #2563EB)" strokeWidth="1.3" />
+      <path d="M2.5 7H15.5" stroke="var(--brand-primary, #2563EB)" strokeWidth="1.3" />
+      <path d="M6 2V5" stroke="var(--brand-primary, #2563EB)" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M12 2V5" stroke="var(--brand-primary, #2563EB)" strokeWidth="1.3" strokeLinecap="round" />
     </svg>
   );
 }

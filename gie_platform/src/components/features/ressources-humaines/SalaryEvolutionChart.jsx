@@ -74,8 +74,8 @@ export default function SalaryEvolutionChart({
       >
         <defs>
           <linearGradient id="rh-salary-area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#F7C852" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#F7C852" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="#93C5FD" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#93C5FD" stopOpacity="0.02" />
           </linearGradient>
         </defs>
 
@@ -107,7 +107,7 @@ export default function SalaryEvolutionChart({
           <path
             d={chart.path}
             fill="none"
-            stroke="#EAC66D"
+            stroke="#93C5FD"
             strokeWidth="2.5"
             strokeLinejoin="round"
             strokeLinecap="round"

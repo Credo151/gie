@@ -1,7 +1,7 @@
 import React from "react";
 
 /**
- * Marque GIE — cercle jaune pâle + G orange, texte « Gestion intégrée des entreprises ».
+ * Marque GIE — cercle bleu royal + G blanc, texte blanc (maquette).
  */
 export default function BrandLogo({
   className = "",

@@ -18,7 +18,7 @@ const root = ReactDOM.createRoot(document.getElementById("root"));
 if (DATA_CONFIG_ERROR) {
   console.error(DATA_CONFIG_ERROR);
   root.render(
-    <div role="alert" style={{ padding: 32, fontFamily: "sans-serif", color: "#431805" }}>
+    <div role="alert" style={{ padding: 32, fontFamily: "sans-serif", color: "var(--Couleurs-Primaire-950, #1E3A8A)" }}>
       <h1 style={{ fontSize: 20, marginBottom: 8 }}>Application indisponible</h1>
       <p>La plateforme est mal configurée. Contactez l&apos;administrateur.</p>
     </div>,

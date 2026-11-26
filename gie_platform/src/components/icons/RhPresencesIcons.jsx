@@ -13,7 +13,7 @@ export function IconRhPresencesDemandes() {
     >
       <path
         d="M3 4.5H15M3 9H15M3 13.5H10"
-        stroke="#431805"
+        stroke="var(--Couleurs-Primaire-950, #1E3A8A)"
         strokeWidth="1.5"
         strokeLinecap="round"
       />

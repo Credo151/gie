@@ -1,4 +1,7 @@
-// Sidebar - Menu latéral du Dashboard
+/**
+ * Sidebar — rendu + ouverture du panneau.
+ * La structure du menu vient de navigationConfig (source unique).
+ */
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
@@ -7,243 +10,23 @@ import BrandLogo from "./BrandLogo";
 import "../../styles/sidebar.css";
 import Submenu from "./Submenu";
 import authService from "../../services/authService";
-import { canShowGroupView } from "../../constants/companyTypes";
 import {
-  filterSidebarMenuItems,
-  filterDemoReadyMenuItems,
-  filterDemoReadySubmenuItems,
-} from "../../constants/sidebarModules";
-import {
-  SvgDashboard,
-  SvgGestionProduit,
-  SvgCommun,
-  SvgGestionFactures,
-  SvgCRM,
-  SvgProduits,
-  SvgTransferts,
-  SvgCategories,
-  SvgEntrepots,
-  SvgBonsDeCommande,
-  SvgRendement,
-  SvgFournisseurs,
-  SvgEtiquettes,
-  SvgCrmNouveauClient,
-  SvgCrmGererClients,
-  SvgCrmGroupesClients,
-  SvgCrmTickets,
-  SvgSubmenuRh,
-} from "../icons/SidebarIcons";
-
-const MODULES_WITH_SUBMENU = [
-  "gestion-produits",
-  "gestion-factures",
-  "crm",
-  "comptabilite",
-  "rh",
-  "ressources-humaines",
-  "parametres",
-  "administrations",
-];
+  getNavigationMenuItems,
+  getSubmenuConfig,
+  resolveNavModule,
+} from "../../constants/navigationConfig";
 
 const SUBMENU_GAP = 12;
 
-export default function Sidebar({ currentPage = "dashboard" }) {
+export default function Sidebar() {
   const navigate = useNavigate();
-  const current = String(currentPage || "dashboard").toLowerCase();
   const location = useLocation();
+  const user = authService.getUser();
 
-  const menuItems = filterDemoReadyMenuItems(
-    filterSidebarMenuItems(
-      [
-        {
-          id: "dashboard",
-          label: "Dashboard",
-          icon: SvgDashboard,
-          hasSubmenu: false,
-        },
-        {
-          id: "gestion-factures",
-          label: "Gestions factures",
-          icon: SvgGestionFactures,
-          hasSubmenu: true,
-        },
-        {
-          id: "gestion-produits",
-          label: "Gestion produits",
-          icon: SvgGestionProduit,
-          hasSubmenu: true,
-        },
-        { id: "crm", label: "CRM", icon: SvgCRM, hasSubmenu: true },
-        {
-          id: "gestion-projets",
-          label: "Gestion projets",
-          icon: SvgCommun,
-          hasSubmenu: false,
-        },
-        {
-          id: "comptabilite",
-          label: "Comptabilité",
-          icon: SvgCommun,
-          hasSubmenu: true,
-        },
-        {
-          id: "statistiques",
-          label: "Statistiques",
-          icon: SvgCommun,
-          hasSubmenu: false,
-        },
-        {
-          id: "administrations",
-          label: "Administrations",
-          icon: SvgCommun,
-          hasSubmenu: true,
-        },
-        {
-          id: "rh",
-          label: "Ressources Humaines",
-          icon: SvgCommun,
-          hasSubmenu: true,
-        },
-        {
-          id: "parametres",
-          label: "Paramètres",
-          icon: SvgCommun,
-          hasSubmenu: true,
-        },
-      ],
-      authService.getEnabledModules(),
-    ),
+  const menuItems = getNavigationMenuItems(
+    user,
+    authService.getEnabledModules(),
   );
-
-  const gestionProduitsItems = filterDemoReadySubmenuItems([
-    { to: "produits", label: "Produits", icon: SvgProduits },
-    { to: "transferts", label: "Transferts", icon: SvgTransferts },
-    { to: "categories", label: "Catégories", icon: SvgCategories },
-    { to: "entrepots", label: "Entrepôts", icon: SvgEntrepots },
-    {
-      to: "bons-de-commande",
-      label: "Bons de commande",
-      icon: SvgBonsDeCommande,
-    },
-    { to: "rendement", label: "Rendement", icon: SvgRendement },
-    { to: "fournisseurs", label: "Fournisseurs", icon: SvgFournisseurs },
-    { to: "etiquettes", label: "Étiquettes", icon: SvgEtiquettes },
-  ]);
-
-  const gestionFacturesItems = filterDemoReadySubmenuItems([
-    {
-      to: "factures",
-      label: "Factures",
-      icon: SvgGestionFactures,
-      submenu: [
-        { to: "nouvelle", label: "Nouvelle factures" },
-        { to: "gerer", label: "Gérer les factures" },
-      ],
-    },
-    {
-      to: "codes-promo",
-      label: "Code promotionnels",
-      icon: SvgGestionFactures,
-    },
-    { to: "abonnement", label: "Abonnement", icon: SvgGestionFactures },
-    { to: "note-credit", label: "Note de crédit", icon: SvgGestionFactures },
-  ]);
-
-  const crmItems = filterDemoReadySubmenuItems([
-    {
-      to: "nouveau-client",
-      label: "Nouveau client",
-      icon: SvgCrmNouveauClient,
-    },
-    { to: "clients", label: "Gérer les clients", icon: SvgCrmGererClients },
-    { to: "groupes", label: "Groupes de clients", icon: SvgCrmGroupesClients },
-    { to: "tickets", label: "Tickets d'assistance", icon: SvgCrmTickets },
-  ]);
-
-  const ressourcesHumainesItems = filterDemoReadySubmenuItems([
-    { to: "tableau-de-bord", label: "Tableau de bord RH", icon: SvgSubmenuRh },
-    ...(canShowGroupView(authService.getUser())
-      ? [{ to: "vue-groupe", label: "Vue groupe", icon: SvgSubmenuRh }]
-      : []),
-    { to: "employes", label: "Employés", icon: SvgSubmenuRh },
-    { to: "departements", label: "Départements", icon: SvgSubmenuRh },
-    { to: "paie", label: "Paie", icon: SvgSubmenuRh },
-    { to: "presences", label: "Présences", icon: SvgSubmenuRh },
-    { to: "conges", label: "Congés", icon: SvgSubmenuRh },
-    { to: "recrutement", label: "Recrutement", icon: SvgSubmenuRh },
-    { to: "documents-rh", label: "Documents RH", icon: SvgSubmenuRh },
-    { to: "performances", label: "Performances", icon: SvgSubmenuRh },
-    { to: "developpement", label: "Développement", icon: SvgSubmenuRh },
-  ]);
-
-  const comptabiliteItems = filterDemoReadySubmenuItems([
-    {
-      to: "tableau-de-bord",
-      label: "Tableau de bord",
-      icon: SvgSubmenuRh,
-    },
-    { to: "clients", label: "Clients", icon: SvgCrmGererClients },
-    { to: "fournisseurs", label: "Fournisseurs", icon: SvgFournisseurs },
-    { to: "etats", label: "États", icon: SvgSubmenuRh },
-  ]);
-
-  const administrationsItems = filterDemoReadySubmenuItems([
-    { to: "clients-partenaires", label: "Clients & partenaires", icon: SvgCommun },
-    { to: "gestion-contrats", label: "Gestion des contrats", icon: SvgCommun },
-    { to: "agendas-rendez-vous", label: "Agendas et rendez-vous", icon: SvgCommun },
-    { to: "documents-internes", label: "Documents internes", icon: SvgCommun },
-  ]);
-
-  const parametresItems = filterDemoReadySubmenuItems([
-    { to: "entreprise", label: "Entreprise", icon: SvgCommun },
-    {
-      to: "configurations-produits",
-      label: "Configurations Produits",
-      icon: SvgCommun,
-    },
-    {
-      to: "configurations-paiements",
-      label: "Configurations Paiements",
-      icon: SvgCommun,
-    },
-    {
-      to: "configurations-fiscales",
-      label: "Configurations Fiscales",
-      icon: SvgCommun,
-    },
-  ]);
-
-  const submenuConfig = {
-    "gestion-produits": {
-      items: gestionProduitsItems,
-      basePath: "/gestion-produits",
-    },
-    "gestion-factures": {
-      items: gestionFacturesItems,
-      basePath: "/gestion-factures",
-    },
-    crm: { items: crmItems, basePath: "/crm" },
-    comptabilite: {
-      items: comptabiliteItems,
-      basePath: "/comptabilite",
-    },
-    rh: {
-      items: ressourcesHumainesItems,
-      basePath: "/rh",
-    },
-    "ressources-humaines": {
-      items: ressourcesHumainesItems,
-      basePath: "/rh",
-    },
-    administrations: {
-      items: administrationsItems,
-      basePath: "/administrations",
-    },
-    parametres: {
-      items: parametresItems,
-      basePath: "/parametres",
-    },
-  };
 
   const [openSubmenu, setOpenSubmenu] = useState(null);
   const [panelPos, setPanelPos] = useState({ top: 0, left: 0 });
@@ -273,39 +56,36 @@ export default function Sidebar({ currentPage = "dashboard" }) {
 
   const handleMenuClick = (menuId, hasSubmenu) => {
     if (hasSubmenu) {
+      // Ne pas refermer au 2e clic sur le même module (sinon le surlignage
+      // retombe sur l’ancienne route, ex. Factures alors qu’on veut CRM).
       setOpenSubmenu((prev) => {
-        const next = prev === menuId ? null : menuId;
-        if (next) {
-          requestAnimationFrame(() => {
-            updatePanelPosition(next);
-            requestAnimationFrame(() => updatePanelPosition(next));
-          });
-        }
-        return next;
+        if (prev === menuId) return prev;
+        requestAnimationFrame(() => {
+          updatePanelPosition(menuId);
+          requestAnimationFrame(() => updatePanelPosition(menuId));
+        });
+        return menuId;
       });
       return;
     }
 
-    navigate(menuId === "dashboard" ? "/dashboard" : `/${menuId}`);
     setOpenSubmenu(null);
+    navigate(menuId === "dashboard" ? "/dashboard" : `/${menuId}`);
   };
 
   const pathModule =
     location.pathname.split("/").filter(Boolean)[0] || "dashboard";
+  const activeModuleId = resolveNavModule(pathModule)?.id || pathModule;
 
   const closeSubmenu = useCallback(() => setOpenSubmenu(null), []);
 
-  /* Ferme le sous-menu si on quitte un module qui en possède un (sans le rouvrir au refresh). */
-  useEffect(() => {
-    if (!MODULES_WITH_SUBMENU.includes(pathModule)) {
-      setOpenSubmenu(null);
-    }
-  }, [pathModule]);
+  /** Un seul module “actif” : panneau ouvert, sinon module de la route. */
+  const highlightModuleId = openSubmenu || activeModuleId;
 
-  /* Ferme le panneau dès qu'une page est affichée (clic sous-menu, cartes, etc.). */
+  /* Ferme le panneau après navigation — pas avant (évite le flash vers l’ancien actif). */
   useEffect(() => {
-    closeSubmenu();
-  }, [location.pathname, closeSubmenu]);
+    setOpenSubmenu(null);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!openSubmenu) return undefined;
@@ -329,6 +109,7 @@ export default function Sidebar({ currentPage = "dashboard" }) {
 
   useEffect(() => {
     function onDocClick(e) {
+      if (e.target.closest?.(".submenu-backdrop")) return;
       const sidebarNode = sidebarRef.current;
       const panel = submenuRef.current;
       const nestedPanel = document.querySelector(
@@ -344,7 +125,9 @@ export default function Sidebar({ currentPage = "dashboard" }) {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  const activeConfig = openSubmenu ? submenuConfig[openSubmenu] : null;
+  const activeConfig = openSubmenu
+    ? getSubmenuConfig(openSubmenu, { user })
+    : null;
 
   const submenuPortal =
     openSubmenu && activeConfig
@@ -352,7 +135,10 @@ export default function Sidebar({ currentPage = "dashboard" }) {
           <>
             <div
               className="submenu-backdrop"
-              onClick={() => setOpenSubmenu(null)}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                setOpenSubmenu(null);
+              }}
               aria-hidden
             />
             <div
@@ -364,7 +150,6 @@ export default function Sidebar({ currentPage = "dashboard" }) {
               <Submenu
                 items={activeConfig.items}
                 basePath={activeConfig.basePath}
-                onNavigate={closeSubmenu}
               />
             </div>
           </>,
@@ -389,16 +174,17 @@ export default function Sidebar({ currentPage = "dashboard" }) {
 
           <nav className="sidebar-nav">
             {menuItems.map((item) => {
-              if (!itemRefs.current[item.id])
+              if (!itemRefs.current[item.id]) {
                 itemRefs.current[item.id] = React.createRef();
-              const isModuleActive = pathModule === item.id;
+              }
+              const isModuleActive = highlightModuleId === item.id;
               return (
                 <SidebarItem
                   key={item.id}
                   itemRef={itemRefs.current[item.id]}
                   icon={item.icon}
                   label={item.label}
-                  isActive={isModuleActive || item.id === current}
+                  isActive={isModuleActive}
                   hasSubmenu={item.hasSubmenu}
                   isOpen={openSubmenu === item.id}
                   onClick={() => handleMenuClick(item.id, item.hasSubmenu)}
@@ -406,10 +192,29 @@ export default function Sidebar({ currentPage = "dashboard" }) {
               );
             })}
           </nav>
+        </div>
 
-          <div className="sidebar-footer">
-            <small>© {new Date().getFullYear()} GIE Platform</small>
-          </div>
+        {/* Décor vagues bas de menu — maquette bleu royal */}
+        <div className="sidebar-waves" aria-hidden="true">
+          <svg
+            className="sidebar-waves__svg"
+            viewBox="0 0 288 180"
+            xmlns="http://www.w3.org/2000/svg"
+            preserveAspectRatio="none"
+          >
+            <path
+              className="sidebar-waves__layer sidebar-waves__layer--back"
+              d="M-8 96C36 58 72 128 118 86C164 44 208 18 296 46V180H-8V96Z"
+            />
+            <path
+              className="sidebar-waves__layer sidebar-waves__layer--mid"
+              d="M-8 118C40 88 78 148 132 112C186 76 232 64 296 90V180H-8V118Z"
+            />
+            <path
+              className="sidebar-waves__layer sidebar-waves__layer--front"
+              d="M-8 144C46 128 92 162 148 146C204 130 248 122 296 138V180H-8V144Z"
+            />
+          </svg>
         </div>
       </aside>
       {submenuPortal}

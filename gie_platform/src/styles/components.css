@@ -68,7 +68,7 @@
 }
 
 .ui-badge--warning {
-    background: #FFFBEB;
+    background: var(--primary-50, #EFF6FF);
     color: var(--warning);
     border: 1px solid rgba(245, 158, 11, 0.2);
 }
@@ -80,7 +80,7 @@
 }
 
 .ui-badge--info {
-    background: #EFF6FF;
+    background: var(--primary-50, #EFF6FF);
     color: var(--info);
     border: 1px solid rgba(59, 130, 246, 0.2);
 }
@@ -580,7 +580,7 @@
 .ui-table-th {
     padding: 12px 8px;
     background: #F9E2A1;
-    color: var(--Couleurs-Primaire-950, #431805);
+    color: var(--Couleurs-Primaire-950, #1E3A8A);
     font-family: var(--Typo, "DM Sans"), sans-serif;
     font-size: var(--Police-Tailles-sm-2, 14px);
     font-style: normal;
@@ -609,7 +609,7 @@
 
 /* Alternating rows */
 .ui-table-body-row:nth-child(odd) {
-    background: var(--Couleurs-Fond, #F6F6F6);
+    background: var(--Couleurs-Fond, #F8FAFC);
 }
 
 .ui-table-body-row:nth-child(even) {
@@ -663,9 +663,9 @@
     padding: 48px 24px;
     text-align: center;
     background: #fff;
-    border: 1px dashed rgba(67, 24, 5, 0.18);
+    border: 1px dashed rgba(30, 58, 138, 0.18);
     border-radius: 4px;
-    color: #431805;
+    color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .coming-soon-notice__icon {
@@ -683,7 +683,7 @@
     padding: 4px 12px;
     border-radius: 999px;
     background: var(--primary-500);
-    color: #431805;
+    color: var(--Couleurs-Primaire-950, #1E3A8A);
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -700,7 +700,7 @@
     max-width: 520px;
     font-size: 14px;
     line-height: 1.6;
-    color: rgba(67, 24, 5, 0.65);
+    color: rgba(30, 58, 138, 0.65);
 }
 
 .coming-soon-notice__text p {

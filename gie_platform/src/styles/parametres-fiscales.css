@@ -30,7 +30,7 @@
 .pf-field span {
   font-size: 13px;
   font-weight: 600;
-  color: rgba(67, 24, 5, 0.75);
+  color: rgba(30, 58, 138, 0.75);
 }
 
 .pf-field input,
@@ -39,11 +39,11 @@
   width: 100%;
   box-sizing: border-box;
   padding: 10px 12px;
-  border: 1px solid rgba(67, 24, 5, 0.14);
+  border: 1px solid rgba(30, 58, 138, 0.14);
   border-radius: 8px;
   font: inherit;
   font-size: 14px;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   background: #fff;
 }
 
@@ -62,8 +62,8 @@
 }
 
 .pf-field input[readonly] {
-  background: rgba(67, 24, 5, 0.04);
-  color: rgba(67, 24, 5, 0.85);
+  background: rgba(30, 58, 138, 0.04);
+  color: rgba(30, 58, 138, 0.85);
   cursor: default;
 }
 
@@ -81,8 +81,8 @@
 }
 
 .fiscal-save-status--saving {
-  background: rgba(67, 24, 5, 0.05);
-  color: rgba(67, 24, 5, 0.75);
+  background: rgba(30, 58, 138, 0.05);
+  color: rgba(30, 58, 138, 0.75);
 }
 
 .fiscal-save-status--saved {
@@ -108,7 +108,7 @@
 .fiscal-cotisation-type small,
 .fiscal-bareme-summary {
   font-size: 12px;
-  color: rgba(67, 24, 5, 0.65);
+  color: rgba(30, 58, 138, 0.65);
 }
 
 .fiscal-bareme-summary {
@@ -141,7 +141,7 @@
 .fiscal-tranches__row--head {
   font-size: 12px;
   font-weight: 600;
-  color: rgba(67, 24, 5, 0.65);
+  color: rgba(30, 58, 138, 0.65);
 }
 
 .fiscal-tranches__from,
@@ -150,9 +150,9 @@
   padding: 8px 10px;
   font-weight: 500;
   border-radius: 8px;
-  background: rgba(67, 24, 5, 0.04);
+  background: rgba(30, 58, 138, 0.04);
   font-size: 14px;
-  color: rgba(67, 24, 5, 0.85);
+  color: rgba(30, 58, 138, 0.85);
 }
 
 .fiscal-tranches__remove {
@@ -161,7 +161,7 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: rgba(67, 24, 5, 0.6);
+  color: rgba(30, 58, 138, 0.6);
   cursor: pointer;
 }
 
@@ -184,13 +184,13 @@
   margin: -4px 0 0;
   font-size: 12px;
   line-height: 1.45;
-  color: rgba(67, 24, 5, 0.6);
+  color: rgba(30, 58, 138, 0.6);
 }
 
 .fiscal-base-fieldset {
   margin: 0;
   padding: 12px 14px 14px;
-  border: 1px solid rgba(67, 24, 5, 0.12);
+  border: 1px solid rgba(30, 58, 138, 0.12);
   border-radius: 8px;
   min-width: 0;
 }
@@ -199,7 +199,7 @@
   padding: 0 6px;
   font-size: 13px;
   font-weight: 600;
-  color: rgba(67, 24, 5, 0.75);
+  color: rgba(30, 58, 138, 0.75);
 }
 
 .fiscal-base-grid {

@@ -3,7 +3,7 @@
 html,
 body,
 #root {
-  background-color: var(--Couleurs-fond-plateforme, #F6F6F6);
+  background-color: var(--Couleurs-fond-plateforme, #F8FAFC);
   min-height: 100%;
 }
 
@@ -14,13 +14,13 @@ body:has(.login-page),
 html:has(.accueil-page),
 body:has(.accueil-page),
 #root:has(.accueil-page) {
-  background-color: var(--Couleurs-Primaire-50, #fefaec);
+  background-color: var(--Couleurs-Primaire-50, #EFF6FF);
 }
 
 .login-page {
   min-height: 100vh;
   width: 100%;
-  background-color: var(--Couleurs-Primaire-50, #fefaec);
+  background-color: var(--Couleurs-Primaire-50, #EFF6FF);
 }
 
 *,
@@ -40,7 +40,7 @@ button.btn-secondary,
 .btn-primary,
 .btn-outline,
 .btn-secondary {
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   text-decoration: none;
 }
 
@@ -50,7 +50,7 @@ a.btn-outline:hover,
 a.btn-outline:visited,
 a.btn-secondary:hover,
 a.btn-secondary:visited {
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 /* Fil d'Ariane et descriptifs sous les titres — masqués partout */

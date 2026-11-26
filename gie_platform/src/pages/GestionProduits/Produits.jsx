@@ -168,7 +168,7 @@ export default function Produits() {
         breadcrumb={
           <>
             Gestion produits /{" "}
-            <span style={{ color: "#EE9112" }}>Produits</span>
+            <span style={{ color: "var(--brand-primary, #2563EB)" }}>Produits</span>
           </>
         }
         title="Liste des produits"

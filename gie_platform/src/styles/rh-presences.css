@@ -15,23 +15,23 @@
 }
 
 .rh-liste-presences .breadcrumb-trail {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
   font-size: 13px;
   margin-bottom: 6px;
 }
 
 .rh-liste-presences .breadcrumb-trail__link {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
   text-decoration: none;
 }
 
 .rh-liste-presences .breadcrumb-trail__link:hover {
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   text-decoration: underline;
 }
 
 .rh-liste-presences .breadcrumb-trail__current {
-  color: var(--accent-500, #ee9112);
+  color: var(--accent-500, #2563EB);
   font-weight: 600;
 }
 
@@ -41,7 +41,7 @@
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.25;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   letter-spacing: -0.02em;
 }
 
@@ -53,8 +53,8 @@
   padding: 10px 16px;
   border: none;
   border-radius: 4px;
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-family: var(--Typo, "DM Sans"), sans-serif;
   font-size: 14px;
   font-weight: 600;
@@ -76,7 +76,7 @@
   padding: 0 6px;
   border-radius: 4px;
   background: #fff;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
@@ -87,7 +87,7 @@
   padding: 0;
   overflow: visible;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.06);
+  border: 1px solid rgba(30, 58, 138, 0.06);
   background: #fff;
 }
 
@@ -139,7 +139,7 @@
 }
 
 .rh-presences-action-btn:hover {
-  background: rgba(117, 49, 18, 0.08);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 8%, transparent);
 }
 
 .rh-presences-action-btn svg {
@@ -162,29 +162,29 @@
 
 .rh-detail-presence--loading {
   padding: 24px;
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
 }
 
 .rh-detail-presence .breadcrumb-trail {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
   font-size: 13px;
   margin-bottom: 16px;
 }
 
 .rh-detail-presence .breadcrumb-trail__link {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
   text-decoration: none;
 }
 
 .rh-detail-presence .breadcrumb-trail__current {
-  color: var(--accent-500, #ee9112);
+  color: var(--accent-500, #2563EB);
   font-weight: 600;
 }
 
 .rh-presence-detail__card {
   background: #fff;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.08);
+  border: 1px solid rgba(30, 58, 138, 0.08);
   box-shadow: none;
   padding: 24px 28px 32px;
 }
@@ -211,15 +211,15 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid rgba(67, 24, 5, 0.12);
+  border: 1px solid rgba(30, 58, 138, 0.12);
   border-radius: 4px;
-  background: #fefaec;
+  background: var(--primary-50, #EFF6FF);
   cursor: pointer;
 }
 
 .rh-presence-detail__back:hover {
-  background: #fffaf2;
-  border-color: var(--Couleurs-bouton-defaut, #f9dc85);
+  background: var(--primary-50, #EFF6FF);
+  border-color: var(--Couleurs-bouton-defaut, #BFDBFE);
 }
 
 .rh-presence-detail__page-title {
@@ -227,11 +227,11 @@
   font-family: var(--Typo, "DM Sans"), sans-serif;
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   letter-spacing: -0.02em;
 }
 
-/* Bannière jaune résumé */
+/* Bannière résumé */
 .rh-presence-detail__banner {
   display: grid;
   grid-template-columns: 1fr 1fr auto;
@@ -239,9 +239,9 @@
   align-items: end;
   padding: 18px 22px;
   margin-bottom: 28px;
-  background: #fef4d1;
+  background: var(--brand-select, #DBEAFE);
   border-radius: 4px;
-  border: 1px solid rgba(249, 220, 133, 0.45);
+  border: 1px solid rgba(191, 219, 254, 0.45);
 }
 
 @media (max-width: 760px) {
@@ -265,14 +265,14 @@
   font-family: var(--Typo, "DM Sans"), sans-serif;
   font-size: 13px;
   font-weight: 500;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .rh-presence-detail__banner-value {
   font-family: var(--Typo, "DM Sans"), sans-serif;
   font-size: 1.125rem;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-presence-detail__banner .product-status-pill[data-status="active"] {
@@ -317,14 +317,14 @@
   font-family: var(--Typo, "DM Sans"), sans-serif;
   font-size: 13px;
   font-weight: 500;
-  color: rgba(117, 49, 18, 0.75);
+  color: color-mix(in srgb, var(--brand-primary, #2563EB) 75%, transparent);
 }
 
 .rh-presence-detail__field-value {
   font-family: var(--Typo, "DM Sans"), sans-serif;
   font-size: 1.125rem;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-presence-detail__modifier-slot {
@@ -361,8 +361,8 @@
 
 .rh-presence-btn--primary {
   border: none;
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-presence-btn--primary:hover {
@@ -370,9 +370,9 @@
 }
 
 .rh-presence-btn--outline {
-  border: 1px solid rgba(67, 24, 5, 0.35);
+  border: 1px solid rgba(30, 58, 138, 0.35);
   background: #fff;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-presence-btn--sm {

@@ -11,7 +11,7 @@
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.06em;
-  color: var(--Couleurs-Primaire-950, #6b4425);
+  color: var(--Couleurs-Primaire-950, #2563EB);
   padding: 4px 8px;
   border-radius: 4px;
   width: auto;
@@ -42,7 +42,7 @@
 }
 
 .actions-dropdown.ui-dropdown-menu .ui-dropdown-item:hover:not(:disabled) {
-  background: rgba(254, 250, 236, 0.9);
+  background: rgba(239, 246, 255, 0.9);
   color: var(--Couleurs-Primaire-800, #8e3b12);
 }
 

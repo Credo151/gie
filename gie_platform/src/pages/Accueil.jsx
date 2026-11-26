@@ -143,11 +143,11 @@ const STEPS = [
 function IconCrm() {
   return (
     <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden>
-      <rect x="8" y="10" width="32" height="28" rx="4" fill="#F9DC85" />
-      <circle cx="18" cy="22" r="5" fill="#EE9112" />
-      <path d="M12 34c1.4-4 3.8-6 6-6s4.6 2 6 6" fill="#753112" opacity="0.35" />
-      <rect x="26" y="18" width="10" height="2.5" rx="1" fill="#753112" opacity="0.45" />
-      <rect x="26" y="24" width="8" height="2.5" rx="1" fill="#753112" opacity="0.28" />
+      <rect x="8" y="10" width="32" height="28" rx="4" fill="#BFDBFE" />
+      <circle cx="18" cy="22" r="5" fill="var(--brand-primary, #2563EB)" />
+      <path d="M12 34c1.4-4 3.8-6 6-6s4.6 2 6 6" fill="var(--brand-primary, #2563EB)" opacity="0.35" />
+      <rect x="26" y="18" width="10" height="2.5" rx="1" fill="var(--brand-primary, #2563EB)" opacity="0.45" />
+      <rect x="26" y="24" width="8" height="2.5" rx="1" fill="var(--brand-primary, #2563EB)" opacity="0.28" />
     </svg>
   );
 }
@@ -156,10 +156,10 @@ function IconInvoice() {
   return (
     <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden>
       <rect x="12" y="6" width="24" height="36" rx="3" fill="#4DBBA0" />
-      <rect x="16" y="12" width="16" height="2.5" rx="1" fill="#FEFAEC" />
-      <rect x="16" y="18" width="12" height="2" rx="1" fill="#FEFAEC" opacity="0.75" />
-      <rect x="16" y="23" width="14" height="2" rx="1" fill="#FEFAEC" opacity="0.55" />
-      <rect x="16" y="32" width="10" height="4" rx="1" fill="#F7C852" />
+      <rect x="16" y="12" width="16" height="2.5" rx="1" fill="#EFF6FF" />
+      <rect x="16" y="18" width="12" height="2" rx="1" fill="#EFF6FF" opacity="0.75" />
+      <rect x="16" y="23" width="14" height="2" rx="1" fill="#EFF6FF" opacity="0.55" />
+      <rect x="16" y="32" width="10" height="4" rx="1" fill="#93C5FD" />
     </svg>
   );
 }
@@ -167,10 +167,10 @@ function IconInvoice() {
 function IconStock() {
   return (
     <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden>
-      <rect x="6" y="22" width="16" height="16" rx="2" fill="#F9DC85" />
-      <rect x="26" y="14" width="16" height="24" rx="2" fill="#EE9112" />
-      <rect x="16" y="18" width="16" height="20" rx="2" fill="#F7C852" />
-      <path d="M24 24v8M20 28h8" stroke="#753112" strokeWidth="1.6" strokeLinecap="round" />
+      <rect x="6" y="22" width="16" height="16" rx="2" fill="#BFDBFE" />
+      <rect x="26" y="14" width="16" height="24" rx="2" fill="var(--brand-primary, #2563EB)" />
+      <rect x="16" y="18" width="16" height="20" rx="2" fill="#93C5FD" />
+      <path d="M24 24v8M20 28h8" stroke="var(--brand-primary, #2563EB)" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -178,11 +178,11 @@ function IconStock() {
 function IconProjects() {
   return (
     <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden>
-      <rect x="8" y="10" width="10" height="28" rx="2" fill="#F9DC85" />
-      <rect x="20" y="10" width="10" height="28" rx="2" fill="#F7C852" />
-      <rect x="32" y="10" width="8" height="28" rx="2" fill="#EE9112" />
-      <rect x="11" y="16" width="4" height="8" rx="1" fill="#753112" opacity="0.25" />
-      <rect x="23" y="14" width="4" height="12" rx="1" fill="#753112" opacity="0.25" />
+      <rect x="8" y="10" width="10" height="28" rx="2" fill="#BFDBFE" />
+      <rect x="20" y="10" width="10" height="28" rx="2" fill="#93C5FD" />
+      <rect x="32" y="10" width="8" height="28" rx="2" fill="var(--brand-primary, #2563EB)" />
+      <rect x="11" y="16" width="4" height="8" rx="1" fill="var(--brand-primary, #2563EB)" opacity="0.25" />
+      <rect x="23" y="14" width="4" height="12" rx="1" fill="var(--brand-primary, #2563EB)" opacity="0.25" />
     </svg>
   );
 }
@@ -191,7 +191,7 @@ function IconFinance() {
   return (
     <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden>
       <rect x="8" y="8" width="32" height="32" rx="6" fill="#4DBBA0" />
-      <path d="M16 30V22M24 30V18M32 30V14" stroke="#FEFAEC" strokeWidth="3" strokeLinecap="round" />
+      <path d="M16 30V22M24 30V18M32 30V14" stroke="#EFF6FF" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
@@ -199,9 +199,9 @@ function IconFinance() {
 function IconStats() {
   return (
     <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden>
-      <rect x="8" y="8" width="32" height="32" rx="6" fill="#F9DC85" />
-      <path d="M14 30l7-8 6 4 8-10" stroke="#753112" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="35" cy="16" r="2.2" fill="#EE9112" />
+      <rect x="8" y="8" width="32" height="32" rx="6" fill="#BFDBFE" />
+      <path d="M14 30l7-8 6 4 8-10" stroke="var(--brand-primary, #2563EB)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="35" cy="16" r="2.2" fill="var(--brand-primary, #2563EB)" />
     </svg>
   );
 }
@@ -209,11 +209,11 @@ function IconStats() {
 function IconAdmin() {
   return (
     <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden>
-      <rect x="10" y="8" width="28" height="32" rx="3" fill="#EE9112" />
-      <rect x="16" y="14" width="16" height="2.5" rx="1" fill="#FEFAEC" />
-      <rect x="16" y="20" width="12" height="2" rx="1" fill="#FEFAEC" opacity="0.8" />
-      <rect x="16" y="26" width="14" height="2" rx="1" fill="#FEFAEC" opacity="0.6" />
-      <rect x="16" y="32" width="8" height="2" rx="1" fill="#F9DC85" />
+      <rect x="10" y="8" width="28" height="32" rx="3" fill="var(--brand-primary, #2563EB)" />
+      <rect x="16" y="14" width="16" height="2.5" rx="1" fill="#EFF6FF" />
+      <rect x="16" y="20" width="12" height="2" rx="1" fill="#EFF6FF" opacity="0.8" />
+      <rect x="16" y="26" width="14" height="2" rx="1" fill="#EFF6FF" opacity="0.6" />
+      <rect x="16" y="32" width="8" height="2" rx="1" fill="#BFDBFE" />
     </svg>
   );
 }

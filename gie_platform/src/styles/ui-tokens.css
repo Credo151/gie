@@ -1,33 +1,90 @@
-/* UI Design Tokens - Centrale des variables de styles du projet */
-:root {
+/* Transitions fluides au basculement de palette (bleu ↔ violet) */
+html.brand-animating,
+html.brand-animating body,
+html.brand-animating #root,
+html.brand-animating .dashboard-layout,
+html.brand-animating .sidebar-wrapper,
+html.brand-animating .sidebar,
+html.brand-animating .main-content,
+html.brand-animating .topbar,
+html.brand-animating .topbar-icon-btn,
+html.brand-animating .topbar-user-btn,
+html.brand-animating .logo-circle,
+html.brand-animating .sidebar-item .sidebar-item-content,
+html.brand-animating .sidebar-item.active .sidebar-item-content,
+html.brand-animating .stat-card,
+html.brand-animating .stat-icon,
+html.brand-animating .stat-arrow,
+html.brand-animating .stat-content h3,
+html.brand-animating .submenu-link,
+html.brand-animating .submenu-label {
+  transition:
+    background-color 0.45s ease,
+    color 0.45s ease,
+    border-color 0.45s ease,
+    box-shadow 0.45s ease,
+    fill 0.45s ease !important;
+}
+
+html.brand-animating .sidebar-waves__layer {
+  transition: fill 0.55s ease !important;
+}
+
+@supports (view-transition-name: root) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.45s;
+    animation-timing-function: ease;
+  }
+}
+
+/* UI Design Tokens — Proposition 1 Bleu royal (défaut) */
+:root,
+html[data-brand="blue"] {
     /* --- COULEURS --- */
+    --brand-primary: #2563EB;
+    --brand-secondary: #1E3A8A;
+    --brand-secondary-mid: #1E40AF;
+    --brand-select: #DBEAFE;
+    --brand-bg: #F8FAFC;
+    --brand-wave-1: #1D4ED8;
+    --brand-wave-2: #2563EB;
+    --brand-wave-3: #60A5FA;
+    --brand-hover: #2563EB;
 
-    /* Primaire (Jaune/Or) */
-    --primary-50: #FEFAEC;
-    --primary-100: #FFF5D1;
-    --primary-200: #F9DC85;
-    /* Couleurs unies interface (sans dégradé) */
-    --Couleurs-bouton-defaut: #F9DC85;
-    --Couleurs-sidebar-active: #F7C852;
-    --Couleurs-menu-actif-employe: #EAC66D;
-    --Couleurs-logo-bg: #F8E29C;
-    --Couleurs-logo-g: #E3953E;
-    --Couleurs-logo-text: #6E3F26;
-    --primary-300: #F7D05C;
-    --primary-400: #F5C433;
-    --primary-500: #F2B40D;
-    /* Principale */
-    --primary-600: #C2900A;
-    --primary-700: #916C08;
-    --primary-800: #614805;
-    --primary-900: #302403;
+    /* Primaire (Bleu royal) */
+    --primary-50: #EFF6FF;
+    --primary-100: #DBEAFE;
+    --primary-200: #BFDBFE;
+    --primary-300: #93C5FD;
+    --primary-400: #60A5FA;
+    --primary-500: #3B82F6;
+    --primary-600: #2563EB;
+    --primary-700: #1D4ED8;
+    --primary-800: #1E40AF;
+    --primary-900: #1E3A8A;
+    --primary-950: #172554;
 
-    /* Accent (Orange) */
-    --accent-500: #EE9112;
+    --Couleurs-Primaire-50: #EFF6FF;
+    --Couleurs-Primaire-100: #DBEAFE;
+    --Couleurs-Primaire-500: #2563EB;
+    --Couleurs-Primaire-900: #2563EB;
+    --Couleurs-Primaire-950: #1E3A8A;
+    --Couleurs-Blanc: #FFFFFF;
 
-    /* Neutres */
+    --Couleurs-bouton-defaut: #DBEAFE;
+    --Couleurs-Primaire-400: #60A5FA;
+    --Couleurs-sidebar-active: #2563EB;
+    --Couleurs-menu-actif-employe: #DBEAFE;
+    --Couleurs-logo-bg: #2563EB;
+    --Couleurs-logo-g: #FFFFFF;
+    --Couleurs-logo-text: #FFFFFF;
+    --Couleurs-sidebar-bg: #1E40AF;
+
+    --accent-500: #2563EB;
+
     --white: #FFFFFF;
-    --Couleurs-fond-plateforme: #F6F6F6;
+    --Couleurs-fond-plateforme: #F8FAFC;
     --gray-50: #F8FAFC;
     --gray-100: #F1F5F9;
     --gray-200: #E2E8F0;
@@ -39,37 +96,36 @@
     --gray-800: #1E293B;
     --gray-900: #0F172A;
 
-    /* Sémantique */
-    --success: #4DBBA0;
+    --success: #10B981;
     --error: #EF4444;
     --warning: #F59E0B;
     --info: #3B82F6;
 
-    /* --- RADIUS (uniforme 4px) --- */
-    --Radius-bloc: 4px;
-    --radius-sm: 4px;
-    --radius-md: 4px;
-    --radius-lg: 4px;
-    --radius-xl: 4px;
-    --radius-full: 4px;
+    --Radius-bloc: 8px;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-full: 9999px;
 
-    /* --- Panneaux flyout (sous-menus sidebar) --- */
     --submenu-flyout-width: 264px;
     --submenu-flyout-padding: 24px;
     --submenu-flyout-gap: 8px;
-    --submenu-flyout-radius: 4px;
-    --submenu-flyout-shadow: none;
-    --fond-stastique: linear-gradient(247deg, var(--primary-50, #fefaec) -4.86%, var(--white, #fff) 56.54%);
+    --submenu-flyout-radius: 8px;
+    --submenu-flyout-shadow: 0 8px 24px rgba(30, 58, 138, 0.18);
+    --fond-stastique: linear-gradient(
+      247deg,
+      var(--primary-50) -4.86%,
+      var(--white) 56.54%
+    );
 
-    /* --- OMBRES : désactivées (design plat, sans drop shadow) --- */
     --shadow-none: none;
-    --shadow-sm: none;
-    --shadow-md: none;
-    --shadow-lg: none;
-    --shadow-xl: none;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+    --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.1);
+    --shadow-xl: 0 16px 40px rgba(15, 23, 42, 0.12);
 
-    /* --- TYPOGRAPHIE --- */
-    --font-family: 'Typo', sans-serif;
+    --font-family: "Typo", sans-serif;
     --font-size-xs: 12px;
     --font-size-sm: 14px;
     --font-size-base: 16px;
@@ -77,12 +133,62 @@
     --font-size-xl: 20px;
     --font-size-2xl: 24px;
 
-    /* --- TRANSITIONS --- */
     --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
     --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
 
-    /* --- Selects natifs (flèche déroulante) --- */
     --select-chevron-size: 16px;
     --select-chevron-offset: 16px;
     --select-chevron-padding-right: 44px;
+}
+
+/* Proposition 2 — Violet indigo */
+html[data-brand="violet"] {
+    --brand-primary: #7C3AED;
+    --brand-secondary: #312E81;
+    --brand-secondary-mid: #3730A3;
+    --brand-select: #EDE9FE;
+    --brand-bg: #F8F7FC;
+    --brand-wave-1: #4C1D95;
+    --brand-wave-2: #7C3AED;
+    --brand-wave-3: #A78BFA;
+    --brand-hover: #7C3AED;
+
+    --primary-50: #F5F3FF;
+    --primary-100: #EDE9FE;
+    --primary-200: #DDD6FE;
+    --primary-300: #C4B5FD;
+    --primary-400: #A78BFA;
+    --primary-500: #8B5CF6;
+    --primary-600: #7C3AED;
+    --primary-700: #6D28D9;
+    --primary-800: #5B21B6;
+    --primary-900: #312E81;
+    --primary-950: #1E1B4B;
+
+    --Couleurs-Primaire-50: #F5F3FF;
+    --Couleurs-Primaire-100: #EDE9FE;
+    --Couleurs-Primaire-500: #7C3AED;
+    --Couleurs-Primaire-900: #7C3AED;
+    --Couleurs-Primaire-950: #312E81;
+
+    --Couleurs-bouton-defaut: #EDE9FE;
+    --Couleurs-Primaire-400: #A78BFA;
+    --Couleurs-sidebar-active: #7C3AED;
+    --Couleurs-menu-actif-employe: #EDE9FE;
+    --Couleurs-logo-bg: #7C3AED;
+    --Couleurs-logo-g: #FFFFFF;
+    --Couleurs-logo-text: #FFFFFF;
+    --Couleurs-sidebar-bg: #312E81;
+
+    --accent-500: #7C3AED;
+    --Couleurs-fond-plateforme: #F8F7FC;
+    --gray-50: #F8F7FC;
+    --info: #7C3AED;
+
+    --submenu-flyout-shadow: 0 8px 24px rgba(49, 46, 129, 0.18);
+    --fond-stastique: linear-gradient(
+      247deg,
+      var(--primary-50) -4.86%,
+      var(--white) 56.54%
+    );
 }

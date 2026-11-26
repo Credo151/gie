@@ -56,7 +56,7 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   border-radius: 4px;
 }
 
@@ -68,14 +68,14 @@
 }
 
 .invoice-preview-back:hover {
-  background: rgba(117, 49, 18, 0.06);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 6%, transparent);
 }
 
 .invoice-preview-header-title {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 /* Menu ⋮ */
@@ -93,7 +93,7 @@
   border: none;
   background: transparent;
   box-shadow: none;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -106,7 +106,7 @@
 }
 
 .invoice-preview-actions-trigger:hover {
-  background: rgba(117, 49, 18, 0.06);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 6%, transparent);
 }
 
 .invoice-preview-actions-panel {
@@ -151,7 +151,7 @@
 }
 
 .invoice-preview-actions-item:hover {
-  background: rgba(254, 250, 236, 0.9);
+  background: rgba(239, 246, 255, 0.9);
 }
 
 .invoice-preview-actions-item-icon {

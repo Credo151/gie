@@ -15,23 +15,23 @@
 }
 
 .rh-liste-departements .breadcrumb-trail {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
   font-size: 13px;
   margin-bottom: 6px;
 }
 
 .rh-liste-departements .breadcrumb-trail__link {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
   text-decoration: none;
 }
 
 .rh-liste-departements .breadcrumb-trail__link:hover {
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   text-decoration: underline;
 }
 
 .rh-liste-departements .breadcrumb-trail__current {
-  color: var(--accent-500, #ee9112);
+  color: var(--accent-500, #2563EB);
   font-weight: 600;
 }
 
@@ -41,7 +41,7 @@
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.25;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   letter-spacing: -0.02em;
 }
 
@@ -49,7 +49,7 @@
   padding: 0;
   overflow: visible;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.06);
+  border: 1px solid rgba(30, 58, 138, 0.06);
   box-shadow: none;
   background: #fff;
 }

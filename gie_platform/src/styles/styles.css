@@ -25,7 +25,7 @@ body {
   padding: 24px;
   width: 100%;
   box-sizing: border-box;
-  background-color: var(--Couleurs-Primaire-50, #fefaec);
+  background-color: var(--Couleurs-Primaire-50, #EFF6FF);
 }
 
 /* Formulaire */
@@ -37,7 +37,7 @@ body {
   flex-direction: column;
   gap: 32px;
   border-radius: var(--Radius-bloc);
-  border: 1px solid var(--Couleurs-Primaire-Principale-200, #F9DC85);
+  border: 1px solid var(--Couleurs-Primaire-Principale-200, #BFDBFE);
   background: #FFF;
 }
 
@@ -67,7 +67,7 @@ body {
 /* Champs */
 
 .form-body h1 {
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-size: var(--Police-Tailles-xl, 24px);
   font-style: normal;
   font-weight: 700;
@@ -82,7 +82,7 @@ body {
 }
 
 .form-field label {
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   /* sm medium */
 
   font-size: var(--Police-Tailles-sm-2, 14px);
@@ -168,8 +168,8 @@ body {
 }
 
 .btn-primary {
-  background: var(--Couleurs-bouton-defaut, #F9DC85);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .btn-primary:disabled {
@@ -178,12 +178,12 @@ body {
 }
 
 .btn-primary:hover {
-  background: var(--Couleurs-sidebar-active, #f7c852);
+  background: var(--Couleurs-sidebar-active, #93C5FD);
 }
 
 .btn-secondary {
-  border: 1px solid var(--Couleurs-Primaire-500, #EE9112);
-  color: var(--Couleurs-Primaire-950, #431805);
+  border: 1px solid var(--Couleurs-Primaire-500, #2563EB);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 
@@ -237,8 +237,8 @@ body {
   font-size: 12px;
   font-weight: 500;
   line-height: 1.35;
-  color: #753112;
-  background: rgba(249, 220, 133, 0.45);
+  color: var(--brand-primary, #2563EB);
+  background: rgba(191, 219, 254, 0.45);
   border: 1px solid rgba(238, 145, 18, 0.35);
   border-radius: 4px;
 }
@@ -247,9 +247,9 @@ body {
   min-height: 40px;
   padding: 8px 6px;
   border-radius: 4px;
-  border: 1px solid var(--Couleurs-Primaire-500, #ee9112);
+  border: 1px solid var(--Couleurs-Primaire-500, #2563EB);
   background: #fff;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -261,8 +261,8 @@ body {
 }
 
 .login-quick-btn.is-active {
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
-  border-color: var(--Couleurs-sidebar-active, #f7c852);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  border-color: var(--Couleurs-sidebar-active, #93C5FD);
 }
 
 .login-quick-btn:disabled {
@@ -275,11 +275,11 @@ body {
   padding: 0 12px;
   text-align: center;
   font-size: 14px;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .login-register-hint a {
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-weight: 600;
 }
 

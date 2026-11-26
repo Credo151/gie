@@ -7,11 +7,11 @@
 .ressources-humaines-page .breadcrumb-trail {
   margin-bottom: 8px;
   font-size: 13px;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .ressources-humaines-page .breadcrumb-trail__link {
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   text-decoration: none;
 }
 
@@ -20,7 +20,7 @@
 }
 
 .ressources-humaines-page .breadcrumb-trail__current {
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   font-weight: 600;
 }
 
@@ -32,13 +32,13 @@
   margin: 0;
   font-size: 1.35rem;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-section__placeholder {
   margin: 0;
   font-size: 14px;
-  color: rgba(67, 24, 5, 0.6);
+  color: rgba(30, 58, 138, 0.6);
 }
 
 /* —— Tableau de bord RH —— */
@@ -64,17 +64,17 @@
 }
 
 .rh-dashboard .breadcrumb-trail__link {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
   text-decoration: none;
 }
 
 .rh-dashboard .breadcrumb-trail__link:hover {
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   text-decoration: underline;
 }
 
 .rh-dashboard .breadcrumb-trail__current {
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   font-weight: 600;
 }
 
@@ -89,7 +89,7 @@
   margin: 28px 0 14px;
   font-size: 1rem;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-dashboard__stats--group {
@@ -127,7 +127,7 @@
     --fond-stastique,
     linear-gradient(
       247deg,
-      var(--Couleurs-Primaire-50, #fefaec) -4.86%,
+      var(--Couleurs-Primaire-50, #EFF6FF) -4.86%,
       var(--Couleurs-Blanc, #fff) 56.54%
     )
   );
@@ -168,7 +168,7 @@
 
 .rh-stat-card__title {
   margin: 0;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   font-family: var(--Typo, "DM Sans"), sans-serif;
   font-size: var(--Police-Tailles-sm, 16px);
   font-style: normal;

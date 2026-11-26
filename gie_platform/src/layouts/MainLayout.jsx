@@ -1,4 +1,7 @@
-// Layout principal : Sidebar + Topbar et Outlet pour le contenu dynamique
+/**
+ * Layout principal : Sidebar + Topbar et Outlet pour le contenu dynamique.
+ * Titres Topbar dérivés de navigationConfig (même source que le menu).
+ */
 import React, { useEffect } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import authService from "../services/authService";
@@ -6,6 +9,7 @@ import { syncFiscalConfig } from "../services/fiscalConfigService";
 import Topbar from "../components/navigation/Topbar";
 import Sidebar from "../components/navigation/Sidebar";
 import RequireCompanyModule from "../components/routing/RequireCompanyModule";
+import { getPageTitle } from "../constants/navigationConfig";
 import "../styles/dashboard.css";
 import "../styles/sidebar.css";
 import "../styles/topbar.css";
@@ -25,38 +29,12 @@ export default function MainLayout() {
     navigate(loginPath, { replace: true });
   };
 
-  const path = location.pathname.replace(/^\/+/g, "") || "dashboard";
-  const currentPage = path.split("/")[0];
-  const pageLabels = {
-    dashboard: "Dashboard",
-    crm: "CRM",
-    rh: "Ressources Humaines",
-    "gestion-projets": "Gestion projets",
-    "gestion-produits": "Gestion produits",
-    "gestion-factures": "Gestions factures",
-    "ressources-humaines": "Ressources Humaines",
-    "gestion-financiere": "Comptabilité",
-    comptabilite: "Comptabilité",
-    statistiques: "Statistiques",
-    administrations: "Administrations",
-  };
-  const currentPageLabel =
-    path === "rh/tableau-de-bord" || path === "rh"
-      ? "Tableau de bord RH"
-      : path === "comptabilite/tableau-de-bord" || path === "comptabilite"
-        ? "Tableau de bord comptabilité"
-        : path === "comptabilite/etats"
-          ? "États"
-          : pageLabels[currentPage] ||
-            (currentPage.charAt(0).toUpperCase() + currentPage.slice(1)).replace(
-              /-/g,
-              " ",
-            );
+  const currentPageLabel = getPageTitle(location.pathname);
 
   return (
     <div className="dashboard-layout">
       <div className="sidebar-wrapper">
-        <Sidebar currentPage={currentPage} />
+        <Sidebar />
       </div>
 
       <div className="main-content">

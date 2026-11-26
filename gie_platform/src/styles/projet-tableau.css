@@ -156,7 +156,7 @@
 }
 
 .projet-tableau__toolbar-tableau {
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -167,8 +167,8 @@
   align-items: center;
   padding: 6px 16px;
   border-radius: 4px;
-  background: var(--Couleurs-Primaire-50, #fefaec);
-  color: #431805;
+  background: var(--Couleurs-Primaire-50, #EFF6FF);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-size: 0.95rem;
   font-weight: 700;
 }
@@ -180,12 +180,12 @@
   align-items: center;
   gap: 4px;
   border-radius: 4px;
-  background: var(--Couleurs-Primaire-50, #fefaec);
+  background: var(--Couleurs-Primaire-50, #EFF6FF);
   border: none;
   cursor: pointer;
   font-size: 14px;
   font-weight: 600;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-family: inherit;
 }
 
@@ -391,7 +391,7 @@
   justify-content: center;
   font-size: 10px;
   font-weight: 700;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   box-shadow: none;
 }
 
@@ -401,7 +401,7 @@
 
 .kanban-task-card__avatar-more {
   margin-left: -8px;
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
   font-size: 10px;
 }
 

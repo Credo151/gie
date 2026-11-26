@@ -25,7 +25,7 @@ export default function TablePagination({
         marginTop: 12,
       }}
     >
-      <div style={{ color: "#6b4425" }}>
+      <div style={{ color: "var(--brand-primary, #2563EB)" }}>
         {formatRange(from, to, totalItems)}
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

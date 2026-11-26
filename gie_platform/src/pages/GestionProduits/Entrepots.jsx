@@ -150,7 +150,7 @@ export default function Entrepots() {
       <ListPageHeader
         breadcrumb={
           <>
-            Gestion produits / <span style={{ color: "#EE9112" }}>Entrepôts</span>
+            Gestion produits / <span style={{ color: "var(--brand-primary, #2563EB)" }}>Entrepôts</span>
           </>
         }
         title="Liste des entrepôts"

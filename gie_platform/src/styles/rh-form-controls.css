@@ -33,7 +33,7 @@
   background: #fff;
   font-family: inherit;
   font-size: 14px;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   cursor: pointer;
   text-align: left;
   transition:
@@ -47,7 +47,7 @@
 
 .rh-select--open .rh-select__trigger,
 .rh-datepicker--open .rh-datepicker__trigger {
-  border-color: var(--Couleurs-bouton-defaut, #f9dc85);
+  border-color: var(--Couleurs-bouton-defaut, #BFDBFE);
   box-shadow: none;
   outline: none;
 }
@@ -96,7 +96,7 @@
   max-height: 240px;
   overflow-y: auto;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.1);
+  border: 1px solid rgba(30, 58, 138, 0.1);
   background: #fff;
   box-shadow: none;
 }
@@ -113,24 +113,24 @@
   font-family: inherit;
   font-size: 14px;
   font-weight: 500;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   text-align: left;
   cursor: pointer;
 }
 
 .rh-select__option:hover {
-  background: var(--Couleurs-Primaire-50, #fefaec);
+  background: var(--Couleurs-Primaire-50, #EFF6FF);
 }
 
 .rh-select__option--selected {
-  background: var(--Couleurs-Primaire-50, #fefaec);
+  background: var(--Couleurs-Primaire-50, #EFF6FF);
   font-weight: 600;
 }
 
 .rh-select__check {
   width: 16px;
   flex-shrink: 0;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   font-size: 13px;
   font-weight: 700;
 }
@@ -148,7 +148,7 @@
   width: min(300px, 100%);
   padding: 14px 14px 10px;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.1);
+  border: 1px solid rgba(30, 58, 138, 0.1);
   background: #fff;
   box-shadow: none;
 }
@@ -163,7 +163,7 @@
 .rh-datepicker__month-label {
   font-size: 14px;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   text-transform: capitalize;
 }
 
@@ -174,13 +174,13 @@
   border: none;
   border-radius: 4px;
   background: transparent;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   font-size: 14px;
   cursor: pointer;
 }
 
 .rh-datepicker__month-btn:hover {
-  background: var(--Couleurs-Primaire-50, #fefaec);
+  background: var(--Couleurs-Primaire-50, #EFF6FF);
 }
 
 .rh-datepicker__weekdays {
@@ -194,7 +194,7 @@
   text-align: center;
   font-size: 12px;
   font-weight: 600;
-  color: rgba(117, 49, 18, 0.65);
+  color: color-mix(in srgb, var(--brand-primary, #2563EB) 65%, transparent);
 }
 
 .rh-datepicker__grid {
@@ -213,12 +213,12 @@
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   cursor: pointer;
 }
 
 .rh-datepicker__day:hover:not(.rh-datepicker__day--selected) {
-  background: var(--Couleurs-Primaire-50, #fefaec);
+  background: var(--Couleurs-Primaire-50, #EFF6FF);
 }
 
 .rh-datepicker__day--outside {
@@ -230,8 +230,8 @@
 }
 
 .rh-datepicker__day--selected {
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-weight: 700;
 }
 
@@ -240,7 +240,7 @@
   justify-content: space-between;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid rgba(67, 24, 5, 0.08);
+  border-top: 1px solid rgba(30, 58, 138, 0.08);
 }
 
 .rh-datepicker__footer-btn {
@@ -250,11 +250,11 @@
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   cursor: pointer;
 }
 
 .rh-datepicker__footer-btn:hover {
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   text-decoration: underline;
 }

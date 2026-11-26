@@ -236,7 +236,7 @@ export default function BonsDeCommande() {
       <ListPageHeader
         breadcrumb={
           <>
-            Gestion produits / <span style={{ color: "#EE9112" }}>Bons de commande</span>
+            Gestion produits / <span style={{ color: "var(--brand-primary, #2563EB)" }}>Bons de commande</span>
           </>
         }
         title="Liste des bons de commande"

@@ -1,5 +1,5 @@
 .breadcrumb-trail {
-  color: #6b4425;
+  color: var(--brand-primary, #2563EB);
   font-size: 13px;
   margin-bottom: 6px;
 }
@@ -14,7 +14,7 @@
 }
 
 .breadcrumb-trail__current {
-  color: #ee9112;
+  color: var(--brand-primary, #2563EB);
   font-weight: 600;
 }
 
@@ -118,7 +118,7 @@
 }
 
 .crm-tab--active {
-  color: #6b4425;
+  color: var(--brand-primary, #2563EB);
   border-color: #c49552;
   border-bottom-color: #fff;
   background: #fff;
@@ -141,7 +141,7 @@
   transform-origin: center;
   width: 120px;
   height: 8px;
-  background: #ee9112; /* couleur dorée/orange */
+  background: var(--brand-primary, #2563EB);
   border-radius: 4px;
   transition:
     transform 0.18s ease,
@@ -261,7 +261,7 @@
 .crm-checkbox-label input {
   width: 18px;
   height: 18px;
-  accent-color: #ee9112;
+  accent-color: var(--brand-primary, #2563EB);
   cursor: pointer;
 }
 
@@ -308,8 +308,8 @@
   padding: 10px 22px;
   border-radius: 4px;
   border: 1px solid transparent;
-  background: #f9dc85;
-  color: #431805;
+  background: var(--primary-200, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
@@ -345,7 +345,7 @@
   padding: 0;
   overflow: visible;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.06);
+  border: 1px solid rgba(30, 58, 138, 0.06);
   box-shadow: none;
 }
 
@@ -402,7 +402,7 @@
 }
 
 .crm-liste-clients .breadcrumb-trail__current {
-  color: #ee9112;
+  color: var(--brand-primary, #2563EB);
 }
 
 /* —— Menu actions liste (tableaux CRM / RH, etc.) —— */
@@ -413,7 +413,7 @@
   max-width: min(292px, calc(100vw - 20px));
   padding: 8px 6px;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.1);
+  border: 1px solid rgba(30, 58, 138, 0.1);
   background: #fff;
   box-shadow: none;
 }
@@ -503,16 +503,16 @@
   width: 40px;
   height: 40px;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.18);
+  border: 1px solid rgba(30, 58, 138, 0.18);
   background: #fff;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-size: 18px;
   cursor: pointer;
   flex-shrink: 0;
 }
 
 .crm-detail-back:hover {
-  background: #fffaf2;
+  background: var(--primary-50, #EFF6FF);
   border-color: rgba(238, 145, 18, 0.45);
 }
 
@@ -534,7 +534,7 @@
     var(--crm-detail-pad-x, clamp(16px, 2.5vw, 28px));
   background: #fff;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.08);
+  border: 1px solid rgba(30, 58, 138, 0.08);
   box-shadow: none;
   margin-bottom: 20px;
   width: 100%;
@@ -629,8 +629,8 @@
   padding: 10px 18px;
   border-radius: 4px;
   border: none;
-  background: #f9dc85;
-  color: #431805;
+  background: var(--primary-200, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -648,9 +648,9 @@
 .crm-detail-btn-outline {
   padding: 10px 18px;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.35);
+  border: 1px solid rgba(30, 58, 138, 0.35);
   background: #fff;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -661,7 +661,7 @@
 }
 
 .crm-detail-btn-outline:hover {
-  background: rgba(117, 49, 18, 0.06);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 6%, transparent);
 }
 
 .crm-detail-stats {
@@ -697,13 +697,13 @@
   height: 100%;
   background: #fff;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.08);
+  border: 1px solid rgba(30, 58, 138, 0.08);
   box-shadow: none;
   box-sizing: border-box;
 }
 
 .crm-detail-stat-card--featured {
-  border-color: rgba(67, 24, 5, 0.22);
+  border-color: rgba(30, 58, 138, 0.22);
   box-shadow: none;
 }
 
@@ -742,7 +742,7 @@
   box-sizing: border-box;
   background: #fff;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.08);
+  border: 1px solid rgba(30, 58, 138, 0.08);
   box-shadow: none;
   overflow: hidden;
 }
@@ -751,7 +751,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0;
-  border-bottom: 1px solid rgba(67, 24, 5, 0.08);
+  border-bottom: 1px solid rgba(30, 58, 138, 0.08);
   padding: 0 8px;
 }
 
@@ -774,7 +774,7 @@
 
 .crm-detail-tab--active {
   color: #8e3b12;
-  border-bottom-color: #ee9112;
+  border-bottom-color: var(--brand-primary, #2563EB);
 }
 
 .crm-detail-tab-panel {

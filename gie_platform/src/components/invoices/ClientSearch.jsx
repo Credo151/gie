@@ -102,7 +102,7 @@ export function ClientSearch({
                   border: "none",
                   cursor: "pointer",
                   fontSize: 14,
-                  color: "#431805",
+                  color: "var(--Couleurs-Primaire-950, #1E3A8A)",
                 }}
               >
                 <span style={{ display: "block", fontWeight: 600 }}>{c.nom}</span>

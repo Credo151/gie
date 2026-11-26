@@ -24,7 +24,7 @@
   padding: 0;
   overflow: visible;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.06);
+  border: 1px solid rgba(30, 58, 138, 0.06);
   box-shadow: none;
 }
 
@@ -62,7 +62,7 @@
 }
 
 .administrations-clients-partenaires .breadcrumb-trail__current {
-  color: #ee9112;
+  color: var(--brand-primary, #2563EB);
 }
 
 .administrations-clients-partenaires__pagination {
@@ -119,8 +119,8 @@
   padding: 10px 16px;
   border-radius: 4px;
   border: none;
-  background: #f9dc85;
-  color: #431805;
+  background: var(--primary-200, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-weight: 600;
   cursor: pointer;
 }
@@ -143,7 +143,7 @@
   border-radius: 4px;
   border: none;
   background: transparent;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   cursor: pointer;
   font-weight: 600;
 }
@@ -185,7 +185,7 @@
   border-radius: 4px;
   background: #fef8e4;
   border: 1px solid transparent;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   text-align: center;
   cursor: pointer;
   transition:
@@ -212,7 +212,7 @@
 
 .administrations-documents-card__name {
   margin: 0;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-weight: 600;
   font-size: 14px;
   line-height: 1.4;
@@ -228,7 +228,7 @@
 }
 
 .row-actions-button:hover {
-  background: rgba(67, 24, 5, 0.06);
+  background: rgba(30, 58, 138, 0.06);
 }
 
 .row-actions-popover {
@@ -239,7 +239,7 @@
   border-radius: 4px;
   background: white;
   box-shadow: none;
-  border: 1px solid rgba(67, 24, 5, 0.08);
+  border: 1px solid rgba(30, 58, 138, 0.08);
   min-width: 160px;
   z-index: 10;
 }
@@ -286,9 +286,9 @@
 }
 
 .administrations-agendas-view-switch__button--active {
-  border-color: #ee9112;
+  border-color: var(--brand-primary, #2563EB);
   background: #fff4df;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .administrations-agendas-calendar-card {
@@ -414,16 +414,16 @@
   align-items: center;
   justify-content: center;
   border-radius: 4px;
-  background: #f9dc85; /* jaune utilisé dans le projet */
-  color: #431805; /* texte foncé habituel pour contraste */
+  background: var(--primary-200, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A); /* texte foncé habituel pour contraste */
   font-weight: 600;
   font-size: 0.95rem;
   margin-bottom: 10px;
 }
 
 .administrations-agendas-calendar__cell-number--today {
-  background: #f9dc85;
-  color: #431805;
+  background: var(--primary-200, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-weight: 800;
 }
 
@@ -547,7 +547,7 @@
   border-radius: 4px;
   border: none;
   background: #ffd966;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   cursor: pointer;
   box-shadow: none;
 }
@@ -562,11 +562,11 @@
 }
 
 .administrations-agendas-add-event-button svg.plus-icon path {
-  fill: #431805;
+  fill: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .administrations-agendas-today-button {
-  border: 1px solid rgba(67, 24, 5, 0.15);
+  border: 1px solid rgba(30, 58, 138, 0.15);
   background: #fff;
   color: #23140f;
   padding: 8px 14px;
@@ -653,8 +653,8 @@
 .administrations-agendas-year-month-cell--today,
 .administrations-agendas-year-month-cell--today.administrations-agendas-year-month-cell--selected,
 .administrations-agendas-year-month-cell--selected.administrations-agendas-year-month-cell--today {
-  background: #f9dc85; /* jaune utilisé dans le projet */
-  color: #431805;
+  background: var(--primary-200, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-weight: 800;
 }
 
@@ -698,7 +698,7 @@
 
 .administrations-agendas-week-day__header--active {
   background: #fff4df;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .administrations-agendas-week-day__events {
@@ -791,7 +791,7 @@
 .administrations-agendas-day-panel__empty {
   color: #7b6c61;
   padding: 20px;
-  background: #fff8e8;
+  background: var(--primary-50, #EFF6FF);
   border-radius: 4px;
 }
 
@@ -1034,7 +1034,7 @@
 }
 
 .administrations-agendas-add-event-modal__toggle-button--active {
-  background: #f9dc85;
+  background: var(--primary-200, #BFDBFE);
 }
 
 .administrations-agendas-add-event-modal__toggle-switch {
@@ -1096,7 +1096,7 @@
   width: 20px;
   height: 20px;
   border-radius: 4px;
-  background: #f9dc85;
+  background: var(--primary-200, #BFDBFE);
   transition: transform 0.2s ease;
 }
 
@@ -1114,7 +1114,7 @@
 .administrations-agendas-add-event-modal__weekday:last-child {
   border-color: #e8911a;
   background: #fff4df;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .administrations-agendas-add-event-modal__weekdays {
@@ -1149,8 +1149,8 @@
 }
 
 .administrations-agendas-add-event-modal__save {
-  background: #f9dc85;
-  color: #431805;
+  background: var(--primary-200, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   padding: 10px 18px;
 }
 

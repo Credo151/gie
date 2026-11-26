@@ -419,24 +419,24 @@ export default function TableauDeBordCompta() {
                       >
                         <defs>
                           <linearGradient id="comptaPerfFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#753112" stopOpacity={0.26} />
-                            <stop offset="100%" stopColor="#753112" stopOpacity={0.02} />
+                            <stop offset="0%" stopColor="var(--brand-primary, #2563EB)" stopOpacity={0.26} />
+                            <stop offset="100%" stopColor="var(--brand-primary, #2563EB)" stopOpacity={0.02} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid
                           strokeDasharray="4 6"
                           vertical={false}
-                          stroke="rgba(67, 24, 5, 0.08)"
+                          stroke="rgba(30, 58, 138, 0.08)"
                         />
                         <XAxis
                           dataKey="label"
-                          tick={{ fill: "#431805", fontSize: 12, fontWeight: 600 }}
-                          axisLine={{ stroke: "rgba(67, 24, 5, 0.18)" }}
+                          tick={{ fill: "var(--Couleurs-Primaire-950, #1E3A8A)", fontSize: 12, fontWeight: 600 }}
+                          axisLine={{ stroke: "rgba(30, 58, 138, 0.18)" }}
                           tickLine={false}
                           dy={8}
                         />
                         <YAxis
-                          tick={{ fill: "#6b5b52", fontSize: 11 }}
+                          tick={{ fill: "#5F7A76", fontSize: 11 }}
                           axisLine={false}
                           tickLine={false}
                           width={64}
@@ -444,11 +444,11 @@ export default function TableauDeBordCompta() {
                         />
                         <ReferenceLine
                           y={0}
-                          stroke="rgba(67, 24, 5, 0.28)"
+                          stroke="rgba(30, 58, 138, 0.28)"
                           strokeDasharray="3 3"
                         />
                         <Tooltip
-                          cursor={{ stroke: "rgba(117, 49, 18, 0.25)", strokeWidth: 1 }}
+                          cursor={{ stroke: "rgba(37, 99, 235, 0.25)", strokeWidth: 1 }}
                           content={
                             <PerfTooltip devise={devise} series={perfChartData} />
                           }
@@ -466,17 +466,17 @@ export default function TableauDeBordCompta() {
                           type="monotone"
                           dataKey="montant"
                           name="montant"
-                          stroke="#753112"
+                          stroke="var(--brand-primary, #2563EB)"
                           strokeWidth={2.75}
                           dot={{
                             r: 5,
                             fill: "#fff",
-                            stroke: "#753112",
+                            stroke: "var(--brand-primary, #2563EB)",
                             strokeWidth: 2.5,
                           }}
                           activeDot={{
                             r: 7,
-                            fill: "#753112",
+                            fill: "var(--brand-primary, #2563EB)",
                             stroke: "#fff",
                             strokeWidth: 2,
                           }}
@@ -495,7 +495,7 @@ export default function TableauDeBordCompta() {
 
                   <ul className="compta-perf-summary__list">
                     <li>
-                      <span className="compta-perf-summary__dot" style={{ background: "#753112" }} />
+                      <span className="compta-perf-summary__dot" style={{ background: "var(--brand-primary, #2563EB)" }} />
                       <div>
                         <p className="compta-perf-summary__label">CA HT</p>
                         <strong>{formatMontantQuitus(resume.ca_ht, devise)}</strong>

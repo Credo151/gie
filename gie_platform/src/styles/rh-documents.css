@@ -8,14 +8,14 @@
 }
 
 .rh-documents-rh .breadcrumb-trail {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
   font-size: 13px;
   margin: 16px 0 24px 0;
   padding: 0 32px;
 }
 
 .rh-documents-rh .breadcrumb-trail__current {
-  color: var(--accent-500, #ee9112);
+  color: var(--accent-500, #2563EB);
   font-weight: 600;
 }
 
@@ -40,8 +40,8 @@
   padding: 10px 16px;
   border-radius: 4px;
   border: none;
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   cursor: pointer;
   font-size: 14px;
   font-weight: 600;
@@ -87,7 +87,7 @@
   border: none;
   border-radius: 4px;
   background: rgba(238, 145, 18, 0.1);
-  color: #ee9112;
+  color: var(--brand-primary, #2563EB);
   cursor: pointer;
   font-size: 16px;
 }
@@ -95,7 +95,7 @@
 .rh-documents-folder-title {
   font-size: 16px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-documents-folder-header__actions {
@@ -112,7 +112,7 @@
   border-radius: 4px;
   border: none;
   background: transparent;
-  color: #ee9112;
+  color: var(--brand-primary, #2563EB);
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
@@ -155,7 +155,7 @@
 }
 
 .rh-document-file-card:hover {
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
   transform: translateY(-2px);
   box-shadow: none;
 }
@@ -169,7 +169,7 @@
   margin: 0;
   font-size: 14px;
   font-weight: 400;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   text-align: center;
 }
 
@@ -201,17 +201,17 @@
 }
 
 .rh-dossier-card:hover {
-  background-color: rgba(249, 220, 133, 0.45);
+  background-color: rgba(191, 219, 254, 0.45);
 }
 
 .rh-dossier-card--hovered {
-  background-color: rgba(249, 220, 133, 0.45);
+  background-color: rgba(191, 219, 254, 0.45);
   transform: translateY(-2px);
   box-shadow: none;
 }
 
 .rh-dossier-card--selected {
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
   transform: translateY(-2px);
   box-shadow: none;
 }
@@ -220,7 +220,7 @@
   margin: 0;
   font-size: 14px;
   font-weight: 400;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   text-align: center;
   line-height: 1.4;
   width: 100%;
@@ -263,7 +263,7 @@
   gap: 16px;
   padding: 18px 20px;
   border-radius: 4px;
-  background: var(--Couleurs-Primaire-100, #fcefc9);
+  background: var(--Couleurs-Primaire-100, #DBEAFE);
   cursor: pointer;
   transition:
     background-color 0.15s ease,
@@ -289,12 +289,12 @@
 .rh-dossier-row__name {
   font-size: 15px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-dossier-row__meta {
   font-size: 13px;
-  color: rgba(67, 24, 5, 0.65);
+  color: rgba(30, 58, 138, 0.65);
 }
 
 .rh-dossier-row__actions {
@@ -327,18 +327,18 @@
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   flex-shrink: 0;
   line-height: 0;
 }
 
 .rh-documents-view-toggle__button:hover {
-  background: rgba(249, 220, 133, 0.45);
+  background: rgba(191, 219, 254, 0.45);
 }
 
 .rh-documents-view-toggle__button--active {
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
-  border-color: rgba(67, 24, 5, 0.12);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  border-color: rgba(30, 58, 138, 0.12);
 }
 
 /* Ensure SVG icons inside the toggle use the button color and are visible */
@@ -459,7 +459,7 @@
   margin: 0 0 16px 0;
   font-size: 18px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-rename-modal input {
@@ -475,7 +475,7 @@
 
 .rh-rename-modal input:focus {
   outline: none;
-  border-color: var(--accent-500, #ee9112);
+  border-color: var(--accent-500, #2563EB);
   box-shadow: none;
 }
 
@@ -496,8 +496,8 @@
 }
 
 .rh-rename-modal__actions button:first-child {
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-rename-modal__actions button:first-child:hover {
@@ -506,7 +506,7 @@
 
 .rh-rename-modal__actions button:last-child {
   background: var(--Noir-50, #f5f5f5);
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-rename-modal__actions button:last-child:hover {
@@ -540,7 +540,7 @@
   background: none;
   text-align: left;
   font-size: 14px;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   cursor: pointer;
   transition: background 0.2s;
   white-space: nowrap;

@@ -8,7 +8,7 @@ export const dashboardStatsMock = [
         subtitle: "Chiffre d'affaires global",
         Icon: null, // Placeholder for money icon
         trendIcon: <Arrow />,
-        iconBgColor: "var(--Couleurs-Primaire-900, #753112)"
+        iconBgColor: "var(--Couleurs-Primaire-900, #2563EB)"
     },
     {
         title: "Bénéfice net",

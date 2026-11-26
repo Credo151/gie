@@ -1,7 +1,7 @@
 :root {
   --bg: #f4f6fb;
   --card: #ffffff;
-  --accent: #2563eb;
+  --accent: var(--brand-primary, #2563EB);
   --muted: #6b7280;
   --danger: #ef4444;
   --radius: 10px;
@@ -38,7 +38,7 @@ body {
   padding: 24px;
   width: 100%;
   box-sizing: border-box;
-  background-color: var(--Couleurs-Primaire-50, #fefaec);
+  background-color: var(--Couleurs-Primaire-50, #EFF6FF);
 }
 
 /* Formulaire */
@@ -156,7 +156,7 @@ body {
 .btn-secondary {
   background: transparent;
   color: var(--accent);
-  border: 1px solid rgba(37, 99, 235, 0.12);
+  border: 1px solid color-mix(in srgb, var(--brand-primary, #2563EB) 12%, transparent);
 }
 
 .btn-secondary:disabled {
@@ -168,11 +168,11 @@ body {
   margin: 16px 0 0;
   text-align: center;
   font-size: 14px;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .login-register-hint a {
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-weight: 600;
 }
 

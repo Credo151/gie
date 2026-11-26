@@ -143,12 +143,12 @@ export default function CategoryDetails() {
   if (!category) {
     return (
       <div style={{ padding: 20 }}>
-        <div style={{ color: "#6b4425", fontSize: 13, marginBottom: 6 }}>
+        <div style={{ color: "var(--brand-primary, #2563EB)", fontSize: 13, marginBottom: 6 }}>
           Gestion produits /{" "}
-          <span style={{ color: "#EE9112" }}>Catégories</span> / Détails
+          <span style={{ color: "var(--brand-primary, #2563EB)" }}>Catégories</span> / Détails
         </div>
         <h3 style={{ margin: 0, color: "#23140f" }}>Détails</h3>
-        <p style={{ marginTop: 12, color: "#6b4425" }}>
+        <p style={{ marginTop: 12, color: "var(--brand-primary, #2563EB)" }}>
           Catégorie introuvable.{" "}
           <button
             type="button"
@@ -183,9 +183,9 @@ export default function CategoryDetails() {
         }}
       >
         <div>
-          <div style={{ color: "#6b4425", fontSize: 13, marginBottom: 6 }}>
+          <div style={{ color: "var(--brand-primary, #2563EB)", fontSize: 13, marginBottom: 6 }}>
             Gestion produits / Catégories /{" "}
-            <span style={{ color: "#EE9112" }}>Détails</span>
+            <span style={{ color: "var(--brand-primary, #2563EB)" }}>Détails</span>
           </div>
           <h3 style={{ margin: 0, color: "#23140f" }}>Détails</h3>
         </div>

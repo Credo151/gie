@@ -32,7 +32,7 @@ export default function Dashboard() {
             Icon: s.iconKey ? ICON_MAP[s.iconKey] : null,
             trendIcon: s.route ? <Arrow /> : null,
             iconBgColor: !s.iconKey
-              ? "var(--Couleurs-Primaire-900, #753112)"
+              ? "var(--Couleurs-Primaire-900, #2563EB)"
               : undefined,
             onClick: s.route ? () => navigate(s.route) : undefined,
           })),

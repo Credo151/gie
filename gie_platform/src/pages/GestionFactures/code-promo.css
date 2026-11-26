@@ -16,7 +16,7 @@
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .code-promo-actions {
@@ -29,7 +29,7 @@
 .code-promo-table-wrap.ui-table-container {
   overflow: hidden;
   border-radius: 4px;
-  border: 1px solid rgba(117, 49, 18, 0.1);
+  border: 1px solid rgba(37, 99, 235, 0.1);
   box-shadow: none;
   background: var(--Couleurs-Blanc, #fff);
 }
@@ -45,7 +45,7 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-size: 20px;
 }
 
@@ -67,23 +67,23 @@
 
 .code-promo-step {
   border-radius: 4px;
-  border: 1px solid rgba(117, 49, 18, 0.18);
+  border: 1px solid rgba(37, 99, 235, 0.18);
   padding: 12px 12px;
   background: #fff;
   text-align: left;
   cursor: pointer;
   font-weight: 600;
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
 }
 
 .code-promo-step.is-active {
-  background: rgba(249, 220, 133, 0.35);
-  border-color: rgba(249, 220, 133, 0.9);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: rgba(191, 219, 254, 0.35);
+  border-color: rgba(191, 219, 254, 0.9);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .code-promo-step.is-done {
-  color: rgba(67, 24, 5, 0.75);
+  color: rgba(30, 58, 138, 0.75);
 }
 
 .code-promo-form {
@@ -112,7 +112,7 @@
 .code-promo-form select {
   padding: 10px 12px;
   border-radius: 4px;
-  border: 1px solid rgba(117, 49, 18, 0.18);
+  border: 1px solid rgba(37, 99, 235, 0.18);
   font-size: 14px;
   font-family: inherit;
   background-color: #fff;
@@ -151,8 +151,8 @@
 }
 
 .code-promo-btn--primary {
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 /* Suppression modal */
@@ -181,7 +181,7 @@
   margin: 0 0 8px;
   font-size: 18px;
   font-weight: 800;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .code-promo-modal p {

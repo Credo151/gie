@@ -23,7 +23,7 @@
 
 .rh-entreprise-settings__field > span {
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-entreprise-settings__field input {
@@ -83,7 +83,7 @@
 .rh-entreprise-settings__preview strong {
   font-size: 1.25rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-entreprise-settings__actions {

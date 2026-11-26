@@ -21,7 +21,7 @@
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .list-invoices-page__actions {
@@ -35,7 +35,7 @@
 .list-invoices-page .list-invoices-table-wrap.ui-table-container {
   overflow: hidden;
   border-radius: 4px;
-  border: 1px solid rgba(117, 49, 18, 0.1);
+  border: 1px solid rgba(37, 99, 235, 0.1);
   box-shadow: none;
   background: var(--Couleurs-Blanc, #fff);
 }
@@ -66,7 +66,7 @@
   margin: 0 0 20px;
   font-size: 15px;
   line-height: 1.5;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .relance-modal__actions {

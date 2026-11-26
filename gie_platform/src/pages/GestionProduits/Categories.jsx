@@ -282,7 +282,7 @@ export default function Categories() {
         breadcrumb={
           <>
             Gestion produits /{" "}
-            <span style={{ color: "#EE9112" }}>Catégories</span>
+            <span style={{ color: "var(--brand-primary, #2563EB)" }}>Catégories</span>
           </>
         }
         title="Catégories"

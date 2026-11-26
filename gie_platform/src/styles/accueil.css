@@ -7,13 +7,13 @@ html:has(.accueil-page) {
 html:has(.accueil-page),
 body:has(.accueil-page),
 #root:has(.accueil-page) {
-  background-color: var(--primary-50, #fefaec);
+  background-color: var(--primary-50, #EFF6FF);
 }
 
 .accueil-page {
   min-height: 100vh;
-  background: var(--primary-50, #fefaec);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--primary-50, #EFF6FF);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   scroll-behavior: smooth;
 }
 
@@ -34,7 +34,7 @@ body:has(.accueil-page),
   z-index: 80;
   padding: 8px 12px;
   background: #fff;
-  border: 1px solid var(--primary-200, #f9dc85);
+  border: 1px solid var(--primary-200, #BFDBFE);
   border-radius: 4px;
 }
 
@@ -55,8 +55,8 @@ body:has(.accueil-page),
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--Couleurs-logo-bg, #f8e29c);
-  color: var(--Couleurs-logo-g, #e3953e);
+  background: var(--Couleurs-logo-bg, #BFDBFE);
+  color: var(--Couleurs-logo-g, #2563EB);
   font-size: 22px;
   font-weight: 700;
   line-height: 1;
@@ -71,7 +71,7 @@ body:has(.accueil-page),
 }
 
 .accueil-page .brand-logo__line {
-  color: var(--Couleurs-logo-text, #6e3f26);
+  color: var(--Couleurs-logo-text, #1E3A8A);
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
@@ -81,9 +81,9 @@ body:has(.accueil-page),
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(254, 250, 236, 0.92);
+  background: rgba(239, 246, 255, 0.92);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--primary-200, #f9dc85);
+  border-bottom: 1px solid var(--primary-200, #BFDBFE);
 }
 
 .accueil-header__inner {
@@ -107,11 +107,11 @@ body:has(.accueil-page),
 .accueil-nav a {
   font-size: 14px;
   font-weight: 500;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .accueil-nav a:hover {
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .accueil-burger {
@@ -120,7 +120,7 @@ body:has(.accueil-page),
   height: 42px;
   padding: 0;
   background: #fff;
-  border: 1px solid var(--primary-200, #f9dc85);
+  border: 1px solid var(--primary-200, #BFDBFE);
   border-radius: 4px;
   flex-direction: column;
   justify-content: center;
@@ -132,12 +132,12 @@ body:has(.accueil-page),
   display: block;
   width: 18px;
   height: 2px;
-  background: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .accueil-kicker {
   margin: 0 0 10px;
-  color: var(--accent-500, #ee9112);
+  color: var(--accent-500, #2563EB);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -149,7 +149,7 @@ body:has(.accueil-page),
   max-width: 42rem;
   font-size: 18px;
   line-height: 1.55;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .accueil-btn {
@@ -165,7 +165,7 @@ body:has(.accueil-page),
   cursor: pointer;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   text-decoration: none;
 }
 
@@ -182,16 +182,16 @@ body:has(.accueil-page),
 }
 
 .accueil-btn--primary {
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
 }
 
 .accueil-btn--primary:hover {
-  background: var(--Couleurs-sidebar-active, #f7c852);
+  background: var(--Couleurs-sidebar-active, #93C5FD);
 }
 
 .accueil-btn--outline,
 .accueil-btn--ghost {
-  border-color: var(--accent-500, #ee9112);
+  border-color: var(--accent-500, #2563EB);
   background: #fff;
 }
 
@@ -201,7 +201,7 @@ body:has(.accueil-page),
 
 .accueil-hero {
   padding: 56px 0 40px;
-  background: var(--fond-stastique, linear-gradient(247deg, #fefaec -4.86%, #fff 56.54%));
+  background: var(--fond-stastique, linear-gradient(247deg, var(--primary-50, #EFF6FF) -4.86%, #fff 56.54%));
 }
 
 .accueil-hero__grid {
@@ -217,7 +217,7 @@ body:has(.accueil-page),
   font-size: clamp(28px, 4vw, 48px);
   line-height: 1.12;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .accueil-hero__actions {
@@ -238,17 +238,17 @@ body:has(.accueil-page),
 
 .accueil-hero__facts li {
   padding: 6px 12px;
-  border: 1px solid var(--primary-200, #f9dc85);
+  border: 1px solid var(--primary-200, #BFDBFE);
   border-radius: 4px;
   background: #fff;
   font-size: 13px;
   font-weight: 600;
-  color: var(--Couleurs-logo-text, #6e3f26);
+  color: var(--Couleurs-logo-text, #1E3A8A);
 }
 
 .accueil-mock {
   background: #fff;
-  border: 1px solid var(--primary-200, #f9dc85);
+  border: 1px solid var(--primary-200, #BFDBFE);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -258,19 +258,19 @@ body:has(.accueil-page),
   align-items: center;
   gap: 6px;
   padding: 10px 14px;
-  background: var(--primary-100, #fff5d1);
-  border-bottom: 1px solid var(--primary-200, #f9dc85);
+  background: var(--primary-100, #DBEAFE);
+  border-bottom: 1px solid var(--primary-200, #BFDBFE);
 }
 
 .accueil-mock__bar span {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #e3953e;
+  background: var(--brand-primary, #2563EB);
 }
 
 .accueil-mock__bar span:nth-child(2) {
-  background: #f7c852;
+  background: #93C5FD;
 }
 
 .accueil-mock__bar span:nth-child(3) {
@@ -281,7 +281,7 @@ body:has(.accueil-page),
   margin: 0 0 0 8px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--Couleurs-logo-text, #6e3f26);
+  color: var(--Couleurs-logo-text, #1E3A8A);
 }
 
 .accueil-mock__body {
@@ -293,7 +293,7 @@ body:has(.accueil-page),
 .accueil-mock__side {
   padding: 16px 12px;
   background: #fff;
-  border-right: 1px solid var(--primary-200, #f9dc85);
+  border-right: 1px solid var(--primary-200, #BFDBFE);
 }
 
 .accueil-mock__mark {
@@ -303,8 +303,8 @@ body:has(.accueil-page),
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--Couleurs-logo-bg, #f8e29c);
-  color: var(--Couleurs-logo-g, #e3953e);
+  background: var(--Couleurs-logo-bg, #BFDBFE);
+  color: var(--Couleurs-logo-g, #2563EB);
   font-weight: 700;
 }
 
@@ -324,7 +324,7 @@ body:has(.accueil-page),
 }
 
 .accueil-mock__nav i.is-on {
-  background: var(--Couleurs-sidebar-active, #f7c852);
+  background: var(--Couleurs-sidebar-active, #93C5FD);
 }
 
 .accueil-mock__main {
@@ -384,7 +384,7 @@ body:has(.accueil-page),
 
 .accueil-strip {
   padding: 28px 0;
-  border-block: 1px solid var(--primary-200, #f9dc85);
+  border-block: 1px solid var(--primary-200, #BFDBFE);
   background: #fff;
 }
 
@@ -407,7 +407,7 @@ body:has(.accueil-page),
 
 .accueil-strip span {
   font-size: 13px;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .accueil-section {
@@ -432,7 +432,7 @@ body:has(.accueil-page),
 .accueil-section__head p,
 .accueil-card p {
   margin: 0;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   line-height: 1.55;
 }
 
@@ -462,7 +462,7 @@ body:has(.accueil-page),
 .accueil-card {
   padding: 24px;
   background: #fff;
-  border: 1px solid var(--primary-200, #f9dc85);
+  border: 1px solid var(--primary-200, #BFDBFE);
   border-radius: 4px;
 }
 
@@ -488,7 +488,7 @@ body:has(.accueil-page),
   position: relative;
   padding-left: 14px;
   font-size: 14px;
-  color: var(--Couleurs-logo-text, #6e3f26);
+  color: var(--Couleurs-logo-text, #1E3A8A);
 }
 
 .accueil-card li::before {
@@ -499,7 +499,7 @@ body:has(.accueil-page),
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent-500, #ee9112);
+  background: var(--accent-500, #2563EB);
 }
 
 .accueil-card--module {
@@ -514,7 +514,7 @@ body:has(.accueil-page),
   height: 56px;
   display: grid;
   place-items: center;
-  background: var(--primary-50, #fefaec);
+  background: var(--primary-50, #EFF6FF);
   border-radius: 4px;
 }
 
@@ -523,8 +523,8 @@ body:has(.accueil-page),
   margin-bottom: 8px;
   padding: 2px 8px;
   border-radius: 4px;
-  background: var(--primary-100, #fff5d1);
-  color: var(--Couleurs-Primaire-900, #753112);
+  background: var(--primary-100, #DBEAFE);
+  color: var(--Couleurs-Primaire-900, #2563EB);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -554,7 +554,7 @@ body:has(.accueil-page),
 .accueil-index {
   font-size: 20px;
   font-weight: 700;
-  color: var(--accent-500, #ee9112);
+  color: var(--accent-500, #2563EB);
 }
 
 .accueil-steps {
@@ -569,14 +569,14 @@ body:has(.accueil-page),
 .accueil-steps li {
   padding: 24px;
   background: #fff;
-  border: 1px solid var(--primary-200, #f9dc85);
+  border: 1px solid var(--primary-200, #BFDBFE);
   border-radius: 4px;
 }
 
 .accueil-steps span {
   display: block;
   margin-bottom: 16px;
-  color: var(--accent-500, #ee9112);
+  color: var(--accent-500, #2563EB);
   font-size: 22px;
   font-weight: 700;
 }
@@ -603,7 +603,7 @@ body:has(.accueil-page),
 }
 
 .accueil-cta__mail a {
-  color: var(--accent-500, #ee9112);
+  color: var(--accent-500, #2563EB);
   font-weight: 600;
   text-decoration: underline;
 }
@@ -614,7 +614,7 @@ body:has(.accueil-page),
   gap: 14px;
   padding: 24px;
   background: #fff;
-  border: 1px solid var(--primary-200, #f9dc85);
+  border: 1px solid var(--primary-200, #BFDBFE);
   border-radius: 4px;
 }
 
@@ -658,7 +658,7 @@ body:has(.accueil-page),
 .accueil-footer {
   padding: 28px 0 36px;
   background: #fff;
-  border-top: 1px solid var(--primary-200, #f9dc85);
+  border-top: 1px solid var(--primary-200, #BFDBFE);
 }
 
 .accueil-footer__inner {
@@ -680,7 +680,7 @@ body:has(.accueil-page),
   margin: 0;
   width: 100%;
   font-size: 13px;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 @media (max-width: 960px) {
@@ -714,7 +714,7 @@ body:has(.accueil-page),
     right: 0;
     padding: 16px 20px 20px;
     background: #fff;
-    border-bottom: 1px solid var(--primary-200, #f9dc85);
+    border-bottom: 1px solid var(--primary-200, #BFDBFE);
     flex-direction: column;
     align-items: stretch;
   }
@@ -775,7 +775,7 @@ body:has(.accueil-page),
   letter-spacing: 0;
   text-transform: none;
   line-height: 1.15;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .inscription-intro h1 {
@@ -785,7 +785,7 @@ body:has(.accueil-page),
   letter-spacing: 0.08em;
   text-transform: uppercase;
   line-height: 1.3;
-  color: var(--accent-500, #ee9112);
+  color: var(--accent-500, #2563EB);
 }
 
 .inscription-steps {
@@ -803,7 +803,7 @@ body:has(.accueil-page),
   gap: 4px;
   padding: 14px 16px;
   background: #fff;
-  border: 1px solid var(--primary-200, #f9dc85);
+  border: 1px solid var(--primary-200, #BFDBFE);
   border-radius: 4px;
 }
 
@@ -813,7 +813,7 @@ body:has(.accueil-page),
 
 .inscription-steps span {
   font-size: 13px;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .inscription-form {
@@ -854,12 +854,12 @@ body:has(.accueil-page),
   padding: 14px;
   border: 1px solid #eee;
   border-radius: 4px;
-  background: var(--primary-50, #fefaec);
+  background: var(--primary-50, #EFF6FF);
   cursor: pointer;
 }
 
 .inscription-type.is-active {
-  border-color: var(--accent-500, #ee9112);
+  border-color: var(--accent-500, #2563EB);
   background: #fff;
 }
 
@@ -877,14 +877,14 @@ body:has(.accueil-page),
 .inscription-type span {
   font-size: 12px;
   font-weight: 400;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .inscription-modules p {
   margin: 0 0 10px;
   font-size: 13px;
   font-weight: 400;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .inscription-modules-grid {
@@ -909,7 +909,7 @@ body:has(.accueil-page),
   margin: 0;
   font-size: 12px;
   font-weight: 400;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .inscription-actions,
@@ -929,8 +929,8 @@ body:has(.accueil-page),
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-size: 28px;
   font-weight: 700;
 }
@@ -939,7 +939,7 @@ body:has(.accueil-page),
   margin: 0 0 22px;
   font-size: 14px;
   line-height: 1.5;
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .inscription-success-actions {

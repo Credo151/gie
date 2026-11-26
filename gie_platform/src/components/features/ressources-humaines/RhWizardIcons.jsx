@@ -34,8 +34,8 @@ export function IconRhDocUpload() {
     <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden>
       <rect x="5" y="3" width="18" height="22" rx="2" stroke="#C4B5A8" strokeWidth="1.5" />
       <path d="M9 10h10M9 14h7" stroke="#C4B5A8" strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="20" cy="20" r="6" fill="#F9DC85" stroke="#EE9112" strokeWidth="1.2" />
-      <path d="M20 17v6M17 20h6" stroke="#431805" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="20" cy="20" r="6" fill="#BFDBFE" stroke="var(--brand-primary, #2563EB)" strokeWidth="1.2" />
+      <path d="M20 17v6M17 20h6" stroke="var(--Couleurs-Primaire-950, #1E3A8A)" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );
 }

@@ -19,7 +19,7 @@
   min-width: 0;
   box-sizing: border-box;
   border-radius: var(--Radius-bloc);
-  background: var(--Couleurs-Primaire-50, #fefaec);
+  background: var(--Couleurs-Primaire-50, #EFF6FF);
 }
 
 .nouvelle-facture-draft-hint {
@@ -50,7 +50,7 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   border-radius: 4px;
   text-decoration: none;
 }
@@ -65,7 +65,7 @@
   min-width: 0;
   font-size: 20px;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .nouvelle-facture-separator {
@@ -106,7 +106,7 @@
   display: block;
   font-size: 14px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   margin-bottom: 8px;
 }
 
@@ -119,14 +119,14 @@
   border: 1px solid rgba(107, 68, 37, 0.3);
   border-radius: 4px;
   font-size: 14px;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   background: #fff;
   box-sizing: border-box;
 }
 
 .nouvelle-facture-client-input:focus {
   outline: none;
-  border-color: var(--Couleurs-Primaire-500, #ee9112);
+  border-color: var(--Couleurs-Primaire-500, #2563EB);
 }
 
 /* Bloc détails client — maquette (flex + grille 2×2 + entrepôt) */
@@ -141,7 +141,7 @@
   width: 100%;
   border-radius: var(--Radius-bloc);
   border: 1px solid var(--Couleurs-Primaire-600, #d26d0d);
-  background: var(--Couleurs-Primaire-50, #fefaec);
+  background: var(--Couleurs-Primaire-50, #EFF6FF);
 }
 
 .nouvelle-facture-client-details-title {
@@ -157,7 +157,7 @@
   height: 1px;
   margin: 0;
   border: none;
-  background: rgba(117, 49, 18, 0.15);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 15%, transparent);
   flex-shrink: 0;
 }
 
@@ -210,7 +210,7 @@
 .nouvelle-facture-client-details-entrepot-heading {
   font-size: 14px;
   font-weight: 700;
-  color: #753112;
+  color: var(--brand-primary, #2563EB);
   line-height: 1.3;
 }
 
@@ -229,7 +229,7 @@
   font-weight: 400;
   line-height: 1.3;
   color: #313131;
-  background-color: #fefaec;
+  background-color: var(--primary-50, #EFF6FF);
   cursor: pointer;
 }
 
@@ -266,8 +266,8 @@
   padding: 12px 16px;
   text-align: left;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
 }
 
 .nouvelle-facture-table td {
@@ -289,7 +289,7 @@
 
 .nouvelle-facture-table input:focus {
   outline: none;
-  border-color: var(--Couleurs-Primaire-500, #ee9112);
+  border-color: var(--Couleurs-Primaire-500, #2563EB);
 }
 
 .nouvelle-facture-tax-select {
@@ -302,23 +302,23 @@
   font-size: 13px;
   box-sizing: border-box;
   background: #fff;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-family: inherit;
   cursor: pointer;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23753112' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%230F766E' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
 
 .nouvelle-facture-tax-select:focus {
   outline: none;
-  border-color: var(--Couleurs-Primaire-500, #ee9112);
+  border-color: var(--Couleurs-Primaire-500, #2563EB);
 }
 
 .nouvelle-facture-table input.nouvelle-facture-montant--computed {
-  background: rgba(254, 250, 236, 0.95);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: rgba(239, 246, 255, 0.95);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-weight: 600;
   cursor: default;
 }
@@ -360,7 +360,7 @@
   padding: 16px;
   border-radius: 4px;
   border: 1px solid rgba(107, 68, 37, 0.15);
-  background: rgba(254, 250, 236, 0.65);
+  background: rgba(239, 246, 255, 0.65);
   box-sizing: border-box;
   display: flex;
   justify-content: flex-end;
@@ -399,7 +399,7 @@
 .nouvelle-facture-totals-col-value {
   font-size: 16px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   text-align: right;
   justify-self: end;
   width: 100%;
@@ -414,7 +414,7 @@
   grid-column: 1 / -1;
   justify-self: end;
   font-size: 12px;
-  color: rgba(67, 24, 5, 0.6);
+  color: rgba(30, 58, 138, 0.6);
 }
 
 .nouvelle-facture-totals-sep {
@@ -443,7 +443,7 @@
 
 .nouvelle-facture-totals-input:focus {
   outline: none;
-  border-color: var(--Couleurs-Primaire-500, #ee9112);
+  border-color: var(--Couleurs-Primaire-500, #2563EB);
 }
 
 /* Description — même largeur utile que le tableau (pas de débordement) */
@@ -471,7 +471,7 @@
 
 .nouvelle-facture-description:focus {
   outline: none;
-  border-color: var(--Couleurs-Primaire-500, #ee9112);
+  border-color: var(--Couleurs-Primaire-500, #2563EB);
 }
 
 /* Footer boutons */
@@ -501,17 +501,17 @@
   align-items: center;
   gap: 8px;
   padding: 10px 20px;
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
   border: none;
   border-radius: 4px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   cursor: pointer;
 }
 
 .nouvelle-facture-btn-add:hover {
-  background: var(--Couleurs-sidebar-active, #f7c852);
+  background: var(--Couleurs-sidebar-active, #93C5FD);
 }
 
 .nouvelle-facture-btn-preview {
@@ -536,11 +536,11 @@
   align-items: center;
   padding: 10px 24px;
   background: #fff;
-  border: 1px solid var(--Couleurs-Primaire-500, #ee9112);
+  border: 1px solid var(--Couleurs-Primaire-500, #2563EB);
   border-radius: 4px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   cursor: pointer;
 }
 
@@ -560,14 +560,14 @@
 .nouvelle-facture-paiement__title {
   margin: 0;
   font-size: 16px;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .nouvelle-facture-paiement__hint,
 .nouvelle-facture-paiement__empty {
   margin: 0;
   font-size: 13px;
-  color: rgba(67, 24, 5, 0.6);
+  color: rgba(30, 58, 138, 0.6);
 }
 
 .nouvelle-facture-paiement__field {
@@ -576,7 +576,7 @@
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: rgba(67, 24, 5, 0.75);
+  color: rgba(30, 58, 138, 0.75);
 }
 
 .nouvelle-facture-paiement__field select {
@@ -585,7 +585,7 @@
 
 .nouvelle-facture-paiement__field small {
   font-weight: 400;
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
 }
 
 .nouvelle-facture-paiement__canaux {
@@ -600,13 +600,13 @@
   align-items: flex-start;
   gap: 4px;
   padding: 12px 14px;
-  border: 1px solid rgba(67, 24, 5, 0.1);
+  border: 1px solid rgba(30, 58, 138, 0.1);
   border-radius: 8px;
   background: #fff;
   text-align: left;
   cursor: pointer;
   font-family: inherit;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .nouvelle-facture-paiement__canal strong {
@@ -616,12 +616,12 @@
 .nouvelle-facture-paiement__canal span {
   font-size: 12px;
   font-weight: 400;
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
 }
 
 .nouvelle-facture-paiement__canal.is-active {
   border-color: rgba(238, 145, 18, 0.55);
-  background: #fefaec;
+  background: var(--primary-50, #EFF6FF);
 }
 
 .nouvelle-facture-paiement__details {
@@ -630,25 +630,25 @@
   gap: 10px;
   padding: 14px;
   border-radius: 8px;
-  background: #fefaec;
+  background: var(--primary-50, #EFF6FF);
 }
 
 .nouvelle-facture-paiement__details-title {
   margin: 0;
   font-size: 13px;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .nouvelle-facture-paiement__preview {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .nouvelle-facture-paiement__details small {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
 }
 
 .nouvelle-facture-paiement__check {
@@ -656,7 +656,7 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 @media (max-width: 900px) {

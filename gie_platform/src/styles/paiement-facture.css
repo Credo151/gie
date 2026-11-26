@@ -13,7 +13,7 @@
   padding: 28px 24px;
   border-radius: 12px;
   background: #fff;
-  box-shadow: 0 8px 24px rgba(67, 24, 5, 0.08);
+  box-shadow: 0 8px 24px rgba(30, 58, 138, 0.08);
 }
 
 .pay-kicker {
@@ -21,46 +21,46 @@
   font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: rgba(67, 24, 5, 0.5);
+  color: rgba(30, 58, 138, 0.5);
 }
 
 .pay-card h1 {
   margin: 0 0 16px;
   font-size: 1.35rem;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .pay-ref,
 .pay-client {
   margin: 0 0 4px;
-  color: rgba(67, 24, 5, 0.7);
+  color: rgba(30, 58, 138, 0.7);
 }
 
 .pay-total {
   margin: 12px 0;
   font-size: 1.4rem;
   font-weight: 700;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .pay-notice,
 .pay-bank p {
   margin: 8px 0 0;
   font-size: 14px;
-  color: rgba(67, 24, 5, 0.7);
+  color: rgba(30, 58, 138, 0.7);
 }
 
 .pay-bank {
   margin: 16px 0;
   padding: 12px 14px;
   border-radius: 8px;
-  background: #fefaec;
+  background: var(--primary-50, #EFF6FF);
 }
 
 .pay-iban {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 600;
-  color: #431805 !important;
+  color: var(--Couleurs-Primaire-950, #1E3A8A) !important;
 }
 
 .pay-btn {
@@ -69,8 +69,8 @@
   padding: 12px 16px;
   border: none;
   border-radius: 6px;
-  background: #f9dc85;
-  color: #431805;
+  background: var(--primary-200, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-weight: 700;
   cursor: pointer;
 }
@@ -95,7 +95,7 @@
   margin: 20px auto 0;
   border: none;
   background: none;
-  color: #753112;
+  color: var(--brand-primary, #2563EB);
   cursor: pointer;
   text-decoration: underline;
 }

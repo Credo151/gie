@@ -8,7 +8,7 @@
 
 .rh-nouveau-departement--loading {
   padding: 24px;
-  color: rgba(67, 24, 5, 0.6);
+  color: rgba(30, 58, 138, 0.6);
 }
 
 .rh-nouveau-departement__head {
@@ -26,7 +26,7 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid rgba(67, 24, 5, 0.12);
+  border: 1px solid rgba(30, 58, 138, 0.12);
   border-radius: 4px;
   background: #fff;
   cursor: pointer;
@@ -34,8 +34,8 @@
 }
 
 .rh-nouveau-departement__back:hover {
-  background: #fefaec;
-  border-color: var(--Couleurs-bouton-defaut, #f9dc85);
+  background: var(--primary-50, #EFF6FF);
+  border-color: var(--Couleurs-bouton-defaut, #BFDBFE);
 }
 
 .rh-nouveau-departement__title {
@@ -44,7 +44,7 @@
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.25;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   letter-spacing: -0.02em;
 }
 
@@ -54,7 +54,7 @@
   padding: 24px 28px 22px;
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid rgba(67, 24, 5, 0.06);
+  border: 1px solid rgba(30, 58, 138, 0.06);
 }
 
 .rh-dept-form-toprow {
@@ -63,7 +63,7 @@
   gap: 24px 40px;
   margin-bottom: 24px;
   padding-bottom: 20px;
-  border-bottom: 1px solid rgba(67, 24, 5, 0.08);
+  border-bottom: 1px solid rgba(30, 58, 138, 0.08);
 }
 
 .rh-dept-form-toprow .crm-detail-kv {
@@ -129,5 +129,5 @@
 .rh-nouveau-departement__footer {
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid rgba(67, 24, 5, 0.08);
+  border-top: 1px solid rgba(30, 58, 138, 0.08);
 }

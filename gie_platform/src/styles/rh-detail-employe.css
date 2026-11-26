@@ -9,20 +9,20 @@
 .rh-detail-employe--loading {
   padding: 40px 16px;
   text-align: center;
-  color: rgba(67, 24, 5, 0.6);
+  color: rgba(30, 58, 138, 0.6);
 }
 
 .rh-detail-employe .breadcrumb-trail {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
   font-size: 13px;
 }
 
 .rh-detail-employe .breadcrumb-trail__link {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
 }
 
 .rh-detail-employe .breadcrumb-trail__current {
-  color: var(--accent-500, #ee9112);
+  color: var(--accent-500, #2563EB);
   font-weight: 600;
 }
 
@@ -38,7 +38,7 @@
   font-family: var(--Typo, "DM Sans"), sans-serif;
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-detail-employe__back {
@@ -48,7 +48,7 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid rgba(67, 24, 5, 0.18);
+  border: 1px solid rgba(30, 58, 138, 0.18);
   border-radius: 4px;
   background: #fff;
   cursor: pointer;
@@ -56,7 +56,7 @@
 }
 
 .rh-detail-employe__back:hover {
-  background: #fffaf2;
+  background: var(--primary-50, #EFF6FF);
   border-color: rgba(238, 145, 18, 0.45);
 }
 
@@ -71,7 +71,7 @@
   margin-bottom: 16px;
   background: #fff;
   border-radius: 4px;
-  border: 1px solid rgba(67, 24, 5, 0.08);
+  border: 1px solid rgba(30, 58, 138, 0.08);
 }
 
 .rh-employe-profile-header__left {
@@ -92,8 +92,8 @@
 }
 
 .rh-employe-profile-avatar.product-image-stub {
-  background: rgba(249, 220, 133, 0.45);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: rgba(191, 219, 254, 0.45);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-employe-profile-header__identity {
@@ -195,8 +195,8 @@
 
 .rh-employe-btn--primary {
   border: none;
-  background: var(--Couleurs-bouton-defaut, #f9dc85);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-employe-btn--primary:hover {
@@ -204,13 +204,13 @@
 }
 
 .rh-employe-btn--outline {
-  border: 1px solid rgba(67, 24, 5, 0.35);
+  border: 1px solid rgba(30, 58, 138, 0.35);
   background: #fff;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-employe-btn--outline:hover {
-  background: rgba(117, 49, 18, 0.04);
+  background: color-mix(in srgb, var(--brand-primary, #2563EB) 4%, transparent);
 }
 
 /* —— Solde + dernier salaire —— */
@@ -223,7 +223,7 @@
 
 .rh-employe-summary-card {
   background: #fff;
-  border: 1px solid rgba(67, 24, 5, 0.08);
+  border: 1px solid rgba(30, 58, 138, 0.08);
   border-radius: 4px;
   padding: 20px 24px;
 }
@@ -232,7 +232,7 @@
   margin: 0 0 16px;
   font-size: 15px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-employe-summary-card--salary {
@@ -245,14 +245,14 @@
 .rh-employe-summary-card__date {
   margin: 0;
   font-size: 13px;
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
 }
 
 .rh-employe-summary-card__amount {
   margin: 0;
   font-size: 1.35rem;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   white-space: nowrap;
 }
 
@@ -267,7 +267,7 @@
 .rh-employe-leave-bar__fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #f9dc85 0%, #ee9112 100%);
+  background: linear-gradient(90deg, var(--primary-200, #BFDBFE) 0%, var(--brand-primary, #2563EB) 100%);
   min-width: 4px;
 }
 
@@ -276,7 +276,7 @@
   top: -26px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   white-space: nowrap;
 }
 
@@ -284,7 +284,7 @@
   display: flex;
   justify-content: space-between;
   font-size: 12px;
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
 }
 
 /* —— Chart + demandes —— */
@@ -297,7 +297,7 @@
 
 .rh-employe-panel {
   background: #fff;
-  border: 1px solid rgba(67, 24, 5, 0.08);
+  border: 1px solid rgba(30, 58, 138, 0.08);
   border-radius: 4px;
   padding: 20px 24px;
 }
@@ -307,7 +307,7 @@
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-employe-panel__head {
@@ -336,7 +336,7 @@
 }
 
 .rh-employe-salary-chart__label {
-  fill: rgba(67, 24, 5, 0.55);
+  fill: rgba(30, 58, 138, 0.55);
   font-size: 11px;
   font-family: var(--Typo, "DM Sans"), sans-serif;
 }
@@ -347,11 +347,11 @@
   gap: 2px;
   padding: 8px 10px;
   background: #fff;
-  border: 1px solid rgba(67, 24, 5, 0.12);
+  border: 1px solid rgba(30, 58, 138, 0.12);
   border-radius: 4px;
-  box-shadow: 0 4px 14px rgba(67, 24, 5, 0.1);
+  box-shadow: 0 4px 14px rgba(30, 58, 138, 0.1);
   font-size: 12px;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-employe-salary-tooltip strong {
@@ -374,37 +374,37 @@
 }
 
 .rh-salary-chart__grid {
-  stroke: rgba(67, 24, 5, 0.08);
+  stroke: rgba(30, 58, 138, 0.08);
   stroke-dasharray: 3 5;
 }
 
 .rh-salary-chart__guide {
-  stroke: rgba(67, 24, 5, 0.22);
+  stroke: rgba(30, 58, 138, 0.22);
   stroke-dasharray: 4 4;
 }
 
 .rh-salary-chart__y-label {
-  fill: rgba(67, 24, 5, 0.42);
+  fill: rgba(30, 58, 138, 0.42);
   font-size: 10px;
   font-family: var(--Typo, "DM Sans"), sans-serif;
 }
 
 .rh-salary-chart__x-label {
-  fill: rgba(67, 24, 5, 0.55);
+  fill: rgba(30, 58, 138, 0.55);
   font-size: 11px;
   font-family: var(--Typo, "DM Sans"), sans-serif;
 }
 
 .rh-salary-chart__dot {
   fill: #fff;
-  stroke: #eac66d;
+  stroke: #93C5FD;
   stroke-width: 2.5;
   transition: r 0.15s ease;
 }
 
 .rh-salary-chart__dot.is-active {
-  fill: #eac66d;
-  stroke: #753112;
+  fill: #93C5FD;
+  stroke: var(--brand-primary, #2563EB);
 }
 
 .rh-salary-chart__hit {
@@ -418,8 +418,8 @@
   padding: 10px 12px;
   border-radius: 4px;
   background: #fff;
-  border: 1px solid rgba(67, 24, 5, 0.1);
-  box-shadow: 0 8px 24px rgba(67, 24, 5, 0.12);
+  border: 1px solid rgba(30, 58, 138, 0.1);
+  box-shadow: 0 8px 24px rgba(30, 58, 138, 0.12);
   pointer-events: none;
   transform: translateY(-100%);
 }
@@ -431,14 +431,14 @@
   margin-bottom: 4px;
   font-size: 11px;
   font-weight: 600;
-  color: rgba(67, 24, 5, 0.65);
+  color: rgba(30, 58, 138, 0.65);
 }
 
 .rh-salary-chart__tooltip-month i {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #eac66d;
+  background: #93C5FD;
   display: inline-block;
 }
 
@@ -446,7 +446,7 @@
   display: block;
   font-size: 15px;
   font-weight: 800;
-  color: #431805;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   letter-spacing: -0.02em;
 }
 
@@ -471,11 +471,11 @@
   background: #f7f4f0;
   border-radius: 4px;
   font-size: 14px;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-employe-requests__item--empty {
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
 }
 
 .rh-employe-requests__badge {
@@ -486,7 +486,7 @@
   height: 28px;
   padding: 0 8px;
   border-radius: 999px;
-  background: #ee9112;
+  background: var(--brand-primary, #2563EB);
   color: #fff;
   font-size: 13px;
   font-weight: 700;
@@ -495,7 +495,7 @@
 /* —— Infos personnelles —— */
 .rh-employe-info-card {
   background: #fff;
-  border: 1px solid rgba(67, 24, 5, 0.08);
+  border: 1px solid rgba(30, 58, 138, 0.08);
   border-radius: 4px;
   padding: 24px;
   margin-bottom: 16px;
@@ -505,7 +505,7 @@
   margin: 0 0 8px;
   font-size: 16px;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-employe-info-grid {
@@ -527,13 +527,13 @@
 
 .rh-employe-info-cell__label {
   font-size: 12px;
-  color: rgba(67, 24, 5, 0.55);
+  color: rgba(30, 58, 138, 0.55);
 }
 
 .rh-employe-info-cell__value {
   font-size: 15px;
   font-weight: 500;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-employe-info-card__actions {
@@ -549,7 +549,7 @@
   justify-content: space-between;
   gap: 20px;
   background: #fff;
-  border: 1px solid rgba(67, 24, 5, 0.08);
+  border: 1px solid rgba(30, 58, 138, 0.08);
   border-radius: 4px;
   padding: 20px 24px;
   margin-bottom: 24px;
@@ -559,14 +559,14 @@
   margin: 0 0 6px;
   font-size: 15px;
   font-weight: 700;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-employe-doc-card__body p {
   margin: 0;
   font-size: 13px;
   line-height: 1.45;
-  color: rgba(67, 24, 5, 0.6);
+  color: rgba(30, 58, 138, 0.6);
   max-width: 64ch;
 }
 

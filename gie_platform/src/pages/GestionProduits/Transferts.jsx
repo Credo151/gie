@@ -279,7 +279,7 @@ export default function Transferts() {
         breadcrumb={
           <>
             Gestion produits /{" "}
-            <span style={{ color: "#EE9112" }}>Transferts</span>
+            <span style={{ color: "var(--brand-primary, #2563EB)" }}>Transferts</span>
           </>
         }
         title="Mouvements de stock"

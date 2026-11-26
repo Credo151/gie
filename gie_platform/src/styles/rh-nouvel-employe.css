@@ -21,7 +21,7 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid rgba(67, 24, 5, 0.12);
+  border: 1px solid rgba(30, 58, 138, 0.12);
   border-radius: 4px;
   background: #fff;
   cursor: pointer;
@@ -29,8 +29,8 @@
 }
 
 .rh-nouvel-employe__back:hover {
-  background: #fefaec;
-  border-color: var(--Couleurs-bouton-defaut, #f9dc85);
+  background: var(--primary-50, #EFF6FF);
+  border-color: var(--Couleurs-bouton-defaut, #BFDBFE);
 }
 
 .rh-nouvel-employe__title {
@@ -39,7 +39,7 @@
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.25;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   letter-spacing: -0.02em;
 }
 
@@ -49,7 +49,7 @@
   padding: 24px 28px 22px;
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid rgba(67, 24, 5, 0.06);
+  border: 1px solid rgba(30, 58, 138, 0.06);
 }
 
 /* Onglets wizard */
@@ -105,23 +105,23 @@
 }
 
 .rh-wizard-tab--active {
-  background: var(--Couleurs-Primaire-50, #fefaec);
-  border-color: var(--Couleurs-bouton-defaut, #f9dc85);
-  color: var(--Couleurs-Primaire-950, #431805);
+  background: var(--Couleurs-Primaire-50, #EFF6FF);
+  border-color: var(--Couleurs-bouton-defaut, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-wizard-tab--active .rh-wizard-tab__icon {
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .rh-wizard-tab--done:not(.rh-wizard-tab--active) {
-  background: var(--Couleurs-Primaire-50, #fefaec);
-  border-color: rgba(247, 200, 82, 0.65);
-  color: var(--Couleurs-Primaire-900, #753112);
+  background: var(--Couleurs-Primaire-50, #EFF6FF);
+  border-color: rgba(147, 197, 253, 0.65);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .rh-wizard-tab--done:not(.rh-wizard-tab--active) .rh-wizard-tab__icon {
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 /* Grille formulaire */
@@ -167,14 +167,14 @@
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
-  color: var(--accent-500, #ee9112);
+  color: var(--accent-500, #2563EB);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
 }
 
 .rh-field-help:hover {
-  color: var(--Couleurs-Primaire-900, #753112);
+  color: var(--Couleurs-Primaire-900, #2563EB);
 }
 
 .rh-remuneration-list {
@@ -194,7 +194,7 @@
 .rh-remuneration-list__title {
   font-size: 13px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-remuneration-list__empty {
@@ -220,7 +220,7 @@
   border-radius: 4px;
   font-size: 14px;
   font-family: inherit;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   background: #fff;
 }
 
@@ -229,7 +229,7 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   cursor: pointer;
 }
 
@@ -237,7 +237,7 @@
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: #ee9112;
+  accent-color: var(--brand-primary, #2563EB);
 }
 
 .rh-remuneration-list__hint {
@@ -251,7 +251,7 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: rgba(67, 24, 5, 0.6);
+  color: rgba(30, 58, 138, 0.6);
   cursor: pointer;
 }
 
@@ -290,7 +290,7 @@
   display: block;
   font-size: 13px;
   font-weight: 600;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   margin-bottom: 6px;
 }
 
@@ -310,7 +310,7 @@
   font-size: 14px;
   font-family: inherit;
   background: #fff;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-field input::placeholder,
@@ -338,7 +338,7 @@
   display: flex;
   align-items: center;
   margin: 8px 0 4px;
-  color: var(--Couleurs-Primaire-950, #431805);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-size: 14px;
   font-weight: 600;
 }
@@ -385,8 +385,8 @@
 }
 
 .rh-file-upload__zone:hover {
-  border-color: var(--Couleurs-bouton-defaut, #f9dc85);
-  background: #fefaec;
+  border-color: var(--Couleurs-bouton-defaut, #BFDBFE);
+  background: var(--primary-50, #EFF6FF);
 }
 
 .rh-file-upload__error {
@@ -424,8 +424,8 @@
 
 .rh-nouvel-employe .crm-btn-ghost:enabled {
   cursor: pointer;
-  border-color: rgba(67, 24, 5, 0.25);
-  color: var(--Couleurs-Primaire-950, #431805);
+  border-color: rgba(30, 58, 138, 0.25);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
 }
 
 .rh-input--readonly,
@@ -534,7 +534,7 @@
   margin: 0 0 1.25rem;
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #fff8e1;
+  background: var(--primary-50, #EFF6FF);
   color: #8d6e00;
   font-size: 0.875rem;
   text-align: center;

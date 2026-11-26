@@ -11,6 +11,17 @@
       rel="stylesheet"
     />
     <title>GIE — Gestion intégrée des entreprises</title>
+    <script>
+      try {
+        var b = localStorage.getItem("gie_brand_palette");
+        document.documentElement.setAttribute(
+          "data-brand",
+          b === "violet" ? "violet" : "blue",
+        );
+      } catch (e) {
+        document.documentElement.setAttribute("data-brand", "blue");
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
