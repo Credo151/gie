@@ -30,6 +30,11 @@ body:has(.accueil-page),
   text-shadow: none !important;
 }
 
+/* Pulse palette au switch — exception à box-shadow: none */
+.topbar-icon-btn--palette.is-switching {
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-primary, #2563EB) 45%, transparent) !important;
+}
+
 /* Boutons CTA — tokens marque (soft primary + hover) */
 a.btn-primary,
 a.btn-outline,

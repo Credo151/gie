@@ -12,6 +12,16 @@ import "./index.css";
 import "./styles/form-selects.css";
 import "./styles/global-overrides.css";
 import "./styles/form-layouts.css";
+import { applyBrandFavicon } from "./services/brandFavicon";
+
+try {
+  const storedBrand = localStorage.getItem("gie_brand_palette");
+  applyBrandFavicon(storedBrand === "violet" ? "violet" : "blue", {
+    force: true,
+  });
+} catch {
+  applyBrandFavicon("blue", { force: true });
+}
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 

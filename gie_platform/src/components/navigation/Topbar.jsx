@@ -27,6 +27,7 @@ import {
   listNotifications,
   subscribeNotifications,
 } from "../../services/notificationsService";
+import { scheduleBrandFavicon } from "../../services/brandFavicon";
 import "../../styles/topbar.css";
 
 const BRAND_STORAGE_KEY = "gie_brand_palette";
@@ -105,22 +106,21 @@ export default function Topbar({
     const next = brand === BRAND_VIOLET ? BRAND_BLUE : BRAND_VIOLET;
     setPaletteSpinning(true);
 
-    const commit = () => {
-      document.documentElement.classList.add("brand-animating");
-      applyBrand(next);
-      setBrand(next);
-      window.setTimeout(() => {
-        document.documentElement.classList.remove("brand-animating");
-      }, 500);
-    };
+    /* Morph ~1 s des tokens marque sur toute la page */
+    document.documentElement.classList.add("brand-animating");
+    /* double rAF : laisse le navigateur peindre l’état “animating” avant le swap */
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        applyBrand(next);
+        setBrand(next);
+        scheduleBrandFavicon(next);
+      });
+    });
 
-    if (typeof document.startViewTransition === "function") {
-      document.startViewTransition(commit);
-    } else {
-      commit();
-    }
-
-    window.setTimeout(() => setPaletteSpinning(false), 560);
+    window.setTimeout(() => {
+      document.documentElement.classList.remove("brand-animating");
+    }, 1100);
+    window.setTimeout(() => setPaletteSpinning(false), 600);
   };
 
   const isViolet = brand === BRAND_VIOLET;
@@ -175,11 +175,6 @@ export default function Topbar({
                 isViolet
                   ? "Passer au thème bleu royal"
                   : "Passer au thème violet indigo"
-              }
-              title={
-                isViolet
-                  ? "Thème : Violet indigo — cliquer pour Bleu royal"
-                  : "Thème : Bleu royal — cliquer pour Violet indigo"
               }
               aria-pressed={isViolet}
             >
