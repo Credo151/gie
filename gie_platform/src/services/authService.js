@@ -111,11 +111,18 @@ function mockCompanyAdminLogin() {
 class AuthService {
   async login(username, password) {
     if (!USE_MOCK_JSON) {
-      const response = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
+      let response;
+      try {
+        response = await fetch(`${API_BASE_URL}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+      } catch {
+        throw new Error(
+          "Impossible de joindre l'API. Vérifiez que gie_api tourne sur le port 3001.",
+        );
+      }
 
       if (!response.ok) {
         throw await readError(response, "Erreur de connexion");

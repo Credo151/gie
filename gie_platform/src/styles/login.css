@@ -71,8 +71,11 @@ body {
   justify-content: center;
 }
 
+/* Texte marque visible sur fond blanc (sidebar = blanc sur navy) */
 .login-brand .brand-logo__line {
   text-align: left;
+  color: #0f172a;
+  text-shadow: none;
 }
 
 /* Champs */
@@ -84,7 +87,8 @@ body {
 
 .form-field label {
   font-size: 0.85rem;
-  color: var(--muted)
+  font-weight: 600;
+  color: #0f172a;
 }
 
 .input-container {
@@ -142,13 +146,19 @@ body {
   border: 0;
 }
 
-.btn-primary {
+.login-page .btn-primary,
+.login-page a.btn-primary,
+.login-page button.btn-primary {
   background: var(--Couleurs-bouton-defaut, #DBEAFE);
-  color: var(--Couleurs-Primaire-950, #1E3A8A);
+  color: #0f172a;
 }
 
-.btn-primary:hover:not(:disabled) {
+.login-page .btn-primary:hover:not(:disabled),
+.login-page a.btn-primary:hover:not(:disabled),
+.login-page button.btn-primary:hover:not(:disabled),
+.login-page a.btn-primary:visited {
   background: var(--primary-200, #BFDBFE);
+  color: #0f172a;
 }
 
 .btn-primary:disabled {
@@ -156,10 +166,17 @@ body {
   cursor: not-allowed;
 }
 
-.btn-secondary {
+.login-page .btn-secondary,
+.login-page a.btn-secondary,
+.login-page button.btn-secondary {
   background: transparent;
-  color: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--brand-primary, #2563EB) 12%, transparent);
+  color: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+}
+
+.login-page .btn-secondary:hover:not(:disabled),
+.login-page a.btn-secondary:visited {
+  color: #0f172a;
 }
 
 .btn-secondary:disabled {
@@ -171,12 +188,13 @@ body {
   margin: 16px 0 0;
   text-align: center;
   font-size: 14px;
-  color: var(--Couleurs-Primaire-900, #2563EB);
+  color: #334155;
 }
 
 .login-register-hint a {
-  color: var(--Couleurs-Primaire-950, #1E3A8A);
+  color: #0f172a;
   font-weight: 600;
+  text-decoration: underline;
 }
 
 .login-quick-access {

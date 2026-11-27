@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import authService from "../services/authService";
 import { getAdminPageLabel } from "../constants/adminMenu";
 import AdminSidebar from "../components/navigation/AdminSidebar";
 import Topbar from "../components/navigation/Topbar";
+import { setDocumentTitle } from "../utils/documentTitle";
 import "../styles/dashboard.css";
 import "../styles/sidebar.css";
 import "../styles/topbar.css";
@@ -13,6 +14,11 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const user = authService.getUser();
+  const pageLabel = getAdminPageLabel(location.pathname);
+
+  useEffect(() => {
+    setDocumentTitle(pageLabel);
+  }, [pageLabel]);
 
   const handleLogout = () => {
     const loginPath = authService.getLoginPath();
@@ -27,7 +33,7 @@ export default function AdminLayout() {
       </div>
       <div className="main-content">
         <Topbar
-          currentPage={getAdminPageLabel(location.pathname)}
+          currentPage={pageLabel}
           onLogout={handleLogout}
           user={user}
         />

@@ -289,12 +289,10 @@ export default function Accueil() {
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
-    const previousTitle = document.title;
     const previousLang = document.documentElement.lang;
     document.title = "GIE — Gestion intégrée des entreprises";
     document.documentElement.lang = "fr";
     return () => {
-      document.title = previousTitle;
       document.documentElement.lang = previousLang;
     };
   }, []);

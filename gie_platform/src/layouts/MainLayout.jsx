@@ -10,6 +10,7 @@ import Topbar from "../components/navigation/Topbar";
 import Sidebar from "../components/navigation/Sidebar";
 import RequireCompanyModule from "../components/routing/RequireCompanyModule";
 import { getPageTitle } from "../constants/navigationConfig";
+import { setDocumentTitle } from "../utils/documentTitle";
 import "../styles/dashboard.css";
 import "../styles/sidebar.css";
 import "../styles/topbar.css";
@@ -19,10 +20,15 @@ export default function MainLayout() {
   const location = useLocation();
   const user = authService.getUser();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const currentPageLabel = getPageTitle(location.pathname);
 
   useEffect(() => {
     syncFiscalConfig().catch(() => {});
   }, []);
+
+  useEffect(() => {
+    setDocumentTitle(currentPageLabel);
+  }, [currentPageLabel]);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -42,8 +48,6 @@ export default function MainLayout() {
     authService.logout();
     navigate(loginPath, { replace: true });
   };
-
-  const currentPageLabel = getPageTitle(location.pathname);
 
   return (
     <div className={`dashboard-layout${mobileNavOpen ? " nav-mobile-open" : ""}`}>

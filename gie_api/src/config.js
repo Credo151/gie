@@ -78,7 +78,10 @@ export const config = {
   },
   // Jeton aussi renvoyé dans le JSON de /login (Swagger, scripts) — jamais en production.
   exposeTokenInBody: !isProduction && readBoolean("AUTH_TOKEN_IN_BODY", true),
-  corsOrigins: parseOrigins(process.env.CORS_ORIGIN || "http://localhost:5173"),
+  corsOrigins: parseOrigins(
+    process.env.CORS_ORIGIN ||
+      "http://localhost:5173,http://127.0.0.1:5173",
+  ),
   enableApiDocs: readBoolean("ENABLE_API_DOCS", !isProduction),
   enableLoginEmail: readBoolean("ENABLE_LOGIN_EMAIL", false),
   loginRateLimit: {

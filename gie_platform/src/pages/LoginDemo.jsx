@@ -3,12 +3,13 @@
  * Route volontairement obscure : /connexxionn
  * Ne pas exposer dans la navigation publique.
  */
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ACCUEIL, REGISTER } from "../constants/routes";
 import authService from "../services/authService";
 import { getHomeRouteForUser } from "../utils/authRedirect";
 import BrandLogo from "../components/navigation/BrandLogo";
+import { setDocumentTitle } from "../utils/documentTitle";
 import "../styles/styles.css";
 import "../styles/sidebar.css";
 
@@ -23,6 +24,10 @@ export default function LoginDemo() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setDocumentTitle("Connexion");
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

@@ -45,12 +45,8 @@ export default function Inscription() {
   const [done, setDone] = useState(false);
 
   useEffect(() => {
-    const previous = document.title;
     document.title = "S'enregistrer — GIE";
     document.documentElement.lang = "fr";
-    return () => {
-      document.title = previous;
-    };
   }, []);
 
   const handleChange = (event) => {

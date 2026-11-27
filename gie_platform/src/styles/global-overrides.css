@@ -53,6 +53,22 @@ button.btn-secondary,
     color 0.18s ease;
 }
 
+/* Login : textes noirs lisibles (pas la couleur marque) */
+.login-page,
+.login-page .login-form h1,
+.login-page .form-field label,
+.login-page .input-container input,
+.login-page .login-demo-banner,
+.login-page .login-quick-btn,
+.login-page .btn-primary,
+.login-page .btn-secondary,
+.login-page a.btn-primary,
+.login-page a.btn-secondary,
+.login-page button.btn-primary,
+.login-page button.btn-secondary {
+  color: #0f172a;
+}
+
 a.btn-primary,
 button.btn-primary,
 .btn-primary {

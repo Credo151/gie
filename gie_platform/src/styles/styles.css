@@ -58,6 +58,11 @@ body {
   justify-content: center;
 }
 
+.login-brand .brand-logo__line {
+  color: #0f172a;
+  text-shadow: none;
+}
+
 .login-brand__link {
   display: inline-flex;
   text-decoration: none;
@@ -237,9 +242,9 @@ body {
   font-size: 12px;
   font-weight: 500;
   line-height: 1.35;
-  color: var(--brand-primary, #2563EB);
-  background: rgba(191, 219, 254, 0.45);
-  border: 1px solid color-mix(in srgb, var(--brand-primary, #2563EB) 35%, transparent);
+  color: #0f172a;
+  background: #f1f5f9;
+  border: 1px solid rgba(15, 23, 42, 0.1);
   border-radius: 4px;
 }
 
@@ -247,9 +252,9 @@ body {
   min-height: 40px;
   padding: 8px 6px;
   border-radius: 4px;
-  border: 1px solid var(--Couleurs-Primaire-500, #2563EB);
+  border: 1px solid rgba(15, 23, 42, 0.18);
   background: #fff;
-  color: var(--Couleurs-Primaire-950, #1E3A8A);
+  color: #0f172a;
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
