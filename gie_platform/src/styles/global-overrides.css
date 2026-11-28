@@ -60,11 +60,8 @@ button.btn-secondary,
 .login-page .input-container input,
 .login-page .login-demo-banner,
 .login-page .login-quick-btn,
-.login-page .btn-primary,
 .login-page .btn-secondary,
-.login-page a.btn-primary,
 .login-page a.btn-secondary,
-.login-page button.btn-primary,
 .login-page button.btn-secondary {
   color: #0f172a;
 }
@@ -72,17 +69,17 @@ button.btn-secondary,
 a.btn-primary,
 button.btn-primary,
 .btn-primary {
-  background: var(--Couleurs-bouton-defaut, #DBEAFE);
+  background: var(--Couleurs-bouton-defaut, #557C91);
   border: 1px solid transparent;
-  color: var(--Couleurs-Primaire-950, #1E3A8A);
+  color: #ffffff;
 }
 
 a.btn-primary:hover,
 a.btn-primary:visited,
 button.btn-primary:hover,
 .btn-primary:hover {
-  background: var(--primary-200, #BFDBFE);
-  color: var(--Couleurs-Primaire-950, #1E3A8A);
+  background: var(--Couleurs-bouton-hover, #446578);
+  color: #ffffff;
 }
 
 a.btn-primary:focus-visible,

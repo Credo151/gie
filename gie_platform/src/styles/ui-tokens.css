@@ -234,70 +234,74 @@ html.brand-animating .sidebar-waves__layer {
   }
 }
 
-/* UI Design Tokens — Proposition 1 Bleu royal (défaut) */
+/*
+ * Palette plate ardoise (sans dégradés) — test chef.
+ * Sidebar #263746 · accent #557C91 · fond #F3F5F5 · actif #DCE8ED
+ */
 :root,
 html[data-brand="blue"] {
-    /* --- COULEURS --- */
-    --brand-primary: #2563EB;
-    --brand-secondary: #1E3A8A;
-    --brand-secondary-mid: #1E40AF;
-    --brand-select: #DBEAFE;
-    --brand-bg: #F8FAFC;
-    --brand-wave-1: #1D4ED8;
-    --brand-wave-2: #2563EB;
-    --brand-wave-3: #60A5FA;
-    --brand-hover: #2563EB;
+    --brand-primary: #557C91;
+    --brand-secondary: #263746;
+    --brand-secondary-mid: #344452;
+    --brand-select: #DCE8ED;
+    --brand-bg: #F3F5F5;
+    --brand-wave-1: #263746;
+    --brand-wave-2: #344452;
+    --brand-wave-3: #557C91;
+    --brand-hover: #446578;
+    --brand-active-fg: #344452;
+    --brand-chart: #557C91;
+    --brand-border: #E5EAE9;
+    --brand-muted: #687985;
 
-    /* Primaire (Bleu royal) */
-    --primary-50: #EFF6FF;
-    --primary-100: #DBEAFE;
-    --primary-200: #BFDBFE;
-    --primary-300: #93C5FD;
-    --primary-400: #60A5FA;
-    --primary-500: #3B82F6;
-    --primary-600: #2563EB;
-    --primary-700: #1D4ED8;
-    --primary-800: #1E40AF;
-    --primary-900: #1E3A8A;
-    --primary-950: #172554;
+    --primary-50: #F3F5F5;
+    --primary-100: #DCE8ED;
+    --primary-200: #C5D6DE;
+    --primary-300: #9BB4C2;
+    --primary-400: #6F93A6;
+    --primary-500: #557C91;
+    --primary-600: #446578;
+    --primary-700: #344452;
+    --primary-800: #2C3B49;
+    --primary-900: #263746;
+    --primary-950: #1A2630;
 
-    --Couleurs-Primaire-50: #EFF6FF;
-    --Couleurs-Primaire-100: #DBEAFE;
-    --Couleurs-Primaire-500: #2563EB;
-    --Couleurs-Primaire-900: #2563EB;
-    --Couleurs-Primaire-950: #1E3A8A;
+    --Couleurs-Primaire-50: #F3F5F5;
+    --Couleurs-Primaire-100: #DCE8ED;
+    --Couleurs-Primaire-500: #557C91;
+    --Couleurs-Primaire-900: #557C91;
+    --Couleurs-Primaire-950: #263746;
     --Couleurs-Blanc: #FFFFFF;
 
-    --Couleurs-bouton-defaut: #DBEAFE;
-    --Couleurs-bouton-hover: #BFDBFE;
-    --Couleurs-Primaire-400: #60A5FA;
-    --Couleurs-sidebar-active: #2563EB;
-    --Couleurs-menu-actif-employe: #DBEAFE;
-    --Couleurs-logo-bg: #2563EB;
+    --Couleurs-bouton-defaut: #557C91;
+    --Couleurs-bouton-hover: #446578;
+    --Couleurs-Primaire-400: #6F93A6;
+    --Couleurs-sidebar-active: #DCE8ED;
+    --Couleurs-menu-actif-employe: #DCE8ED;
+    --Couleurs-logo-bg: #557C91;
     --Couleurs-logo-g: #FFFFFF;
     --Couleurs-logo-text: #FFFFFF;
-    --Couleurs-sidebar-bg: #1E40AF;
+    --Couleurs-sidebar-bg: #263746;
 
-    --accent-500: #2563EB;
+    --accent-500: #557C91;
 
     --white: #FFFFFF;
-    --Couleurs-fond-plateforme: #F8FAFC;
-    --gray-50: #F8FAFC;
-    --gray-100: #F1F5F9;
-    --gray-200: #E2E8F0;
-    --gray-300: #CBD5E1;
-    --gray-400: #94A3B8;
-    --gray-500: #64748B;
-    --gray-600: #475569;
-    --gray-700: #334155;
-    --gray-800: #1E293B;
-    --gray-900: #0F172A;
+    --Couleurs-fond-plateforme: #F3F5F5;
+    --gray-50: #F3F5F5;
+    --gray-100: #E5EAE9;
+    --gray-200: #E5EAE9;
+    --gray-300: #C5D0D4;
+    --gray-400: #9AA8B0;
+    --gray-500: #687985;
+    --gray-600: #557C91;
+    --gray-700: #344452;
+    --gray-800: #263746;
+    --gray-900: #1A2630;
 
     --success: #10B981;
     --error: #EF4444;
-    /* Warning UI = secondaire marque (plus de jaune chrome) */
-    --warning: #1E3A8A;
-    --info: #3B82F6;
+    --warning: #344452;
+    --info: #557C91;
 
     --Radius-bloc: 8px;
     --radius-sm: 6px;
@@ -310,18 +314,15 @@ html[data-brand="blue"] {
     --submenu-flyout-padding: 24px;
     --submenu-flyout-gap: 8px;
     --submenu-flyout-radius: 8px;
-    --submenu-flyout-shadow: 0 8px 24px rgba(30, 58, 138, 0.18);
-    --fond-stastique: linear-gradient(
-      247deg,
-      var(--primary-50) -4.86%,
-      var(--white) 56.54%
-    );
+    --submenu-flyout-shadow: 0 8px 24px rgba(38, 55, 70, 0.12);
+    /* Cartes stats : blanc uni (plus de dégradé) */
+    --fond-stastique: #FFFFFF;
 
     --shadow-none: none;
-    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-    --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.1);
-    --shadow-xl: 0 16px 40px rgba(15, 23, 42, 0.12);
+    --shadow-sm: 0 1px 2px rgba(38, 55, 70, 0.05);
+    --shadow-md: 0 4px 12px rgba(38, 55, 70, 0.07);
+    --shadow-lg: 0 8px 24px rgba(38, 55, 70, 0.09);
+    --shadow-xl: 0 16px 40px rgba(38, 55, 70, 0.1);
 
     --font-family: "Typo", sans-serif;
     --font-size-xs: 12px;
@@ -339,56 +340,71 @@ html[data-brand="blue"] {
     --select-chevron-padding-right: 44px;
 }
 
-/* Proposition 2 — Violet indigo */
+/*
+ * 2ᵉ thème — couleurs exactes Quitus (aplat) :
+ * sidebar #2a3042 · icônes/accent #0ab39c · textes menu #abb9d2
+ * fond #f3f3f9 · titres #405189 · texte #212529
+ */
 html[data-brand="violet"] {
-    --brand-primary: #7C3AED;
-    --brand-secondary: #312E81;
-    --brand-secondary-mid: #3730A3;
-    --brand-select: #EDE9FE;
-    --brand-bg: #F8F7FC;
-    --brand-wave-1: #4C1D95;
-    --brand-wave-2: #7C3AED;
-    --brand-wave-3: #A78BFA;
-    --brand-hover: #7C3AED;
+    --brand-primary: #0ab39c;
+    --brand-secondary: #2a3042;
+    --brand-secondary-mid: #36415a;
+    --brand-select: #e6f7f4;
+    --brand-bg: #f3f3f9;
+    --brand-wave-1: #232836;
+    --brand-wave-2: #2f3648;
+    --brand-wave-3: #36415a;
+    --brand-hover: #099a86;
+    --brand-active-fg: #abb9d2;
+    --brand-chart: #0ab39c;
+    --brand-border: #e9ebf0;
+    --brand-muted: #878a99;
+    --brand-sidebar-text: #abb9d2;
+    --brand-title: #405189;
 
-    --primary-50: #F5F3FF;
-    --primary-100: #EDE9FE;
-    --primary-200: #DDD6FE;
-    --primary-300: #C4B5FD;
-    --primary-400: #A78BFA;
-    --primary-500: #8B5CF6;
-    --primary-600: #7C3AED;
-    --primary-700: #6D28D9;
-    --primary-800: #5B21B6;
-    --primary-900: #312E81;
-    --primary-950: #1E1B4B;
+    --primary-50: #e6f7f4;
+    --primary-100: #d1f0ea;
+    --primary-200: #a3e1d6;
+    --primary-300: #6ecfbf;
+    --primary-400: #3dbfad;
+    --primary-500: #0ab39c;
+    --primary-600: #099a86;
+    --primary-700: #087d6e;
+    --primary-800: #405189;
+    --primary-900: #2a3042;
+    --primary-950: #1c212e;
 
-    --Couleurs-Primaire-50: #F5F3FF;
-    --Couleurs-Primaire-100: #EDE9FE;
-    --Couleurs-Primaire-500: #7C3AED;
-    --Couleurs-Primaire-900: #7C3AED;
-    --Couleurs-Primaire-950: #312E81;
+    --Couleurs-Primaire-50: #e6f7f4;
+    --Couleurs-Primaire-100: #d1f0ea;
+    --Couleurs-Primaire-500: #0ab39c;
+    --Couleurs-Primaire-900: #0ab39c;
+    --Couleurs-Primaire-950: #405189;
 
-    --Couleurs-bouton-defaut: #EDE9FE;
-    --Couleurs-bouton-hover: #DDD6FE;
-    --Couleurs-Primaire-400: #A78BFA;
-    --Couleurs-sidebar-active: #7C3AED;
-    --Couleurs-menu-actif-employe: #EDE9FE;
-    --Couleurs-logo-bg: #7C3AED;
+    --Couleurs-bouton-defaut: #0ab39c;
+    --Couleurs-bouton-hover: #099a86;
+    --Couleurs-Primaire-400: #3dbfad;
+    --Couleurs-sidebar-active: #36415a;
+    --Couleurs-menu-actif-employe: #e6f7f4;
+    --Couleurs-logo-bg: #0ab39c;
     --Couleurs-logo-g: #FFFFFF;
     --Couleurs-logo-text: #FFFFFF;
-    --Couleurs-sidebar-bg: #312E81;
+    --Couleurs-sidebar-bg: #2a3042;
 
-    --accent-500: #7C3AED;
-    --Couleurs-fond-plateforme: #F8F7FC;
-    --gray-50: #F8F7FC;
-    --info: #7C3AED;
-    --warning: #312E81;
+    --accent-500: #0ab39c;
+    --Couleurs-fond-plateforme: #f3f3f9;
+    --gray-50: #f3f3f9;
+    --gray-100: #eef0f4;
+    --gray-200: #e9ebf0;
+    --gray-300: #c5cde0;
+    --gray-400: #abb9d2;
+    --gray-500: #878a99;
+    --gray-600: #6a7187;
+    --gray-700: #405189;
+    --gray-800: #2a3042;
+    --gray-900: #212529;
+    --info: #0ab39c;
+    --warning: #405189;
 
-    --submenu-flyout-shadow: 0 8px 24px rgba(49, 46, 129, 0.18);
-    --fond-stastique: linear-gradient(
-      247deg,
-      var(--primary-50) -4.86%,
-      var(--white) 56.54%
-    );
+    --submenu-flyout-shadow: 0 8px 24px rgba(42, 48, 66, 0.14);
+    --fond-stastique: #FFFFFF;
 }

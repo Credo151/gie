@@ -311,13 +311,8 @@
   margin: 0 0 22px;
   padding: 20px 22px;
   border-radius: 10px;
-  background:
-    linear-gradient(
-      120deg,
-      var(--Couleurs-Primaire-50, #EFF6FF) 0%,
-      #fff 55%
-    );
-  border: 1px solid color-mix(in srgb, var(--brand-primary, #2563EB) 12%, transparent);
+  background: var(--fond-stastique, #ffffff);
+  border: 1px solid var(--brand-border, #e5eae9);
 }
 
 .compta-context__badges {

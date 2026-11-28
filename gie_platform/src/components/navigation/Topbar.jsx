@@ -173,8 +173,8 @@ export default function Topbar({
               disabled={paletteSpinning}
               aria-label={
                 isViolet
-                  ? "Passer au thème bleu royal"
-                  : "Passer au thème violet indigo"
+                  ? "Passer au thème ardoise"
+                  : "Passer au thème Quitus (teal)"
               }
               aria-pressed={isViolet}
             >

@@ -7,8 +7,8 @@ const FAVICON_SELECTOR = 'link[rel="icon"]';
 const DELAY_MS = 3000;
 
 const BRAND_COLORS = {
-  blue: "#2563EB",
-  violet: "#7C3AED",
+  blue: "#557C91",
+  violet: "#0ab39c",
 };
 
 let pendingTimer = null;

@@ -48,11 +48,11 @@
 }
 
 .stat-card {
-  background: #ffffff;
-  border: 1px solid rgba(30, 58, 138, 0.08);
+  background: var(--fond-stastique, #ffffff);
+  border: 1px solid var(--brand-border, #e5eae9);
   border-radius: 14px;
   padding: 22px 24px;
-  box-shadow: 0 4px 16px rgba(30, 58, 138, 0.08);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(38, 55, 70, 0.05));
   display: flex;
   flex-direction: column;
   transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -61,15 +61,7 @@
 }
 
 .stat-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 50%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
-  transform: skewX(-20deg);
-  transition: left 0.5s ease;
+  content: none;
 }
 
 .stat-card:hover,

@@ -149,16 +149,16 @@ body {
 .login-page .btn-primary,
 .login-page a.btn-primary,
 .login-page button.btn-primary {
-  background: var(--Couleurs-bouton-defaut, #DBEAFE);
-  color: #0f172a;
+  background: var(--Couleurs-bouton-defaut, #557C91);
+  color: #ffffff;
 }
 
 .login-page .btn-primary:hover:not(:disabled),
 .login-page a.btn-primary:hover:not(:disabled),
 .login-page button.btn-primary:hover:not(:disabled),
 .login-page a.btn-primary:visited {
-  background: var(--primary-200, #BFDBFE);
-  color: #0f172a;
+  background: var(--Couleurs-bouton-hover, #446578);
+  color: #ffffff;
 }
 
 .btn-primary:disabled {
