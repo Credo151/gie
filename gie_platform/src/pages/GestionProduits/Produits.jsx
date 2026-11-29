@@ -27,6 +27,8 @@ export default function Produits() {
   const [selectedId, setSelectedId] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createSeed, setCreateSeed] = useState(0);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const [menuOpenId, setMenuOpenId] = useState(null);
@@ -85,6 +87,50 @@ export default function Produits() {
     }));
     setItems((s) => [...s, ...parsed]);
     setPage(Math.ceil((items.length + parsed.length) / perPage));
+  };
+
+  /** Produit vierge ; l'id temporaire change à chaque ouverture pour réinitialiser le formulaire. */
+  const newProductTemplate = useMemo(
+    () => ({
+      id: `new-${createSeed}`,
+      image: "",
+      name: "",
+      sku: "",
+      category: "",
+      stock: 0,
+      price: "",
+      status: "Actif",
+      description: "",
+    }),
+    [createSeed],
+  );
+
+  const openCreate = () => {
+    setCreateSeed((n) => n + 1);
+    setCreateOpen(true);
+    setDetailOpen(false);
+    setEditOpen(false);
+    setDeleteOpen(false);
+    setSuccessOpen(false);
+    setMenuOpenId(null);
+  };
+
+  const saveCreate = (draft) => {
+    const nextId = items.reduce((max, p) => Math.max(max, Number(p.id) || 0), 0) + 1;
+    const created = {
+      ...draft,
+      id: nextId,
+      sku: draft.sku || `SKU-${String(nextId).padStart(3, "0")}`,
+    };
+    setItems((prev) => [created, ...prev]);
+    // Les filtres actifs pourraient masquer le nouveau produit : on les réinitialise.
+    setRecherche("");
+    setFiltreStatut("");
+    setFiltreCategorie("");
+    setPage(1);
+    setCreateOpen(false);
+    setSelectedId(nextId);
+    setDetailOpen(true);
   };
 
   const openDetails = (product) => {
@@ -150,6 +196,14 @@ export default function Produits() {
         onClose={() => setEditOpen(false)}
         onSave={saveEdit}
       />
+      <ProductEditModal
+        mode="create"
+        open={createOpen}
+        product={newProductTemplate}
+        categories={categories}
+        onClose={() => setCreateOpen(false)}
+        onSave={saveCreate}
+      />
       <ConfirmDangerModal
         open={deleteOpen}
         onCancel={() => setDeleteOpen(false)}
@@ -191,9 +245,9 @@ export default function Produits() {
             <ImporterButton onImport={handleImport} className="btn-outline">
               Importer
             </ImporterButton>
-            <button type="button" className="btn-primary">
+            <button type="button" className="btn-primary" onClick={openCreate}>
               <PlusIcon />
-              <span> Nouveau produits </span>
+              <span> Nouveau produit </span>
             </button>
           </>
         }

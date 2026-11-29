@@ -8,15 +8,17 @@
   align-self: stretch;
 }
 
+/* flex-shrink 0 : la page grandit avec la facture et c'est .content-area qui défile
+   (sinon la facture est écrasée à la hauteur de l'écran quand on zoome). */
 .gestion-factures-page:has(.invoice-preview-page) {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
 
 .invoice-preview-page {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;

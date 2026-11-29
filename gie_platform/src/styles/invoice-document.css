@@ -10,6 +10,9 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
+  /* Ne jamais être comprimée par la page parente (flex + hauteur écran) :
+     sinon, à fort zoom, le tableau (overflow) tombe à 0 et le bas est coupé. */
+  flex: 0 0 auto;
   width: 100%;
   max-width: 210mm;
   margin: 0 auto;
@@ -26,6 +29,11 @@
     0 12px 32px rgba(0, 0, 0, 0.08);
   position: relative;
   overflow: hidden;
+}
+
+/* Chaque bloc garde sa hauteur naturelle, quel que soit le zoom. */
+.inv-doc > * {
+  flex-shrink: 0;
 }
 
 .inv-doc__watermark {
@@ -60,6 +68,7 @@
 /* En-tête : émetteur + client à gauche, QR DGI + détails à droite */
 .inv-doc__head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 24px;
@@ -70,7 +79,7 @@
   flex-direction: column;
   gap: 40px;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 1 1 240px;
 }
 
 .inv-doc__logo {
@@ -102,8 +111,8 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 12px;
-  flex: 0 0 auto;
-  width: 300px;
+  flex: 0 1 300px;
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -233,6 +242,7 @@
 /* Paiement + QR facture */
 .inv-doc__pay {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 24px;
@@ -243,6 +253,8 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  flex: 1 1 240px;
+  overflow-wrap: anywhere;
   font-size: 12.5px;
 }
 
@@ -283,7 +295,7 @@
   color: var(--inv-muted);
 }
 
-@media (max-width: 720px) and (not print) {
+@media screen and (max-width: 720px) {
   .inv-doc {
     padding: 16px;
   }
@@ -291,9 +303,17 @@
   .inv-doc__head,
   .inv-doc__pay {
     flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  /* En colonne, flex-basis porte sur la hauteur : on la laisse automatique. */
+  .inv-doc__parties,
+  .inv-doc__pay-info {
+    flex: 0 0 auto;
   }
 
   .inv-doc__meta {
+    flex: 0 0 auto;
     width: 100%;
     align-items: flex-start;
   }

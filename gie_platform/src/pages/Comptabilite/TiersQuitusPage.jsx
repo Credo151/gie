@@ -278,7 +278,7 @@ export default function TiersQuitusPage({ kind }) {
     <div className="rh-dashboard compta-dashboard">
       <BreadcrumbTrail
         items={[
-          { label: "Comptabilité", to: "/comptabilite/tableau-de-bord" },
+          { label: "Finance", to: "/comptabilite/tableau-de-bord" },
           { label: titre, current: true },
         ]}
       />

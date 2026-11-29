@@ -124,7 +124,7 @@ export const NAVIGATION_MODULES = [
   },
   {
     id: "comptabilite",
-    label: "Comptabilité",
+    label: "Finance",
     icon: Wallet,
     basePath: "/comptabilite",
     aliases: ["gestion-financiere"],

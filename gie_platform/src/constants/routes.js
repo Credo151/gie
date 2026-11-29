@@ -39,7 +39,7 @@ export const MODULE_LABELS = {
   factures: "Facturation",
   produits: "Gestion produits",
   projets: "Gestion projets",
-  finances: "Comptabilité",
+  finances: "Finance",
   statistiques: "Statistiques",
   administrations: "Administrations",
 };
