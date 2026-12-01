@@ -20,10 +20,15 @@ import {
   getResumeGieTiers,
   listQuitusSocietes,
 } from "../../services/quitusService";
+import { getSocieteIdLiee } from "../../services/quitusLinkService";
 import "../../styles/ressources-humaines.css";
 import "../../styles/comptabilite.css";
 
 const STORAGE_KEY = "gie_quitus_societe_id";
+
+function lireSocieteInitiale() {
+  return getSocieteIdLiee() || localStorage.getItem(STORAGE_KEY) || "";
+}
 const PAGE_SIZES = [10, 25, 50];
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -81,9 +86,7 @@ export default function TiersQuitusPage({ kind }) {
   const IconKind = isClients ? Users : Building2;
 
   const [societes, setSocietes] = useState([]);
-  const [societeId, setSocieteId] = useState(
-    () => localStorage.getItem(STORAGE_KEY) || "",
-  );
+  const [societeId, setSocieteId] = useState(() => lireSocieteInitiale());
   const [payload, setPayload] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingTiers, setLoadingTiers] = useState(false);
@@ -96,6 +99,11 @@ export default function TiersQuitusPage({ kind }) {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   const choisirSociete = useCallback((list, courant) => {
+    const liee = getSocieteIdLiee();
+    if (liee && list.some((s) => String(s.id) === String(liee))) {
+      localStorage.setItem(STORAGE_KEY, String(liee));
+      return String(liee);
+    }
     const stillThere = list.some((s) => String(s.id) === String(courant));
     if (courant && stillThere) return String(courant);
     if (list[0]?.id) {

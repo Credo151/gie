@@ -18,6 +18,7 @@ import {
   SUBSIDIARY_CONTEXT_EVENT,
 } from "../../services/subsidiaryContext";
 import SubsidiaryContextBanner from "./SubsidiaryContextBanner";
+import QuitusContextBar from "./QuitusContextBar";
 import ProfileModal from "../features/profile/ProfileModal";
 import ChangePasswordModal from "../features/account/ChangePasswordModal";
 import NotificationsPanel from "./NotificationsPanel";
@@ -162,6 +163,8 @@ export default function Topbar({
             </button>
             <h1 className="topbar-title">{currentPage}</h1>
           </div>
+
+          <QuitusContextBar />
 
           <div className="topbar-right">
             <button

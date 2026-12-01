@@ -57,7 +57,7 @@ export default function EntrepriseMatriculeFields({
 
   return (
     <div className="pe-matricule-fields">
-      <div className="pe-matricule-fields__row">
+      <div className="pe-matricule-fields__grid">
         <label className="pe-matricule-fields__field" htmlFor="pe-matricule-prefix">
           <span className="pe-matricule-fields__label">Préfixe</span>
           <input
@@ -72,36 +72,34 @@ export default function EntrepriseMatriculeFields({
             maxLength={8}
             aria-describedby="pe-matricule-hint"
             placeholder="Ex. KP"
+            title="Lettres uniquement (A–Z)"
           />
         </label>
-
-        <div className="pe-matricule-fields__actions">
-          <button
-            type="button"
-            className="pe-matricule-fields__btn pe-matricule-fields__btn--ghost"
-            onClick={handleSuggest}
-          >
-            Suggérer
-          </button>
-          <button
-            type="button"
-            className="pe-matricule-fields__btn pe-matricule-fields__btn--primary"
-            disabled={saving}
-            onClick={handleSavePrefix}
-          >
-            {saving ? "…" : "Enregistrer"}
-          </button>
-        </div>
 
         <div className="pe-matricule-fields__preview">
           <span className="pe-matricule-fields__label">Prochain matricule</span>
           <span className="pe-matricule-fields__preview-value">{livePreview}</span>
         </div>
+
+        <button
+          type="button"
+          className="pe-matricule-fields__btn pe-matricule-fields__btn--ghost"
+          onClick={handleSuggest}
+        >
+          Suggérer
+        </button>
+        <button
+          type="button"
+          className="pe-matricule-fields__btn pe-matricule-fields__btn--primary"
+          disabled={saving}
+          onClick={handleSavePrefix}
+        >
+          {saving ? "…" : "Enregistrer"}
+        </button>
       </div>
 
       <small id="pe-matricule-hint" className="pe-matricule-fields__hint">
-        Lettres uniquement (A–Z). Ex. KPOLYGONE → KP ou KPL, SAFARI → SAF ou
-        SAFR.
+        Lettres A–Z uniquement · ex. KPOLYGONE → KP
       </small>
     </div>
   );

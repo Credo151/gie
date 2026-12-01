@@ -27,6 +27,7 @@ import {
   getResumeGie,
   listQuitusSocietes,
 } from "../../services/quitusService";
+import { getSocieteIdLiee } from "../../services/quitusLinkService";
 import "../../styles/ressources-humaines.css";
 import "../../styles/comptabilite.css";
 
@@ -100,6 +101,10 @@ function PerfTooltip({ active, payload, label, devise, series }) {
 
 const STORAGE_KEY = "gie_quitus_societe_id";
 
+function lireSocieteInitiale() {
+  return getSocieteIdLiee() || localStorage.getItem(STORAGE_KEY) || "";
+}
+
 function societeLabel(s) {
   return s?.legal_name || s?.nom || s?.name || "Société";
 }
@@ -138,9 +143,7 @@ function buildDerived(resume) {
 
 export default function TableauDeBordCompta() {
   const [societes, setSocietes] = useState([]);
-  const [societeId, setSocieteId] = useState(
-    () => localStorage.getItem(STORAGE_KEY) || "",
-  );
+  const [societeId, setSocieteId] = useState(() => lireSocieteInitiale());
   const [resume, setResume] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingResume, setLoadingResume] = useState(false);
@@ -148,6 +151,11 @@ export default function TableauDeBordCompta() {
   const [reloadToken, setReloadToken] = useState(0);
 
   const choisirSociete = useCallback((list, courant) => {
+    const liee = getSocieteIdLiee();
+    if (liee && list.some((s) => String(s.id) === String(liee))) {
+      localStorage.setItem(STORAGE_KEY, String(liee));
+      return String(liee);
+    }
     const stillThere = list.some((s) => String(s.id) === String(courant));
     if (courant && stillThere) return String(courant);
     if (list[0]?.id) {

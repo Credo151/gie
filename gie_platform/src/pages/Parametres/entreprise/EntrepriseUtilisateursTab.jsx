@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import PlusIcon from "../../../components/icons/PlusIcon";
 import { KeyIcon } from "../../../components/icons/KeyIcon";
 import ZebraDataTable from "../../../components/ui/ZebraDataTable";
 import RowActionsMenu from "../../../components/ui/RowActionsMenu";
 import SurfaceModal from "../../../components/ui/SurfaceModal";
 import ConfirmDangerModal from "../../../components/ui/ConfirmDangerModal";
+import LoadingState from "../../../components/ui/LoadingState";
 import EmployeAccountCreatedModal from "../../../components/features/ressources-humaines/EmployeAccountCreatedModal";
 import {
   createCompanyUser,
@@ -27,6 +29,17 @@ function StatusBadge({ user }) {
       title={pending ? "Mot de passe temporaire pas encore changé" : undefined}
     >
       {!active ? "Désactivé" : pending ? "En attente" : "Actif"}
+    </span>
+  );
+}
+
+function SystemAccountBadge() {
+  return (
+    <span
+      className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600"
+      title="Compte créé par la plateforme — non modifiable ici"
+    >
+      Compte système
     </span>
   );
 }
@@ -156,6 +169,9 @@ export default function EntrepriseUtilisateursTab() {
   const [editing, setEditing] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [credentials, setCredentials] = useState(null);
+  const [recherche, setRecherche] = useState("");
+  const [filtreRole, setFiltreRole] = useState("");
+  const [filtreStatut, setFiltreStatut] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -218,9 +234,44 @@ export default function EntrepriseUtilisateursTab() {
     }
   };
 
+  const utilisateursFiltres = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    return users.filter((user) => {
+      if (q) {
+        const haystack = [user.fullName, user.email, user.username, user.roleLabel]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      if (filtreRole === "__system__") {
+        if (user.editable) return false;
+      } else if (filtreRole && String(user.companyRoleId || "") !== String(filtreRole)) {
+        return false;
+      }
+      if (filtreStatut === "active") {
+        if (user.status === "disabled" || user.mustChangePassword) return false;
+      } else if (filtreStatut === "pending") {
+        if (user.status === "disabled" || !user.mustChangePassword) return false;
+      } else if (filtreStatut === "disabled") {
+        if (user.status !== "disabled") return false;
+      }
+      return true;
+    });
+  }, [users, recherche, filtreRole, filtreStatut]);
+
   const columns = useMemo(
     () => [
-      { key: "name", header: "Nom", render: (row) => <strong>{row.fullName}</strong> },
+      {
+        key: "name",
+        header: "Nom",
+        render: (row) => (
+          <div className="flex flex-col items-start gap-1">
+            <strong>{row.fullName}</strong>
+            {!row.editable ? <SystemAccountBadge /> : null}
+          </div>
+        ),
+      },
       { key: "email", header: "E-mail", render: (row) => row.email },
       { key: "username", header: "Identifiant", render: (row) => row.username },
       {
@@ -245,7 +296,12 @@ export default function EntrepriseUtilisateursTab() {
               variant="crm"
             />
           ) : (
-            <span className="pe-muted" title="Compte géré par la plateforme">—</span>
+            <span
+              className="text-xs font-medium text-slate-400"
+              title="Compte système — non modifiable ici"
+            >
+              —
+            </span>
           ),
       },
     ],
@@ -287,16 +343,68 @@ export default function EntrepriseUtilisateursTab() {
         </button>
       </div>
 
+      {!loading && users.length > 0 ? (
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <label className="relative min-w-0 flex-1 sm:max-w-xs">
+            <span className="sr-only">Rechercher</span>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+              aria-hidden
+            />
+            <input
+              type="search"
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder="Rechercher nom, e-mail, identifiant…"
+              className="box-border w-full rounded-md border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-[var(--brand-primary,#2563EB)] focus:ring-2 focus:ring-[var(--brand-primary,#2563EB)]/20"
+            />
+          </label>
+          <select
+            value={filtreRole}
+            onChange={(e) => setFiltreRole(e.target.value)}
+            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[var(--brand-primary,#2563EB)] focus:ring-2 focus:ring-[var(--brand-primary,#2563EB)]/20"
+            aria-label="Filtrer par rôle"
+          >
+            <option value="">Tous les rôles</option>
+            <option value="__system__">Compte système</option>
+            {roles.map((role) => (
+              <option key={role.id} value={role.id}>
+                {role.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={filtreStatut}
+            onChange={(e) => setFiltreStatut(e.target.value)}
+            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[var(--brand-primary,#2563EB)] focus:ring-2 focus:ring-[var(--brand-primary,#2563EB)]/20"
+            aria-label="Filtrer par statut"
+          >
+            <option value="">Tous les statuts</option>
+            <option value="active">Actif</option>
+            <option value="pending">En attente</option>
+            <option value="disabled">Désactivé</option>
+          </select>
+        </div>
+      ) : null}
+
       {feedback ? <p className="pe-form-error">{feedback}</p> : null}
 
       {loading ? (
-        <p className="pe-loading">Chargement…</p>
+        <LoadingState label="Chargement des utilisateurs…" />
       ) : users.length === 0 ? (
         <div className="pe-empty-state">
           <p>Aucun utilisateur enregistré pour cette entreprise.</p>
         </div>
+      ) : utilisateursFiltres.length === 0 ? (
+        <div className="pe-empty-state">
+          <p>Aucun utilisateur ne correspond à la recherche.</p>
+        </div>
       ) : (
-        <ZebraDataTable columns={columns} rows={users} getRowKey={(row) => row.id} />
+        <ZebraDataTable
+          columns={columns}
+          rows={utilisateursFiltres}
+          getRowKey={(row) => row.id}
+        />
       )}
 
       <UserFormModal

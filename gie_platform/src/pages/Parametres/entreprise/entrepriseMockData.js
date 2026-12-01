@@ -2,10 +2,11 @@
 
 import { USE_MOCK_JSON } from "../../../services/dataConfig";
 
+/** Profil démo GIE — pays/ville hérités du lien Quitus (plus saisis ici). */
 export const DEFAULT_COMPANY_PROFILE = {
   companyName: "K-POLYGONE Multinational",
-  country: "France",
-  city: "Paris",
+  country: "",
+  city: "",
   address: "72 Rue Faubourg Saint Honoré - 75008 Paris - France",
   matriculePrefix: "KP",
 };
@@ -64,6 +65,7 @@ export const MOCK_LOCATIONS = [
 export const ENTREPRISE_TABS = [
   { id: "info", label: "Info entreprise" },
   { id: "localisation", label: "Localisation" },
+  { id: "quitus", label: "Quitus" },
   { id: "utilisateurs", label: "Gestion Utilisateurs" },
   { id: "roles", label: "Gestion des rôles" },
 ];

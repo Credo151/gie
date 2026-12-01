@@ -10,8 +10,9 @@ const STORAGE_KEY = "gie_company_settings";
 
 const DEFAULT_SETTINGS = {
   companyName: "K-POLYGONE Multinational",
-  country: "France",
-  city: "Paris",
+  // Pays / ville : source de vérité = filiale Quitus une fois liée.
+  country: "",
+  city: "",
   address: "72 Rue Faubourg Saint Honoré - 75008 Paris - France",
   phone: "",
   email: "",
