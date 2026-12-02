@@ -173,7 +173,7 @@ export default function ListeDepartements() {
             items={[
               {
                 label: "Ressource humaine",
-                to: "/rh/tableau-de-bord",
+                to: "/admin/rh/tableau-de-bord",
               },
               { label: "Départements", current: true },
             ]}
@@ -210,7 +210,7 @@ export default function ListeDepartements() {
               type="button"
               className="btn-primary"
               onClick={() =>
-                navigate("/rh/departements/nouveau")
+                navigate("/admin/rh/departements/nouveau")
               }
             >
               <PlusIcon />

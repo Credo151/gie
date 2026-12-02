@@ -102,12 +102,12 @@ export function buildEmployesListTableColumns({
             onAction={(key) => {
               if (key === "view") {
                 setMenuOpenId(null);
-                navigate?.(`/rh/employes/${row.id}`);
+                navigate?.(`/admin/rh/employes/${row.id}`);
                 return;
               }
               if (key === "edit") {
                 setMenuOpenId(null);
-                navigate?.(`/rh/employes/${row.id}/modifier`);
+                navigate?.(`/admin/rh/employes/${row.id}/modifier`);
                 return;
               }
               if (key === "toggleStatus") {

@@ -131,7 +131,7 @@ export default function DetailGroupe() {
       const clientName = group?.name || "";
       switch (actionId) {
         case "voir":
-          navigate("/gestion-factures/factures/visualiser", {
+          navigate("/admin/gestion-factures/factures/visualiser", {
             state: {
               clientName,
               rows: invoicePreviewRowsFor(item),
@@ -146,7 +146,7 @@ export default function DetailGroupe() {
           window.alert(`Impression (démo) : ${item.facture}`);
           break;
         case "editer":
-          navigate("/gestion-factures/factures/nouvelle", {
+          navigate("/admin/gestion-factures/factures/nouvelle", {
             state: {
               editInvoice: {
                 factureId: item.id,
@@ -318,8 +318,8 @@ export default function DetailGroupe() {
       <div className="crm-detail-client crm-detail-loading">
         <BreadcrumbTrail
           items={[
-            { label: "CRM", to: "/crm/clients" },
-            { label: "Listes des groupes", to: "/crm/groupes" },
+            { label: "CRM", to: "/admin/crm/clients" },
+            { label: "Listes des groupes", to: "/admin/crm/groupes" },
             { label: "Détails", current: true },
           ]}
         />
@@ -333,13 +333,13 @@ export default function DetailGroupe() {
       <div className="crm-detail-client">
         <BreadcrumbTrail
           items={[
-            { label: "CRM", to: "/crm/clients" },
-            { label: "Listes des groupes", to: "/crm/groupes" },
+            { label: "CRM", to: "/admin/crm/clients" },
+            { label: "Listes des groupes", to: "/admin/crm/groupes" },
             { label: "Détails", current: true },
           ]}
         />
         <p className="crm-detail-notfound">Groupe introuvable.</p>
-        <button type="button" className="crm-btn-ghost" onClick={() => navigate("/crm/groupes")}>
+        <button type="button" className="crm-btn-ghost" onClick={() => navigate("/admin/crm/groupes")}>
           Retour à la liste
         </button>
       </div>
@@ -481,14 +481,14 @@ export default function DetailGroupe() {
 
       <BreadcrumbTrail
         items={[
-          { label: "CRM", to: "/crm/clients" },
-          { label: "Listes des groupes", to: "/crm/groupes" },
+          { label: "CRM", to: "/admin/crm/clients" },
+          { label: "Listes des groupes", to: "/admin/crm/groupes" },
           { label: "Détails", current: true },
         ]}
       />
 
       <div className="crm-detail-title-row">
-        <button type="button" className="crm-detail-back" onClick={() => navigate("/crm/groupes")} aria-label="Retour">
+        <button type="button" className="crm-detail-back" onClick={() => navigate("/admin/crm/groupes")} aria-label="Retour">
           <span aria-hidden>←</span>
         </button>
         <h1 className="crm-detail-page-title">Détail groupe</h1>

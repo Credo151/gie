@@ -1,4 +1,9 @@
-import { ALL_MODULE_KEYS, RH_BASE } from "./routes";
+import {
+  ALL_MODULE_KEYS,
+  COMPANY_ADMIN_BASE,
+  DASHBOARD_ADMIN,
+  RH_BASE,
+} from "./routes";
 import { USE_MOCK_JSON } from "../services/dataConfig";
 import {
   ACCESS_NONE,
@@ -95,11 +100,20 @@ export function filterSidebarMenuItems(items, enabledModules) {
   });
 }
 
+/**
+ * Segment « module » d'une adresse de l'espace entreprise :
+ * /admin/crm/clients → "crm", /admin/dashboard → "dashboard".
+ * Les anciennes adresses sans préfixe (/crm/clients) donnent aussi "crm".
+ */
+export function getModuleSegment(pathname) {
+  const segments = String(pathname || "").split("/").filter(Boolean);
+  const racine = COMPANY_ADMIN_BASE.replace(/^\//, "");
+  if (segments[0] === racine) return segments[1] || "dashboard";
+  return segments[0] || "dashboard";
+}
+
 export function getModuleKeyForPathname(pathname) {
-  const segment = String(pathname || "")
-    .split("/")
-    .filter(Boolean)[0];
-  if (!segment) return null;
+  const segment = getModuleSegment(pathname);
   return SIDEBAR_MODULE_KEY[segment] ?? null;
 }
 
@@ -119,5 +133,5 @@ export function getCompanyDefaultPath(enabledModules) {
   if (hasRh && !hasOtherBusiness) {
     return `${RH_BASE}/tableau-de-bord`;
   }
-  return "/dashboard/admin";
+  return DASHBOARD_ADMIN;
 }

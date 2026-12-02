@@ -96,8 +96,8 @@ export default function EmployeDocsList() {
       <div className="rh-employe-docs">
         <BreadcrumbTrail
           items={[
-            { label: "Ressource humaine", to: "/rh/tableau-de-bord" },
-            { label: "Employés", to: "/rh/employes" },
+            { label: "Ressource humaine", to: "/admin/rh/tableau-de-bord" },
+            { label: "Employés", to: "/admin/rh/employes" },
             { label: "Documents", current: true },
           ]}
         />
@@ -105,7 +105,7 @@ export default function EmployeDocsList() {
         <button
           type="button"
           className="rh-employe-btn rh-employe-btn--outline"
-          onClick={() => navigate("/rh/employes")}
+          onClick={() => navigate("/admin/rh/employes")}
         >
           Retour à la liste
         </button>
@@ -125,11 +125,11 @@ export default function EmployeDocsList() {
     <div className="rh-employe-docs">
       <BreadcrumbTrail
         items={[
-          { label: "Ressource humaine", to: "/rh/tableau-de-bord" },
-          { label: "Employés", to: "/rh/employes" },
+          { label: "Ressource humaine", to: "/admin/rh/tableau-de-bord" },
+          { label: "Employés", to: "/admin/rh/employes" },
           {
             label: employe.fullName || "Détail",
-            to: `/rh/employes/${employe.id}`,
+            to: `/admin/rh/employes/${employe.id}`,
           },
           { label: "Documents", current: true },
         ]}
@@ -139,7 +139,7 @@ export default function EmployeDocsList() {
         <button
           type="button"
           className="rh-employe-docs__back"
-          onClick={() => navigate(`/rh/employes/${employe.id}`)}
+          onClick={() => navigate(`/admin/rh/employes/${employe.id}`)}
           aria-label="Retour"
         >
           <IconBackArrow />
@@ -206,7 +206,7 @@ export default function EmployeDocsList() {
           <button
             type="button"
             className="rh-employe-btn rh-employe-btn--primary"
-            onClick={() => navigate(`/rh/employes/${employe.id}/modifier`)}
+            onClick={() => navigate(`/admin/rh/employes/${employe.id}/modifier`)}
           >
             Mettre à jour les documents
           </button>

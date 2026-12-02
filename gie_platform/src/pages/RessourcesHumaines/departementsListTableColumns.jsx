@@ -88,13 +88,13 @@ export function buildDepartementsListTableColumns({
             onAction={(key) => {
               if (key === "view") {
                 setMenuOpenId(null);
-                navigate?.(`/rh/departements/${row.id}`);
+                navigate?.(`/admin/rh/departements/${row.id}`);
                 return;
               }
               if (key === "edit") {
                 setMenuOpenId(null);
                 navigate?.(
-                  `/rh/departements/${row.id}/modifier`,
+                  `/admin/rh/departements/${row.id}/modifier`,
                 );
                 return;
               }

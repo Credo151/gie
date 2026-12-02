@@ -1,6 +1,17 @@
 // src/router.jsx
-import { Navigate, Route, Routes } from "react-router-dom";
-import { ACCUEIL, DEMO_MODE, LOGIN_DEMO } from "./constants/routes";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import {
+  ACCUEIL,
+  COMPANY_ADMIN_BASE,
+  DASHBOARD_ADMIN,
+  DASHBOARD_SUPER_ADMIN,
+  DEMO_MODE,
+  LEGACY_ADMIN_BASE,
+  LEGACY_DASHBOARD_ADMIN,
+  LEGACY_DASHBOARD_SUPER_ADMIN,
+  LOGIN_DEMO,
+  SUPER_ADMIN_BASE,
+} from "./constants/routes";
 import Login from "./pages/Login";
 import LoginDemo from "./pages/LoginDemo";
 import ChangerMotDePasse from "./pages/ChangerMotDePasse";
@@ -68,6 +79,7 @@ import {
 import JournalActivite from "./pages/SuperAdmin/JournalActivite";
 import ParametresPlateforme from "./pages/SuperAdmin/ParametresPlateforme";
 import FinancesAdmin from "./pages/SuperAdmin/FinancesAdmin";
+import FinancesTiers from "./pages/SuperAdmin/FinancesTiers";
 import ListeDemandes from "./pages/SuperAdmin/ListeDemandes";
 import DetailDemande from "./pages/SuperAdmin/DetailDemande";
 import LegacyRhRedirect from "./components/routing/LegacyRhRedirect";
@@ -123,10 +135,64 @@ import ClientsQuitus from "./pages/Comptabilite/ClientsQuitus";
 import FournisseursQuitus from "./pages/Comptabilite/FournisseursQuitus";
 import EtatsComptaBientot from "./pages/Comptabilite/EtatsComptaBientot";
 
+/** Modules de l'espace entreprise : avant, à la racine (/crm) ; maintenant sous /admin (/admin/crm). */
+const MODULES_ENTREPRISE = [
+  "gestion-projets",
+  "gestion-produits",
+  "gestion-factures",
+  "crm",
+  "rh",
+  "comptabilite",
+  "statistiques",
+  "administrations",
+  "parametres",
+];
+
+/** /crm/clients?x=1 → /admin/crm/clients?x=1 (anciennes adresses, favoris). */
+function RedirectionAncienModule() {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={`${COMPANY_ADMIN_BASE}${pathname}${search}${hash}`} replace />;
+}
+
+/**
+ * Anciennes adresses du portail super-admin (/admin/entreprises, /admin/demandes…)
+ * → /super-admin/… ; /admin tout seul mène au tableau de bord entreprise.
+ * (/admin/dashboard est une vraie route : elle passe avant ce joker.)
+ */
+function RedirectionAncienAdmin() {
+  const { "*": reste } = useParams();
+  const { search, hash } = useLocation();
+  const cible = reste ? `${SUPER_ADMIN_BASE}/${reste}` : DASHBOARD_ADMIN;
+  return <Navigate to={`${cible}${search}${hash}`} replace />;
+}
+
 export default function Router() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to={DEMO_MODE ? LOGIN_DEMO : ACCUEIL} replace />} />
+      <Route path={`${LEGACY_ADMIN_BASE}/*`} element={<RedirectionAncienAdmin />} />
+      {MODULES_ENTREPRISE.map((module) => (
+        <Route
+          key={module}
+          path={`/${module}/*`}
+          element={<RedirectionAncienModule />}
+        />
+      ))}
+      <Route
+        path="/gestion-financiere/*"
+        element={
+          <Navigate to={`${COMPANY_ADMIN_BASE}/comptabilite/tableau-de-bord`} replace />
+        }
+      />
+      <Route path="/ressources-humaines/*" element={<LegacyRhRedirect />} />
+      <Route
+        path={`${LEGACY_DASHBOARD_SUPER_ADMIN}/*`}
+        element={<Navigate to={DASHBOARD_SUPER_ADMIN} replace />}
+      />
+      <Route
+        path={`${LEGACY_DASHBOARD_ADMIN}/*`}
+        element={<Navigate to={DASHBOARD_ADMIN} replace />}
+      />
       <Route path="/accueil" element={<Accueil />} />
       <Route path="/inscription" element={<Inscription />} />
       <Route path="/login" element={<Login />} />
@@ -161,14 +227,12 @@ export default function Router() {
           </RequireAuth>
         }
       >
-        <Route path="/dashboard/super-admin" element={<SuperAdminIndex />}>
-          <Route index element={<AdminDashboard />} />
-        </Route>
-        <Route path="/admin" element={<SuperAdminIndex />}>
+        <Route path={SUPER_ADMIN_BASE} element={<SuperAdminIndex />}>
           <Route
             index
-            element={<Navigate to="/dashboard/super-admin" replace />}
+            element={<Navigate to={DASHBOARD_SUPER_ADMIN} replace />}
           />
+          <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="entreprises" element={<ListeEntreprises />} />
           <Route path="entreprises/nouvelle" element={<NouvelleEntreprise />} />
           <Route path="entreprises/:companyId" element={<DetailEntreprise />} />
@@ -176,10 +240,12 @@ export default function Router() {
           <Route path="demandes/:applicationId" element={<DetailDemande />} />
           <Route
             path="comptes"
-            element={<Navigate to="/admin/entreprises" replace />}
+            element={<Navigate to={`${SUPER_ADMIN_BASE}/entreprises`} replace />}
           />
           <Route path="modules" element={<ModulesAdmin />} />
           <Route path="finances" element={<FinancesAdmin />} />
+          <Route path="finances/clients" element={<FinancesTiers kind="clients" />} />
+          <Route path="finances/fournisseurs" element={<FinancesTiers kind="fournisseurs" />} />
           <Route path="utilisateurs-gie/new" element={<NouvelUtilisateurGie />} />
           <Route
             path="utilisateurs-gie/:userId/modifier"
@@ -205,15 +271,15 @@ export default function Router() {
       >
         <Route
           path="/dashboard"
-          element={<Navigate to="/dashboard/admin" replace />}
+          element={<Navigate to={DASHBOARD_ADMIN} replace />}
         />
-        <Route path="/dashboard/admin" element={<Dashboard />} />
+        <Route path={DASHBOARD_ADMIN} element={<Dashboard />} />
 
-        <Route path="/gestion-projets/:projectId" element={<ProjetTableau />} />
-        <Route path="/gestion-projets" element={<ListeProjets />} />
+        <Route path="/admin/gestion-projets/:projectId" element={<ProjetTableau />} />
+        <Route path="/admin/gestion-projets" element={<ListeProjets />} />
 
         {/* Gestion Produits */}
-        <Route path="/gestion-produits" element={<GestionProduitsIndex />}>
+        <Route path="/admin/gestion-produits" element={<GestionProduitsIndex />}>
           <Route index element={<Navigate to="produits" replace />} />
           <Route path="produits" element={<Produits />} />
           <Route path="transferts" element={<Transferts />} />
@@ -227,7 +293,7 @@ export default function Router() {
         </Route>
 
         {/* Gestion Factures */}
-        <Route path="/gestion-factures" element={<GestionFacturesIndex />}>
+        <Route path="/admin/gestion-factures" element={<GestionFacturesIndex />}>
           <Route index element={<Navigate to="factures/gerer" replace />} />
           {/* Sous-section Factures */}
           <Route path="factures">
@@ -242,7 +308,7 @@ export default function Router() {
           <Route path="note-credit" element={<CreditNote />} />
         </Route>
 
-        <Route path="/crm" element={<CRMIndex />}>
+        <Route path="/admin/crm" element={<CRMIndex />}>
           <Route index element={<Navigate to="clients" replace />} />
           <Route path="nouveau-client" element={<NouveauClient />} />
           <Route
@@ -256,7 +322,7 @@ export default function Router() {
           <Route path="tickets" element={<TicketsAssistance />} />
         </Route>
 
-        <Route path="/rh" element={<RessourcesHumainesIndex />}>
+        <Route path="/admin/rh" element={<RessourcesHumainesIndex />}>
           <Route index element={<Navigate to="tableau-de-bord" replace />} />
           <Route path="tableau-de-bord" element={<TableauDeBordRh />} />
           <Route path="vue-groupe/new" element={<NouvelleFilialeRh />} />
@@ -313,15 +379,12 @@ export default function Router() {
           <Route path="developpement" element={<FormationsBientot />} />
           <Route
             path="developpement/*"
-            element={<Navigate to="/rh/developpement" replace />}
+            element={<Navigate to="/admin/rh/developpement" replace />}
           />
         </Route>
 
-        {/* Rétrocompatibilité anciennes URLs RH */}
-        <Route path="/rh/*" element={<LegacyRhRedirect />} />
-
         {/* Comptabilité ← Quitus (lecture seule) : dropdown comme RH */}
-        <Route path="/comptabilite" element={<ComptabiliteIndex />}>
+        <Route path="/admin/comptabilite" element={<ComptabiliteIndex />}>
           <Route index element={<Navigate to="tableau-de-bord" replace />} />
           <Route path="tableau-de-bord" element={<TableauDeBordCompta />} />
           <Route path="clients" element={<ClientsQuitus />} />
@@ -329,16 +392,12 @@ export default function Router() {
           <Route path="etats" element={<EtatsComptaBientot />} />
           <Route
             path="a-valider"
-            element={<Navigate to="/comptabilite/tableau-de-bord" replace />}
+            element={<Navigate to="/admin/comptabilite/tableau-de-bord" replace />}
           />
         </Route>
-        <Route
-          path="/gestion-financiere"
-          element={<Navigate to="/comptabilite/tableau-de-bord" replace />}
-        />
-        <Route path="/statistiques" element={<ModuleBientot />} />
+        <Route path="/admin/statistiques" element={<ModuleBientot />} />
 
-        <Route path="/administrations" element={<AdministrationsIndex />}>
+        <Route path="/admin/administrations" element={<AdministrationsIndex />}>
           <Route index element={<Navigate to="clients-partenaires" replace />} />
           <Route path="clients-partenaires" element={<ClientsPartenaires />} />
           <Route path="gestion-contrats" element={<GestionContrats />} />
@@ -346,7 +405,7 @@ export default function Router() {
           <Route path="documents-internes" element={<GestionDocumentsInternes />} />
         </Route>
 
-        <Route path="/parametres" element={<ParametresIndex />}> 
+        <Route path="/admin/parametres" element={<ParametresIndex />}> 
           <Route index element={<Navigate to="entreprise" replace />} />
           <Route path="entreprise" element={<Entreprise />} />
           <Route path="configurations-produits" element={<ConfigurationsProduits />} />

@@ -55,7 +55,7 @@ export default function NouvelleOffre() {
     getOffreById(offreId)
       .then((o) => {
         if (!o) {
-          navigate("/rh/recrutement", { replace: true });
+          navigate("/admin/rh/recrutement", { replace: true });
           return;
         }
         setForm({
@@ -102,11 +102,11 @@ export default function NouvelleOffre() {
       const payload = offreFromForm(form);
       if (isEdit) {
         await updateOffre(offreId, payload);
-        navigate(`/rh/recrutement/${offreId}`);
+        navigate(`/admin/rh/recrutement/${offreId}`);
         return;
       }
       const created = await appendOffre(payload);
-      navigate(`/rh/recrutement/${created.id}`);
+      navigate(`/admin/rh/recrutement/${created.id}`);
     } catch (err) {
       window.alert(err.message || "Impossible d'enregistrer l'offre.");
     } finally {
@@ -122,8 +122,8 @@ export default function NouvelleOffre() {
     <div className="rh-nouvelle-offre">
       <BreadcrumbTrail
         items={[
-          { label: "Ressource humaine", to: "/rh/tableau-de-bord" },
-          { label: "Recrutements", to: "/rh/recrutement" },
+          { label: "Ressource humaine", to: "/admin/rh/tableau-de-bord" },
+          { label: "Recrutements", to: "/admin/rh/recrutement" },
           { label: isEdit ? "Modifier l'offre" : "Nouvelle Offre", current: true },
         ]}
       />
@@ -133,7 +133,7 @@ export default function NouvelleOffre() {
           <button
             type="button"
             className="rh-nouvelle-offre__back"
-            onClick={() => navigate("/rh/recrutement")}
+            onClick={() => navigate("/admin/rh/recrutement")}
             aria-label="Retour à la liste"
           >
             <IconBackArrow />
@@ -236,7 +236,7 @@ export default function NouvelleOffre() {
           <button
             type="button"
             className="rh-recrut-btn rh-recrut-btn--outline"
-            onClick={() => navigate("/rh/recrutement")}
+            onClick={() => navigate("/admin/rh/recrutement")}
           >
             Annuler
           </button>

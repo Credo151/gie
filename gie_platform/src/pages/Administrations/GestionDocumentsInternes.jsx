@@ -402,11 +402,11 @@ export default function GestionDocumentsInternes() {
         items={[
           {
             label: "Administrations",
-            to: "/administrations/clients-partenaires",
+            to: "/admin/administrations/clients-partenaires",
           },
           {
             label: "Gestion des documents internes",
-            to: "/administrations/documents-internes",
+            to: "/admin/administrations/documents-internes",
             current: !selectedDossier,
           },
           ...(selectedDossier

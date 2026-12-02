@@ -87,7 +87,7 @@ export default function DetailDepartement() {
         <button
           type="button"
           className="rh-dept-btn rh-dept-btn--outline"
-          onClick={() => navigate("/rh/departements")}
+          onClick={() => navigate("/admin/rh/departements")}
         >
           Retour à la liste
         </button>
@@ -108,7 +108,7 @@ export default function DetailDepartement() {
           deleteDepartement(departement.id)
             .then(() => {
               setDeleteOpen(false);
-              navigate("/rh/departements");
+              navigate("/admin/rh/departements");
             })
             .catch(() => {
               window.alert("Impossible de supprimer le département.");
@@ -126,7 +126,7 @@ export default function DetailDepartement() {
           <button
             type="button"
             className="rh-dept-detail__back"
-            onClick={() => navigate("/rh/departements")}
+            onClick={() => navigate("/admin/rh/departements")}
             aria-label="Retour"
           >
             <IconBackArrow />
@@ -138,7 +138,7 @@ export default function DetailDepartement() {
             type="button"
             className="rh-dept-btn rh-dept-btn--primary"
             onClick={() =>
-              navigate(`/rh/departements/${departement.id}/modifier`)
+              navigate(`/admin/rh/departements/${departement.id}/modifier`)
             }
           >
             <IconEdit />
@@ -155,7 +155,7 @@ export default function DetailDepartement() {
             onAction={(key) => {
               setHeaderMenuOpen(false);
               if (key === "edit") {
-                navigate(`/rh/departements/${departement.id}/modifier`);
+                navigate(`/admin/rh/departements/${departement.id}/modifier`);
               }
               if (key === "delete") setDeleteOpen(true);
             }}

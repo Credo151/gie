@@ -7,6 +7,7 @@
 
 import { Router } from "express";
 import { authenticate, requireCompanyStaff } from "../../middleware/auth.js";
+import { PLATFORM_STAFF_ROLES } from "../../constants/roles.js";
 import {
   getResumeGie,
   getResumeGieTiers,
@@ -15,8 +16,14 @@ import {
 
 const router = Router();
 
-// Utilisateur GIE connecté (admin entreprise / staff) — pas le compte Quitus.
-router.use(authenticate, requireCompanyStaff);
+/** Lecture Quitus : admin d'entreprise, ou staff plateforme (super-admin). */
+function requireLecteurQuitus(req, res, next) {
+  if (req.user && PLATFORM_STAFF_ROLES.includes(req.user.role)) return next();
+  return requireCompanyStaff(req, res, next);
+}
+
+// Utilisateur GIE connecté — pas le compte Quitus.
+router.use(authenticate, requireLecteurQuitus);
 
 /**
  * @openapi

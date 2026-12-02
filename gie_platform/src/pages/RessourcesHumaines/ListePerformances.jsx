@@ -185,7 +185,7 @@ export default function ListePerformances() {
             items={[
               {
                 label: "Ressources Humaines",
-                to: "/rh/tableau-de-bord",
+                to: "/admin/rh/tableau-de-bord",
               },
               { label: "Performances", current: true },
             ]}
@@ -224,7 +224,7 @@ export default function ListePerformances() {
               type="button"
               className="btn-primary"
               onClick={() =>
-                navigate("/rh/performances/nouveau")
+                navigate("/admin/rh/performances/nouveau")
               }
             >
               <PlusIcon />

@@ -95,12 +95,12 @@ export function buildCrmClientsListTableColumns({
                 return;
               }
               if (key === "view") {
-                navigate(`/crm/clients/${row.id}`);
+                navigate(`/admin/crm/clients/${row.id}`);
                 return;
               }
               if (key === "edit") {
                 setMenuOpenId(null);
-                navigate(`/crm/clients/${row.id}/modifier`);
+                navigate(`/admin/crm/clients/${row.id}/modifier`);
                 return;
               }
               if (key === "mail") {

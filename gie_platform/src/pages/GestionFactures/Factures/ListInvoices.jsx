@@ -140,7 +140,7 @@ export default function ListInvoices() {
                                 entrepotLabel = "";
                             }
                         }
-                        navigate("/gestion-factures/factures/visualiser", {
+                        navigate("/admin/gestion-factures/factures/visualiser", {
                             state: {
                                 factureId: detail.id,
                                 factureNumero: detail.facture || facture.facture || "",
@@ -167,7 +167,7 @@ export default function ListInvoices() {
                     case "editer": {
                         const detail = await getFactureById(facture.id);
                         if (!detail) return;
-                        navigate("/gestion-factures/factures/nouvelle", {
+                        navigate("/admin/gestion-factures/factures/nouvelle", {
                             state: {
                                 editInvoice: {
                                     factureId: detail.id,
@@ -309,7 +309,7 @@ export default function ListInvoices() {
                         </ImporterButton>
                         <AddButton
                             label="une facture"
-                            onClick={() => navigate("/gestion-factures/factures/nouvelle", { state: {} })}
+                            onClick={() => navigate("/admin/gestion-factures/factures/nouvelle", { state: {} })}
                         />
                     </div>
                 </div>

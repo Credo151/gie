@@ -88,13 +88,13 @@ export function buildPerformancesListTableColumns({
             onAction={(key) => {
               if (key === "view") {
                 setMenuOpenId(null);
-                navigate?.(`/rh/performances/${row.id}`);
+                navigate?.(`/admin/rh/performances/${row.id}`);
                 return;
               }
               if (key === "edit") {
                 setMenuOpenId(null);
                 navigate?.(
-                  `/rh/performances/${row.id}/modifier`,
+                  `/admin/rh/performances/${row.id}/modifier`,
                 );
                 return;
               }

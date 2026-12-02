@@ -68,7 +68,7 @@ export default function NouvelleDemandeConge() {
     getCongeById(congeId)
       .then((c) => {
         if (!c) {
-          navigate("/rh/conges", { replace: true });
+          navigate("/admin/rh/conges", { replace: true });
           return;
         }
         setForm({
@@ -162,13 +162,13 @@ export default function NouvelleDemandeConge() {
     const payload = congeFromForm(form);
     if (isEdit) {
       window.alert("Modification enregistrée (démo — persistance à brancher sur l'API).");
-      navigate(`/rh/conges/${congeId}`);
+      navigate(`/admin/rh/conges/${congeId}`);
       return;
     }
 
     try {
       await appendConge(payload);
-      navigate("/rh/conges");
+      navigate("/admin/rh/conges");
     } catch (err) {
       setSubmitError(err.message || "Impossible d'enregistrer la demande.");
     }
@@ -185,7 +185,7 @@ export default function NouvelleDemandeConge() {
           <button
             type="button"
             className="rh-nouvelle-demande-conge__back"
-            onClick={() => navigate("/rh/conges")}
+            onClick={() => navigate("/admin/rh/conges")}
             aria-label="Retour à la liste"
           >
             <IconBackArrow />
@@ -292,7 +292,7 @@ export default function NouvelleDemandeConge() {
           <button
             type="button"
             className="rh-conge-btn rh-conge-btn--outline"
-            onClick={() => navigate("/rh/conges")}
+            onClick={() => navigate("/admin/rh/conges")}
           >
             Annuler
           </button>

@@ -1,22 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import authService from "../../../services/authService";
+import { Receipt, Scale, Wallet } from "lucide-react";
+import { getFactureRecueFichier, getTvaControl } from "../../../services/tvaControlService";
 import {
-  GIE_FINANCE_ROLE,
-  PLATFORM_FULL_ACCESS_ROLES,
-} from "../../../constants/platformRoles";
-import {
-  deleteFactureRecue,
-  getFactureRecueFichier,
-  getTvaControl,
-} from "../../../services/tvaControlService";
-import {
-  formatCurrency,
   formatTotalsByCurrency,
   sortedCurrencyEntries,
 } from "../../../utils/currency";
-import ConfirmDangerModal from "../../ui/ConfirmDangerModal";
 import TvaInvoicesCard from "./TvaInvoicesCard";
-import ImportFacturesRecuesModal from "./ImportFacturesRecuesModal";
 
 const PERIOD_OPTIONS = [
   { value: "mois", label: "Mois" },
@@ -35,8 +24,6 @@ const QUARTER_LABELS = [
   "T3 (juillet – septembre)",
   "T4 (octobre – décembre)",
 ];
-
-const TVA_WRITER_ROLES = [...PLATFORM_FULL_ACCESS_ROLES, GIE_FINANCE_ROLE];
 
 function filtersFromResponse(data) {
   const now = new Date();
@@ -58,18 +45,44 @@ function dataUrlToBlob(dataUrl, type) {
   return new Blob([bytes], { type });
 }
 
-/** Solde par devise : positif = TVA à reverser, négatif = crédit de TVA. */
-function BalanceLines({ solde, fallbackCurrency }) {
+const TONS_ICONE = {
+  marque: "bg-linear-to-br from-[#6b97ad] to-[#3f6377]",
+  orange: "bg-linear-to-br from-amber-400 to-orange-500",
+  vert: "bg-linear-to-br from-emerald-400 to-emerald-600",
+};
+
+/** Même présentation que les tuiles de la fiche. */
+function TuileTva({ Icone, ton, label, lignes, aide }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200/80 bg-linear-to-br from-white to-slate-50 p-3.5">
+      <span
+        className={`grid size-11 shrink-0 place-items-center rounded-xl text-white ${TONS_ICONE[ton]}`}
+      >
+        {Icone ? React.createElement(Icone, { size: 20, "aria-hidden": true }) : null}
+      </span>
+      <span className="min-w-0">
+        {lignes.map((ligne) => (
+          <strong
+            key={ligne}
+            className="block truncate text-[20px] font-extrabold leading-tight text-[#263746]"
+          >
+            {ligne}
+          </strong>
+        ))}
+        <span className="mt-1 block text-[13px] font-bold text-slate-700">{label}</span>
+        {aide ? <span className="block text-[12px] font-medium text-slate-500">{aide}</span> : null}
+      </span>
+    </div>
+  );
+}
+
+function aideSolde(solde, fallbackCurrency) {
   const entries = sortedCurrencyEntries(solde, fallbackCurrency);
-  if (!entries.length) {
-    return <strong>{formatCurrency(0, fallbackCurrency)}</strong>;
-  }
-  return entries.map(([code, amount]) => (
-    <strong key={code} className={amount < 0 ? "is-credit" : amount > 0 ? "is-due" : ""}>
-      {formatCurrency(Math.abs(amount), code)}
-      <small>{amount < 0 ? "crédit de TVA" : amount > 0 ? "à reverser" : "équilibré"}</small>
-    </strong>
-  ));
+  if (!entries.length) return "équilibré";
+  const [, amount] = entries[0];
+  if (amount < 0) return "crédit de TVA";
+  if (amount > 0) return "à reverser";
+  return "équilibré";
 }
 
 /**
@@ -81,19 +94,12 @@ export default function TvaControlSection({ companyId }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [importOpen, setImportOpen] = useState(false);
-  const [deleting, setDeleting] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
   // Filtres déduits de la 1re réponse : inutile de recharger pour cette mise à jour.
   const skipNextLoad = useRef(false);
-
-  const canWrite = TVA_WRITER_ROLES.includes(authService.getUser()?.role);
 
   useEffect(() => {
     setFilters(null);
     setData(null);
-    setNotice("");
   }, [companyId]);
 
   useEffect(() => {
@@ -124,10 +130,9 @@ export default function TvaControlSection({ companyId }) {
     };
     // `filters` initialisé depuis la 1re réponse : ne pas relancer pour cette mise à jour.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyId, filters?.periode, filters?.annee, filters?.mois, filters?.trimestre, filters?.consolide, reloadKey]);
+  }, [companyId, filters?.periode, filters?.annee, filters?.mois, filters?.trimestre, filters?.consolide]);
 
   const updateFilter = (key, value) => {
-    setNotice("");
     setFilters((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -140,22 +145,6 @@ export default function TvaControlSection({ companyId }) {
 
   const fallbackCurrency = data?.scope.entities[0]?.currency || "XOF";
   const showEntity = Boolean(data?.scope.consolidated);
-  const importEntities = useMemo(() => {
-    const entities = data?.scope.entities || [];
-    return data?.scope.consolidated ? entities : entities.slice(0, 1);
-  }, [data?.scope]);
-
-  const handleImported = (result) => {
-    setImportOpen(false);
-    const skipped = result.skipped?.length || 0;
-    setNotice(
-      `${result.imported} facture${result.imported > 1 ? "s" : ""} importée${result.imported > 1 ? "s" : ""}` +
-        (skipped ? ` · ${skipped} déjà enregistrée${skipped > 1 ? "s" : ""}, ignorée${skipped > 1 ? "s" : ""}` : "") +
-        ". Ajustez la période si elles n'apparaissent pas.",
-    );
-    setReloadKey((k) => k + 1);
-  };
-
   const openFile = async (row) => {
     // Onglet ouvert pendant le clic : ouvert après l'appel API, il serait bloqué par le navigateur.
     const tab = window.open("", "_blank");
@@ -177,16 +166,14 @@ export default function TvaControlSection({ companyId }) {
     }
   };
 
-  const confirmDelete = async () => {
-    const row = deleting;
-    setDeleting(null);
-    try {
-      await deleteFactureRecue(companyId, row.id);
-      setNotice(`Facture ${row.numero} de ${row.tiers} supprimée.`);
-      setReloadKey((k) => k + 1);
-    } catch (err) {
-      setError(err.message || "Suppression impossible");
-    }
+  const downloadFile = async (row) => {
+    const file = await getFactureRecueFichier(companyId, row.id);
+    const url = URL.createObjectURL(dataUrlToBlob(file.url, file.type));
+    const lien = document.createElement("a");
+    lien.href = url;
+    lien.download = file.name || `facture-${row.numero || row.id}.pdf`;
+    lien.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 
   return (
@@ -278,7 +265,6 @@ export default function TvaControlSection({ companyId }) {
         </div>
       ) : null}
 
-      {notice ? <p className="admin-mail-notice is-success">{notice}</p> : null}
       {error ? <p className="admin-error">{error}</p> : null}
 
       {!data && loading ? <p className="admin-loading">Chargement…</p> : null}
@@ -286,24 +272,29 @@ export default function TvaControlSection({ companyId }) {
       {data ? (
         <div className={`admin-tva__body${loading ? " is-loading" : ""}`}>
           <div className="admin-tva__summary">
-            <div className="admin-tva__kpi">
-              <span>TVA collectée</span>
-              {formatTotalsByCurrency(data.totals.collectee, fallbackCurrency).map((line) => (
-                <strong key={line}>{line}</strong>
-              ))}
-              <small>sur les factures émises</small>
-            </div>
-            <div className="admin-tva__kpi">
-              <span>TVA payée</span>
-              {formatTotalsByCurrency(data.totals.payee, fallbackCurrency).map((line) => (
-                <strong key={line}>{line}</strong>
-              ))}
-              <small>sur les factures reçues</small>
-            </div>
-            <div className="admin-tva__kpi admin-tva__kpi--balance">
-              <span>Solde (collectée − payée)</span>
-              <BalanceLines solde={data.totals.solde} fallbackCurrency={fallbackCurrency} />
-            </div>
+            <TuileTva
+              Icone={Receipt}
+              ton="marque"
+              label="TVA collectée"
+              lignes={formatTotalsByCurrency(data.totals.collectee, fallbackCurrency)}
+              aide="sur les factures émises"
+            />
+            <TuileTva
+              Icone={Wallet}
+              ton="orange"
+              label="TVA payée"
+              lignes={formatTotalsByCurrency(data.totals.payee, fallbackCurrency)}
+              aide="sur les factures reçues"
+            />
+            <TuileTva
+              Icone={Scale}
+              ton="vert"
+              label="Solde"
+              lignes={formatTotalsByCurrency(data.totals.solde, fallbackCurrency).map((ligne) =>
+                ligne.replace(/^-/, ""),
+              )}
+              aide={aideSolde(data.totals.solde, fallbackCurrency)}
+            />
           </div>
 
           <div className="admin-tva__cards">
@@ -332,46 +323,13 @@ export default function TvaControlSection({ companyId }) {
               totalMontant={data.recues.totalMontant}
               fallbackCurrency={fallbackCurrency}
               showEntity={showEntity}
-              emptyText={
-                canWrite
-                  ? "Aucune facture reçue sur cette période. Importez un fichier CSV / Excel ou les factures PDF des fournisseurs."
-                  : "Aucune facture reçue sur cette période."
-              }
-              action={
-                canWrite ? (
-                  <button type="button" className="btn-primary" onClick={() => setImportOpen(true)}>
-                    Importer
-                  </button>
-                ) : null
-              }
-              onDelete={canWrite ? setDeleting : null}
+              emptyText="Aucune facture reçue sur cette période."
               onOpenFile={openFile}
+              onDownloadFile={downloadFile}
             />
           </div>
         </div>
       ) : null}
-
-      {data && canWrite ? (
-        <ImportFacturesRecuesModal
-          open={importOpen}
-          companyId={companyId}
-          entities={importEntities}
-          onClose={() => setImportOpen(false)}
-          onImported={handleImported}
-        />
-      ) : null}
-
-      <ConfirmDangerModal
-        open={deleting != null}
-        title="Supprimer cette facture reçue ?"
-        message={
-          deleting
-            ? `La facture ${deleting.numero} de ${deleting.tiers} sera retirée du contrôle TVA.`
-            : ""
-        }
-        onCancel={() => setDeleting(null)}
-        onConfirm={confirmDelete}
-      />
     </section>
   );
 }

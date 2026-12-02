@@ -152,7 +152,7 @@ export default function DetailClient() {
     const onUpd = () => {
       getClientById(clientId)
         .then((c) => setClient(c))
-        .catch(() => navigate("/crm/clients", { replace: true }));
+        .catch(() => navigate("/admin/crm/clients", { replace: true }));
       getFactures()
         .then((d) => setFactures(Array.isArray(d) ? d : []))
         .catch(() => {});
@@ -228,7 +228,7 @@ export default function DetailClient() {
             entrepotLabel = "";
           }
         }
-        navigate("/gestion-factures/factures/visualiser", {
+        navigate("/admin/gestion-factures/factures/visualiser", {
           state: {
             factureId: detail.id,
             clientName: detail.client || facture.client,
@@ -333,13 +333,13 @@ export default function DetailClient() {
       <div className="crm-detail-client">
         <BreadcrumbTrail
           items={[
-            { label: "CRM", to: "/crm/clients" },
-            { label: "Liste des clients", to: "/crm/clients" },
+            { label: "CRM", to: "/admin/crm/clients" },
+            { label: "Liste des clients", to: "/admin/crm/clients" },
             { label: "Détails", current: true },
           ]}
         />
         <p className="crm-detail-notfound">Client introuvable.</p>
-        <button type="button" className="crm-btn-ghost" onClick={() => navigate("/crm/clients")}>
+        <button type="button" className="crm-btn-ghost" onClick={() => navigate("/admin/crm/clients")}>
           Retour à la liste
         </button>
       </div>
@@ -366,7 +366,7 @@ export default function DetailClient() {
           try {
             await deleteClient(client.id);
             setDeleteOpen(false);
-            navigate("/crm/clients", { replace: true });
+            navigate("/admin/crm/clients", { replace: true });
           } catch (e) {
             window.alert(e?.message || "Impossible de supprimer le client.");
           }
@@ -421,14 +421,14 @@ export default function DetailClient() {
 
       <BreadcrumbTrail
         items={[
-          { label: "CRM", to: "/crm/clients" },
-          { label: "Liste des clients", to: "/crm/clients" },
+          { label: "CRM", to: "/admin/crm/clients" },
+          { label: "Liste des clients", to: "/admin/crm/clients" },
           { label: "Détails", current: true },
         ]}
       />
 
       <div className="crm-detail-title-row">
-        <button type="button" className="crm-detail-back" onClick={() => navigate("/crm/clients")} aria-label="Retour">
+        <button type="button" className="crm-detail-back" onClick={() => navigate("/admin/crm/clients")} aria-label="Retour">
           <span aria-hidden>←</span>
         </button>
         <h1 className="crm-detail-page-title">Détail client</h1>
@@ -484,7 +484,7 @@ export default function DetailClient() {
                 }
                 if (key === "edit") {
                   setMenuOpen(false);
-                  navigate(`/crm/clients/${client.id}/modifier`);
+                  navigate(`/admin/crm/clients/${client.id}/modifier`);
                   return;
                 }
                 if (key === "mail" && client.email) {

@@ -86,10 +86,10 @@ export function buildRecrutementListTableColumns({
             onAction={(key) => {
               setMenuOpenId(null);
               if (key === "view")
-                navigate?.(`/rh/recrutement/${row.id}`);
+                navigate?.(`/admin/rh/recrutement/${row.id}`);
               if (key === "edit")
                 navigate?.(
-                  `/rh/recrutement/${row.id}/modifier`,
+                  `/admin/rh/recrutement/${row.id}/modifier`,
                 );
               if (key === "toggleStatus") onToggleStatus?.(row);
               if (key === "delete")

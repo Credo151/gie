@@ -408,15 +408,25 @@ export async function createCompany(payload, audit = {}) {
 
     const settingsCountry = String(payload.country || country || "").trim();
     const settingsCity = String(payload.city || "").trim();
+    const settingsAddress = String(payload.address || "").trim();
+    const settingsPhone = String(payload.phone || payload.companyPhone || "").trim();
 
     await db.run(
       `
       INSERT INTO company_settings (
-        company_id, company_name, country, city, address,
+        company_id, company_name, country, city, address, phone,
         matricule_prefix, matricule_next_seq
-      ) VALUES (?, ?, ?, ?, '', ?, 1)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
     `,
-      [companyId, name, settingsCountry, settingsCity, matriculePrefix],
+      [
+        companyId,
+        name,
+        settingsCountry,
+        settingsCity,
+        settingsAddress,
+        settingsPhone,
+        matriculePrefix,
+      ],
     );
 
     for (const key of DEFAULT_COMPANY_MODULES) {

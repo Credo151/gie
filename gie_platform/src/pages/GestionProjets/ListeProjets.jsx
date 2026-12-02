@@ -255,7 +255,7 @@ export default function ListeProjets() {
     setNouveauProjetOpen(false);
     setPage(1);
     reload();
-    if (created?.id != null) navigate(`/gestion-projets/${created.id}`);
+    if (created?.id != null) navigate(`/admin/gestion-projets/${created.id}`);
   };
 
   const handleSaveEditProjet = async (draft) => {
@@ -324,11 +324,11 @@ export default function ListeProjets() {
               className={`project-card project-card--clickable${project.locked ? " project-card--locked" : ""}`}
               role="button"
               tabIndex={0}
-              onClick={() => navigate(`/gestion-projets/${project.id}`)}
+              onClick={() => navigate(`/admin/gestion-projets/${project.id}`)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  navigate(`/gestion-projets/${project.id}`);
+                  navigate(`/admin/gestion-projets/${project.id}`);
                 }
               }}
             >

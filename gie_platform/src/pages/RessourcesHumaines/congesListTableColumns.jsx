@@ -95,7 +95,7 @@ export function buildCongesListTableColumns({
               onAction={(key) => {
                 if (key === "view") {
                   setMenuOpenId(null);
-                  navigate?.(`/rh/conges/${row.id}`);
+                  navigate?.(`/admin/rh/conges/${row.id}`);
                   return;
                 }
                 if (key === "validate") {
@@ -105,7 +105,7 @@ export function buildCongesListTableColumns({
                 }
                 if (key === "edit") {
                   setMenuOpenId(null);
-                  navigate?.(`/rh/conges/${row.id}/modifier`);
+                  navigate?.(`/admin/rh/conges/${row.id}/modifier`);
                 }
               }}
             />

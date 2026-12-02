@@ -259,7 +259,7 @@ export default function TableauDeBordCompta() {
     <div className="rh-dashboard compta-dashboard">
       <BreadcrumbTrail
         items={[
-          { label: "Comptabilité", to: "/comptabilite/tableau-de-bord" },
+          { label: "Comptabilité", to: "/admin/comptabilite/tableau-de-bord" },
           { label: "Tableau de bord", current: true },
         ]}
       />

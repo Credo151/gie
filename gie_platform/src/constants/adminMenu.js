@@ -7,6 +7,9 @@ import {
   Users,
   ScrollText,
   Settings,
+  Contact,
+  Truck,
+  BarChart3,
 } from "lucide-react";
 import { ADMIN_BASE, DASHBOARD_SUPER_ADMIN } from "./routes";
 
@@ -50,6 +53,11 @@ export const ADMIN_MENU_ITEMS = [
     icon: Wallet,
     to: `${ADMIN_BASE}/finances`,
     match: (path) => path.startsWith(`${ADMIN_BASE}/finances`),
+    children: [
+      { to: ".", label: "Vue d'ensemble", icon: BarChart3 },
+      { to: "clients", label: "Clients", icon: Contact },
+      { to: "fournisseurs", label: "Fournisseurs", icon: Truck },
+    ],
   },
   {
     id: "utilisateurs-gie",
@@ -91,6 +99,11 @@ export function getAdminPageLabel(pathname) {
   }
   if (pathname.startsWith(`${ADMIN_BASE}/demandes`)) return "Demandes";
   if (pathname.startsWith(`${ADMIN_BASE}/modules`)) return "Modules";
+  if (pathname === `${ADMIN_BASE}/finances` || pathname === `${ADMIN_BASE}/finances/`) {
+    return "Vue d'ensemble";
+  }
+  if (pathname.startsWith(`${ADMIN_BASE}/finances/clients`)) return "Clients";
+  if (pathname.startsWith(`${ADMIN_BASE}/finances/fournisseurs`)) return "Fournisseurs";
   if (pathname.startsWith(`${ADMIN_BASE}/finances`)) return "Finances";
   if (pathname.includes("/utilisateurs-gie/new")) return "Nouvel utilisateur";
   if (pathname.includes("/utilisateurs-gie/") && pathname.includes("/modifier")) {

@@ -30,7 +30,7 @@ export default function NouvelleFormation() {
     e.preventDefault();
     // Logique de soumission du formulaire
     console.log("Nouvelle formation:", formData);
-    navigate("/rh/developpement", {
+    navigate("/admin/rh/developpement", {
       state: { reload: true },
     });
   };
@@ -43,7 +43,7 @@ export default function NouvelleFormation() {
           <button
             type="button"
             className="nouvelle-formation__back-btn"
-            onClick={() => navigate("/rh/developpement")}
+            onClick={() => navigate("/admin/rh/developpement")}
             aria-label="Retour"
           >
             <ArrowBackIcon />
@@ -211,7 +211,7 @@ export default function NouvelleFormation() {
             <button
               type="button"
               className="btn-outline"
-              onClick={() => navigate("/rh/developpement")}
+              onClick={() => navigate("/admin/rh/developpement")}
             >
               Annuler
             </button>

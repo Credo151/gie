@@ -157,7 +157,7 @@ export default function GroupesClients() {
                   return;
                 }
                 if (key === "view") {
-                  navigate(`/crm/groupes/${row.id}`);
+                  navigate(`/admin/crm/groupes/${row.id}`);
                   return;
                 }
                 if (key === "status") {
@@ -230,7 +230,7 @@ export default function GroupesClients() {
         breadcrumb={
           <BreadcrumbTrail
             items={[
-              { label: "CRM", to: "/crm/clients" },
+              { label: "CRM", to: "/admin/crm/clients" },
               { label: "Listes des groupes", current: true },
             ]}
           />

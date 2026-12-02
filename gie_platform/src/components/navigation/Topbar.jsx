@@ -20,6 +20,12 @@ import {
 } from "../../services/subsidiaryContext";
 import SubsidiaryContextBanner from "./SubsidiaryContextBanner";
 import QuitusContextBar from "./QuitusContextBar";
+import {
+  AdminFilialeSelect,
+  AdminGroupSelect,
+  AdminScopeSociete,
+} from "./AdminScopeSelectors";
+import { isPlatformStaff } from "../../utils/authRedirect";
 import ProfileModal from "../features/profile/ProfileModal";
 import ChangePasswordModal from "../features/account/ChangePasswordModal";
 import NotificationsPanel from "./NotificationsPanel";
@@ -65,6 +71,7 @@ export default function Topbar({
     () => localStorage.getItem("profileAvatar") || null,
   );
   const user = authService.getUser();
+  const isPlatform = Boolean(isPlatformStaff(user));
   const [subsidiaryCtx, setSubsidiaryCtx] = useState(() =>
     getSubsidiaryContext(),
   );
@@ -155,7 +162,9 @@ export default function Topbar({
       {showSubsidiaryBanner ? <SubsidiaryContextBanner /> : null}
       <div className="topbar">
         <div className="topbar-inner">
-          <div className="topbar-left">
+          <div
+            className={`topbar-left${isPlatform ? " topbar-left--scope" : ""}`}
+          >
             <button
               type="button"
               className="topbar-icon-btn topbar-icon-btn--menu"
@@ -165,12 +174,20 @@ export default function Topbar({
             >
               <Menu size={18} aria-hidden />
             </button>
-            <h1 className="topbar-title">{currentPage}</h1>
+            {isPlatform ? (
+              <>
+                <h1 className="sr-only">{currentPage}</h1>
+                <AdminGroupSelect />
+              </>
+            ) : (
+              <h1 className="topbar-title">{currentPage}</h1>
+            )}
           </div>
 
-          <QuitusContextBar />
+          {isPlatform ? <AdminScopeSociete /> : <QuitusContextBar />}
 
           <div className="topbar-right">
+            {isPlatform ? <AdminFilialeSelect /> : null}
             <button
               type="button"
               className={`topbar-icon-btn topbar-icon-btn--palette${

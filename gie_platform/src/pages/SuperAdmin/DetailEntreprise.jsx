@@ -1,90 +1,142 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
+import {
+  ArrowLeft,
+  Building2,
+  LayoutGrid,
+  Network,
+  PauseCircle,
+  Power,
+  Search,
+  Users,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   ADMIN_BASE,
   ALL_MODULE_KEYS,
   MODULE_LABELS,
 } from "../../constants/routes";
-import ListPageHeader from "../../components/ui/ListPageHeader";
-import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
-import StatusPill from "../../components/ui/StatusPill";
-import ZebraDataTable from "../../components/ui/ZebraDataTable";
+import AppToast from "../../components/ui/AppToast";
+import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import {
   getCompanyById,
   updateCompanyModules,
   updateCompanyStatus,
 } from "../../services/companiesService";
 import { getCompanyAccounts } from "../../services/adminPlatformService";
-import { buildAdminAccountsTableColumns } from "./adminAccountsTableColumns";
 import TvaControlSection from "../../components/features/super-admin/TvaControlSection";
-import {
-  COMPANY_TYPE_LABELS,
-  HOLDING,
-} from "../../constants/companyTypes";
+import { COMPANY_TYPE_LABELS, HOLDING } from "../../constants/companyTypes";
+import { entrepriseDemoParId } from "./entreprisesDemo";
+import Badge from "./dashboard/Badge";
+import Panel from "./dashboard/Panel";
+import StatTile from "./dashboard/StatTile";
+import { formatNumber } from "./dashboard/formatters";
 
-const ACCOUNT_ROLE_OPTIONS = [
+const ROLES = {
+  company_admin: "Administrateur",
+  admin: "Administrateur",
+  company_user: "Utilisateur",
+  employee: "Employé",
+  rh_manager: "Gestionnaire RH",
+};
+
+const FILTRE_ROLES = [
   { value: "", label: "Tous les rôles" },
   { value: "company_admin", label: "Administrateur" },
-  { value: "admin", label: "Administrateur (legacy)" },
+  { value: "admin", label: "Administrateur (ancien)" },
   { value: "rh_manager", label: "Gestionnaire RH" },
 ];
 
+const TON_TYPE = { holding: "groupe", subsidiary: "info", standalone: "neutre" };
+
+function lireDemo(companyId, state) {
+  const depuisListe = state?.entreprise;
+  if (depuisListe?.demo && String(depuisListe.id) === String(companyId)) return depuisListe;
+  return entrepriseDemoParId(companyId);
+}
+
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+}
+
 export default function DetailEntreprise() {
   const { companyId } = useParams();
+  const location = useLocation();
   const [company, setCompany] = useState(null);
   const [modules, setModules] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
   const [rechercheCompte, setRechercheCompte] = useState("");
   const [filtreRole, setFiltreRole] = useState("");
+  const [toast, setToast] = useState({ open: false, message: "", tone: "success" });
+  const [confirmStatut, setConfirmStatut] = useState(false);
+
+  const fermerToast = useCallback(() => {
+    setToast((actuel) => ({ ...actuel, open: false }));
+  }, []);
+
+  const notifier = useCallback((texte, tone = "success") => {
+    setToast({ open: true, message: texte, tone });
+  }, []);
 
   const reload = useCallback(() => {
+    const demo = lireDemo(companyId, location.state);
+    if (demo) {
+      setCompany(demo);
+      const enabled = (demo.modules || []).filter((m) => m.enabled).map((m) => m.moduleKey);
+      setModules(enabled.length ? enabled : ["rh"]);
+      setAccounts([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    Promise.all([
-      getCompanyById(companyId),
-      getCompanyAccounts().catch(() => []),
-    ])
+    Promise.all([getCompanyById(companyId), getCompanyAccounts().catch(() => [])])
       .then(([data, list]) => {
         setCompany(data);
-        const enabled = (data.modules || [])
-          .filter((m) => m.enabled)
-          .map((m) => m.moduleKey);
+        const enabled = (data.modules || []).filter((m) => m.enabled).map((m) => m.moduleKey);
         setModules(enabled.length ? enabled : ["rh"]);
         const rows = Array.isArray(list) ? list : [];
-        setAccounts(
-          rows.filter(
-            (account) => String(account.companyId) === String(data.id),
-          ),
-        );
+        setAccounts(rows.filter((account) => String(account.companyId) === String(data.id)));
       })
       .catch(() => {
         setCompany(null);
         setAccounts([]);
       })
       .finally(() => setLoading(false));
-  }, [companyId]);
+  }, [companyId, location.state]);
 
   useEffect(() => {
     reload();
   }, [reload]);
 
   const toggleModule = (key) => {
-    setModules((prev) =>
-      prev.includes(key) ? prev.filter((m) => m !== key) : [...prev, key],
-    );
+    setModules((prev) => (prev.includes(key) ? prev.filter((m) => m !== key) : [...prev, key]));
   };
 
   const handleSaveModules = async () => {
     setSaving(true);
-    setMessage("");
+    if (company?.demo) {
+      setCompany((actuel) => ({
+        ...actuel,
+        modules: ALL_MODULE_KEYS.map((moduleKey) => ({
+          moduleKey,
+          enabled: modules.includes(moduleKey),
+        })),
+      }));
+      notifier("Modules mis à jour.");
+      setSaving(false);
+      return;
+    }
     try {
       const updated = await updateCompanyModules(companyId, modules);
       setCompany(updated);
-      setMessage("Modules mis à jour avec succès.");
+      notifier("Modules mis à jour.");
     } catch (err) {
-      setMessage(err.message || "Erreur");
+      notifier(err.message || "Impossible d'enregistrer les modules.", "error");
     } finally {
       setSaving(false);
     }
@@ -92,16 +144,18 @@ export default function DetailEntreprise() {
 
   const handleToggleStatus = async () => {
     const next = company.status === "active" ? "suspended" : "active";
+    const texte = next === "active" ? "Entreprise réactivée." : "Entreprise suspendue.";
+    if (company.demo) {
+      setCompany((actuel) => ({ ...actuel, status: next }));
+      notifier(texte);
+      return;
+    }
     try {
       const updated = await updateCompanyStatus(companyId, next);
       setCompany(updated);
-      setMessage(
-        next === "active"
-          ? "Entreprise réactivée."
-          : "Entreprise suspendue.",
-      );
+      notifier(texte);
     } catch (err) {
-      setMessage(err.message || "Erreur");
+      notifier(err.message || "Impossible de changer le statut.", "error");
     }
   };
 
@@ -116,202 +170,335 @@ export default function DetailEntreprise() {
           account.email?.toLowerCase().includes(q),
       );
     }
-    if (filtreRole) {
-      list = list.filter((account) => account.role === filtreRole);
-    }
+    if (filtreRole) list = list.filter((account) => account.role === filtreRole);
     return list;
   }, [accounts, rechercheCompte, filtreRole]);
 
-  const accountColumns = useMemo(
-    () => buildAdminAccountsTableColumns({ hideCompany: true }),
-    [],
-  );
+  if (loading) {
+    return (
+      <div className="admin-page flex flex-col gap-4" aria-busy="true">
+        <div className="h-8 w-48 animate-pulse rounded-lg bg-slate-100" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-[76px] animate-pulse rounded-xl bg-white ring-1 ring-slate-100" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
-  if (loading) return <p className="admin-loading">Chargement…</p>;
-  if (!company) return <p className="admin-empty-state">Entreprise introuvable.</p>;
+  if (!company) {
+    return (
+      <div className="admin-page flex flex-col items-start gap-3">
+        <p className="m-0 text-[13px] font-semibold text-slate-700">Entreprise introuvable.</p>
+        <Link
+          to={`${ADMIN_BASE}/entreprises`}
+          className="text-[12px] font-semibold text-[#3f6377] no-underline hover:underline"
+        >
+          Retour à la liste
+        </Link>
+      </div>
+    );
+  }
+
+  const actif = company.status === "active";
+  const estSiege = company.companyType === HOLDING;
+  const filiales = Array.isArray(company.subsidiaries) ? company.subsidiaries : [];
+  const nombreFiliales = company.subsidiariesCount ?? filiales.length;
 
   return (
-    <div className="admin-page admin-detail-entreprise">
-      <ListPageHeader
-        className="admin-page-header"
-        breadcrumb={
-          <BreadcrumbTrail
-            items={[
-              { label: "Administration GIE", to: ADMIN_BASE },
-              { label: "Entreprises", to: `${ADMIN_BASE}/entreprises` },
-              { label: company.name, current: true },
-            ]}
-          />
-        }
-        title={company.name}
-        actions={
-          <button
-            type="button"
-            className="btn-outline"
-            onClick={handleToggleStatus}
+    <div className="admin-page admin-detail-entreprise flex flex-col gap-4 text-[13px]">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Link
+            to={`${ADMIN_BASE}/entreprises`}
+            className="mb-1 inline-flex items-center gap-1 text-[12px] font-semibold text-slate-500 no-underline hover:text-[#3f6377]"
           >
-            {company.status === "active"
-              ? "Suspendre l'entreprise"
-              : "Réactiver l'entreprise"}
-          </button>
-        }
-      />
-
-      <div className="admin-detail-meta">
-        <StatusPill
-          status={company.status === "active" ? "Active" : "Suspendue"}
-          tone={company.status === "active" ? "active" : "inactive"}
-        />
-        <span className={`admin-company-type admin-company-type--${company.companyType || "standalone"}`}>
-          {COMPANY_TYPE_LABELS[company.companyType] || "Autonome"}
-        </span>
-        <span className="admin-detail-slug">Identifiant : {company.slug}</span>
-        {company.country ? (
-          <span className="admin-detail-slug">Pays : {company.country}</span>
-        ) : null}
-      </div>
-
-      {company.parent ? (
-        <section className="admin-card admin-card--inline">
-          <h2>Siège parent</h2>
-          <p>
-            Cette filiale est rattachée à{" "}
-            <Link to={`${ADMIN_BASE}/entreprises/${company.parent.id}`}>
-              {company.parent.name}
-            </Link>
-            .
-          </p>
-        </section>
-      ) : null}
-
-      <div className="admin-detail-grid">
-        <section className="admin-card">
-          <h2>Statistiques</h2>
-          <dl className="admin-dl">
-            <div>
-              <dt>Employés</dt>
-              <dd>{company.employesCount}</dd>
-            </div>
-            <div>
-              <dt>Comptes utilisateurs</dt>
-              <dd>{accounts.length || company.usersCount}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className="admin-card admin-card--modules">
-          <div className="admin-card__head">
-            <h2>Modules activés</h2>
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={saving}
-              onClick={handleSaveModules}
-            >
-              {saving ? "Enregistrement…" : "Enregistrer"}
-            </button>
-          </div>
-
-          <div className="admin-modules-grid">
-            {ALL_MODULE_KEYS.map((key) => (
-              <label key={key} className="admin-module-tile">
-                <input
-                  type="checkbox"
-                  checked={modules.includes(key)}
-                  onChange={() => toggleModule(key)}
-                />
-                <span className="admin-module-tile__label">{MODULE_LABELS[key]}</span>
-              </label>
-            ))}
-          </div>
-
-          {message ? <p className="admin-feedback">{message}</p> : null}
-        </section>
-      </div>
-
-      <section className="admin-card admin-card--accounts">
-        <div className="admin-card__head">
-          <div>
-            <h2>Comptes</h2>
-            <p>
-              {accounts.length} compte{accounts.length > 1 ? "s" : ""} rattaché
-              {accounts.length > 1 ? "s" : ""} à cette entreprise
-            </p>
+            <ArrowLeft size={14} aria-hidden />
+            Entreprises
+          </Link>
+          <h2 className="m-0 text-lg font-extrabold tracking-tight text-[var(--Couleurs-Primaire-950,#263746)]">
+            {company.name}
+          </h2>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Badge ton={actif ? "ok" : "danger"}>{actif ? "Active" : "Suspendue"}</Badge>
+            <Badge ton={TON_TYPE[company.companyType] || "neutre"}>
+              {COMPANY_TYPE_LABELS[company.companyType] || "Autonome"}
+            </Badge>
+            {company.demo ? <Badge ton="attention">Démo</Badge> : null}
+            {company.slug ? (
+              <span className="text-[12px] text-slate-400">{company.slug}</span>
+            ) : null}
+            {company.country ? (
+              <span className="text-[12px] text-slate-400">{company.country}</span>
+            ) : null}
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setConfirmStatut(true)}
+          className={cn(
+            "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold shadow-sm transition-colors",
+            actif
+              ? "!border-rose-200 !bg-white !text-rose-600 hover:!bg-rose-50"
+              : "!border-emerald-200 !bg-white !text-emerald-700 hover:!bg-emerald-50",
+          )}
+        >
+          {actif ? <PauseCircle size={14} aria-hidden /> : <Power size={14} aria-hidden />}
+          {actif ? "Suspendre l'entreprise" : "Réactiver l'entreprise"}
+        </button>
+      </header>
 
+      {company.parent ? (
+        <p className="m-0 text-[12px] text-slate-500">
+          Cette filiale est rattachée à{" "}
+          <Link
+            to={`${ADMIN_BASE}/entreprises/${company.parent.id}`}
+            className="font-semibold text-[#3f6377] no-underline hover:underline"
+          >
+            {company.parent.name}
+          </Link>
+          .
+        </p>
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile
+          Icone={Users}
+          ton="bleu"
+          valeur={company.employesCount ?? 0}
+          label="Employés"
+          aide="personnes rattachées"
+        />
+        <StatTile
+          Icone={Building2}
+          ton="marque"
+          valeur={accounts.length || company.usersCount || 0}
+          label="Comptes"
+          aide="identifiants de connexion"
+          delay={80}
+        />
+        <StatTile
+          Icone={Network}
+          ton="orange"
+          valeur={estSiege ? nombreFiliales : 0}
+          label="Filiales"
+          aide={estSiege ? "créées par ce siège" : "réservé au siège"}
+          delay={160}
+        />
+        <StatTile
+          Icone={LayoutGrid}
+          ton="vert"
+          valeur={modules.length}
+          label="Modules"
+          aide={`sur ${ALL_MODULE_KEYS.length} disponibles`}
+          delay={240}
+        />
+      </div>
+
+      <Panel
+        title="Modules activés"
+        delay={280}
+        action={
+          <button
+            type="button"
+            disabled={saving}
+            onClick={handleSaveModules}
+            className="inline-flex h-8 cursor-pointer items-center rounded-lg !border-0 !bg-[#557C91] px-3 text-xs font-semibold !text-white shadow-sm hover:!bg-[#446578] disabled:cursor-wait disabled:opacity-60"
+          >
+            {saving ? "Enregistrement…" : "Enregistrer"}
+          </button>
+        }
+      >
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {ALL_MODULE_KEYS.map((key) => {
+            const coche = modules.includes(key);
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={coche}
+                onClick={() => toggleModule(key)}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[12px] font-semibold shadow-sm transition-all",
+                  coche
+                    ? "!border-[#557C91]/50 !bg-[#eef3f6] !text-[#263746]"
+                    : "!border-slate-200 !bg-white !text-slate-500 hover:!border-slate-300",
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "grid size-4 shrink-0 place-items-center rounded border text-[10px]",
+                    coche
+                      ? "border-[#3f6377] bg-[#557C91] text-white"
+                      : "border-slate-300 bg-white text-transparent",
+                  )}
+                >
+                  ✓
+                </span>
+                {MODULE_LABELS[key]}
+              </button>
+            );
+          })}
+        </div>
+      </Panel>
+
+      <Panel
+        title="Comptes"
+        delay={340}
+        bodyClassName="px-0 pb-2"
+        action={
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+            {accounts.length}
+          </span>
+        }
+      >
         {accounts.length > 0 ? (
-          <div className="admin-filters">
-            <label className="admin-filter admin-filter--wide">
-              <span>Recherche</span>
+          <div className="flex flex-wrap items-center gap-3 px-4 pb-3">
+            <label className="relative block min-w-[200px] flex-1 sm:max-w-sm">
+              <span className="sr-only">Rechercher un compte</span>
+              <Search
+                size={15}
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
               <input
                 type="search"
-                className="crm-input"
                 value={rechercheCompte}
                 onChange={(e) => setRechercheCompte(e.target.value)}
                 placeholder="Nom, identifiant ou e-mail…"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/60 pl-9 pr-3 text-[13px] text-slate-800 outline-none focus:border-[#557C91] focus:bg-white focus:ring-2 focus:ring-[#557C91]/15"
               />
             </label>
-            <label className="admin-filter">
-              <span>Rôle</span>
-              <select
-                className="crm-select"
-                value={filtreRole}
-                onChange={(e) => setFiltreRole(e.target.value)}
-              >
-                {ACCOUNT_ROLE_OPTIONS.map((opt) => (
-                  <option key={opt.value || "all"} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <select
+              value={filtreRole}
+              onChange={(e) => setFiltreRole(e.target.value)}
+              aria-label="Filtrer par rôle"
+              className="h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#557C91]"
+            >
+              {FILTRE_ROLES.map((opt) => (
+                <option key={opt.value || "tous"} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
         ) : null}
 
         {filteredAccounts.length === 0 ? (
-          <p className="admin-empty-inline">
+          <p className="mx-4 mb-3 mt-0 text-[12px] text-slate-400">
             {accounts.length === 0
-              ? "Aucun compte n’est encore rattaché à cette entreprise."
+              ? "Aucun compte n'est encore rattaché à cette entreprise."
               : "Aucun compte ne correspond à votre recherche."}
           </p>
         ) : (
-          <ZebraDataTable
-            columns={accountColumns}
-            rows={filteredAccounts}
-            getRowKey={(row) => row.id}
-          />
-        )}
-      </section>
-
-      {company.companyType === HOLDING && company.subsidiaries?.length > 0 ? (
-        <section className="admin-card admin-card--subsidiaries">
-          <h2>Filiales ({company.subsidiaries.length})</h2>
-          <div className="admin-subsidiaries-list">
-            {company.subsidiaries.map((sub) => (
-              <Link
-                key={sub.id}
-                to={`${ADMIN_BASE}/entreprises/${sub.id}`}
-                className="admin-subsidiary-row"
-              >
-                <div>
-                  <strong>{sub.name}</strong>
-                  <span>{sub.country || "—"}</span>
-                </div>
-                <div className="admin-subsidiary-row__stats">
-                  <span>{sub.employesCount ?? 0} employés</span>
-                  <StatusPill
-                    status={sub.status === "active" ? "Active" : "Suspendue"}
-                    tone={sub.status === "active" ? "active" : "inactive"}
-                  />
-                </div>
-              </Link>
-            ))}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] border-collapse text-left text-[14px]">
+              <thead>
+                <tr className="bg-slate-50 text-[12px] font-bold uppercase tracking-wide text-slate-600">
+                  <th className="px-4 py-2.5">Utilisateur</th>
+                  <th className="px-3 py-2.5">Rôle</th>
+                  <th className="px-3 py-2.5">Créé le</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAccounts.map((compte) => (
+                  <tr key={compte.id} className="border-t border-slate-100">
+                    <td className="px-4 py-3">
+                      <strong className="block text-[15px] font-bold text-slate-900">
+                        {compte.fullName || compte.username}
+                      </strong>
+                      <span className="text-[13px] text-slate-600">
+                        {compte.email || compte.username}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <Badge
+                        ton={compte.role === "rh_manager" ? "info" : "groupe"}
+                        className="text-[13px]"
+                      >
+                        {ROLES[compte.role] || compte.role}
+                      </Badge>
+                    </td>
+                    <td className="px-3 py-3 text-[14px] text-slate-700">{formatDate(compte.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </section>
+        )}
+      </Panel>
+
+      {estSiege ? (
+        <Panel
+          title="Filiales"
+          delay={400}
+          action={
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+              {filiales.length || nombreFiliales}
+            </span>
+          }
+        >
+          {filiales.length === 0 ? (
+            <p className="m-0 text-[12px] text-slate-400">
+              Ce siège peut créer des filiales. Aucune n'est encore rattachée.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {filiales.map((filiale) => (
+                <Link
+                  key={filiale.id}
+                  to={`${ADMIN_BASE}/entreprises/${filiale.id}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 no-underline transition-colors hover:border-[#557C91]/40 hover:bg-slate-50"
+                >
+                  <span className="min-w-0">
+                    <strong className="block truncate text-[13px] text-slate-800">
+                      {filiale.name}
+                    </strong>
+                    <span className="text-[11px] text-slate-400">{filiale.country || "—"}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-[12px] font-semibold text-slate-600">
+                      {formatNumber(filiale.employesCount ?? 0)} employés
+                    </span>
+                    <Badge ton={filiale.status === "active" ? "ok" : "danger"}>
+                      {filiale.status === "active" ? "Active" : "Suspendue"}
+                    </Badge>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </Panel>
       ) : null}
 
-      <TvaControlSection companyId={company.id} />
+      {company.demo ? null : <TvaControlSection companyId={company.id} />}
+
+      <ConfirmDangerModal
+        open={confirmStatut}
+        onCancel={() => setConfirmStatut(false)}
+        onConfirm={() => {
+          setConfirmStatut(false);
+          handleToggleStatus();
+        }}
+        showIcon={false}
+        confirmDanger={company.status === "active"}
+        title={company.status === "active" ? "Suspendre cette entreprise ?" : "Réactiver cette entreprise ?"}
+        message={
+          company.status === "active"
+            ? `Les accès de « ${company.name} » seront bloqués.`
+            : `Les accès de « ${company.name} » seront de nouveau ouverts.`
+        }
+        confirmLabel={company.status === "active" ? "Suspendre" : "Réactiver"}
+      />
+
+      <AppToast
+        open={toast.open}
+        message={toast.message}
+        tone={toast.tone}
+        onClose={fermerToast}
+      />
     </div>
   );
 }

@@ -88,13 +88,13 @@ export function buildFormationsListTableColumns({
             onAction={(key) => {
               if (key === "view") {
                 setMenuOpenId(null);
-                navigate?.(`/rh/developpement/${row.id}`);
+                navigate?.(`/admin/rh/developpement/${row.id}`);
                 return;
               }
               if (key === "edit") {
                 setMenuOpenId(null);
                 navigate?.(
-                  `/rh/developpement/${row.id}/modifier`,
+                  `/admin/rh/developpement/${row.id}/modifier`,
                 );
                 return;
               }

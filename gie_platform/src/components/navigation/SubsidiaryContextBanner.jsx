@@ -10,7 +10,7 @@ export default function SubsidiaryContextBanner() {
 
   const handleExit = () => {
     clearSubsidiaryContext();
-    window.location.assign("/rh/vue-groupe");
+    window.location.assign("/admin/rh/vue-groupe");
   };
 
   return (

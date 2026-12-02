@@ -347,10 +347,10 @@ export default function Categories() {
                 className="categories-row categories-row--clickable"
                 role="button"
                 tabIndex={0}
-                onClick={() => navigate(`/gestion-produits/categories/${c.id}`)}
+                onClick={() => navigate(`/admin/gestion-produits/categories/${c.id}`)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ")
-                    navigate(`/gestion-produits/categories/${c.id}`);
+                    navigate(`/admin/gestion-produits/categories/${c.id}`);
                 }}
               >
                 <td>{c.ordre}</td>
@@ -387,7 +387,7 @@ export default function Categories() {
                       ]}
                       onAction={(action) => {
                         if (action === "view")
-                          navigate(`/gestion-produits/categories/${c.id}`);
+                          navigate(`/admin/gestion-produits/categories/${c.id}`);
                         else if (action === "edit") openUpsertEdit(c);
                         else if (action === "delete") openDelete(c);
                         else if (

@@ -8,7 +8,7 @@ export default function EtatsComptaBientot() {
     <div className="compta-dashboard">
       <BreadcrumbTrail
         items={[
-          { label: "Comptabilité", to: "/comptabilite/tableau-de-bord" },
+          { label: "Comptabilité", to: "/admin/comptabilite/tableau-de-bord" },
           { label: "États", current: true },
         ]}
       />

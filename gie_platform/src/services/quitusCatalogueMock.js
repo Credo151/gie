@@ -31,6 +31,35 @@ export const FILIALES_QUITUS = [
   { code: "NG", nom: "Nigeria", deviseCode: "NGN" },
 ];
 
+function filialesQuitusParCodes(codes) {
+  const index = new Map(FILIALES_QUITUS.map((f) => [f.code, f]));
+  return codes.flatMap((code) => (index.has(code) ? [index.get(code)] : []));
+}
+
+/**
+ * Groupes → filiales, copie de Quitus (`pages/plateforme/groupesSociete.ts`) :
+ * même ordre d'affichage, 10 filiales par groupe.
+ * @type {{ id: string, libelle: string, description: string, filiales: { code: string, nom: string, deviseCode: string }[] }[]}
+ */
+export const GROUPES_QUITUS = [
+  {
+    id: "kp-property",
+    libelle: "Kp-Property",
+    description: "Périmètre immobilier et filiales associées.",
+    filiales: filialesQuitusParCodes([
+      "FR", "TG", "BJ", "BF", "CI", "GH", "NE", "SN", "ML", "NG",
+    ]),
+  },
+  {
+    id: "kp-group",
+    libelle: "Kp-Group",
+    description: "Périmètre holding et filiales du groupe.",
+    filiales: filialesQuitusParCodes([
+      "FR", "CI", "SN", "ML", "BJ", "TG", "BF", "GH", "NE", "NG",
+    ]),
+  },
+];
+
 /** @type {Record<string, string>} */
 export const GROUPES_QUITUS_LIBELLES = {
   "kp-group": "Kp-Group",

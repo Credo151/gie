@@ -56,7 +56,7 @@ export default function NouveauDepartement() {
     getDepartementById(departementId)
       .then((d) => {
         if (!d) {
-          navigate("/rh/departements", { replace: true });
+          navigate("/admin/rh/departements", { replace: true });
           return;
         }
         setForm({
@@ -92,11 +92,11 @@ export default function NouveauDepartement() {
       const payload = departementFromForm(form, { isCreate: !isEdit });
       if (isEdit) {
         await updateDepartement(departementId, payload);
-        navigate(`/rh/departements/${departementId}`);
+        navigate(`/admin/rh/departements/${departementId}`);
         return;
       }
       await appendDepartement(payload);
-      navigate("/rh/departements");
+      navigate("/admin/rh/departements");
     } catch (err) {
       window.alert(err.message || "Impossible d'enregistrer le département.");
     } finally {
@@ -114,7 +114,7 @@ export default function NouveauDepartement() {
         <button
           type="button"
           className="rh-nouveau-departement__back"
-          onClick={() => navigate("/rh/departements")}
+          onClick={() => navigate("/admin/rh/departements")}
           aria-label="Retour à la liste"
         >
           <IconBackArrow />
@@ -206,7 +206,7 @@ export default function NouveauDepartement() {
           <button
             type="button"
             className="crm-btn-ghost"
-            onClick={() => navigate("/rh/departements")}
+            onClick={() => navigate("/admin/rh/departements")}
           >
             Annuler
           </button>

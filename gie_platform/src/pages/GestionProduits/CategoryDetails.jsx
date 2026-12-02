@@ -153,7 +153,7 @@ export default function CategoryDetails() {
           <button
             type="button"
             className="btn-outline"
-            onClick={() => navigate("/gestion-produits/categories")}
+            onClick={() => navigate("/admin/gestion-produits/categories")}
           >
             Retour
           </button>

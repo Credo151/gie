@@ -11,6 +11,8 @@ import BrandLogo from "./BrandLogo";
 import "../../styles/sidebar.css";
 import Submenu from "./Submenu";
 import authService from "../../services/authService";
+import { COMPANY_ADMIN_BASE, DASHBOARD_ADMIN } from "../../constants/routes";
+import { getModuleSegment } from "../../constants/sidebarModules";
 import {
   getNavigationMenuItems,
   getSubmenuConfig,
@@ -75,11 +77,13 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
 
     setOpenSubmenu(null);
     onMobileClose?.();
-    navigate(menuId === "dashboard" ? "/dashboard/admin" : `/${menuId}`);
+    navigate(
+      menuId === "dashboard" ? DASHBOARD_ADMIN : `${COMPANY_ADMIN_BASE}/${menuId}`,
+    );
   };
 
-  const pathModule =
-    location.pathname.split("/").filter(Boolean)[0] || "dashboard";
+  // /admin/crm/clients → module « crm » ; /admin/dashboard → « dashboard ».
+  const pathModule = getModuleSegment(location.pathname);
   const activeModuleId = resolveNavModule(pathModule)?.id || pathModule;
 
   const highlightModuleId = openSubmenu || activeModuleId;

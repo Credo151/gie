@@ -201,7 +201,7 @@ export default function ListeClients() {
         className="crm-liste-clients-header"
         breadcrumb={
           <BreadcrumbTrail
-            items={[{ label: "CRM", to: "/crm/clients" }, { label: "Liste des clients", current: true }]}
+            items={[{ label: "CRM", to: "/admin/crm/clients" }, { label: "Liste des clients", current: true }]}
           />
         }
         title="Liste des clients"
@@ -225,7 +225,7 @@ export default function ListeClients() {
             <ImporterButton onImport={handleImport} className="btn-outline">
               Importer
             </ImporterButton>
-            <button type="button" className="btn-primary" onClick={() => navigate("/crm/nouveau-client")}>
+            <button type="button" className="btn-primary" onClick={() => navigate("/admin/crm/nouveau-client")}>
               <PlusIcon />
               <span> Nouveau client </span>
             </button>

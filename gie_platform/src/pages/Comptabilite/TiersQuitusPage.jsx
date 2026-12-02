@@ -75,9 +75,22 @@ function TiersSkeleton() {
 }
 
 /**
- * @param {{ kind: "clients" | "fournisseurs" }} props
+ * @param {{
+ *   kind: "clients" | "fournisseurs",
+ *   societeIdFixe?: string,
+ *   societeNom?: string,
+ *   masquerSelecteur?: boolean,
+ *   filAriane?: { label: string, to?: string, current?: boolean }[],
+ * }} props
  */
-export default function TiersQuitusPage({ kind }) {
+export default function TiersQuitusPage({
+  kind,
+  societeIdFixe = "",
+  societeNom = "",
+  masquerSelecteur = false,
+  filAriane,
+}) {
+  const societeImposee = Boolean(societeIdFixe);
   const isClients = kind === "clients";
   const titre = isClients ? "Clients" : "Fournisseurs";
   const sousTitre = isClients
@@ -86,9 +99,9 @@ export default function TiersQuitusPage({ kind }) {
   const IconKind = isClients ? Users : Building2;
 
   const [societes, setSocietes] = useState([]);
-  const [societeId, setSocieteId] = useState(() => lireSocieteInitiale());
+  const [societeId, setSocieteId] = useState(() => societeIdFixe || lireSocieteInitiale());
   const [payload, setPayload] = useState(null);
-  const [loadingList, setLoadingList] = useState(true);
+  const [loadingList, setLoadingList] = useState(!societeIdFixe);
   const [loadingTiers, setLoadingTiers] = useState(false);
   const [error, setError] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
@@ -115,6 +128,13 @@ export default function TiersQuitusPage({ kind }) {
   }, []);
 
   useEffect(() => {
+    if (societeImposee) {
+      setSocieteId(String(societeIdFixe));
+      setLoadingList(false);
+      setError("");
+      return undefined;
+    }
+
     let cancelled = false;
     setLoadingList(true);
     setError("");
@@ -144,7 +164,7 @@ export default function TiersQuitusPage({ kind }) {
     return () => {
       cancelled = true;
     };
-  }, [reloadToken, choisirSociete]);
+  }, [reloadToken, choisirSociete, societeImposee, societeIdFixe]);
 
   const loadTiers = useCallback(async (id) => {
     if (!id) {
@@ -176,6 +196,10 @@ export default function TiersQuitusPage({ kind }) {
   };
 
   const actualiser = () => {
+    if (societeImposee) {
+      if (societeId) loadTiers(societeId);
+      return;
+    }
     if (societes.length === 0 || error) {
       setReloadToken((n) => n + 1);
       return;
@@ -285,10 +309,12 @@ export default function TiersQuitusPage({ kind }) {
   return (
     <div className="rh-dashboard compta-dashboard">
       <BreadcrumbTrail
-        items={[
-          { label: "Comptabilité", to: "/comptabilite/tableau-de-bord" },
-          { label: titre, current: true },
-        ]}
+        items={
+          filAriane || [
+            { label: "Comptabilité", to: "/admin/comptabilite/tableau-de-bord" },
+            { label: titre, current: true },
+          ]
+        }
       />
 
       <header className="compta-dashboard__header">
@@ -298,25 +324,29 @@ export default function TiersQuitusPage({ kind }) {
         </div>
 
         <div className="compta-dashboard__toolbar">
-          <label className="compta-dashboard__select-label">
-            Société
-            <select
-              className="compta-dashboard__select"
-              value={societeId}
-              onChange={onChangeSociete}
-              disabled={loadingList || societes.length === 0}
-            >
-              {societes.length === 0 ? (
-                <option value="">Aucune société</option>
-              ) : (
-                societes.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {societeLabel(s)}
-                  </option>
-                ))
-              )}
-            </select>
-          </label>
+          {masquerSelecteur ? (
+            <span className="compta-chip">{societeNom || "Société du périmètre"}</span>
+          ) : (
+            <label className="compta-dashboard__select-label">
+              Société
+              <select
+                className="compta-dashboard__select"
+                value={societeId}
+                onChange={onChangeSociete}
+                disabled={loadingList || societes.length === 0}
+              >
+                {societes.length === 0 ? (
+                  <option value="">Aucune société</option>
+                ) : (
+                  societes.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {societeLabel(s)}
+                    </option>
+                  ))
+                )}
+              </select>
+            </label>
+          )}
 
           <button
             type="button"

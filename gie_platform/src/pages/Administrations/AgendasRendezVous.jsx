@@ -323,7 +323,7 @@ export default function AgendasRendezVous() {
             items={[
               {
                 label: "Administrations",
-                to: "/administrations/clients-partenaires",
+                to: "/admin/administrations/clients-partenaires",
               },
               { label: "Agendas et rendez-vous", current: true },
             ]}

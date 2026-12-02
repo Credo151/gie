@@ -1,16 +1,14 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import {
   ADMIN_BASE,
   ALL_MODULE_KEYS,
   MODULE_LABELS,
 } from "../../constants/routes";
-import {
-  COMPANY_TYPE_LABELS,
-} from "../../constants/companyTypes";
-import ListPageHeader from "../../components/ui/ListPageHeader";
-import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
-import StatusPill from "../../components/ui/StatusPill";
+import { COMPANY_TYPE_LABELS } from "../../constants/companyTypes";
+import AppToast from "../../components/ui/AppToast";
+import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import EmployeAccountCreatedModal from "../../components/features/ressources-humaines/EmployeAccountCreatedModal";
 import authService from "../../services/authService";
 import { isStrictSuperAdmin } from "../../utils/authRedirect";
@@ -21,47 +19,42 @@ import {
   getApplicationById,
   rejectApplication,
 } from "../../services/applicationsService";
+import Badge from "./dashboard/Badge";
 
-const STATUS_LABEL = {
-  pending: "En examen",
-  approved: "Approuvée",
-  rejected: "Refusée",
+const STATUTS = {
+  pending: { label: "En examen", ton: "attention" },
+  approved: { label: "Approuvée", ton: "ok" },
+  rejected: { label: "Refusée", ton: "danger" },
 };
 
-const STATUS_TONE = {
-  pending: "busy",
-  approved: "active",
-  rejected: "inactive",
+const EFFECTIFS = {
+  "1-10": "1 à 10",
+  "11-50": "11 à 50",
+  "51-200": "51 à 200",
+  "200+": "Plus de 200",
 };
+
+const CHAMP =
+  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[14px] font-medium text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#557C91] focus:ring-2 focus:ring-[#557C91]/15";
 
 function formatDate(value) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("fr-FR");
+  return date.toLocaleString("fr-FR", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
-function mailNoticeFor(result, email) {
-  if (result?.emailSent) {
-    return { tone: "success", text: `E-mail envoyé au candidat (${email}).` };
-  }
-  if (result?.emailError) {
-    return {
-      tone: "warning",
-      text: `L'e-mail n'a pas pu être envoyé (${result.emailError}). Prévenez le candidat manuellement.`,
-    };
-  }
-  return {
-    tone: "warning",
-    text: "Mode développement : SMTP non configuré, l'e-mail au candidat n'a pas été envoyé.",
-  };
-}
-
-function Field({ label, value }) {
+function Ligne({ label, children }) {
   return (
-    <div className="admin-dossier-field">
-      <span>{label}</span>
-      <strong>{value || "—"}</strong>
+    <div className="grid grid-cols-1 gap-1 border-b border-slate-100 py-3 sm:grid-cols-[130px_1fr] sm:gap-3">
+      <dt className="text-[13px] font-bold text-slate-500">{label}</dt>
+      <dd className="m-0 text-[15px] font-bold break-words text-slate-900">{children || "—"}</dd>
     </div>
   );
 }
@@ -72,24 +65,25 @@ export default function DetailDemande() {
   const canDecide = isStrictSuperAdmin(authService.getUser());
   const [application, setApplication] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [modules, setModules] = useState(["rh"]);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
   const [createdAccount, setCreatedAccount] = useState(null);
   const [rejectOpen, setRejectOpen] = useState(false);
+  const [approveOpen, setApproveOpen] = useState(false);
   const [rejectError, setRejectError] = useState("");
-  const [mailNotice, setMailNotice] = useState(null);
+  const [toast, setToast] = useState({ open: false, message: "", tone: "success" });
+
+  const fermerToast = useCallback(() => {
+    setToast((actuel) => ({ ...actuel, open: false }));
+  }, []);
 
   const reload = useCallback(() => {
     setLoading(true);
     getApplicationById(applicationId)
       .then((data) => {
         setApplication(data);
-        setModules(
-          data?.requestedModules?.length ? data.requestedModules : ["rh"],
-        );
         setNote(data?.reviewNote || "");
       })
       .catch(() => setApplication(null))
@@ -100,12 +94,6 @@ export default function DetailDemande() {
     reload();
   }, [reload]);
 
-  const toggleModule = (key) => {
-    setModules((prev) =>
-      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key],
-    );
-  };
-
   const handleReject = async (decision) => {
     setRejectError("");
     setWorking(true);
@@ -113,7 +101,13 @@ export default function DetailDemande() {
       const updated = await rejectApplication(applicationId, decision);
       setApplication(updated);
       setRejectOpen(false);
-      setMailNotice(mailNoticeFor(updated, application.contactEmail));
+      setToast({
+        open: true,
+        tone: updated?.emailSent ? "success" : "error",
+        message: updated?.emailSent
+          ? `Demande refusée. E-mail envoyé à ${application.contactEmail}.`
+          : "Demande refusée. L'e-mail à l'entreprise n'a pas pu partir.",
+      });
     } catch (err) {
       setRejectError(err.message || "Refus impossible");
     } finally {
@@ -122,17 +116,22 @@ export default function DetailDemande() {
   };
 
   const handleApprove = async () => {
+    setApproveOpen(false);
     setError("");
     setWorking(true);
     try {
       const result = await approveApplication(applicationId, {
-        modules,
+        modules: application.requestedModules,
         note,
         message: message.trim(),
       });
       setApplication(result.application);
+      setToast({
+        open: true,
+        tone: "success",
+        message: `« ${application.companyName} » est validée. L'entreprise est créée.`,
+      });
       if (result.adminAccount) {
-        setMailNotice(mailNoticeFor(result.adminAccount, application.contactEmail));
         setCreatedAccount({
           ...result.adminAccount,
           companyId: result.company?.id,
@@ -145,15 +144,31 @@ export default function DetailDemande() {
     }
   };
 
-  if (loading) return <p className="admin-loading">Chargement…</p>;
+  if (loading) {
+    return <p className="m-0 text-[14px] font-medium text-slate-500">Chargement…</p>;
+  }
   if (!application) {
-    return <p className="admin-empty-state">Dossier introuvable.</p>;
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className="m-0 text-[14px] font-semibold text-slate-700">Dossier introuvable.</p>
+        <Link
+          to={`${ADMIN_BASE}/demandes`}
+          className="text-[13px] font-semibold !text-[#3f6377] no-underline hover:underline"
+        >
+          Retour aux demandes
+        </Link>
+      </div>
+    );
   }
 
   const pending = application.status === "pending";
+  const statut = STATUTS[application.status] || STATUTS.pending;
+  const modulesAffiches = (application.requestedModules || [])
+    .map((key) => MODULE_LABELS[key] || key)
+    .join(", ");
 
   return (
-    <div className="admin-page admin-detail-demande">
+    <div className="admin-page flex flex-col gap-4">
       <EmployeAccountCreatedModal
         open={Boolean(createdAccount)}
         account={createdAccount}
@@ -163,9 +178,7 @@ export default function DetailDemande() {
         onClose={() => {
           const companyId = createdAccount?.companyId;
           setCreatedAccount(null);
-          if (companyId) {
-            navigate(`${ADMIN_BASE}/entreprises/${companyId}`);
-          }
+          if (companyId) navigate(`${ADMIN_BASE}/entreprises/${companyId}`);
         }}
       />
 
@@ -180,176 +193,200 @@ export default function DetailDemande() {
         onConfirm={handleReject}
       />
 
-      <ListPageHeader
-        className="admin-page-header"
-        breadcrumb={
-          <BreadcrumbTrail
-            items={[
-              { label: "Administration GIE", to: ADMIN_BASE },
-              { label: "Demandes", to: `${ADMIN_BASE}/demandes` },
-              { label: application.companyName, current: true },
-            ]}
-          />
-        }
-        title={application.companyName}
-        actions={
-          <StatusPill
-            status={STATUS_LABEL[application.status]}
-            tone={STATUS_TONE[application.status]}
-          />
-        }
+      <ConfirmDangerModal
+        open={approveOpen}
+        onCancel={() => setApproveOpen(false)}
+        onConfirm={handleApprove}
+        showIcon={false}
+        confirmDanger={false}
+        title="Valider cette demande ?"
+        message={`L'entreprise « ${application.companyName} » sera créée, avec un compte administrateur pour ${application.contactEmail}.`}
+        confirmLabel="Valider"
       />
 
-      <section className="admin-form-card admin-dossier-grid">
-        <h2>Entreprise</h2>
-        <Field label="Type" value={COMPANY_TYPE_LABELS[application.companyType]} />
-        <Field label="Pays" value={application.country} />
-        <Field label="Ville" value={application.city} />
-        <Field label="Adresse" value={application.address} />
-        <Field label="Téléphone" value={application.companyPhone} />
-        <Field label="Site web" value={application.website} />
-        <Field label="Effectif" value={application.employeeCount} />
-        <Field label="NIF / IFU" value={application.taxId} />
-      </section>
-
-      <section className="admin-form-card admin-dossier-grid">
-        <h2>Contact</h2>
-        <Field label="Nom" value={application.contactName} />
-        <Field label="Fonction" value={application.contactRole} />
-        <Field label="Email" value={application.contactEmail} />
-        <Field label="Téléphone" value={application.contactPhone} />
-        <div className="admin-dossier-field admin-dossier-field--full">
-          <span>Message</span>
-          <strong>{application.message || "—"}</strong>
-        </div>
-      </section>
-
-      <section className="admin-form-card">
-        <h2>Modules demandés</h2>
+      <div className="sticky top-0 z-30 -mx-1 flex flex-wrap items-center justify-between gap-3 bg-[#f8fafc] px-1 py-2">
+        <Link
+          to={`${ADMIN_BASE}/demandes`}
+          className="inline-flex h-10 items-center gap-1.5 !rounded-lg !border !border-slate-200 !bg-white px-3 text-[14px] font-bold !text-slate-700 no-underline hover:!bg-slate-50 hover:!text-slate-900"
+        >
+          <ArrowLeft size={16} aria-hidden />
+          Retour
+        </Link>
         {pending && canDecide ? (
-          <div className="admin-modules-grid">
-            {ALL_MODULE_KEYS.map((key) => (
-              <label key={key} className="admin-module-tile">
-                <input
-                  type="checkbox"
-                  checked={modules.includes(key)}
-                  onChange={() => toggleModule(key)}
-                />
-                <span className="admin-module-tile__label">
-                  {MODULE_LABELS[key]}
-                </span>
-              </label>
-            ))}
-          </div>
-        ) : (
-          <p>
-            {(application.requestedModules || [])
-              .map((key) => MODULE_LABELS[key] || key)
-              .join(", ") || "—"}
-          </p>
-        )}
-      </section>
-
-      {mailNotice ? (
-        <p className={`admin-mail-notice is-${mailNotice.tone}`}>{mailNotice.text}</p>
-      ) : null}
-
-      {application.status !== "pending" ? (
-        <section className="admin-form-card admin-decision">
-          <h2>Décision</h2>
-          <p className="admin-decision__meta">
-            {application.reviewedBy ? `Par ${application.reviewedBy}` : "Décision enregistrée"}
-            {application.reviewedAt ? ` · ${formatDate(application.reviewedAt)}` : ""}
-          </p>
-          {application.rejectionReasons?.length ? (
-            <div className="admin-decision__block">
-              <span>Motifs du refus</span>
-              <ul className="admin-decision__reasons">
-                {application.rejectionReasons.map((key) => (
-                  <li key={key}>{REJECTION_REASON_LABELS[key] || key}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {application.candidateMessage ? (
-            <div className="admin-decision__block">
-              <span>Message envoyé au candidat</span>
-              <p className="admin-decision__message">{application.candidateMessage}</p>
-            </div>
-          ) : null}
-          {application.reviewNote ? (
-            <div className="admin-decision__block">
-              <span>Note interne</span>
-              <p>{application.reviewNote}</p>
-            </div>
-          ) : null}
-          {application.companyId ? (
-            <Link
-              className="btn-outline"
-              to={`${ADMIN_BASE}/entreprises/${application.companyId}`}
-            >
-              Voir l'entreprise créée
-            </Link>
-          ) : null}
-        </section>
-      ) : canDecide ? (
-        <section className="admin-form-card">
-          <h2>Examen</h2>
-          <p className="admin-page__note">
-            Le candidat ({application.contactEmail}) reçoit un e-mail dans les deux cas : ses
-            identifiants s&apos;il est approuvé, les motifs du refus sinon.
-          </p>
-          <div className="admin-form-grid admin-form-grid--duo">
-            <label className="admin-field">
-              <span>Message au candidat en cas d&apos;approbation (facultatif)</span>
-              <textarea
-                className="crm-input"
-                rows="3"
-                maxLength={1500}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="Mot de bienvenue, prochaines étapes…"
-              />
-            </label>
-            <label className="admin-field">
-              <span>Note interne (facultatif, non envoyée)</span>
-              <textarea
-                className="crm-input"
-                rows="3"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Commentaire d'analyse, conditions…"
-              />
-            </label>
-          </div>
-          {error ? <p className="admin-error">{error}</p> : null}
-          <div className="admin-form-actions">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="btn-outline"
               disabled={working}
               onClick={() => {
                 setRejectError("");
                 setRejectOpen(true);
               }}
+              className="inline-flex h-10 cursor-pointer items-center !rounded-lg !border !border-rose-200 !bg-white px-3 text-[14px] font-bold !text-rose-700 disabled:opacity-60"
             >
               Refuser
             </button>
             <button
               type="button"
-              className="btn-primary"
               disabled={working}
-              onClick={handleApprove}
+              onClick={() => setApproveOpen(true)}
+              className="inline-flex h-10 cursor-pointer items-center !rounded-lg !border !border-[#3f6377] !bg-[#557C91] px-3 text-[14px] font-bold !text-white hover:!text-white disabled:opacity-60"
             >
-              {working ? "Traitement…" : "Approuver et créer l'entreprise"}
+              {working ? "Traitement…" : "Valider"}
             </button>
           </div>
-        </section>
-      ) : (
-        <p className="admin-page__note">
-          Seul un super-admin ou le support peut valider ou refuser un dossier.
+        ) : null}
+      </div>
+
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="m-0 text-[22px] font-extrabold tracking-tight text-[#263746]">
+            {application.companyName}
+          </h2>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Badge ton={statut.ton}>{statut.label}</Badge>
+            <Badge ton={application.companyType === "holding" ? "groupe" : "neutre"}>
+              {COMPANY_TYPE_LABELS[application.companyType] || "Autonome"}
+            </Badge>
+            <span className="text-[13px] font-medium text-slate-500">
+              Reçue le {formatDate(application.createdAt)}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+        <h3 className="m-0 text-[15px] font-extrabold text-[#263746]">Entreprise</h3>
+        <dl className="m-0 mt-1">
+          <Ligne label="Nom">{application.companyName}</Ligne>
+          <Ligne label="Type">{COMPANY_TYPE_LABELS[application.companyType]}</Ligne>
+          <Ligne label="Pays">{application.country}</Ligne>
+          <Ligne label="Ville">{application.city}</Ligne>
+          <Ligne label="Adresse">{application.address}</Ligne>
+          <Ligne label="Téléphone">{application.companyPhone}</Ligne>
+          <Ligne label="Site web">{application.website}</Ligne>
+          <Ligne label="Effectif">{EFFECTIFS[application.employeeCount] || application.employeeCount}</Ligne>
+          <Ligne label="NIF / IFU">{application.taxId}</Ligne>
+          <Ligne label="Origine">
+            {application.source === "demo" ? "Demande de démonstration" : "Inscription"}
+          </Ligne>
+        </dl>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+        <h3 className="m-0 text-[15px] font-extrabold text-[#263746]">Personne de contact</h3>
+        <dl className="m-0 mt-1">
+          <Ligne label="Nom complet">{application.contactName}</Ligne>
+          <Ligne label="Fonction">{application.contactRole}</Ligne>
+          <Ligne label="Email">{application.contactEmail}</Ligne>
+          <Ligne label="Téléphone">{application.contactPhone}</Ligne>
+        </dl>
+      </section>
+      </div>
+
+      <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+        <h3 className="m-0 text-[15px] font-extrabold text-[#263746]">Besoin exprimé</h3>
+        <p className="m-0 mt-3 text-[15px] leading-relaxed font-medium text-slate-800">
+          {application.message || "Aucun message."}
         </p>
-      )}
+      </section>
+
+      <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="m-0 text-[15px] font-extrabold text-[#263746]">Modules demandés</h3>
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-bold text-slate-600">
+            {application.requestedModules?.length || 0} / {ALL_MODULE_KEYS.length}
+          </span>
+        </div>
+        {application.requestedModules?.length ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {application.requestedModules.map((key) => (
+              <span
+                key={key}
+                className="inline-flex items-center rounded-lg bg-[#eef3f6] px-3 py-2 text-[14px] font-bold text-[#263746]"
+              >
+                {MODULE_LABELS[key] || key}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="m-0 mt-3 text-[15px] font-semibold text-slate-800">{modulesAffiches || "—"}</p>
+        )}
+      </section>
+
+      {pending && canDecide ? (
+        <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+          <h3 className="m-0 text-[15px] font-extrabold text-[#263746]">Avant la décision</h3>
+          <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-bold text-slate-700">
+                Message à l'entreprise si vous validez
+              </span>
+              <textarea
+                rows={3}
+                maxLength={1500}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="Mot de bienvenue, prochaines étapes…"
+                className={CHAMP}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-bold text-slate-700">Note interne, non envoyée</span>
+              <textarea
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Commentaire d'analyse…"
+                className={CHAMP}
+              />
+            </label>
+          </div>
+          {error ? (
+            <p className="mt-3 mb-0 rounded-lg bg-red-50 px-3 py-2 text-[14px] font-semibold text-red-800">
+              {error}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {application.status !== "pending" ? (
+        <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+          <h3 className="m-0 text-[15px] font-extrabold text-[#263746]">Décision</h3>
+          <dl className="m-0 mt-1">
+            <Ligne label="Statut">{statut.label}</Ligne>
+            <Ligne label="Par">{application.reviewedBy}</Ligne>
+            <Ligne label="Le">{formatDate(application.reviewedAt)}</Ligne>
+            {application.rejectionReasons?.length ? (
+              <Ligne label="Motifs">
+                {application.rejectionReasons
+                  .map((key) => REJECTION_REASON_LABELS[key] || key)
+                  .join(" · ")}
+              </Ligne>
+            ) : null}
+            {application.candidateMessage ? (
+              <Ligne label="Message envoyé">{application.candidateMessage}</Ligne>
+            ) : null}
+            {application.reviewNote ? <Ligne label="Note interne">{application.reviewNote}</Ligne> : null}
+          </dl>
+          {application.companyId ? (
+            <Link
+              to={`${ADMIN_BASE}/entreprises/${application.companyId}`}
+              className="mt-4 inline-flex h-10 items-center !rounded-lg !border !border-[#3f6377] !bg-[#557C91] px-3 text-[14px] font-bold !text-white no-underline hover:!text-white"
+            >
+              Voir l&apos;entreprise créée
+            </Link>
+          ) : null}
+        </section>
+      ) : null}
+
+      {!canDecide && pending ? (
+        <p className="m-0 text-[14px] font-medium text-slate-600">
+          Seul un super-admin peut valider ou refuser un dossier.
+        </p>
+      ) : null}
+
+      <AppToast open={toast.open} message={toast.message} tone={toast.tone} onClose={fermerToast} />
     </div>
   );
 }

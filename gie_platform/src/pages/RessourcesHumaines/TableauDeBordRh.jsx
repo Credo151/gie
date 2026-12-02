@@ -80,7 +80,7 @@ export default function TableauDeBordRh() {
         items={[
           {
             label: "Ressource humaine",
-            to: "/rh/tableau-de-bord",
+            to: "/admin/rh/tableau-de-bord",
           },
           { label: "Tableau de bord RH", current: true },
         ]}
@@ -93,7 +93,7 @@ export default function TableauDeBordRh() {
           subtitle="Cette année"
           Icon={IconRhPayroll}
           showArrow
-          onClick={() => navigate("/rh/paie")}
+          onClick={() => navigate("/admin/rh/paie")}
         />
         <RhStatCard
           title="Total employés"
@@ -101,7 +101,7 @@ export default function TableauDeBordRh() {
           subtitle="Employés enregistrés avec un statut actif dans le système"
           Icon={IconRhEmployees}
           showArrow
-          onClick={() => navigate("/rh/employes")}
+          onClick={() => navigate("/admin/rh/employes")}
         />
         <RhStatCard
           title="Demandes de congé"
@@ -109,7 +109,7 @@ export default function TableauDeBordRh() {
           subtitle="Demandes en attente de validation"
           Icon={IconRhLeave}
           showArrow
-          onClick={() => navigate("/rh/conges")}
+          onClick={() => navigate("/admin/rh/conges")}
         />
       </div>
     </div>

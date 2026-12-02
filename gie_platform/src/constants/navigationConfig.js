@@ -56,14 +56,14 @@ export const NAVIGATION_MODULES = [
     id: "dashboard",
     label: "Dashboard",
     icon: LayoutDashboard,
-    basePath: "/dashboard",
+    basePath: "/admin/dashboard",
     children: null,
   },
   {
     id: "gestion-factures",
     label: "Gestions factures",
     icon: FileText,
-    basePath: "/gestion-factures",
+    basePath: "/admin/gestion-factures",
     children: [
       {
         to: "factures",
@@ -87,7 +87,7 @@ export const NAVIGATION_MODULES = [
     id: "gestion-produits",
     label: "Gestion produits",
     icon: Briefcase,
-    basePath: "/gestion-produits",
+    basePath: "/admin/gestion-produits",
     children: [
       { to: "produits", label: "Produits", icon: Package },
       { to: "transferts", label: "Transferts", icon: ArrowLeftRight },
@@ -107,7 +107,7 @@ export const NAVIGATION_MODULES = [
     id: "crm",
     label: "CRM",
     icon: Users,
-    basePath: "/crm",
+    basePath: "/admin/crm",
     children: [
       { to: "nouveau-client", label: "Nouveau client", icon: UserPlus },
       { to: "clients", label: "Gérer les clients", icon: Contact },
@@ -119,14 +119,14 @@ export const NAVIGATION_MODULES = [
     id: "gestion-projets",
     label: "Gestion projets",
     icon: FolderKanban,
-    basePath: "/gestion-projets",
+    basePath: "/admin/gestion-projets",
     children: null,
   },
   {
     id: "comptabilite",
     label: "Comptabilité",
     icon: Wallet,
-    basePath: "/comptabilite",
+    basePath: "/admin/comptabilite",
     aliases: ["gestion-financiere"],
     children: [
       {
@@ -144,14 +144,14 @@ export const NAVIGATION_MODULES = [
     id: "statistiques",
     label: "Statistiques",
     icon: BarChart3,
-    basePath: "/statistiques",
+    basePath: "/admin/statistiques",
     children: null,
   },
   {
     id: "administrations",
     label: "Administrations",
     icon: Building2,
-    basePath: "/administrations",
+    basePath: "/admin/administrations",
     children: [
       {
         to: "clients-partenaires",
@@ -179,7 +179,7 @@ export const NAVIGATION_MODULES = [
     id: "rh",
     label: "Ressources Humaines",
     icon: UserRound,
-    basePath: "/rh",
+    basePath: "/admin/rh",
     aliases: ["ressources-humaines"],
     children: [
       {
@@ -209,7 +209,7 @@ export const NAVIGATION_MODULES = [
     id: "parametres",
     label: "Paramètres",
     icon: Settings,
-    basePath: "/parametres",
+    basePath: "/admin/parametres",
     children: [
       { to: "entreprise", label: "Entreprise", icon: Building2 },
       {
@@ -315,6 +315,8 @@ export function getPageTitle(pathname) {
     .replace(/^\/+/g, "")
     .split("/")
     .filter(Boolean);
+  // Espace entreprise : /admin/crm/clients → on ignore le préfixe « admin ».
+  if (parts[0] === "admin") parts.shift();
   const segment = parts[0] || "dashboard";
   const mod = resolveNavModule(segment);
 

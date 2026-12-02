@@ -1,4 +1,5 @@
-import React, { useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ADMIN_MENU_ITEMS } from "../../constants/adminMenu";
 import {
@@ -9,6 +10,9 @@ import {
 import authService from "../../services/authService";
 import BrandLogo from "./BrandLogo";
 import SidebarItem from "./SidebarItem";
+import Submenu from "./Submenu";
+
+const SUBMENU_GAP = 12;
 
 export default function AdminSidebar() {
   const navigate = useNavigate();
@@ -17,44 +21,178 @@ export default function AdminSidebar() {
   const user = authService.getUser();
   const roleLabel = GIE_ROLE_LABELS[user?.role] || "Staff GIE";
 
+  const [openSubmenu, setOpenSubmenu] = useState(null);
+  const [panelPos, setPanelPos] = useState({ top: 0, left: 0 });
+  const sidebarRef = useRef(null);
+  const submenuRef = useRef(null);
+  const itemRefs = useRef({});
+  const lastFocusedItemRef = useRef(null);
+
   const menuItems = useMemo(() => {
     if (!user || PLATFORM_FULL_ACCESS_ROLES.includes(user.role)) {
       return ADMIN_MENU_ITEMS;
     }
-    return ADMIN_MENU_ITEMS.filter((item) =>
-      canAccessAdminModule(user, item.id),
-    );
+    return ADMIN_MENU_ITEMS.filter((item) => canAccessAdminModule(user, item.id));
   }, [user]);
 
-  return (
-    <aside className="sidebar" role="navigation" aria-label="Navigation super-admin">
-      <div className="sidebar-scroll-area">
-        <div className="sidebar-header">
-          <BrandLogo />
-        </div>
+  const updatePanelPosition = useCallback((menuId) => {
+    const itemNode = itemRefs.current[menuId]?.current;
+    const sidebarNode = sidebarRef.current;
+    if (!itemNode || !sidebarNode) return;
 
-        <hr className="sidebar-separator" />
+    const itemRect = itemNode.getBoundingClientRect();
+    const sidebarRect = sidebarNode.getBoundingClientRect();
+    const panelHeight = submenuRef.current?.offsetHeight ?? 0;
+    const preferredTop = itemRect.top + itemRect.height / 2 - panelHeight / 2;
+    const left = sidebarRect.right + SUBMENU_GAP;
+    const maxTop = Math.max(16, window.innerHeight - panelHeight - 16);
 
-        <nav className="sidebar-nav">
-          {menuItems.map((item) => (
-            <SidebarItem
-              key={item.id}
-              icon={item.icon}
-              label={item.label}
-              isActive={item.match(path)}
-              onClick={() => navigate(item.to)}
+    setPanelPos({
+      top: Math.min(Math.max(16, preferredTop), maxTop),
+      left,
+    });
+  }, []);
+
+  const closeSubmenu = useCallback(() => {
+    setOpenSubmenu(null);
+    lastFocusedItemRef.current?.focus?.();
+  }, []);
+
+  const handleMenuClick = (item) => {
+    if (item.children?.length) {
+      lastFocusedItemRef.current = itemRefs.current[item.id]?.current;
+      setOpenSubmenu((prev) => {
+        if (prev === item.id) return prev;
+        requestAnimationFrame(() => {
+          updatePanelPosition(item.id);
+          requestAnimationFrame(() => updatePanelPosition(item.id));
+        });
+        return item.id;
+      });
+      return;
+    }
+    setOpenSubmenu(null);
+    navigate(item.to);
+  };
+
+  useEffect(() => {
+    setOpenSubmenu(null);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!openSubmenu) return undefined;
+    const onReposition = () => updatePanelPosition(openSubmenu);
+    window.addEventListener("resize", onReposition);
+    const scrollEl = sidebarRef.current?.querySelector(".sidebar-scroll-area");
+    scrollEl?.addEventListener("scroll", onReposition, { passive: true });
+    return () => {
+      window.removeEventListener("resize", onReposition);
+      scrollEl?.removeEventListener("scroll", onReposition);
+    };
+  }, [openSubmenu, updatePanelPosition]);
+
+  useEffect(() => {
+    function onDocClick(event) {
+      if (event.target.closest?.(".submenu-backdrop")) return;
+      if (sidebarRef.current?.contains(event.target)) return;
+      if (submenuRef.current?.contains(event.target)) return;
+      setOpenSubmenu(null);
+    }
+    function onKey(event) {
+      if (event.key === "Escape" && openSubmenu) {
+        event.preventDefault();
+        closeSubmenu();
+      }
+    }
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [openSubmenu, closeSubmenu]);
+
+  const itemOuvert = menuItems.find((item) => item.id === openSubmenu);
+
+  const submenuPortal =
+    itemOuvert?.children?.length
+      ? createPortal(
+          <>
+            <div
+              className="submenu-backdrop"
+              onMouseDown={(event) => {
+                event.preventDefault();
+                closeSubmenu();
+              }}
+              aria-hidden
             />
-          ))}
-        </nav>
+            <div
+              ref={submenuRef}
+              className="submenu-panel submenu-panel--floating admin-menu-pop"
+              style={{ top: panelPos.top, left: panelPos.left }}
+              tabIndex={-1}
+              role="dialog"
+              aria-label={`Sous-menu ${itemOuvert.label}`}
+            >
+              <Submenu
+                items={itemOuvert.children}
+                basePath={itemOuvert.to}
+                onNavigate={closeSubmenu}
+                onRequestClose={closeSubmenu}
+              />
+            </div>
+          </>,
+          document.body,
+        )
+      : null;
 
-        <div className="admin-sidebar-badge">
-          <span>{roleLabel}</span>
-        </div>
+  return (
+    <>
+      <aside
+        ref={sidebarRef}
+        className="sidebar"
+        role="navigation"
+        aria-label="Navigation super-admin"
+      >
+        <div className="sidebar-scroll-area">
+          <div className="sidebar-header">
+            <BrandLogo />
+          </div>
 
-        <div className="sidebar-footer">
-          <small>© {new Date().getFullYear()} GIE Platform</small>
+          <hr className="sidebar-separator" />
+
+          <nav className="sidebar-nav">
+            {menuItems.map((item) => {
+              if (!itemRefs.current[item.id]) {
+                itemRefs.current[item.id] = React.createRef();
+              }
+              const hasSubmenu = Boolean(item.children?.length);
+              const menuOuvert = Boolean(openSubmenu);
+              return (
+                <SidebarItem
+                  key={item.id}
+                  itemRef={itemRefs.current[item.id]}
+                  icon={item.icon}
+                  label={item.label}
+                  isActive={menuOuvert ? openSubmenu === item.id : item.match(path)}
+                  hasSubmenu={hasSubmenu}
+                  isOpen={openSubmenu === item.id}
+                  onClick={() => handleMenuClick(item)}
+                />
+              );
+            })}
+          </nav>
+
+          <div className="admin-sidebar-badge">
+            <span>{roleLabel}</span>
+          </div>
+
+          <div className="sidebar-footer">
+            <small>© {new Date().getFullYear()} GIE Platform</small>
+          </div>
         </div>
-      </div>
-    </aside>
+      </aside>
+      {submenuPortal}
+    </>
   );
 }

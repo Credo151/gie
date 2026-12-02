@@ -22,7 +22,7 @@ function defaultNotifications() {
       body: "3 factures attendent une validation.",
       createdAt: new Date(now - 12 * 60 * 1000).toISOString(),
       read: false,
-      href: "/gestion-factures/factures/gerer",
+      href: "/admin/gestion-factures/factures/gerer",
     },
     {
       id: "n2",
@@ -30,7 +30,7 @@ function defaultNotifications() {
       body: "2 produits sont sous le seuil d’alerte.",
       createdAt: new Date(now - 45 * 60 * 1000).toISOString(),
       read: false,
-      href: "/gestion-produits/produits",
+      href: "/admin/gestion-produits/produits",
     },
     {
       id: "n3",
@@ -38,7 +38,7 @@ function defaultNotifications() {
       body: "Une demande de congé RH est en attente.",
       createdAt: new Date(now - 3 * 60 * 60 * 1000).toISOString(),
       read: false,
-      href: "/rh/conges",
+      href: "/admin/rh/conges",
     },
     {
       id: "n4",
@@ -46,7 +46,7 @@ function defaultNotifications() {
       body: "Le résumé comptable a été mis à jour.",
       createdAt: new Date(now - 26 * 60 * 60 * 1000).toISOString(),
       read: true,
-      href: "/comptabilite/tableau-de-bord",
+      href: "/admin/comptabilite/tableau-de-bord",
     },
   ];
 }

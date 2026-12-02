@@ -86,7 +86,7 @@ export default function DetailEvaluation() {
         <button
           type="button"
           className="rh-presence-btn rh-presence-btn--outline"
-          onClick={() => navigate("/rh/performances")}
+          onClick={() => navigate("/admin/rh/performances")}
         >
           Retour à la liste
         </button>
@@ -114,14 +114,14 @@ export default function DetailEvaluation() {
       />
       <SuccessFeedbackModal
         open={successOpen}
-        onClose={() => navigate("/rh/performances")}
+        onClose={() => navigate("/admin/rh/performances")}
         ariaLabel="Suppression réussie"
       />
 
       <BreadcrumbTrail
         items={[
-          { label: "Ressources Humaines", to: "/rh/tableau-de-bord" },
-          { label: "Performances", to: "/rh/performances" },
+          { label: "Ressources Humaines", to: "/admin/rh/tableau-de-bord" },
+          { label: "Performances", to: "/admin/rh/performances" },
           { label: "Détails", current: true },
         ]}
       />
@@ -132,7 +132,7 @@ export default function DetailEvaluation() {
             <button
               type="button"
               className="rh-presence-detail__back"
-              onClick={() => navigate("/rh/performances")}
+              onClick={() => navigate("/admin/rh/performances")}
               aria-label="Retour"
             >
               <IconBackArrow />
@@ -150,7 +150,7 @@ export default function DetailEvaluation() {
             onAction={(key) => {
               setMenuOpen(false);
               if (key === "edit") {
-                navigate(`/rh/performances/${evaluation.id}/modifier`);
+                navigate(`/admin/rh/performances/${evaluation.id}/modifier`);
               }
               if (key === "delete") setDeleteOpen(true);
             }}

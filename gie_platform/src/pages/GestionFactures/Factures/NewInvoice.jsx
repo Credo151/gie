@@ -33,8 +33,8 @@ import { getExchangeRates } from "../../../services/exchangeRateService";
 import "../../../styles/nouvelle-facture.css";
 
 const baseBreadcrumb = [
-  { label: "Gestion des factures", href: "/gestion-factures" },
-  { label: "Factures", href: "/gestion-factures/factures/gerer" },
+  { label: "Gestion des factures", href: "/admin/gestion-factures" },
+  { label: "Factures", href: "/admin/gestion-factures/factures/gerer" },
 ];
 
 function hasCreatedLine(rows) {
@@ -415,7 +415,7 @@ export default function NewInvoice() {
           console.error(mailErr);
         }
       }
-      navigate("/gestion-factures/factures/gerer");
+      navigate("/admin/gestion-factures/factures/gerer");
     } catch (e) {
       console.error(e);
       window.alert(e?.message || "Impossible d'enregistrer la facture.");
@@ -458,7 +458,7 @@ export default function NewInvoice() {
     };
     /* Conserve le formulaire dans l’historique pour un retour navigateur. */
     navigate(".", { replace: true, state: { editInvoice: resumeForm } });
-    navigate("/gestion-factures/factures/visualiser", {
+    navigate("/admin/gestion-factures/factures/visualiser", {
       state: {
         fromCreate: true,
         resumeForm,
@@ -521,7 +521,7 @@ export default function NewInvoice() {
       <div className="nouvelle-facture-container" style={{ marginTop: 24 }}>
         <InvoiceHeader
           title={pageTitle}
-          onBack={() => navigate("/gestion-factures/factures/gerer")}
+          onBack={() => navigate("/admin/gestion-factures/factures/gerer")}
           primaryActionLabel={primaryLabel}
           onPrimaryAction={handleCreate}
           primaryDisabled={saving}

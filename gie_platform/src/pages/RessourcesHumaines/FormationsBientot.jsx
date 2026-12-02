@@ -11,7 +11,7 @@ export default function FormationsBientot() {
         breadcrumb={
           <BreadcrumbTrail
             items={[
-              { label: "Ressources Humaines", to: "/rh/tableau-de-bord" },
+              { label: "Ressources Humaines", to: "/admin/rh/tableau-de-bord" },
               { label: "Développement", current: true },
             ]}
           />

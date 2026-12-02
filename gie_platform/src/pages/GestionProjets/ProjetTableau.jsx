@@ -249,7 +249,7 @@ export default function ProjetTableau() {
   }
 
   if (notFound || !project) {
-    return <Navigate to="/gestion-projets" replace />;
+    return <Navigate to="/admin/gestion-projets" replace />;
   }
 
   const board = buildKanbanBoard(project, { sortBy });
@@ -352,9 +352,9 @@ export default function ProjetTableau() {
 
       <div className="projet-tableau__inner">
         <nav className="projet-tableau__crumb" aria-label="Fil d’Ariane">
-          <Link to="/gestion-projets">Gestion projets</Link>
+          <Link to="/admin/gestion-projets">Gestion projets</Link>
           <span className="projet-tableau__crumb-sep">/</span>
-          <Link to="/gestion-projets">Listes des projets</Link>
+          <Link to="/admin/gestion-projets">Listes des projets</Link>
           <span className="projet-tableau__crumb-sep">/</span>
           <span className="projet-tableau__crumb-current">Projets {project.name}</span>
         </nav>
@@ -362,7 +362,7 @@ export default function ProjetTableau() {
         <header className="projet-tableau__toolbar">
           <div className="projet-tableau__toolbar-row">
             <div className="projet-tableau__toolbar-left">
-              <button type="button" className="projet-tableau__back" onClick={() => navigate("/gestion-projets")} aria-label="Retour">
+              <button type="button" className="projet-tableau__back" onClick={() => navigate("/admin/gestion-projets")} aria-label="Retour">
                 <IconBackArrow />
               </button>
               <div className="projet-tableau__toolbar-title">

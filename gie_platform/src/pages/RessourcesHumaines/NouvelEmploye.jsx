@@ -174,7 +174,7 @@ export default function NouvelEmploye() {
   const [createdEmployeName, setCreatedEmployeName] = useState("");
   const [nextMatriculePreview, setNextMatriculePreview] = useState("");
   const [departements, setDepartements] = useState([]);
-  const [nextPath, setNextPath] = useState("/rh/employes");
+  const [nextPath, setNextPath] = useState("/admin/rh/employes");
   const [successTitle, setSuccessTitle] = useState("");
 
   const isFirst = step === 0;
@@ -210,7 +210,7 @@ export default function NouvelEmploye() {
         try {
           await updateEmploye(employeId, payload);
           setSuccessTitle("Modification enregistrée");
-          setNextPath(`/rh/employes/${employeId}`);
+          setNextPath(`/admin/rh/employes/${employeId}`);
           setSuccessOpen(true);
         } catch (err) {
           window.alert(err.message || "Impossible de modifier l'employé.");
@@ -222,11 +222,11 @@ export default function NouvelEmploye() {
         if (result.account) {
           setCreatedAccount(result.account);
           setCreatedEmployeName(payload.fullName || "");
-          setNextPath("/rh/employes");
+          setNextPath("/admin/rh/employes");
           setAccountModalOpen(true);
         } else {
           setSuccessTitle("Employé créé");
-          setNextPath("/rh/employes");
+          setNextPath("/admin/rh/employes");
           setSuccessOpen(true);
         }
       } catch (err) {
@@ -276,7 +276,7 @@ export default function NouvelEmploye() {
     getEmployeById(employeId)
       .then((e) => {
         if (!e) {
-          navigate("/rh/employes", { replace: true });
+          navigate("/admin/rh/employes", { replace: true });
           return;
         }
         const base = emptyForm();
@@ -337,7 +337,7 @@ export default function NouvelEmploye() {
         <button
           type="button"
           className="rh-nouvel-employe__back"
-          onClick={() => navigate("/rh/employes")}
+          onClick={() => navigate("/admin/rh/employes")}
           aria-label="Retour à la liste"
         >
           <IconBackArrow />
@@ -619,7 +619,7 @@ export default function NouvelEmploye() {
                 <button
                   type="button"
                   className="rh-field-help"
-                  onClick={() => navigate("/parametres/entreprise")}
+                  onClick={() => navigate("/admin/parametres/entreprise")}
                 >
                   Help
                 </button>

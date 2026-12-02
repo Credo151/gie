@@ -194,8 +194,8 @@ export default function DetailEmploye() {
       <div className="rh-detail-employe">
         <BreadcrumbTrail
           items={[
-            { label: "Ressource humaine", to: "/rh/tableau-de-bord" },
-            { label: "Employés", to: "/rh/employes" },
+            { label: "Ressource humaine", to: "/admin/rh/tableau-de-bord" },
+            { label: "Employés", to: "/admin/rh/employes" },
             { label: "Détail", current: true },
           ]}
         />
@@ -203,7 +203,7 @@ export default function DetailEmploye() {
         <button
           type="button"
           className="rh-employe-btn rh-employe-btn--outline"
-          onClick={() => navigate("/rh/employes")}
+          onClick={() => navigate("/admin/rh/employes")}
         >
           Retour à la liste
         </button>
@@ -228,7 +228,7 @@ export default function DetailEmploye() {
           try {
             const removed = await deleteEmploye(employe.id);
             setDeleteOpen(false);
-            if (removed) navigate("/rh/employes", { replace: true });
+            if (removed) navigate("/admin/rh/employes", { replace: true });
           } catch (err) {
             setDeleteOpen(false);
             window.alert(err.message || "Impossible de supprimer l'employé.");
@@ -241,8 +241,8 @@ export default function DetailEmploye() {
 
       <BreadcrumbTrail
         items={[
-          { label: "Ressource humaine", to: "/rh/tableau-de-bord" },
-          { label: "Employés", to: "/rh/employes" },
+          { label: "Ressource humaine", to: "/admin/rh/tableau-de-bord" },
+          { label: "Employés", to: "/admin/rh/employes" },
           { label: "Détail", current: true },
         ]}
       />
@@ -251,7 +251,7 @@ export default function DetailEmploye() {
         <button
           type="button"
           className="rh-detail-employe__back"
-          onClick={() => navigate("/rh/employes")}
+          onClick={() => navigate("/admin/rh/employes")}
           aria-label="Retour"
         >
           <IconBackArrow />
@@ -311,14 +311,14 @@ export default function DetailEmploye() {
             <button
               type="button"
               className="rh-employe-btn rh-employe-btn--outline"
-              onClick={() => navigate(`/rh/employes/${employe.id}/docs-list`)}
+              onClick={() => navigate(`/admin/rh/employes/${employe.id}/docs-list`)}
             >
               Fichier d&apos;embauche
             </button>
             <button
               type="button"
               className="rh-employe-btn rh-employe-btn--outline"
-              onClick={() => navigate(`/rh/paie?employeId=${employe.id}`)}
+              onClick={() => navigate(`/admin/rh/paie?employeId=${employe.id}`)}
             >
               Liste des bulletin
             </button>
@@ -425,7 +425,7 @@ export default function DetailEmploye() {
           <button
             type="button"
             className="rh-employe-btn rh-employe-btn--primary"
-            onClick={() => navigate(`/rh/employes/${employe.id}/modifier`)}
+            onClick={() => navigate(`/admin/rh/employes/${employe.id}/modifier`)}
           >
             Mettre à jour
           </button>
@@ -460,7 +460,7 @@ export default function DetailEmploye() {
         <button
           type="button"
           className="rh-employe-btn rh-employe-btn--outline"
-          onClick={() => navigate(`/rh/employes/${employe.id}/docs-list`)}
+          onClick={() => navigate(`/admin/rh/employes/${employe.id}/docs-list`)}
         >
           Consulter
         </button>

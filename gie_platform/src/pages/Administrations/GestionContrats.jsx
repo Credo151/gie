@@ -276,7 +276,7 @@ export default function GestionContrats() {
                     onClick={() => {
                       setMenuOpenId(null);
                       if (item.key === "view") {
-                        navigate(`/administrations/gestion-contrats`);
+                        navigate(`/admin/administrations/gestion-contrats`);
                       }
                     }}
                   >
@@ -301,7 +301,7 @@ export default function GestionContrats() {
             items={[
               {
                 label: "Administrations",
-                to: "/administrations/clients-partenaires",
+                to: "/admin/administrations/clients-partenaires",
               },
               { label: "Gestion des contrats", current: true },
             ]}
@@ -345,7 +345,7 @@ export default function GestionContrats() {
             <button
               type="button"
               className="btn-primary"
-              onClick={() => navigate("/administrations/gestion-contrats")}
+              onClick={() => navigate("/admin/administrations/gestion-contrats")}
             >
               <PlusIcon />
               <span>Nouveau contrat</span>

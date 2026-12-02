@@ -394,7 +394,7 @@ export default function TicketsAssistance() {
         breadcrumb={
           <BreadcrumbTrail
             items={[
-              { label: "CRM", to: "/crm/clients" },
+              { label: "CRM", to: "/admin/crm/clients" },
               { label: "Tickets d'assistance", current: true },
             ]}
           />

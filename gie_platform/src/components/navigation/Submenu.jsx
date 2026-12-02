@@ -85,6 +85,13 @@ export default function Submenu({ items = [], basePath = "", onNavigate, onReque
 
   const base = basePath.replace(/\/$/, "");
 
+  const resolvePath = (to) => {
+    const segment = String(to || "").trim();
+    if (!segment || segment === ".") return base;
+    if (segment.startsWith("/")) return segment;
+    return `${base}/${segment}`;
+  };
+
   const handleNavigate = () => {
     onNavigate?.();
     setActiveNested(null);
@@ -174,7 +181,7 @@ export default function Submenu({ items = [], basePath = "", onNavigate, onReque
         {items.map((it, idx) => {
           const hasNested = it.submenu && it.submenu.length > 0;
           const isNestedOpen = activeNested === idx;
-          const fullPath = `${base}/${it.to}`;
+          const fullPath = resolvePath(it.to);
 
           return (
             <li

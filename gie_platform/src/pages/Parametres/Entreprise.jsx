@@ -45,7 +45,7 @@ export default function Entreprise() {
   };
 
   const breadcrumbItems = [
-    { label: "Paramètres", to: "/parametres/entreprise" },
+    { label: "Paramètres", to: "/admin/parametres/entreprise" },
     { label: "Entreprise", current: true },
   ];
 

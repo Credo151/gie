@@ -84,6 +84,13 @@
   max-width: min(38%, 20rem);
 }
 
+/* Staff plateforme : le sélecteur de groupe remplace le titre */
+.topbar-left--scope {
+  max-width: none;
+  /* Le groupe garde sa largeur : seule la pastille société se réduit */
+  flex: 0 0 auto;
+}
+
 .topbar-quitus {
   display: flex;
   flex: 1 1 auto;

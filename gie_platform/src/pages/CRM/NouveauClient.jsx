@@ -371,7 +371,7 @@ export default function NouveauClient() {
         };
         if (editBase.avatarUrl) payload.avatarUrl = editBase.avatarUrl;
         await updateClient(editBase.id, payload);
-        navigate(`/crm/clients/${editBase.id}`);
+        navigate(`/admin/crm/clients/${editBase.id}`);
         return;
       }
 
@@ -387,7 +387,7 @@ export default function NouveauClient() {
           documents: [],
         },
       });
-      navigate("/crm/clients", { state: { clientCreated: true } });
+      navigate("/admin/crm/clients", { state: { clientCreated: true } });
     } catch (e) {
       window.alert(e?.message || "Impossible d'enregistrer le client.");
     }
@@ -398,13 +398,13 @@ export default function NouveauClient() {
       <div className="crm-nouveau-client-page crm-page-body">
         <BreadcrumbTrail
           items={[
-            { label: "CRM", to: "/crm/clients" },
-            { label: "Liste des clients", to: "/crm/clients" },
+            { label: "CRM", to: "/admin/crm/clients" },
+            { label: "Liste des clients", to: "/admin/crm/clients" },
             { label: "Modifier", current: true },
           ]}
         />
         <p className="crm-detail-notfound">Client introuvable.</p>
-        <button type="button" className="crm-btn-ghost" onClick={() => navigate("/crm/clients")}>
+        <button type="button" className="crm-btn-ghost" onClick={() => navigate("/admin/crm/clients")}>
           Retour à la liste
         </button>
       </div>
@@ -425,12 +425,12 @@ export default function NouveauClient() {
         items={
           isEdit
             ? [
-                { label: "CRM", to: "/crm/clients" },
-                { label: "Liste des clients", to: "/crm/clients" },
+                { label: "CRM", to: "/admin/crm/clients" },
+                { label: "Liste des clients", to: "/admin/crm/clients" },
                 { label: "Modifier le client", current: true },
               ]
             : [
-                { label: "CRM", to: "/crm/clients" },
+                { label: "CRM", to: "/admin/crm/clients" },
                 { label: "Nouveau client", current: true },
               ]
         }

@@ -62,7 +62,7 @@ export default function ModifierEvaluation() {
     getEvaluationById(evaluationId)
       .then((item) => {
         if (!item) {
-          navigate("/rh/performances", { replace: true });
+          navigate("/admin/rh/performances", { replace: true });
           return;
         }
         setForm({
@@ -118,13 +118,13 @@ export default function ModifierEvaluation() {
       const payload = evaluationFromForm(form);
       if (isEdit) {
         await updateEvaluation(evaluationId, payload);
-        navigate(`/rh/performances/${evaluationId}`, {
+        navigate(`/admin/rh/performances/${evaluationId}`, {
           state: { reload: true, modifiedId: Number(evaluationId) },
         });
         return;
       }
       const created = await appendEvaluation(payload);
-      navigate(`/rh/performances/${created.id}`);
+      navigate(`/admin/rh/performances/${created.id}`);
     } catch (err) {
       window.alert(err.message || "Erreur lors de l'enregistrement");
     } finally {
@@ -144,8 +144,8 @@ export default function ModifierEvaluation() {
     <div className="rh-nouvelle-offre">
       <BreadcrumbTrail
         items={[
-          { label: "Ressources Humaines", to: "/rh/tableau-de-bord" },
-          { label: "Performances", to: "/rh/performances" },
+          { label: "Ressources Humaines", to: "/admin/rh/tableau-de-bord" },
+          { label: "Performances", to: "/admin/rh/performances" },
           {
             label: isEdit ? "Modifier l'évaluation" : "Nouvelle évaluation",
             current: true,
@@ -158,7 +158,7 @@ export default function ModifierEvaluation() {
           <button
             type="button"
             className="rh-nouvelle-offre__back"
-            onClick={() => navigate("/rh/performances")}
+            onClick={() => navigate("/admin/rh/performances")}
             aria-label="Retour à la liste"
           >
             <IconBackArrow />
@@ -259,7 +259,7 @@ export default function ModifierEvaluation() {
           <button
             type="button"
             className="rh-recrut-btn rh-recrut-btn--outline"
-            onClick={() => navigate("/rh/performances")}
+            onClick={() => navigate("/admin/rh/performances")}
             disabled={saving}
           >
             Annuler

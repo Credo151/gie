@@ -71,7 +71,7 @@ export function buildDeptDetailEmployesTableColumns({
             onAction={(key) => {
               if (key === "view") {
                 setMenuOpenId(null);
-                navigate?.(`/rh/employes/${row.id}`);
+                navigate?.(`/admin/rh/employes/${row.id}`);
               }
             }}
           />

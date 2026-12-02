@@ -106,7 +106,7 @@ export default function ListeRecrutement() {
             items={[
               {
                 label: "Ressource humaine",
-                to: "/rh/tableau-de-bord",
+                to: "/admin/rh/tableau-de-bord",
               },
               { label: "Recrutement", current: true },
             ]}
@@ -148,7 +148,7 @@ export default function ListeRecrutement() {
               type="button"
               className="btn-primary"
               onClick={() =>
-                navigate("/rh/recrutement/nouveau")
+                navigate("/admin/rh/recrutement/nouveau")
               }
             >
               <PlusIcon />

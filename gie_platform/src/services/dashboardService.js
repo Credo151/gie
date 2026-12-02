@@ -21,14 +21,14 @@ export function emptyDashboardStats() {
       value: "0",
       subtitle: "Liste des employés",
       iconKey: "employees",
-      route: "/rh/employes",
+      route: "/admin/rh/employes",
     },
     {
       title: "Filiales actives",
       value: "0",
       subtitle: "Aucune filiale",
       iconKey: null,
-      route: "/rh/vue-groupe",
+      route: "/admin/rh/vue-groupe",
     },
     {
       title: "Ventes du mois",

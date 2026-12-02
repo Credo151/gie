@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, Building2, Network } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   ADMIN_BASE,
   ALL_MODULE_KEYS,
@@ -11,16 +13,25 @@ import {
   COMPANY_TYPE_LABELS,
   COMPANY_TYPE_DESCRIPTIONS,
 } from "../../constants/companyTypes";
-import ListPageHeader from "../../components/ui/ListPageHeader";
-import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
+import { COUNTRY_CURRENCY_OPTIONS } from "../../constants/countriesCurrencies";
 import { createCompany } from "../../services/companiesService";
 import EmployeAccountCreatedModal from "../../components/features/ressources-humaines/EmployeAccountCreatedModal";
 
-const SUPER_ADMIN_COMPANY_TYPES = [STANDALONE, HOLDING];
+const CHAMP =
+  "h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#557C91] focus:ring-2 focus:ring-[#557C91]/15";
+
+const TYPES = [
+  { id: STANDALONE, Icone: Building2 },
+  { id: HOLDING, Icone: Network },
+];
 
 export default function NouvelleEntreprise() {
   const navigate = useNavigate();
   const [name, setName] = useState("");
+  const [country, setCountry] = useState("");
+  const [city, setCity] = useState("");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
   const [adminFullName, setAdminFullName] = useState("");
   const [companyType, setCompanyType] = useState(STANDALONE);
@@ -38,11 +49,14 @@ export default function NouvelleEntreprise() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-
     setLoading(true);
     try {
       const result = await createCompany({
         name,
+        country,
+        city,
+        address,
+        phone,
         adminEmail,
         adminFullName,
         modules,
@@ -64,7 +78,7 @@ export default function NouvelleEntreprise() {
   };
 
   return (
-    <div className="admin-page admin-nouvelle-entreprise">
+    <div className="admin-page flex flex-col gap-4">
       <EmployeAccountCreatedModal
         open={Boolean(createdAccount)}
         account={createdAccount}
@@ -78,103 +92,236 @@ export default function NouvelleEntreprise() {
         }}
       />
 
-      <ListPageHeader
-        className="admin-page-header"
-        breadcrumb={
-          <BreadcrumbTrail
-            items={[
-              { label: "Administration GIE", to: ADMIN_BASE },
-              { label: "Entreprises", to: `${ADMIN_BASE}/entreprises` },
-              { label: "Nouvelle entreprise", current: true },
-            ]}
-          />
-        }
-        title="Nouvelle entreprise"
-      />
-
-      <form className="admin-form-card" onSubmit={handleSubmit}>
-        <fieldset className="admin-type-fieldset">
-          <legend>Type d&apos;organisation</legend>
-          <div className="admin-type-options admin-type-options--duo">
-            {SUPER_ADMIN_COMPANY_TYPES.map((type) => (
-              <label
-                key={type}
-                className={`admin-type-option${companyType === type ? " admin-type-option--active" : ""}`}
-              >
-                <input
-                  type="radio"
-                  name="companyType"
-                  value={type}
-                  checked={companyType === type}
-                  onChange={() => setCompanyType(type)}
-                />
-                <span className="admin-type-option__title">
-                  {COMPANY_TYPE_LABELS[type]}
-                </span>
-                <span className="admin-type-option__desc">
-                  {COMPANY_TYPE_DESCRIPTIONS[type]}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <div className="admin-form-grid admin-form-grid--row-3">
-          <label className="admin-field">
-            <span>Nom de l&apos;entreprise</span>
-            <input
-              className="crm-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </label>
-          <label className="admin-field">
-            <span>Nom de l&apos;administrateur</span>
-            <input
-              className="crm-input"
-              value={adminFullName}
-              onChange={(e) => setAdminFullName(e.target.value)}
-              placeholder="Prénom Nom"
-            />
-          </label>
-          <label className="admin-field">
-            <span>Email administrateur</span>
-            <input
-              type="email"
-              className="crm-input"
-              value={adminEmail}
-              onChange={(e) => setAdminEmail(e.target.value)}
-              required
-            />
-          </label>
+      <header>
+        <Link
+          to={`${ADMIN_BASE}/entreprises`}
+          className="mb-1 inline-flex items-center gap-1 text-[13px] font-semibold !text-slate-500 no-underline hover:!text-[#3f6377]"
+        >
+          <ArrowLeft size={14} aria-hidden />
+          Entreprises
+        </Link>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 className="m-0 text-[22px] font-extrabold tracking-tight text-[#263746]">
+            Nouvelle entreprise
+          </h2>
+          <p className="m-0 text-[14px] font-medium text-slate-600">
+            Choisissez le type, puis le compte qui administrera cette organisation.
+          </p>
         </div>
+      </header>
 
-        <fieldset className="admin-modules-fieldset">
-          <legend>Modules activés</legend>
-          <div className="admin-modules-grid">
-            {ALL_MODULE_KEYS.map((key) => (
-              <label key={key} className="admin-module-tile">
-                <input
-                  type="checkbox"
-                  checked={modules.includes(key)}
-                  onChange={() => toggleModule(key)}
-                />
-                <span className="admin-module-tile__label">
-                  {MODULE_LABELS[key]}
-                </span>
-              </label>
-            ))}
+      <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+        <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+          <h3 className="m-0 text-[15px] font-extrabold tracking-tight text-[#263746]">
+            Type d&apos;organisation
+          </h3>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {TYPES.map(({ id, Icone }) => {
+              const actif = companyType === id;
+              return (
+                <label
+                  key={id}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3.5 transition-colors",
+                    actif
+                      ? "border-[#557C91] bg-[#eef3f6]"
+                      : "border-slate-200 bg-white hover:border-slate-300",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="companyType"
+                    value={id}
+                    checked={actif}
+                    onChange={() => setCompanyType(id)}
+                    className="sr-only"
+                  />
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid size-10 shrink-0 place-items-center rounded-lg",
+                      actif ? "bg-[#557C91] text-white" : "bg-slate-100 text-slate-500",
+                    )}
+                  >
+                    <Icone size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-extrabold text-[#263746]">
+                      {COMPANY_TYPE_LABELS[id]}
+                    </span>
+                    <span className="mt-1 block text-[13px] font-medium leading-snug text-slate-600">
+                      {COMPANY_TYPE_DESCRIPTIONS[id]}
+                    </span>
+                  </span>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "mt-1 grid size-4 shrink-0 place-items-center rounded-full border",
+                      actif ? "border-[#3f6377] bg-[#557C91]" : "border-slate-300 bg-white",
+                    )}
+                  >
+                    <span className={cn("size-1.5 rounded-full", actif ? "bg-white" : "bg-transparent")} />
+                  </span>
+                </label>
+              );
+            })}
           </div>
-        </fieldset>
+        </section>
 
-        {error ? <p className="admin-error">{error}</p> : null}
+        <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+          <h3 className="m-0 text-[15px] font-extrabold tracking-tight text-[#263746]">
+            Entreprise
+          </h3>
+          <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <label className="flex flex-col gap-1.5 md:col-span-2">
+              <span className="text-[13px] font-bold text-slate-700">Nom de l&apos;entreprise</span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                placeholder="Nom commercial"
+                autoComplete="organization"
+                className={CHAMP}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-bold text-slate-700">Pays</span>
+              <select
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                required
+                className={`${CHAMP} cursor-pointer`}
+              >
+                <option value="">Choisir un pays</option>
+                {COUNTRY_CURRENCY_OPTIONS.map((option) => (
+                  <option key={option.pays} value={option.pays}>
+                    {option.pays}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-bold text-slate-700">Ville</span>
+              <input
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="ex. Cotonou"
+                autoComplete="address-level2"
+                className={CHAMP}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 md:col-span-2">
+              <span className="text-[13px] font-bold text-slate-700">Adresse</span>
+              <input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                autoComplete="street-address"
+                className={CHAMP}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-bold text-slate-700">Téléphone de l&apos;entreprise</span>
+              <input
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                autoComplete="tel"
+                className={CHAMP}
+              />
+            </label>
+          </div>
+        </section>
 
-        <div className="admin-form-actions">
-          <Link to={`${ADMIN_BASE}/entreprises`} className="btn-outline">
+        <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+          <h3 className="m-0 text-[15px] font-extrabold tracking-tight text-[#263746]">
+            Administrateur
+          </h3>
+          <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-bold text-slate-700">Nom complet</span>
+              <input
+                value={adminFullName}
+                onChange={(e) => setAdminFullName(e.target.value)}
+                placeholder="Prénom Nom"
+                autoComplete="name"
+                className={CHAMP}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-bold text-slate-700">Email</span>
+              <input
+                type="email"
+                value={adminEmail}
+                onChange={(e) => setAdminEmail(e.target.value)}
+                required
+                autoComplete="email"
+                placeholder="admin@entreprise.com"
+                className={CHAMP}
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="m-0 text-[15px] font-extrabold tracking-tight text-[#263746]">
+              Modules activés
+            </h3>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-bold text-slate-600">
+              {modules.length} / {ALL_MODULE_KEYS.length}
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {ALL_MODULE_KEYS.map((key) => {
+              const coche = modules.includes(key);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={coche}
+                  onClick={() => toggleModule(key)}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-2.5 !rounded-xl !px-3 !py-3 text-left text-[14px] font-bold",
+                    coche
+                      ? "!border !border-[#557C91]/50 !bg-[#eef3f6] !text-[#263746]"
+                      : "!border !border-slate-200 !bg-white !text-slate-600 hover:!border-slate-300",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid size-4 shrink-0 place-items-center rounded border text-[11px] leading-none",
+                      coche
+                        ? "border-[#3f6377] bg-[#557C91] text-white"
+                        : "border-slate-300 bg-white text-transparent",
+                    )}
+                  >
+                    ✓
+                  </span>
+                  {MODULE_LABELS[key]}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {error ? (
+          <p className="m-0 rounded-lg bg-red-50 px-3 py-2 text-[14px] font-semibold text-red-800">
+            {error}
+          </p>
+        ) : null}
+
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Link
+            to={`${ADMIN_BASE}/entreprises`}
+            className="inline-flex h-10 items-center !rounded-lg !border !border-slate-200 !bg-white px-4 text-[14px] font-bold !text-slate-700 no-underline hover:!bg-slate-50 hover:!text-slate-900"
+          >
             Annuler
           </Link>
-          <button type="submit" className="btn-primary" disabled={loading}>
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex h-10 cursor-pointer items-center !rounded-lg !border !border-[#3f6377] !bg-[#557C91] px-4 !text-[14px] font-bold !text-white hover:!bg-[#446578] hover:!text-white disabled:cursor-wait disabled:opacity-60"
+          >
             {loading ? "Création…" : "Créer l'entreprise"}
           </button>
         </div>

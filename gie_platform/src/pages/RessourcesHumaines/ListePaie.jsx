@@ -177,7 +177,7 @@ export default function ListePaie() {
             items={[
               {
                 label: "Ressource humaine",
-                to: "/rh/tableau-de-bord",
+                to: "/admin/rh/tableau-de-bord",
               },
               { label: "Paie", current: true },
             ]}

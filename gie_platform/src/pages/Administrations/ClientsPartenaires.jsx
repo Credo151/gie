@@ -133,11 +133,11 @@ export default function ClientsPartenaires() {
                   return;
                 }
                 if (key === "view") {
-                  navigate(`/crm/clients/${row.id}`);
+                  navigate(`/admin/crm/clients/${row.id}`);
                   return;
                 }
                 if (key === "edit") {
-                  navigate(`/crm/clients/${row.id}/modifier`);
+                  navigate(`/admin/crm/clients/${row.id}/modifier`);
                   setMenuOpenId(null);
                   return;
                 }
@@ -199,7 +199,7 @@ export default function ClientsPartenaires() {
             items={[
               {
                 label: "Administrations",
-                to: "/administrations/clients-partenaires",
+                to: "/admin/administrations/clients-partenaires",
               },
               { label: "Clients & Partenaires", current: true },
             ]}
@@ -249,7 +249,7 @@ export default function ClientsPartenaires() {
             <button
               type="button"
               className="btn-primary"
-              onClick={() => navigate("/crm/nouveau-client")}
+              onClick={() => navigate("/admin/crm/nouveau-client")}
             >
               <PlusIcon />
               <span> Nouveau contact </span>

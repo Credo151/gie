@@ -120,7 +120,7 @@ export default function ListeConges() {
         breadcrumb={
           <BreadcrumbTrail
             items={[
-              { label: "Ressource humaine", to: "/rh/tableau-de-bord" },
+              { label: "Ressource humaine", to: "/admin/rh/tableau-de-bord" },
               { label: "Congés", current: true },
             ]}
           />
@@ -154,7 +154,7 @@ export default function ListeConges() {
             <button
               type="button"
               className="btn-primary"
-              onClick={() => navigate("/rh/conges/nouveau")}
+              onClick={() => navigate("/admin/rh/conges/nouveau")}
             >
               <PlusIcon />
               <span> Nouvelle demande </span>

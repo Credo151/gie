@@ -178,6 +178,15 @@ export function clearLienQuitus(companyId = getGieCompanyId()) {
   notifierLienQuitus();
 }
 
+/** Ids des sociétés Quitus déjà associées à une entreprise GIE (toutes entreprises). */
+export function getSocieteIdsLiees() {
+  return new Set(
+    Object.values(lireLiens())
+      .map((lien) => String(lien?.societeId || ""))
+      .filter(Boolean),
+  );
+}
+
 /** Société Quitus liée à l’entreprise GIE courante (id seul). */
 export function getSocieteIdLiee() {
   return getLienQuitus()?.societeId || "";

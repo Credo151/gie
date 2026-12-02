@@ -570,11 +570,11 @@ export default function DocumentsRh() {
         items={[
           {
             label: "Ressources Humaines",
-            to: "/rh/tableau-de-bord",
+            to: "/admin/rh/tableau-de-bord",
           },
           {
             label: "Documents RH",
-            to: "/rh/documents-rh",
+            to: "/admin/rh/documents-rh",
             current: !selectedDossier,
           },
           ...(selectedDossier

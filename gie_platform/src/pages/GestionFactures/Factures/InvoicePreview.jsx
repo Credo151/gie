@@ -135,7 +135,7 @@ export default function InvoicePreview() {
 
   const goBackToForm = () => {
     if (draft.fromCreate && draft.resumeForm) {
-      navigate("/gestion-factures/factures/nouvelle", {
+      navigate("/admin/gestion-factures/factures/nouvelle", {
         state: { editInvoice: draft.resumeForm },
       });
       return;
@@ -176,7 +176,7 @@ export default function InvoicePreview() {
           if (factureId != null) {
             await deleteFacture(factureId);
           }
-          navigate("/gestion-factures/factures/gerer");
+          navigate("/admin/gestion-factures/factures/gerer");
         } catch (e) {
           console.error(e);
           window.alert(e?.message || "Suppression impossible.");

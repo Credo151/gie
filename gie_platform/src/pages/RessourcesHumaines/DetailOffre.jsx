@@ -77,7 +77,7 @@ export default function DetailOffre() {
     return (
       <div className="rh-detail-offre">
         <p className="crm-detail-notfound">Offre introuvable.</p>
-        <button type="button" className="rh-recrut-btn rh-recrut-btn--outline" onClick={() => navigate("/rh/recrutement")}>
+        <button type="button" className="rh-recrut-btn rh-recrut-btn--outline" onClick={() => navigate("/admin/rh/recrutement")}>
           Retour à la liste
         </button>
       </div>
@@ -92,8 +92,8 @@ export default function DetailOffre() {
     <div className="rh-detail-offre">
       <BreadcrumbTrail
         items={[
-          { label: "Ressource humaine", to: "/rh/tableau-de-bord" },
-          { label: "Recrutements", to: "/rh/recrutement" },
+          { label: "Ressource humaine", to: "/admin/rh/tableau-de-bord" },
+          { label: "Recrutements", to: "/admin/rh/recrutement" },
           { label: "Détails", current: true },
         ]}
       />
@@ -104,7 +104,7 @@ export default function DetailOffre() {
             <button
               type="button"
               className="rh-offre-detail__back"
-              onClick={() => navigate("/rh/recrutement")}
+              onClick={() => navigate("/admin/rh/recrutement")}
               aria-label="Retour"
             >
               <IconBackArrow />
@@ -121,7 +121,7 @@ export default function DetailOffre() {
             ]}
             onAction={(key) => {
               setMenuOpen(false);
-              if (key === "edit") navigate(`/rh/recrutement/${offre.id}/modifier`);
+              if (key === "edit") navigate(`/admin/rh/recrutement/${offre.id}/modifier`);
               if (key === "delete") window.alert("Suppression offre (à brancher).");
             }}
           />

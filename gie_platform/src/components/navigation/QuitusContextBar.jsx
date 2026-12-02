@@ -86,7 +86,7 @@ export default function QuitusContextBar({ className }) {
         aria-label="Contexte Quitus"
       >
         <Link
-          to="/parametres/entreprise?tab=quitus"
+          to="/admin/parametres/entreprise?tab=quitus"
           className="inline-flex h-8 items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 text-[12px] font-bold leading-none text-amber-950 no-underline transition-colors hover:bg-amber-100 sm:h-9 sm:px-3 sm:text-[13px]"
         >
           Associer Quitus

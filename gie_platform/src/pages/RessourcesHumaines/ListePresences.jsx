@@ -79,7 +79,7 @@ export default function ListePresences() {
   const columns = useMemo(
     () =>
       buildPresencesListTableColumns({
-        onView: (row) => navigate(`/rh/presences/${row.id}`),
+        onView: (row) => navigate(`/admin/rh/presences/${row.id}`),
       }),
     [navigate]
   );
@@ -91,7 +91,7 @@ export default function ListePresences() {
         breadcrumb={
           <BreadcrumbTrail
             items={[
-              { label: "Ressource humaine", to: "/rh/tableau-de-bord" },
+              { label: "Ressource humaine", to: "/admin/rh/tableau-de-bord" },
               { label: "Présences", current: true },
             ]}
           />
@@ -125,7 +125,7 @@ export default function ListePresences() {
             <button
               type="button"
               className="rh-presences-demandes-btn"
-              onClick={() => navigate("/rh/conges")}
+              onClick={() => navigate("/admin/rh/conges")}
             >
               <IconRhPresencesDemandes />
               <span>Consulter les demandes</span>

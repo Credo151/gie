@@ -109,7 +109,7 @@ export default function DetailPresence() {
     setSaving(true);
     try {
       await deletePresence(presence.id);
-      navigate("/rh/presences");
+      navigate("/admin/rh/presences");
     } catch (err) {
       window.alert(err.message || "Erreur lors de la suppression");
       setSaving(false);
@@ -123,7 +123,7 @@ export default function DetailPresence() {
         <button
           type="button"
           className="rh-presence-btn rh-presence-btn--outline"
-          onClick={() => navigate("/rh/presences")}
+          onClick={() => navigate("/admin/rh/presences")}
         >
           Retour à la liste
         </button>
@@ -139,8 +139,8 @@ export default function DetailPresence() {
     <div className="rh-detail-presence">
       <BreadcrumbTrail
         items={[
-          { label: "Ressource humaine", to: "/rh/tableau-de-bord" },
-          { label: "Présences", to: "/rh/presences" },
+          { label: "Ressource humaine", to: "/admin/rh/tableau-de-bord" },
+          { label: "Présences", to: "/admin/rh/presences" },
           { label: "Détails", current: true },
         ]}
       />
@@ -151,7 +151,7 @@ export default function DetailPresence() {
             <button
               type="button"
               className="rh-presence-detail__back"
-              onClick={() => navigate("/rh/presences")}
+              onClick={() => navigate("/admin/rh/presences")}
               aria-label="Retour"
             >
               <IconBackArrow />

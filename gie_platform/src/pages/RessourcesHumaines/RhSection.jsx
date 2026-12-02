@@ -23,7 +23,7 @@ export default function RhSection() {
     <section className="rh-section">
       <BreadcrumbTrail
         items={[
-          { label: "Ressources Humaines", to: "/rh/tableau-de-bord" },
+          { label: "Ressources Humaines", to: "/admin/rh/tableau-de-bord" },
           { label: title, current: true },
         ]}
       />

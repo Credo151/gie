@@ -209,7 +209,7 @@ export default function ListeEmployes() {
             items={[
               {
                 label: "Ressource humaine",
-                to: "/rh/tableau-de-bord",
+                to: "/admin/rh/tableau-de-bord",
               },
               { label: "Employés", current: true },
             ]}
@@ -246,7 +246,7 @@ export default function ListeEmployes() {
             <button
               type="button"
               className="btn-primary"
-              onClick={() => navigate("/rh/employes/nouveau")}
+              onClick={() => navigate("/admin/rh/employes/nouveau")}
             >
               <PlusIcon />
               <span> Nouvel employé </span>

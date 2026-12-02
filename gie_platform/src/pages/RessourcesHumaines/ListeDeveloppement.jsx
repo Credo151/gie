@@ -158,7 +158,7 @@ export default function ListeDeveloppement() {
             items={[
               {
                 label: "Ressources Humaines",
-                to: "/rh/tableau-de-bord",
+                to: "/admin/rh/tableau-de-bord",
               },
               { label: "Développement", current: true },
             ]}
@@ -197,7 +197,7 @@ export default function ListeDeveloppement() {
               type="button"
               className="btn-primary"
               onClick={() =>
-                navigate("/rh/developpement/nouveau")
+                navigate("/admin/rh/developpement/nouveau")
               }
             >
               <PlusIcon />

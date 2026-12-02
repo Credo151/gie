@@ -1,8 +1,24 @@
-/** Portail super-admin GIE */
-export const ADMIN_BASE = "/admin";
+/** Portail super-admin GIE (toutes ses pages vivent sous /super-admin/…). */
+export const SUPER_ADMIN_BASE = "/super-admin";
+
+/** Alias historique : même valeur que SUPER_ADMIN_BASE. */
+export const ADMIN_BASE = SUPER_ADMIN_BASE;
+
+/** Espace administrateur d'une entreprise (tableau de bord : /admin/dashboard). */
+export const COMPANY_ADMIN_BASE = "/admin";
+
+/**
+ * Anciennes adresses, redirigées vers les nouvelles :
+ * - /admin/<page> (ancien portail super-admin) → /super-admin/<page>
+ * - /dashboard/super-admin → /super-admin/dashboard
+ * - /dashboard/admin → /admin/dashboard
+ */
+export const LEGACY_ADMIN_BASE = COMPANY_ADMIN_BASE;
+export const LEGACY_DASHBOARD_SUPER_ADMIN = "/dashboard/super-admin";
+export const LEGACY_DASHBOARD_ADMIN = "/dashboard/admin";
 
 /** Espace RH entreprise */
-export const RH_BASE = "/rh";
+export const RH_BASE = `${COMPANY_ADMIN_BASE}/rh`;
 
 /** Portail collaborateur */
 export const EMPLOYEE_BASE = "/mon-espace";
@@ -11,10 +27,10 @@ export const EMPLOYEE_BASE = "/mon-espace";
 export const DASHBOARD_ROOT = "/dashboard";
 
 /** Tableau de bord administrateur entreprise */
-export const DASHBOARD_ADMIN = "/dashboard/admin";
+export const DASHBOARD_ADMIN = `${COMPANY_ADMIN_BASE}/dashboard`;
 
 /** Tableau de bord super-admin GIE */
-export const DASHBOARD_SUPER_ADMIN = "/dashboard/super-admin";
+export const DASHBOARD_SUPER_ADMIN = `${SUPER_ADMIN_BASE}/dashboard`;
 
 /** Tableau de bord général entreprise (alias de DASHBOARD_ADMIN) */
 export const DASHBOARD = DASHBOARD_ADMIN;

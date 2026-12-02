@@ -138,7 +138,7 @@ export default function DetailConge() {
         <button
           type="button"
           className="rh-conge-btn rh-conge-btn--outline"
-          onClick={() => navigate("/rh/conges")}
+          onClick={() => navigate("/admin/rh/conges")}
         >
           Retour à la liste
         </button>
@@ -155,8 +155,8 @@ export default function DetailConge() {
       <CongeSoldeModal open={soldeOpen} onClose={() => setSoldeOpen(false)} conge={conge} />
       <BreadcrumbTrail
         items={[
-          { label: "Ressource humaine", to: "/rh/tableau-de-bord" },
-          { label: "Congés", to: "/rh/conges" },
+          { label: "Ressource humaine", to: "/admin/rh/tableau-de-bord" },
+          { label: "Congés", to: "/admin/rh/conges" },
           { label: "Détails du congé", current: true },
         ]}
       />
@@ -167,7 +167,7 @@ export default function DetailConge() {
             <button
               type="button"
               className="rh-conge-detail__back"
-              onClick={() => navigate("/rh/conges")}
+              onClick={() => navigate("/admin/rh/conges")}
               aria-label="Retour"
             >
               <IconBackArrow />
