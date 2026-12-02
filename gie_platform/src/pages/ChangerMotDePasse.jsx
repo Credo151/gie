@@ -19,8 +19,8 @@ export default function ChangerMotDePasse() {
 
   const handleLogout = () => {
     const loginPath = authService.getLoginPath();
+    navigate(loginPath, { replace: true });
     authService.logout();
-    window.location.href = loginPath;
   };
 
   return (

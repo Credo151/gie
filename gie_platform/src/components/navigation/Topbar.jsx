@@ -11,6 +11,7 @@ import {
   Palette,
   UserRound,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import authService from "../../services/authService";
 import { HOLDING } from "../../constants/companyTypes";
 import {
@@ -52,6 +53,7 @@ export default function Topbar({
   currentPage = "Dashboard",
   onMobileMenuOpen,
 }) {
+  const navigate = useNavigate();
   const [brand, setBrand] = useState(readStoredBrand);
   const [paletteSpinning, setPaletteSpinning] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -97,8 +99,10 @@ export default function Topbar({
 
   const handleLogout = () => {
     const loginPath = authService.getLoginPath();
+    // Une seule navigation (SPA) : un rechargement complet après logout()
+    // faisait afficher la page de connexion deux fois.
+    navigate(loginPath, { replace: true });
     authService.logout();
-    window.location.href = loginPath;
   };
 
   const toggleBrandPalette = () => {

@@ -75,7 +75,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
 
     setOpenSubmenu(null);
     onMobileClose?.();
-    navigate(menuId === "dashboard" ? "/dashboard" : `/${menuId}`);
+    navigate(menuId === "dashboard" ? "/dashboard/admin" : `/${menuId}`);
   };
 
   const pathModule =

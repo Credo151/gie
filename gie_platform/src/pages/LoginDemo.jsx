@@ -3,12 +3,13 @@
  * Route volontairement obscure : /connexxionn
  * Ne pas exposer dans la navigation publique.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ACCUEIL, REGISTER } from "../constants/routes";
+import { REGISTER } from "../constants/routes";
 import authService from "../services/authService";
 import { getHomeRouteForUser } from "../utils/authRedirect";
 import BrandLogo from "../components/navigation/BrandLogo";
+import PasswordVisibilityToggle from "../components/auth/PasswordVisibilityToggle";
 import { setDocumentTitle } from "../utils/documentTitle";
 import "../styles/styles.css";
 import "../styles/sidebar.css";
@@ -16,14 +17,24 @@ import "../styles/sidebar.css";
 const QUICK_ACCOUNTS = [
   { id: "entreprise", label: "Entreprise", username: "admin", password: "admin123" },
   { id: "employe", label: "Employé", username: "employe", password: "employe123" },
+  {
+    id: "super-admin",
+    label: "Super-admin",
+    username: "admin.gie@k-polygone.fr",
+    // Démo uniquement : VITE_DEMO_SUPER_ADMIN_PASSWORD dans gie_platform/.env (ignoré par git).
+    // Visible dans le bundle du navigateur : à supprimer avant toute mise en production.
+    password: import.meta.env.VITE_DEMO_SUPER_ADMIN_PASSWORD || "",
+  },
 ];
 
 export default function LoginDemo() {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const passwordRef = useRef(null);
 
   useEffect(() => {
     setDocumentTitle("Connexion");
@@ -60,6 +71,9 @@ export default function LoginDemo() {
     setUsername(account.username);
     setPassword(account.password);
     setError("");
+    if (!account.password) {
+      window.requestAnimationFrame(() => passwordRef.current?.focus());
+    }
   };
 
   return (
@@ -67,9 +81,7 @@ export default function LoginDemo() {
       <form className="login-form" onSubmit={handleSubmit}>
         <div className="form-body">
           <div className="login-brand">
-            <Link to={ACCUEIL} className="login-brand__link" aria-label="Retour à l'accueil">
-              <BrandLogo />
-            </Link>
+            <BrandLogo />
           </div>
           <h1>Connexion</h1>
           <p className="login-demo-banner" role="note">
@@ -104,12 +116,19 @@ export default function LoginDemo() {
                 </svg>
               </span>
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                ref={passwordRef}
                 placeholder="Mot de passe"
                 disabled={loading}
+                autoComplete="current-password"
                 required
+              />
+              <PasswordVisibilityToggle
+                visible={showPassword}
+                onToggle={() => setShowPassword((v) => !v)}
+                disabled={loading}
               />
             </div>
           </div>

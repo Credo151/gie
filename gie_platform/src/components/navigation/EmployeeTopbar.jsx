@@ -81,8 +81,8 @@ export default function EmployeeTopbar() {
 
   const handleLogout = () => {
     const loginPath = authService.getLoginPath();
+    navigate(loginPath, { replace: true });
     authService.logout();
-    window.location.href = loginPath;
   };
 
   const goTo = (path) => {

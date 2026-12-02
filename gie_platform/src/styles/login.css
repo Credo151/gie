@@ -72,10 +72,13 @@ body {
 }
 
 /* Texte marque visible sur fond blanc (sidebar = blanc sur navy) */
+html[data-brand] .login-brand .brand-logo__line,
 .login-brand .brand-logo__line {
   text-align: left;
   color: #0f172a;
   text-shadow: none;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 /* Champs */

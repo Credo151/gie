@@ -7,8 +7,17 @@ export const RH_BASE = "/rh";
 /** Portail collaborateur */
 export const EMPLOYEE_BASE = "/mon-espace";
 
-/** Tableau de bord général entreprise */
-export const DASHBOARD = "/dashboard";
+/** Racine historique : redirige vers le tableau de bord entreprise. */
+export const DASHBOARD_ROOT = "/dashboard";
+
+/** Tableau de bord administrateur entreprise */
+export const DASHBOARD_ADMIN = "/dashboard/admin";
+
+/** Tableau de bord super-admin GIE */
+export const DASHBOARD_SUPER_ADMIN = "/dashboard/super-admin";
+
+/** Tableau de bord général entreprise (alias de DASHBOARD_ADMIN) */
+export const DASHBOARD = DASHBOARD_ADMIN;
 
 export const LOGIN = "/login";
 

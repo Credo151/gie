@@ -34,15 +34,17 @@ function Puce({ label, value, tone = "default", className, labelClassName }) {
           {label}
         </em>
       ) : null}
-      <strong className="truncate font-bold tracking-tight">{value}</strong>
+      <strong className="min-w-0 truncate font-bold tracking-tight">
+        {value}
+      </strong>
     </span>
   );
 }
 
 /**
  * Contexte Quitus dans la topbar GIE.
- * Largeur au contenu pour Groupe / Filiale / Devise.
- * Société cède en premier s’il manque d’espace.
+ * Groupe / Filiale / Devise : largeur au contenu (jamais réduites).
+ * Société : pleine largeur utile si place, seule pastille qui se tronque sinon.
  */
 export default function QuitusContextBar({ className }) {
   const [lien, setLien] = useState(() => getLienQuitus());
@@ -108,18 +110,18 @@ export default function QuitusContextBar({ className }) {
           tone="groupe"
           className="hidden shrink-0 md:inline-flex"
         />
-        {/* Mobile : Filiale masquée pour éviter le serrage */}
         <Puce
           label="Filiale"
           value={lien.filialeNom}
           tone="filiale"
           className="hidden shrink-0 sm:inline-flex"
         />
+        {/* w-max : prend toute la place du libellé si disponible ; max-w-full + shrink : seule pastille réduite */}
         <Puce
           label="Société"
           value={lien.legalName}
           tone="societe"
-          className="min-w-0 shrink"
+          className="min-w-0 w-max max-w-full shrink"
           labelClassName="hidden sm:inline"
         />
         {lien.currencyCode ? (

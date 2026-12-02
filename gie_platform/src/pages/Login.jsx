@@ -1,10 +1,11 @@
 // Page de connexion production — sans comptes démo
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ACCUEIL, REGISTER } from "../constants/routes";
+import { REGISTER } from "../constants/routes";
 import authService from "../services/authService";
 import { getHomeRouteForUser } from "../utils/authRedirect";
 import BrandLogo from "../components/navigation/BrandLogo";
+import PasswordVisibilityToggle from "../components/auth/PasswordVisibilityToggle";
 import { setDocumentTitle } from "../utils/documentTitle";
 import "../styles/styles.css";
 import "../styles/sidebar.css";
@@ -13,6 +14,7 @@ export default function Login() {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -52,9 +54,7 @@ export default function Login() {
       <form className="login-form" onSubmit={handleSubmit}>
         <div className="form-body">
           <div className="login-brand">
-            <Link to={ACCUEIL} className="login-brand__link" aria-label="Retour à l'accueil">
-              <BrandLogo />
-            </Link>
+            <BrandLogo />
           </div>
           <h1>Connexion</h1>
 
@@ -87,13 +87,18 @@ export default function Login() {
                 </svg>
               </span>
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Mot de passe"
                 disabled={loading}
                 autoComplete="current-password"
                 required
+              />
+              <PasswordVisibilityToggle
+                visible={showPassword}
+                onToggle={() => setShowPassword((v) => !v)}
+                disabled={loading}
               />
             </div>
           </div>

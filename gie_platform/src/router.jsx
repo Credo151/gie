@@ -161,8 +161,14 @@ export default function Router() {
           </RequireAuth>
         }
       >
-        <Route path="/admin" element={<SuperAdminIndex />}>
+        <Route path="/dashboard/super-admin" element={<SuperAdminIndex />}>
           <Route index element={<AdminDashboard />} />
+        </Route>
+        <Route path="/admin" element={<SuperAdminIndex />}>
+          <Route
+            index
+            element={<Navigate to="/dashboard/super-admin" replace />}
+          />
           <Route path="entreprises" element={<ListeEntreprises />} />
           <Route path="entreprises/nouvelle" element={<NouvelleEntreprise />} />
           <Route path="entreprises/:companyId" element={<DetailEntreprise />} />
@@ -197,7 +203,11 @@ export default function Router() {
           </RequireAuth>
         }
       >
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route
+          path="/dashboard"
+          element={<Navigate to="/dashboard/admin" replace />}
+        />
+        <Route path="/dashboard/admin" element={<Dashboard />} />
 
         <Route path="/gestion-projets/:projectId" element={<ProjetTableau />} />
         <Route path="/gestion-projets" element={<ListeProjets />} />

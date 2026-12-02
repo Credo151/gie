@@ -1,7 +1,7 @@
 import {
-  ADMIN_BASE,
   CHANGE_PASSWORD,
   DASHBOARD,
+  DASHBOARD_SUPER_ADMIN,
   EMPLOYEE_BASE,
 } from "../constants/routes";
 import {
@@ -70,7 +70,7 @@ export function mustChangePassword(user) {
 export function getHomeRouteForUser(user) {
   if (mustChangePassword(user)) return CHANGE_PASSWORD;
   if (isEmployee(user)) return EMPLOYEE_BASE;
-  if (isPlatformStaff(user)) return ADMIN_BASE;
+  if (isPlatformStaff(user)) return DASHBOARD_SUPER_ADMIN;
   if (isCompanyStaff(user)) {
     return getCompanyDefaultPath(resolveUserModules(user));
   }

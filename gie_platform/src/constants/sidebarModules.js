@@ -119,5 +119,5 @@ export function getCompanyDefaultPath(enabledModules) {
   if (hasRh && !hasOtherBusiness) {
     return `${RH_BASE}/tableau-de-bord`;
   }
-  return "/dashboard";
+  return "/dashboard/admin";
 }

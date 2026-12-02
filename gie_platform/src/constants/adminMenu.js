@@ -8,7 +8,7 @@ import {
   ScrollText,
   Settings,
 } from "lucide-react";
-import { ADMIN_BASE } from "./routes";
+import { ADMIN_BASE, DASHBOARD_SUPER_ADMIN } from "./routes";
 
 /** Entrées du menu latéral super-admin (icônes Lucide ligne). */
 export const ADMIN_MENU_ITEMS = [
@@ -16,8 +16,12 @@ export const ADMIN_MENU_ITEMS = [
     id: "dashboard",
     label: "Tableau de bord",
     icon: LayoutDashboard,
-    to: ADMIN_BASE,
-    match: (path) => path === ADMIN_BASE || path === `${ADMIN_BASE}/`,
+    to: DASHBOARD_SUPER_ADMIN,
+    match: (path) =>
+      path === DASHBOARD_SUPER_ADMIN ||
+      path === `${DASHBOARD_SUPER_ADMIN}/` ||
+      path === ADMIN_BASE ||
+      path === `${ADMIN_BASE}/`,
   },
   {
     id: "entreprises",
@@ -71,7 +75,12 @@ export const ADMIN_MENU_ITEMS = [
 ];
 
 export function getAdminPageLabel(pathname) {
-  if (pathname === ADMIN_BASE || pathname === `${ADMIN_BASE}/`) {
+  if (
+    pathname === ADMIN_BASE ||
+    pathname === `${ADMIN_BASE}/` ||
+    pathname === DASHBOARD_SUPER_ADMIN ||
+    pathname === `${DASHBOARD_SUPER_ADMIN}/`
+  ) {
     return "Tableau de bord";
   }
   if (pathname.includes("/entreprises/nouvelle")) return "Nouvelle entreprise";
