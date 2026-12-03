@@ -45,6 +45,8 @@ async function buildUserResponse(row) {
     ...(enriched.company_type
       ? { companyType: enriched.company_type }
       : {}),
+    ...(enriched.company_name ? { companyName: enriched.company_name } : {}),
+    ...(enriched.parent_name ? { parentCompanyName: enriched.parent_name } : {}),
     ...(enriched.parent_id != null ? { parentId: enriched.parent_id } : {}),
   };
 

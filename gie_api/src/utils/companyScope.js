@@ -80,12 +80,25 @@ export async function requireResolvedCompanyId(req) {
 
 export async function enrichUserWithCompanyType(userRow) {
   if (!userRow?.company_id) {
-    return { ...userRow, company_type: null, parent_id: null };
+    return {
+      ...userRow,
+      company_type: null,
+      parent_id: null,
+      company_name: null,
+      parent_name: null,
+    };
   }
   const record = await getCompanyRecord(userRow.company_id);
+  let parentName = null;
+  if (record?.parent_id) {
+    const parent = await getCompanyRecord(record.parent_id);
+    parentName = parent?.name ?? null;
+  }
   return {
     ...userRow,
     company_type: record?.company_type ?? null,
     parent_id: record?.parent_id ?? null,
+    company_name: record?.name ?? null,
+    parent_name: parentName,
   };
 }

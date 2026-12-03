@@ -12,7 +12,7 @@ export default function Panel({ title, action, children, className, bodyClassNam
       style={{ "--rise-delay": `${delay}ms` }}
     >
       <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-3.5">
-        <h2 className="m-0 text-[13px] font-bold tracking-tight text-[var(--Couleurs-Primaire-950,#263746)]">
+        <h2 className="m-0 text-base font-bold tracking-tight text-black">
           {title}
         </h2>
         {action}

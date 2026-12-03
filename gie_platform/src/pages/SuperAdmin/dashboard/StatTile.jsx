@@ -51,14 +51,16 @@ export default function StatTile({
         {Icone ? React.createElement(Icone, { size: 18, "aria-hidden": true }) : null}
       </span>
       <span className="min-w-0">
-        <span className="block text-[22px] font-extrabold leading-none tabular-nums text-[var(--Couleurs-Primaire-950,#263746)]">
+        <span className="block text-[22px] font-extrabold leading-none tabular-nums text-black">
           {typeof valeur === "number" ? Math.round(nombre) : "—"}
         </span>
-        <span className="mt-1 block truncate text-[12px] font-semibold text-slate-600">
+        <span className="mt-1 block text-[14px] font-bold leading-tight text-black">
           {label}
         </span>
         {aide ? (
-          <span className="block truncate text-[11px] text-slate-400">{aide}</span>
+          <span className="mt-0.5 block text-[13px] font-medium leading-snug text-black">
+            {aide}
+          </span>
         ) : null}
       </span>
       {onOpen ? (

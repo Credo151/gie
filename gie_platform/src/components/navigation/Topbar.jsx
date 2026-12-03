@@ -19,13 +19,12 @@ import {
   SUBSIDIARY_CONTEXT_EVENT,
 } from "../../services/subsidiaryContext";
 import SubsidiaryContextBanner from "./SubsidiaryContextBanner";
-import QuitusContextBar from "./QuitusContextBar";
 import {
-  AdminFilialeSelect,
-  AdminGroupSelect,
-  AdminScopeSociete,
-} from "./AdminScopeSelectors";
-import { isPlatformStaff } from "../../utils/authRedirect";
+  CompanyFilialeSlot,
+  CompanyGroupSlot,
+  CompanyScopeProvider,
+} from "./CompanyScopeBar";
+import { isCompanyStaff, isPlatformStaff } from "../../utils/authRedirect";
 import ProfileModal from "../features/profile/ProfileModal";
 import ChangePasswordModal from "../features/account/ChangePasswordModal";
 import NotificationsPanel from "./NotificationsPanel";
@@ -72,6 +71,7 @@ export default function Topbar({
   );
   const user = authService.getUser();
   const isPlatform = Boolean(isPlatformStaff(user));
+  const isCompany = Boolean(isCompanyStaff(user)) && !isPlatform;
   const [subsidiaryCtx, setSubsidiaryCtx] = useState(() =>
     getSubsidiaryContext(),
   );
@@ -157,13 +157,13 @@ export default function Topbar({
     },
   ];
 
-  return (
+  const barre = (
     <>
       {showSubsidiaryBanner ? <SubsidiaryContextBanner /> : null}
       <div className="topbar">
         <div className="topbar-inner">
           <div
-            className={`topbar-left${isPlatform ? " topbar-left--scope" : ""}`}
+            className={`topbar-left${isCompany ? " topbar-left--scope" : ""}`}
           >
             <button
               type="button"
@@ -174,20 +174,19 @@ export default function Topbar({
             >
               <Menu size={18} aria-hidden />
             </button>
-            {isPlatform ? (
-              <>
-                <h1 className="sr-only">{currentPage}</h1>
-                <AdminGroupSelect />
-              </>
+            {isCompany ? (
+              <CompanyGroupSlot />
             ) : (
               <h1 className="topbar-title">{currentPage}</h1>
             )}
           </div>
 
-          {isPlatform ? <AdminScopeSociete /> : <QuitusContextBar />}
+          {isCompany ? (
+            <h1 className="topbar-title min-w-0 flex-1 truncate">{currentPage}</h1>
+          ) : null}
 
           <div className="topbar-right">
-            {isPlatform ? <AdminFilialeSelect /> : null}
+            {isCompany ? <CompanyFilialeSlot /> : null}
             <button
               type="button"
               className={`topbar-icon-btn topbar-icon-btn--palette${
@@ -275,4 +274,7 @@ export default function Topbar({
       </div>
     </>
   );
+
+  if (!isCompany) return barre;
+  return <CompanyScopeProvider>{barre}</CompanyScopeProvider>;
 }

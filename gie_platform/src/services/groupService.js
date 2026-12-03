@@ -2,6 +2,13 @@ import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 
 const MOCK_SUBSIDIARIES_KEY = "gie_rh_group_subsidiaries_created";
 
+/** La topbar entreprise recharge la liste après une création ou un changement de statut. */
+export const GROUP_CHANGED_EVENT = "gie:group-changed";
+
+function notifyGroupChanged() {
+  window.dispatchEvent(new CustomEvent(GROUP_CHANGED_EVENT));
+}
+
 const DEFAULT_MOCK_SUBSIDIARIES = [
   {
     id: 101,
@@ -130,6 +137,7 @@ export async function createSubsidiary(payload) {
     };
     list.push(subsidiary);
     writeMockCreatedSubsidiaries(list);
+    notifyGroupChanged();
 
     const email = String(payload?.adminEmail || "").trim().toLowerCase();
     const username = email.split("@")[0] || "admin-filiale";
@@ -151,7 +159,9 @@ export async function createSubsidiary(payload) {
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(payload),
   });
-  return handleResponse(res);
+  const created = await handleResponse(res);
+  notifyGroupChanged();
+  return created;
 }
 
 export async function updateSubsidiaryStatus(subsidiaryId, status) {
@@ -161,6 +171,7 @@ export async function updateSubsidiaryStatus(subsidiaryId, status) {
     if (idx !== -1) {
       list[idx] = { ...list[idx], status };
       writeMockCreatedSubsidiaries(list);
+      notifyGroupChanged();
       return list[idx];
     }
 
@@ -172,6 +183,7 @@ export async function updateSubsidiaryStatus(subsidiaryId, status) {
         ...DEFAULT_MOCK_SUBSIDIARIES[defaultIdx],
         status,
       };
+      notifyGroupChanged();
       return DEFAULT_MOCK_SUBSIDIARIES[defaultIdx];
     }
 
@@ -186,7 +198,9 @@ export async function updateSubsidiaryStatus(subsidiaryId, status) {
       body: JSON.stringify({ status }),
     },
   );
-  return handleResponse(res);
+  const updated = await handleResponse(res);
+  notifyGroupChanged();
+  return updated;
 }
 
 /** Contexte filiale pour les requêtes scopées (header x-company-id). */
