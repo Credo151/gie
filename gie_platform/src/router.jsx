@@ -17,6 +17,7 @@ import LoginDemo from "./pages/LoginDemo";
 import ChangerMotDePasse from "./pages/ChangerMotDePasse";
 import Accueil from "./pages/Accueil";
 import Inscription from "./pages/Inscription";
+import PresentationQuitus from "./pages/PresentationQuitus";
 import Dashboard from "./pages/Dashboard";
 import MainLayout from "./layouts/MainLayout";
 import EmployeeLayout from "./layouts/EmployeeLayout";
@@ -195,6 +196,7 @@ export default function Router() {
       />
       <Route path="/accueil" element={<Accueil />} />
       <Route path="/inscription" element={<Inscription />} />
+      <Route path="/quitus" element={<PresentationQuitus />} />
       <Route path="/login" element={<Login />} />
       <Route path="/connexxionn" element={<LoginDemo />} />
       <Route path="/changer-mot-de-passe" element={<ChangerMotDePasse />} />

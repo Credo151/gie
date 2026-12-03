@@ -152,6 +152,9 @@ export async function createApplication(payload, source = "registration", audit 
   if (source === "registration" && !fields.country) {
     throw httpError(400, "Le pays est requis");
   }
+  if (source === "registration" && !fields.companyPhone) {
+    throw httpError(400, "Le téléphone de l'entreprise est requis");
+  }
 
   const duplicate = await one(
     `SELECT id FROM company_applications

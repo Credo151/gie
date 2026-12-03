@@ -8,10 +8,10 @@ Créez un fichier `.env` à la racine du projet avec :
 
 ```env
 VITE_USE_MOCK_JSON=false
-VITE_API_BASE_URL=http://localhost:3001/api
+VITE_API_BASE_URL=http://localhost:3002/api
 ```
 
-> **Note :** le port `3001` est utilisé par défaut car `3000` est souvent occupé localement.
+> **Note :** le port `3002` est utilisé par défaut car `3000` est souvent occupé localement.
 
 ## Identifiants (API seed)
 

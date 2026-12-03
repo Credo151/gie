@@ -127,6 +127,7 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
         companyName: `Siège Core ${stamp}`,
         companyType: "holding",
         country: "Côte d'Ivoire",
+        companyPhone: "+225 07 00 00 00",
         contactName: "Kofi Mensah",
         contactEmail: `kofi.${stamp}@example.com`,
         requestedModules: ["rh"],

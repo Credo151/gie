@@ -65,7 +65,7 @@ function parseOrigins(raw) {
 
 export const config = {
   isProduction,
-  port: Number(process.env.PORT) || 3001,
+  port: Number(process.env.PORT) || 3002,
   jwtSecret: resolveJwtSecret(),
   jwtAlgorithm: "HS256",
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "8h",

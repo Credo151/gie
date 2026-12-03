@@ -1,60 +1,54 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import { subsidiaryAwareHeaders } from "./subsidiaryContext";
 
-/** Stats à zéro — nouvelle entreprise / modules non branchés. */
-export function emptyDashboardStats() {
-  return [
-    {
-      title: "Chiffre d'affaires global",
-      value: "0 FCFA",
-      subtitle: "Chiffre d'affaires global",
-      iconKey: null,
+const MOIS_COURTS = [
+  "janv.", "févr.", "mars", "avr.", "mai", "juin",
+  "juil.", "août", "sept.", "oct.", "nov.", "déc.",
+];
+
+/** Résumé à zéro — mode démonstration sans API. */
+export function resumeVide() {
+  const carte = (id, title, value, subtitle, cible) => ({ id, title, value, subtitle, cible });
+  return {
+    devise: "XOF",
+    deviseLabel: "FCFA",
+    annee: String(new Date().getFullYear()),
+    cartes: [
+      carte("ca", "Chiffre d'affaires", "0 FCFA", "Aucune facture émise", "factures"),
+      carte("clients", "Clients", "0", "Aucun client", "clients"),
+      carte("support", "Support client", "0", "tickets ouverts", "tickets"),
+      carte("employees", "Employés actifs", "0", "Liste des employés", "employes"),
+      carte("projets", "Projets en cours", "0", "Aucun projet", "projets"),
+      carte("filiales", "Filiales actives", "0", "Aucune filiale"),
+    ],
+    graphiques: {
+      chiffreAffaires: MOIS_COURTS.map((mois) => ({ mois, facture: 0, encaisse: 0 })),
+      effectifs: [],
+      projets: {
+        parStatut: [
+          { nom: "En cours", valeur: 0 },
+          { nom: "En attente", valeur: 0 },
+          { nom: "Terminés", valeur: 0 },
+        ],
+        taches: { aFaire: 0, enCours: 0, terminees: 0 },
+      },
+      tickets: [],
     },
-    {
-      title: "Bénéfice net",
-      value: "0 FCFA",
-      subtitle: "Bénéfice net",
-      iconKey: "benefice",
-    },
-    {
-      title: "Employés actifs",
-      value: "0",
-      subtitle: "Liste des employés",
-      iconKey: "employees",
-      route: "/admin/rh/employes",
-    },
-    {
-      title: "Filiales actives",
-      value: "0",
-      subtitle: "Aucune filiale",
-      iconKey: null,
-      route: "/admin/rh/vue-groupe",
-    },
-    {
-      title: "Ventes du mois",
-      value: "0",
-      subtitle: "transactions",
-      iconKey: "ventes",
-    },
-    {
-      title: "Alertes stock",
-      value: "0",
-      subtitle: "produits en rupture",
-      iconKey: "alertes",
-    },
-  ];
+    aTraiter: [],
+  };
 }
 
 /**
- * Charge les stats du dashboard général depuis l'API (données réelles).
- * @returns {Promise<Array>}
+ * Résumé du tableau de bord entreprise : cartes (CA, clients, support, employés,
+ * projets, filiales), graphiques et points à traiter.
+ * @returns {Promise<ReturnType<typeof resumeVide>>}
  */
-export async function getDashboardStats() {
+export async function getDashboardResume() {
   if (USE_MOCK_JSON) {
-    return emptyDashboardStats();
+    return resumeVide();
   }
 
-  const res = await fetch(`${API_BASE_URL}/dashboard/stats`, {
+  const res = await fetch(`${API_BASE_URL}/dashboard/resume`, {
     headers: subsidiaryAwareHeaders(),
   });
 

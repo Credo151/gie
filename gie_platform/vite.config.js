@@ -39,7 +39,7 @@ export default defineConfig({
     },
   },
   server: {
-    // Même origine en local → plus de CORS / Failed to fetch vers :3001.
+    // Même origine en local → plus de CORS / Failed to fetch vers :3002.
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:3002',

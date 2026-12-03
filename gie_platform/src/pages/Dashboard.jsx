@@ -1,20 +1,43 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/dashboard.css";
-import StatCard from "../components/features/dashboard/StatCard";
-import { getDashboardStats } from "../services/dashboardService";
-import { SvgBenefice, SvgEmployees, SvgAlertes, SvgVentes, Arrow } from "../components/features/dashboard/Icons";
+import { COMPANY_ADMIN_BASE, RH_BASE } from "../constants/routes";
+import DashboardKpi, {
+  DashboardKpiSquelette,
+} from "../components/features/dashboard/DashboardKpi";
+import CaMensuelChart from "../components/features/dashboard/CaMensuelChart";
+import Repartition from "../components/features/dashboard/Repartition";
+import AvancementTaches from "../components/features/dashboard/AvancementTaches";
+import ListeATraiter from "../components/features/dashboard/ListeATraiter";
+import Panel from "./SuperAdmin/dashboard/Panel";
+import { getDashboardResume } from "../services/dashboardService";
 
-const ICON_MAP = {
-  benefice: SvgBenefice,
-  employees: SvgEmployees,
-  ventes: SvgVentes,
-  alertes: SvgAlertes,
+/** Pages ouvertes depuis les cartes et la liste « À traiter ». */
+const CIBLES = {
+  factures: `${COMPANY_ADMIN_BASE}/gestion-factures/factures/gerer`,
+  clients: `${COMPANY_ADMIN_BASE}/crm/clients`,
+  tickets: `${COMPANY_ADMIN_BASE}/crm/tickets`,
+  projets: `${COMPANY_ADMIN_BASE}/gestion-projets`,
+  employes: `${RH_BASE}/employes`,
+  conges: `${RH_BASE}/conges`,
+  filiales: `${RH_BASE}/vue-groupe`,
 };
+
+/** Couleurs par statut : vert = bon, orange = en cours, gris = clos. */
+const COULEURS_PROJETS = { "En cours": "#10b981", "En attente": "#f59e0b", Terminés: "#94a3b8" };
+const COULEURS_TICKETS = {
+  Ouvert: "#f43f5e",
+  "En cours": "#f59e0b",
+  Résolu: "#10b981",
+  Fermé: "#94a3b8",
+};
+
+const avecCouleurs = (donnees, couleurs) =>
+  donnees.map((d) => ({ ...d, couleur: couleurs[d.nom] }));
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [stats, setStats] = useState([]);
+  const [resume, setResume] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -23,26 +46,15 @@ export default function Dashboard() {
     setLoading(true);
     setError("");
 
-    getDashboardStats()
-      .then((raw) => {
-        if (cancelled) return;
-        setStats(
-          raw.map((s) => ({
-            ...s,
-            Icon: s.iconKey ? ICON_MAP[s.iconKey] : null,
-            trendIcon: s.route ? <Arrow /> : null,
-            iconBgColor: !s.iconKey
-              ? "var(--Couleurs-Primaire-900, #2563EB)"
-              : undefined,
-            onClick: s.route ? () => navigate(s.route) : undefined,
-          })),
-        );
+    getDashboardResume()
+      .then((data) => {
+        if (!cancelled) setResume(data);
       })
       .catch((err) => {
         if (cancelled) return;
         console.error(err);
         setError(err.message || "Impossible de charger le tableau de bord");
-        setStats([]);
+        setResume(null);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -51,22 +63,94 @@ export default function Dashboard() {
     return () => {
       cancelled = true;
     };
-  }, [navigate]);
+  }, []);
+
+  const ouvrir = (cible) => {
+    const chemin = CIBLES[cible];
+    if (chemin) navigate(chemin);
+  };
+
+  const graphiques = resume?.graphiques;
 
   return (
-    <div className="dashboard-page">
-      {loading ? <p className="dashboard-page__status">Chargement…</p> : null}
+    <div className="dashboard-page flex flex-col gap-4 text-[13px]">
       {error ? (
-        <p className="dashboard-page__status dashboard-page__status--error">
+        <p
+          role="alert"
+          className="m-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-medium text-rose-700"
+        >
           {error}
         </p>
       ) : null}
-      <div className="stats-grid">
-        {stats.map((stat, index) => (
-          <StatCard key={index} {...stat} />
-        ))}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {loading
+          ? Array.from({ length: 6 }, (_, i) => <DashboardKpiSquelette key={i} />)
+          : (resume?.cartes || []).map((carte, index) => (
+              <DashboardKpi
+                key={carte.id}
+                stat={carte}
+                index={index}
+                onClick={CIBLES[carte.cible] ? () => ouvrir(carte.cible) : undefined}
+              />
+            ))}
       </div>
+
+      {graphiques ? (
+        <>
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Panel
+              title={`Chiffre d'affaires par mois · ${resume.annee}`}
+              className="xl:col-span-2"
+              delay={420}
+            >
+              <CaMensuelChart mois={graphiques.chiffreAffaires} unite={resume.deviseLabel} />
+            </Panel>
+
+            <Panel
+              title="À traiter"
+              delay={500}
+              action={
+                resume.aTraiter.length ? (
+                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200">
+                    {resume.aTraiter.length}
+                  </span>
+                ) : null
+              }
+            >
+              <ListeATraiter elements={resume.aTraiter} onOuvrir={ouvrir} />
+            </Panel>
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Panel title="Équipe par département" delay={580}>
+              <Repartition
+                donnees={graphiques.effectifs}
+                unite="employés"
+                vide="Aucun employé enregistré."
+              />
+            </Panel>
+
+            <Panel title="Projets" delay={660}>
+              <Repartition
+                donnees={avecCouleurs(graphiques.projets.parStatut, COULEURS_PROJETS)}
+                unite="projets"
+                vide="Aucun projet pour le moment."
+              />
+              <AvancementTaches taches={graphiques.projets.taches} />
+            </Panel>
+
+            <Panel title="Support client" delay={740}>
+              <Repartition
+                variante="barres"
+                donnees={avecCouleurs(graphiques.tickets, COULEURS_TICKETS)}
+                unite="tickets"
+                vide="Aucun ticket d'assistance."
+              />
+            </Panel>
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }
-

@@ -40,7 +40,7 @@ Le **module RH** est le cœur fonctionnel branché API (phase actuelle). CRM, fa
 ```
 ┌─────────────────────┐         JWT Bearer          ┌─────────────────────┐
 │   gie_platform      │ ──────────────────────────► │      gie_api         │
-│   Vite :5173        │   VITE_API_BASE_URL         │   Express :3001      │
+│   Vite :5173        │   VITE_API_BASE_URL         │   Express :3002      │
 │                     │   = …/api                   │                     │
 │  services/*         │ ◄────────────────────────── │  /api/*              │
 │  (mock JSON ou API) │         JSON                │  SQLite (gie.sqlite) │
@@ -64,7 +64,7 @@ Fichier type `.env` (frontend) :
 
 ```env
 VITE_USE_MOCK_JSON=false
-VITE_API_BASE_URL=http://localhost:3001/api
+VITE_API_BASE_URL=http://localhost:3002/api
 ```
 
 ---
@@ -106,7 +106,7 @@ VITE_API_BASE_URL=http://localhost:3001/api
 Variables d’environnement API (`.env.example`) :
 
 ```env
-PORT=3001
+PORT=3002
 JWT_SECRET=change-me-in-production
 CORS_ORIGIN=http://localhost:5173
 APP_PUBLIC_URL=http://localhost:5173
@@ -238,8 +238,8 @@ En mode mock JSON, les mêmes comptes (et variantes) sont simulés dans `authSer
 
 ## 8. Carte API (contrat front ↔ back)
 
-Base URL : `http://localhost:3001/api`  
-Docs interactives : [http://localhost:3001/api/docs](http://localhost:3001/api/docs)  
+Base URL : `http://localhost:3002/api`  
+Docs interactives : [http://localhost:3002/api/docs](http://localhost:3002/api/docs)  
 Spec brute : `GET /api/openapi.json`  
 Matrice permissions : `GET /api/permissions/matrix`
 
@@ -370,7 +370,7 @@ cd gie_api
 npm install
 cp .env.example .env
 npm run demo:reset    # seed + paie démo (ou : npm run seed)
-npm run dev           # http://localhost:3001
+npm run dev           # http://localhost:3002
 ```
 
 Démo Vercel : après push, reseed Postgres — voir `DEPLOY_DEMO.md`.
@@ -427,7 +427,7 @@ cd gie_api && npm test
 | `gie_platform/src/docs/DEPLOY_RH.md` | **Checklist déploiement RH-only** (Nginx, PM2, seed minimal) |
 | `gie_platform/README.md` | Quick start frontend |
 | `gie_api/README.md` | Quick start API + seed |
-| `http://localhost:3001/api/docs` | **Source de vérité** des endpoints |
+| `http://localhost:3002/api/docs` | **Source de vérité** des endpoints |
 
 ---
 

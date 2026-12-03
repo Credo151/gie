@@ -27,7 +27,7 @@ cp .env.example .env
 ### `.env` API (prod)
 
 ```env
-PORT=3001
+PORT=3002
 NODE_ENV=production
 JWT_SECRET=<générer: openssl rand -hex 32>
 CORS_ORIGIN=https://app.exemple.com
@@ -102,7 +102,7 @@ server {
   client_max_body_size 40m;
 
   location / {
-    proxy_pass http://127.0.0.1:3001;
+    proxy_pass http://127.0.0.1:3002;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;

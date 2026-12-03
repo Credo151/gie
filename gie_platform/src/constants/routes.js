@@ -58,6 +58,9 @@ export const ACCUEIL = "/accueil";
 /** Inscription entreprise (demande à examiner par le super-admin) */
 export const REGISTER = "/inscription";
 
+/** Présentation publique de Quitus (comptabilité) — page à créer. */
+export const QUITUS_PRESENTATION = "/quitus";
+
 export const MODULE_LABELS = {
   rh: "Ressources Humaines",
   crm: "CRM",

@@ -71,7 +71,8 @@ body:has(.accueil-page),
 }
 
 .accueil-page .brand-logo__line {
-  color: var(--Couleurs-logo-text, #1E3A8A);
+  /* Le header est clair : texte noir */
+  color: #000;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
@@ -81,9 +82,9 @@ body:has(.accueil-page),
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(239, 246, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--primary-200, #BFDBFE);
+  border-bottom: 1px solid var(--brand-border, #E5EAE9);
 }
 
 .accueil-header__inner {
@@ -158,7 +159,7 @@ body:has(.accueil-page),
   justify-content: center;
   min-height: 44px;
   padding: 10px 18px;
-  border-radius: 4px;
+  border-radius: 10px;
   font-family: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -181,21 +182,40 @@ body:has(.accueil-page),
   margin-left: 8px;
 }
 
-.accueil-btn--primary {
-  background: var(--Couleurs-bouton-defaut, #BFDBFE);
+.accueil-page .accueil-btn {
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.accueil-btn--primary:hover {
-  background: var(--Couleurs-sidebar-active, #93C5FD);
+.accueil-page .accueil-btn:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary, #557C91) 30%, transparent);
 }
 
-.accueil-btn--outline,
-.accueil-btn--ghost {
-  border-color: var(--accent-500, #2563EB);
+.accueil-page .accueil-btn--primary {
+  background: var(--brand-primary, #557C91);
+  border-color: var(--brand-primary, #557C91);
+  color: #fff;
+}
+
+.accueil-page .accueil-btn--primary:hover:not(:disabled) {
+  background: var(--brand-hover, #446578);
+  border-color: var(--brand-hover, #446578);
+}
+
+.accueil-page .accueil-btn--outline,
+.accueil-page .accueil-btn--ghost {
+  border-color: #64757f;
   background: #fff;
+  color: #000;
 }
 
-.accueil-btn--ghost {
+.accueil-page .accueil-btn--outline:hover:not(:disabled),
+.accueil-page .accueil-btn--ghost:hover:not(:disabled) {
+  border-color: var(--brand-primary, #557C91);
+  background: var(--brand-select, #DCE8ED);
+}
+
+.accueil-page .accueil-btn--ghost {
   background: transparent;
 }
 
@@ -614,8 +634,9 @@ body:has(.accueil-page),
   gap: 14px;
   padding: 24px;
   background: #fff;
-  border: 1px solid var(--primary-200, #BFDBFE);
-  border-radius: 4px;
+  border: 1px solid var(--brand-border, #E5EAE9);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(38, 55, 70, 0.04);
 }
 
 .accueil-form--done {
@@ -643,11 +664,32 @@ body:has(.accueil-page),
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid #c6c6c6;
-  border-radius: 4px;
+  border: 1px solid #cfd8dd;
+  border-radius: 10px;
   background: #fff;
-  color: #0f172a;
+  color: var(--Couleurs-Primaire-950, #263746);
   font: inherit;
+  font-weight: 400;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.accueil-form input::placeholder,
+.accueil-form textarea::placeholder {
+  color: #94a3ac;
+}
+
+.accueil-form input:hover,
+.accueil-form select:hover,
+.accueil-form textarea:hover {
+  border-color: #b3c1c9;
+}
+
+/* La règle globale retire l'outline : on garde un état de focus lisible */
+.accueil-form input:focus,
+.accueil-form select:focus,
+.accueil-form textarea:focus {
+  border-color: var(--brand-primary, #557C91);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary, #557C91) 22%, transparent);
 }
 
 .accueil-form textarea {
@@ -751,220 +793,6 @@ body:has(.accueil-page),
   }
 
   .accueil-mock__stats {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* —— Inscription publique —— */
-
-.inscription-main {
-  padding: 48px 0 80px;
-}
-
-.inscription-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  gap: 40px;
-  align-items: start;
-}
-
-.inscription-intro .accueil-kicker {
-  margin: 0 0 8px;
-  font-size: clamp(28px, 4vw, 42px);
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  line-height: 1.15;
-  color: var(--Couleurs-Primaire-950, #1E3A8A);
-}
-
-.inscription-intro h1 {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  line-height: 1.3;
-  color: var(--accent-500, #2563EB);
-}
-
-.inscription-steps {
-  margin: 28px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.inscription-steps li {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
-  background: #fff;
-  border: 1px solid var(--primary-200, #BFDBFE);
-  border-radius: 4px;
-}
-
-.inscription-steps strong {
-  font-size: 14px;
-}
-
-.inscription-steps span {
-  font-size: 13px;
-  color: var(--Couleurs-Primaire-900, #2563EB);
-}
-
-.inscription-form {
-  width: 100%;
-}
-
-.inscription-form h2 {
-  grid-column: 1 / -1;
-  margin: 8px 0 0;
-  font-size: 18px;
-}
-
-.inscription-types,
-.inscription-modules {
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-
-.inscription-types legend,
-.inscription-modules legend {
-  margin-bottom: 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.inscription-type-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.inscription-type {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px;
-  border: 1px solid #eee;
-  border-radius: 4px;
-  background: var(--primary-50, #EFF6FF);
-  cursor: pointer;
-}
-
-.inscription-type.is-active {
-  border-color: var(--accent-500, #2563EB);
-  background: #fff;
-}
-
-.inscription-type input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-
-.inscription-type strong {
-  font-size: 14px;
-}
-
-.inscription-type span {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--Couleurs-Primaire-900, #2563EB);
-}
-
-.inscription-modules p {
-  margin: 0 0 10px;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--Couleurs-Primaire-900, #2563EB);
-}
-
-.inscription-modules-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.inscription-modules-grid label {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  font-weight: 500;
-}
-
-.inscription-modules-grid input {
-  width: auto;
-  min-height: 0;
-}
-
-.inscription-legal {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--Couleurs-Primaire-900, #2563EB);
-}
-
-.inscription-actions,
-.inscription-done-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.inscription-success-modal {
-  padding: 32px 28px 28px;
-}
-
-.inscription-success-check {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: var(--Couleurs-bouton-defaut, #BFDBFE);
-  color: var(--Couleurs-Primaire-950, #1E3A8A);
-  font-size: 28px;
-  font-weight: 700;
-}
-
-.inscription-success-text {
-  margin: 0 0 22px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--Couleurs-Primaire-900, #2563EB);
-}
-
-.inscription-success-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
-
-.inscription-success-actions .accueil-btn {
-  min-width: 160px;
-}
-
-.inscription-error {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: #b42318;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-@media (max-width: 960px) {
-  .inscription-layout,
-  .inscription-type-grid,
-  .inscription-modules-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 
-export const BASE = process.env.API_BASE_URL || "http://localhost:3001/api";
+export const BASE = process.env.API_BASE_URL || "http://localhost:3002/api";
 export const SESSION_COOKIE = "gie_session";
 
 export function readSessionCookie(res) {

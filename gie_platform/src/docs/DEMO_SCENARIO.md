@@ -5,7 +5,7 @@ Le super-admin (`/login`) n’est **pas** dans le parcours démo prospects.
 
 ## Prérequis
 
-- URL démo (Vercel) **ou** local : front `http://localhost:5173` + API `http://localhost:3001`
+- URL démo (Vercel) **ou** local : front `http://localhost:5173` + API `http://localhost:3002`
 - Base démo à jour : `npm run demo:reset` dans `gie_api` (seed + paie).  
   Sur Vercel, le push **ne suffit pas** — voir [`DEPLOY_DEMO.md`](./DEPLOY_DEMO.md) (`POST /api/demo/reset` ou CLI `DATABASE_URL`).
 - Connexion démo : **`/connexxionn`**

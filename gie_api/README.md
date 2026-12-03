@@ -26,9 +26,9 @@ npm run dev
 
 Déploiement Vercel démo (reseed Postgres après push) : `gie_platform/src/docs/DEPLOY_DEMO.md`.
 
-L'API écoute sur `http://localhost:3001`.
+L'API écoute sur `http://localhost:3002`.
 
-Documentation interactive (Swagger) : [http://localhost:3001/api/docs](http://localhost:3001/api/docs)
+Documentation interactive (Swagger) : [http://localhost:3002/api/docs](http://localhost:3002/api/docs)
 
 La spec est générée au démarrage par `swagger-jsdoc` à partir des commentaires `@openapi` au-dessus des routes.
 
@@ -46,7 +46,7 @@ Dans `gie_platform/.env` :
 
 ```env
 VITE_USE_MOCK_JSON=false
-VITE_API_BASE_URL=http://localhost:3001/api
+VITE_API_BASE_URL=http://localhost:3002/api
 ```
 
 Puis `npm run dev` dans `gie_platform`.

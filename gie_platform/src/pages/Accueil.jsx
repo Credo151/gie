@@ -576,7 +576,7 @@ export default function Accueil() {
                   Merci. Votre demande a bien été transmise à l’équipe GIE.
                   Nous vous recontactons pour planifier une démonstration.
                 </p>
-                <div className="inscription-done-actions">
+                <div className="flex flex-wrap gap-2.5">
                   <Link to={REGISTER} className="accueil-btn accueil-btn--primary">
                     S'enregistrer
                   </Link>
@@ -642,7 +642,10 @@ export default function Accueil() {
                   />
                 </label>
                 {formError ? (
-                  <p className="inscription-error accueil-form__full" role="alert">
+                  <p
+                    className="accueil-form__full rounded-[10px] border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700"
+                    role="alert"
+                  >
                     {formError}
                   </p>
                 ) : null}

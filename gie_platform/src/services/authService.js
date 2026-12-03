@@ -120,7 +120,7 @@ class AuthService {
         });
       } catch {
         throw new Error(
-          "Impossible de joindre l'API. Vérifiez que gie_api tourne sur le port 3001.",
+          "Impossible de joindre l'API. Vérifiez que gie_api tourne sur le port 3002.",
         );
       }
 

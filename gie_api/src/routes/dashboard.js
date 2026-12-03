@@ -2,7 +2,10 @@ import { Router } from "express";
 import { authenticate, requireCompanyStaff } from "../middleware/auth.js";
 import { requireResolvedCompanyId } from "../utils/companyScope.js";
 import { assertCompanyActive } from "../services/companiesService.js";
-import { getCompanyDashboardStats } from "../services/dashboardService.js";
+import {
+  getCompanyDashboardResume,
+  getCompanyDashboardStats,
+} from "../services/dashboardService.js";
 
 const router = Router();
 
@@ -37,6 +40,27 @@ router.get("/stats", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   return res.json(await getCompanyDashboardStats(companyId));
+});
+
+/**
+ * @openapi
+ * /api/dashboard/resume:
+ *   get:
+ *     tags: [Dashboard]
+ *     summary: Résumé de l'entreprise (cartes, graphiques, points à traiter)
+ *     description: CRM, ressources humaines, projets et chiffre d'affaires de l'année.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Cartes, graphiques et liste « à traiter »
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+router.get("/resume", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  return res.json(await getCompanyDashboardResume(companyId));
 });
 
 export default router;

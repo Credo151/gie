@@ -74,6 +74,7 @@ test("inscription publique + examen super-admin", async () => {
       companyType: "standalone",
       country: "Bénin",
       city: "Cotonou",
+      companyPhone: "+229 01 00 00 00",
       contactName: "Awa Diop",
       contactRole: "Direction",
       contactEmail: `awa.${stamp}@example.com`,
@@ -83,6 +84,18 @@ test("inscription publique + examen super-admin", async () => {
   });
   assert.equal(created.status, 201);
   assert.equal(created.data?.status, "pending");
+
+  const sansTelephone = await request("/public/applications", {
+    method: "POST",
+    body: {
+      source: "registration",
+      companyName: `Sans téléphone ${stamp}`,
+      country: "Bénin",
+      contactName: "Awa Diop",
+      contactEmail: `sans.tel.${stamp}@example.com`,
+    },
+  });
+  assert.equal(sansTelephone.status, 400, "un dossier sans téléphone doit être refusé");
 
   const { token } = await login(ACCOUNTS.superAdmin);
   const list = await request("/admin/applications?status=pending", { token });

@@ -46,7 +46,7 @@ Pour connecter le backend, créez un fichier `.env` à la racine :
 
 ```env
 VITE_USE_MOCK_JSON=false
-VITE_API_BASE_URL=http://localhost:3001/api
+VITE_API_BASE_URL=http://localhost:3002/api
 ```
 
 Consultez [src/docs/API_BACKEND.md](src/docs/API_BACKEND.md) pour la documentation complète de l'API.

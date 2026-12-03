@@ -40,7 +40,7 @@ Ce document décrit comment l'application charge ses données en **développemen
 | Service | Endpoint | Méthode |
 |---------|----------|---------|
 | Factures | `GET /factures` | Avec `Authorization: Bearer <token>` |
-| Dashboard | `GET /dashboard/stats` | Avec `Authorization: Bearer <token>` |
+| Dashboard | `GET /dashboard/resume` | Avec `Authorization: Bearer <token>` (cartes, graphiques, points à traiter) |
 
 ### Comportement
 
