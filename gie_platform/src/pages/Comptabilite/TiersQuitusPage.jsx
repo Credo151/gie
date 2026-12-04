@@ -311,7 +311,7 @@ export default function TiersQuitusPage({
       <BreadcrumbTrail
         items={
           filAriane || [
-            { label: "Comptabilité", to: "/admin/comptabilite/tableau-de-bord" },
+            { label: "Finance", to: "/admin/comptabilite/tableau-de-bord" },
             { label: titre, current: true },
           ]
         }
