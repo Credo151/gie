@@ -2,8 +2,22 @@ import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 
 const STORAGE_KEY = "gie_company_applications";
 
-function authHeaders() {
-  return {};
+function authHeaders(extra = {}) {
+  return {
+    "X-Requested-With": "XMLHttpRequest",
+    ...extra,
+  };
+}
+
+async function apiFetch(url, options = {}) {
+  return fetch(url, {
+    credentials: "include",
+    ...options,
+    headers: {
+      ...authHeaders(),
+      ...(options.headers || {}),
+    },
+  });
 }
 
 async function handleResponse(res, fallback = "Erreur API") {
@@ -103,13 +117,9 @@ export async function syncApplicationsFromQuitus() {
   if (USE_MOCK_JSON) {
     return { imported: [], skipped: [], scanned: 0 };
   }
-  const res = await fetch(`${API_BASE_URL}/admin/applications/sync-from-quitus`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/applications/sync-from-quitus`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Requested-With": "XMLHttpRequest",
-      ...authHeaders(),
-    },
+    headers: { "Content-Type": "application/json" },
   });
   return handleResponse(res, "Import depuis Quitus impossible");
 }
@@ -130,9 +140,8 @@ export async function getApplications(filters = {}) {
   if (filters.status) params.set("status", filters.status);
   if (filters.source) params.set("source", filters.source);
   const qs = params.toString();
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE_URL}/admin/applications${qs ? `?${qs}` : ""}`,
-    { headers: authHeaders() },
   );
   const data = await handleResponse(res, "Impossible de charger les demandes");
   return Array.isArray(data) ? data : [];
@@ -143,9 +152,7 @@ export async function getApplicationById(id) {
     return readMock().find((row) => String(row.id) === String(id)) || null;
   }
 
-  const res = await fetch(`${API_BASE_URL}/admin/applications/${id}`, {
-    headers: authHeaders(),
-  });
+  const res = await apiFetch(`${API_BASE_URL}/admin/applications/${id}`);
   if (res.status === 404) return null;
   return handleResponse(res, "Impossible de charger le dossier");
 }
@@ -175,9 +182,9 @@ export async function rejectApplication(id, { reasons = [], message = "", note =
     return { ...list[idx], emailSimulated: true };
   }
 
-  const res = await fetch(`${API_BASE_URL}/admin/applications/${id}/reject`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/applications/${id}/reject`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reasons, message, note }),
   });
   return handleResponse(res, "Impossible de refuser le dossier");
@@ -220,9 +227,9 @@ export async function approveApplication(
     };
   }
 
-  const res = await fetch(`${API_BASE_URL}/admin/applications/${id}/approve`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/applications/${id}/approve`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ modules, note, message, withQuitus }),
   });
   return handleResponse(res, "Impossible d'approuver le dossier");

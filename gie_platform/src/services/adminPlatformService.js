@@ -1,7 +1,21 @@
 import { API_BASE_URL } from "./dataConfig";
 
-function authHeaders() {
-  return {};
+function authHeaders(extra = {}) {
+  return {
+    "X-Requested-With": "XMLHttpRequest",
+    ...extra,
+  };
+}
+
+async function apiFetch(url, options = {}) {
+  return fetch(url, {
+    credentials: "include",
+    ...options,
+    headers: {
+      ...authHeaders(),
+      ...(options.headers || {}),
+    },
+  });
 }
 
 async function handleResponse(res) {
@@ -13,50 +27,44 @@ async function handleResponse(res) {
 }
 
 export async function getCompanyAccounts() {
-  const res = await fetch(`${API_BASE_URL}/admin/platform/accounts`, {
-    headers: authHeaders(),
-  });
+  const res = await apiFetch(`${API_BASE_URL}/admin/platform/accounts`);
   return handleResponse(res);
 }
 
 export async function getGieUsers() {
-  const res = await fetch(`${API_BASE_URL}/admin/platform/gie-users`, {
-    headers: authHeaders(),
-  });
+  const res = await apiFetch(`${API_BASE_URL}/admin/platform/gie-users`);
   return handleResponse(res);
 }
 
 export async function getGieUserById(id) {
-  const res = await fetch(`${API_BASE_URL}/admin/platform/gie-users/${id}`, {
-    headers: authHeaders(),
-  });
+  const res = await apiFetch(`${API_BASE_URL}/admin/platform/gie-users/${id}`);
   return handleResponse(res);
 }
 
 export async function createGieUser(payload) {
-  const res = await fetch(`${API_BASE_URL}/admin/platform/gie-users`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/platform/gie-users`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
 }
 
 export async function updateGieUser(id, payload) {
-  const res = await fetch(`${API_BASE_URL}/admin/platform/gie-users/${id}`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/platform/gie-users/${id}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
 }
 
 export async function updateGieUserStatus(id, status) {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE_URL}/admin/platform/gie-users/${id}/status`,
     {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", ...authHeaders() },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     },
   );
@@ -64,48 +72,42 @@ export async function updateGieUserStatus(id, status) {
 }
 
 export async function deleteGieUser(id) {
-  const res = await fetch(`${API_BASE_URL}/admin/platform/gie-users/${id}`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/platform/gie-users/${id}`, {
     method: "DELETE",
-    headers: authHeaders(),
   });
   return handleResponse(res);
 }
 
 export async function getModulesOverview() {
-  const res = await fetch(`${API_BASE_URL}/admin/platform/modules`, {
-    headers: authHeaders(),
-  });
+  const res = await apiFetch(`${API_BASE_URL}/admin/platform/modules`);
   return handleResponse(res);
 }
 
 export async function updateDefaultModules(modules) {
-  const res = await fetch(`${API_BASE_URL}/admin/platform/modules/defaults`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/platform/modules/defaults`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ modules }),
   });
   return handleResponse(res);
 }
 
 export async function getActivityLog(limit = 50) {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE_URL}/admin/platform/activity?limit=${limit}`,
-    { headers: authHeaders() },
   );
   return handleResponse(res);
 }
 
 export async function getPlatformSettings() {
-  const res = await fetch(`${API_BASE_URL}/admin/platform/settings`, {
-    headers: authHeaders(),
-  });
+  const res = await apiFetch(`${API_BASE_URL}/admin/platform/settings`);
   return handleResponse(res);
 }
 
 export async function updatePlatformSettings(payload) {
-  const res = await fetch(`${API_BASE_URL}/admin/platform/settings`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/platform/settings`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
