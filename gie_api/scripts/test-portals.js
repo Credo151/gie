@@ -431,3 +431,100 @@ test("login par e-mail sans mot de passe désactivé", async () => {
   assert.equal(status, 404);
   assert.equal(data?.token, undefined);
 });
+
+test("inscription : withQuitus filtre Factures/Produits/Finance", async () => {
+  const stamp = Date.now();
+  const solo = await request("/public/applications", {
+    method: "POST",
+    body: {
+      source: "registration",
+      companyName: `Solo ${stamp}`,
+      companyType: "standalone",
+      country: "Bénin",
+      companyPhone: "+229 01 00 00 00",
+      contactName: "Solo Test",
+      contactEmail: `solo.${stamp}@example.com`,
+      withQuitus: false,
+      requestedModules: ["rh", "factures", "produits", "finances", "crm"],
+    },
+  });
+  assert.equal(solo.status, 201, JSON.stringify(solo.data));
+  assert.equal(solo.data.withQuitus, false);
+  assert.ok(!solo.data.requestedModules?.includes("factures"));
+  assert.ok(!solo.data.requestedModules?.includes("produits"));
+  assert.ok(solo.data.requestedModules?.includes("crm"));
+
+  const withQ = await request("/public/applications", {
+    method: "POST",
+    body: {
+      source: "registration",
+      companyName: `Avec Quitus ${stamp}`,
+      companyType: "standalone",
+      country: "Bénin",
+      companyPhone: "+229 01 00 00 00",
+      contactName: "Quitus Test",
+      contactEmail: `quitus.${stamp}@example.com`,
+      withQuitus: true,
+      requestedModules: ["rh", "factures", "produits", "finances"],
+    },
+  });
+  assert.equal(withQ.status, 201, JSON.stringify(withQ.data));
+  assert.equal(withQ.data.withQuitus, true);
+  assert.ok(withQ.data.requestedModules?.includes("factures"));
+  assert.ok(withQ.data.requestedModules?.includes("produits"));
+  assert.ok(withQ.data.requestedModules?.includes("finances"));
+});
+
+test("RH : produits CRUD (offre Quitus) + finance lien", async () => {
+  const { token, user } = await login(ACCOUNTS.rh);
+  assert.equal(user.withQuitus, true);
+
+  const list = await request("/produits", { token });
+  assert.equal(list.status, 200, JSON.stringify(list.data));
+  assert.ok(Array.isArray(list.data));
+
+  const stamp = Date.now();
+  const created = await request("/produits", {
+    method: "POST",
+    token,
+    body: {
+      name: `Produit test ${stamp}`,
+      sku: `T-${stamp}`,
+      category: "Tests",
+      stock: 3,
+      price: "1 000 FCFA",
+      status: "Actif",
+    },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  assert.equal(created.data.name, `Produit test ${stamp}`);
+
+  const patched = await request(`/produits/${created.data.id}`, {
+    method: "PATCH",
+    token,
+    body: { stock: 5, status: "Inactif" },
+  });
+  assert.equal(patched.status, 200);
+  assert.equal(patched.data.stock, 5);
+  assert.equal(patched.data.status, "Inactif");
+
+  const categories = await request("/produits/categories", { token });
+  assert.equal(categories.status, 200);
+  assert.ok(Array.isArray(categories.data));
+
+  const removed = await request(`/produits/${created.data.id}`, {
+    method: "DELETE",
+    token,
+  });
+  assert.equal(removed.status, 200);
+
+  const lien = await request("/finances/lien", { token });
+  assert.equal(lien.status, 200);
+  assert.equal(lien.data.withQuitus, true);
+
+  const resumeSansLien = await request("/finances/resume", { token });
+  assert.ok(
+    [409, 502].includes(resumeSansLien.status),
+    `attendu 409 (pas de société liée) ou 502 Quitus, reçu ${resumeSansLien.status}`,
+  );
+});

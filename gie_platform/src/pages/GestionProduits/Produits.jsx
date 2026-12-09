@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ExporterButton from "../../components/shared/ExporterButton";
 import ImporterButton from "../../components/shared/ImporterButton";
 import PlusIcon from "../../components/icons/PlusIcon";
@@ -11,12 +11,21 @@ import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
 import ProductDetailModal from "../../components/features/products/ProductDetailModal";
 import ProductEditModal from "../../components/features/products/ProductEditModal";
-import { SAMPLE_PRODUCTS } from "../../mocks/productsSample";
+import LoadingState from "../../components/ui/LoadingState";
+import {
+  createProduit,
+  deleteProduit,
+  importProduits,
+  listProduits,
+  updateProduit,
+} from "../../services/produitsService";
 import RhListFilterToggle from "../../components/features/ressources-humaines/RhListFilterToggle";
 import "../../styles/produits.css";
 
 export default function Produits() {
-  const [items, setItems] = useState(SAMPLE_PRODUCTS);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [page, setPage] = useState(1);
   const perPage = 10;
   const [recherche, setRecherche] = useState("");
@@ -32,6 +41,23 @@ export default function Produits() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const [menuOpenId, setMenuOpenId] = useState(null);
+
+  const charger = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setItems(await listProduits());
+    } catch (err) {
+      setError(err.message || "Impossible de charger les produits");
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    charger();
+  }, [charger]);
 
   const categories = useMemo(
     () =>
@@ -73,20 +99,15 @@ export default function Produits() {
     [items, selectedId],
   );
 
-  const handleImport = (rows) => {
+  const handleImport = async (rows) => {
     if (!rows || !rows.length) return;
-    const parsed = rows.map((r, idx) => ({
-      id: items.length + idx + 1,
-      image: "",
-      name: r.name || r.Nom || r.product || r.Product || "Import " + (idx + 1),
-      sku: r.sku || r.SKU || "",
-      category: r.category || r.Catégorie || "",
-      stock: Number(r.stock || r.Stock || 0),
-      price: r.price || r.Prix || "",
-      status: r.status || r.Statut || "Actif",
-    }));
-    setItems((s) => [...s, ...parsed]);
-    setPage(Math.ceil((items.length + parsed.length) / perPage));
+    try {
+      await importProduits(rows);
+      await charger();
+      setPage(1);
+    } catch (err) {
+      setError(err.message || "Import impossible");
+    }
   };
 
   /** Produit vierge ; l'id temporaire change à chaque ouverture pour réinitialiser le formulaire. */
@@ -115,22 +136,23 @@ export default function Produits() {
     setMenuOpenId(null);
   };
 
-  const saveCreate = (draft) => {
-    const nextId = items.reduce((max, p) => Math.max(max, Number(p.id) || 0), 0) + 1;
-    const created = {
-      ...draft,
-      id: nextId,
-      sku: draft.sku || `SKU-${String(nextId).padStart(3, "0")}`,
-    };
-    setItems((prev) => [created, ...prev]);
-    // Les filtres actifs pourraient masquer le nouveau produit : on les réinitialise.
-    setRecherche("");
-    setFiltreStatut("");
-    setFiltreCategorie("");
-    setPage(1);
-    setCreateOpen(false);
-    setSelectedId(nextId);
-    setDetailOpen(true);
+  const saveCreate = async (draft) => {
+    try {
+      const created = await createProduit({
+        ...draft,
+        sku: draft.sku || undefined,
+      });
+      await charger();
+      setRecherche("");
+      setFiltreStatut("");
+      setFiltreCategorie("");
+      setPage(1);
+      setCreateOpen(false);
+      setSelectedId(created.id);
+      setDetailOpen(true);
+    } catch (err) {
+      setError(err.message || "Création impossible");
+    }
   };
 
   const openDetails = (product) => {
@@ -157,33 +179,57 @@ export default function Produits() {
     setMenuOpenId(null);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     const id = selectedId;
-    setItems((prev) => prev.filter((p) => p.id !== id));
-    setDeleteOpen(false);
-    setDetailOpen(false);
-    setEditOpen(false);
-    setSuccessOpen(true);
-    setSelectedId(null);
+    try {
+      await deleteProduit(id);
+      await charger();
+      setDeleteOpen(false);
+      setDetailOpen(false);
+      setEditOpen(false);
+      setSuccessOpen(true);
+      setSelectedId(null);
+    } catch (err) {
+      setError(err.message || "Suppression impossible");
+    }
   };
 
-  const saveEdit = (draft) => {
-    setItems((prev) =>
-      prev.map((p) => (p.id === draft.id ? { ...p, ...draft } : p)),
-    );
-    setEditOpen(false);
-    setDetailOpen(true);
+  const saveEdit = async (draft) => {
+    try {
+      const updated = await updateProduit(draft.id, draft);
+      await charger();
+      setEditOpen(false);
+      setSelectedId(updated.id);
+      setDetailOpen(true);
+    } catch (err) {
+      setError(err.message || "Mise à jour impossible");
+    }
   };
 
-  const toggleDeactivate = (product) => {
-    setItems((prev) =>
-      prev.map((p) => (p.id === product.id ? { ...p, status: "Inactif" } : p)),
-    );
-    setMenuOpenId(null);
+  const toggleDeactivate = async (product) => {
+    try {
+      await updateProduit(product.id, { ...product, status: "Inactif" });
+      await charger();
+      setMenuOpenId(null);
+    } catch (err) {
+      setError(err.message || "Mise à jour impossible");
+    }
   };
+
+  if (loading) {
+    return <LoadingState label="Chargement des produits…" />;
+  }
 
   return (
     <div style={{ padding: 20 }}>
+      {error ? (
+        <p
+          role="alert"
+          className="mb-3 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"
+        >
+          {error}
+        </p>
+      ) : null}
       <ProductDetailModal
         open={detailOpen}
         product={selectedProduct}

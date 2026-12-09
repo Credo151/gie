@@ -3,7 +3,13 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { one, run } from "../db/client.js";
 import { config } from "../config.js";
-import { assertCompanyActive, getEnabledModuleKeys, hasGroupView } from "../services/companiesService.js";
+import {
+  assertCompanyActive,
+  companyHasQuitus,
+  getCompanyQuitusLink,
+  getEnabledModuleKeys,
+  hasGroupView,
+} from "../services/companiesService.js";
 import {
   ACCESS_NONE,
   ACCESS_WRITE,
@@ -63,6 +69,9 @@ async function buildUserResponse(row) {
   if (enriched.company_id != null) {
     response.modules = await getEnabledModuleKeys(enriched.company_id);
     response.hasGroupView = await hasGroupView(enriched.company_id);
+    response.withQuitus = await companyHasQuitus(enriched.company_id);
+    const quitus = await getCompanyQuitusLink(enriched.company_id);
+    response.quitusSocieteId = quitus.societeId;
   }
 
   if (enriched.role === COMPANY_USER) {

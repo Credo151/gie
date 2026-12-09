@@ -94,7 +94,7 @@ export default function DetailCongeEmploye() {
 
   if (loadError) {
     return (
-      <div className="employee-page">
+      <div className="employee-page employee-page--admin">
         <p className="employee-form-error">Demande introuvable.</p>
         <button
           type="button"
@@ -112,7 +112,7 @@ export default function DetailCongeEmploye() {
   }
 
   return (
-    <div className="employee-page rh-detail-conge rh-detail-conge--portal">
+    <div className="employee-page employee-page--admin rh-detail-conge rh-detail-conge--portal">
       <ConfirmDangerModal
         open={cancelOpen}
         title="Annuler la demande ?"

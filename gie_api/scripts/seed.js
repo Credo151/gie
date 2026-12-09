@@ -15,6 +15,64 @@ import { replaceCompanyClients } from "../src/services/clientsService.js";
 import { replaceCompanyClientGroups } from "../src/services/clientGroupsService.js";
 import { replaceCompanyTickets } from "../src/services/supportTicketsService.js";
 import { replaceCompanyProjects } from "../src/services/projectsService.js";
+import { replaceCompanyProduits } from "../src/services/produitsService.js";
+
+const DEMO_PRODUCTS = [
+  {
+    name: "Ordinateur Lenovo V15",
+    sku: "SKU-001",
+    category: "Informatique",
+    stock: 10,
+    price: "120 000 FCFA",
+    status: "Actif",
+    description:
+      "Le Lenovo IdeaPad 3 combine puissance, design et confort d'utilisation.",
+  },
+  {
+    name: "Souris Logitech MX Master 3",
+    sku: "SKU-002",
+    category: "Accessoires",
+    stock: 25,
+    price: "75 FCFA",
+    status: "Actif",
+    description: "Souris ergonomique haut de gamme.",
+  },
+  {
+    name: "Clavier Razer BlackWidow",
+    sku: "SKU-003",
+    category: "Accessoires",
+    stock: 15,
+    price: "90 FCFA",
+    status: "Inactif",
+    description: "Clavier mécanique pour gaming.",
+  },
+  {
+    name: 'Écran Dell UltraSharp 27"',
+    sku: "SKU-004",
+    category: "Informatique",
+    stock: 5,
+    price: "300 FCFA",
+    status: "Actif",
+    description: "Écran 27 pouces.",
+  },
+  {
+    name: "Disque dur externe Seagate 2TB",
+    sku: "SKU-005",
+    category: "Stockage",
+    stock: 20,
+    price: "100 FCFA",
+    status: "Actif",
+    description: "Stockage externe 2TB.",
+  },
+  { name: "Câble HDMI 2.0", sku: "SKU-006", category: "Accessoires", stock: 50, price: "15 FCFA", status: "Actif" },
+  { name: "Webcam Logitech C920", sku: "SKU-007", category: "Accessoires", stock: 30, price: "85 FCFA", status: "Inactif" },
+  { name: "Imprimante HP LaserJet", sku: "SKU-008", category: "Impression", stock: 8, price: "250 FCFA", status: "Actif" },
+  { name: "Tablette Samsung Galaxy Tab A", sku: "SKU-009", category: "Informatique", stock: 12, price: "150 FCFA", status: "Actif" },
+  { name: "Chargeur Anker 20W", sku: "SKU-010", category: "Accessoires", stock: 40, price: "25 FCFA", status: "Actif" },
+  { name: "Casque audio Sony WH-1000XM4", sku: "SKU-011", category: "Audio", stock: 20, price: "200 FCFA", status: "Inactif" },
+  { name: "Routeur TP-Link AC750", sku: "SKU-012", category: "Réseau", stock: 15, price: "180 FCFA", status: "Actif" },
+  { name: "SSD NVMe 1TB", sku: "SKU-013", category: "Stockage", stock: 22, price: "130 FCFA", status: "Actif" },
+];
 
 const DEMO_CLIENT_GROUPS = [
   { id: 1, name: "Groupe par défaut", slug: "defaut", status: "Actif" },
@@ -103,6 +161,7 @@ async function ensureDemoCompany(db) {
       `UPDATE companies
        SET status = 'active',
            deleted_at = NULL,
+           with_quitus = 1,
            name = CASE WHEN name IS NULL OR name = '' OR name = 'Test' THEN ? ELSE name END,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
@@ -110,8 +169,8 @@ async function ensureDemoCompany(db) {
     );
   } else {
     await db.run(
-      `INSERT INTO companies (id, name, slug, status, company_type)
-       VALUES (?, ?, ?, 'active', 'holding')`,
+      `INSERT INTO companies (id, name, slug, status, company_type, with_quitus)
+       VALUES (?, ?, ?, 'active', 'holding', 1)`,
       [DEFAULT_COMPANY_ID, DEMO_COMPANY_NAME, DEMO_COMPANY_SLUG],
     );
   }
@@ -357,6 +416,7 @@ export async function runSeed({ init = true } = {}) {
   await replaceCompanyClients(DEFAULT_COMPANY_ID, clients);
   await replaceCompanyTickets(DEFAULT_COMPANY_ID, DEMO_SUPPORT_TICKETS);
   await replaceCompanyProjects(DEFAULT_COMPANY_ID, projets);
+  await replaceCompanyProduits(DEFAULT_COMPANY_ID, DEMO_PRODUCTS);
 
   console.log(`Seeded ${employes.length} employés depuis:`);
   console.log(`  ${config.employesJsonPath}`);
@@ -383,6 +443,7 @@ export async function runSeed({ init = true } = {}) {
   console.log(
     `Seeded ${projets.length} projets (+ tâches) depuis:\n  ${config.projetsJsonPath}`,
   );
+  console.log(`Seeded ${DEMO_PRODUCTS.length} produits (démo Quitus)`);
   console.log("");
   console.log("Comptes :");
   console.log(`  /login        → ${SUPER_ADMIN.email} (super_admin)`);

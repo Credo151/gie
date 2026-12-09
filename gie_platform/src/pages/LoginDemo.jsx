@@ -17,14 +17,6 @@ import "../styles/sidebar.css";
 const QUICK_ACCOUNTS = [
   { id: "entreprise", label: "Entreprise", username: "admin", password: "admin123" },
   { id: "employe", label: "Employé", username: "employe", password: "employe123" },
-  {
-    id: "super-admin",
-    label: "Super-admin",
-    username: "admin.gie@k-polygone.fr",
-    // Démo uniquement : VITE_DEMO_SUPER_ADMIN_PASSWORD dans gie_platform/.env (ignoré par git).
-    // Visible dans le bundle du navigateur : à supprimer avant toute mise en production.
-    password: import.meta.env.VITE_DEMO_SUPER_ADMIN_PASSWORD || "",
-  },
 ];
 
 export default function LoginDemo() {

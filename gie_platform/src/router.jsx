@@ -124,6 +124,7 @@ import ModifierEvaluation from "./pages/RessourcesHumaines/ModifierEvaluation";
 import FormationsBientot from "./pages/RessourcesHumaines/FormationsBientot";
 import VueGroupeRh from "./pages/RessourcesHumaines/VueGroupeRh";
 import NouvelleFilialeRh from "./pages/RessourcesHumaines/NouvelleFilialeRh";
+import DetailFilialeRh from "./pages/RessourcesHumaines/DetailFilialeRh";
 import AdministrationsIndex from "./pages/Administrations/index";
 import ClientsPartenaires from "./pages/Administrations/ClientsPartenaires";
 import GestionContrats from "./pages/Administrations/GestionContrats";
@@ -328,6 +329,7 @@ export default function Router() {
           <Route index element={<Navigate to="tableau-de-bord" replace />} />
           <Route path="tableau-de-bord" element={<TableauDeBordRh />} />
           <Route path="vue-groupe/new" element={<NouvelleFilialeRh />} />
+          <Route path="vue-groupe/:companyId" element={<DetailFilialeRh />} />
           <Route path="vue-groupe" element={<VueGroupeRh />} />
           <Route path="employes" element={<ListeEmployes />} />
           <Route path="employes/nouveau" element={<NouvelEmploye />} />

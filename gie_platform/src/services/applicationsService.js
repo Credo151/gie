@@ -64,6 +64,7 @@ export async function submitCompanyApplication(payload) {
       website: payload.website || "",
       employeeCount: payload.employeeCount || "",
       taxId: payload.taxId || "",
+      withQuitus: Boolean(payload.withQuitus),
       requestedModules: payload.requestedModules || ["rh"],
       contactName: payload.contactName || payload.name || "",
       contactRole: payload.contactRole || payload.role || "",

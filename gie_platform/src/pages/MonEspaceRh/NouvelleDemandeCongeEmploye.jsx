@@ -129,7 +129,7 @@ export default function NouvelleDemandeCongeEmploye() {
   };
 
   return (
-    <div className="employee-page">
+    <div className="employee-page employee-page--admin">
       <BreadcrumbTrail
         items={[
           { label: "Mon espace RH", to: "/mon-espace" },

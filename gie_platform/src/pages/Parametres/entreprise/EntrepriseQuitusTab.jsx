@@ -4,8 +4,10 @@ import { cn } from "@/lib/utils";
 import AppToast from "../../../components/ui/AppToast";
 import ConfirmDangerModal from "../../../components/ui/ConfirmDangerModal";
 import LoadingState from "../../../components/ui/LoadingState";
+import authService from "../../../services/authService";
 import {
   clearLienQuitus,
+  fetchLienQuitus,
   getLienQuitus,
   listSocietesQuitusPourLien,
   saveLienQuitus,
@@ -63,12 +65,16 @@ export default function EntrepriseQuitusTab() {
     setToast((t) => ({ ...t, open: false }));
   }, []);
 
+  const withQuitus = Boolean(authService.getUser()?.withQuitus);
+
   const charger = useCallback(() => {
     setLoading(true);
-    return listSocietesQuitusPourLien()
-      .then((liste) => {
+    return Promise.all([
+      listSocietesQuitusPourLien().catch(() => []),
+      fetchLienQuitus().catch(() => getLienQuitus()),
+    ])
+      .then(([liste, actuel]) => {
         setSocietes(liste);
-        const actuel = getLienQuitus();
         setLien(actuel);
         if (actuel?.societeId) setChoixId(actuel.societeId);
       })
@@ -112,7 +118,7 @@ export default function EntrepriseQuitusTab() {
     }
     setSaving(true);
     try {
-      const enregistre = saveLienQuitus(societeChoisie);
+      const enregistre = await saveLienQuitus(societeChoisie);
       setLien(enregistre);
       showToast("Société Quitus associée avec succès.");
     } catch (err) {
@@ -122,13 +128,32 @@ export default function EntrepriseQuitusTab() {
     }
   };
 
-  const confirmerDissocier = () => {
-    clearLienQuitus();
-    setLien(null);
-    setChoixId("");
-    setDissocierOpen(false);
-    showToast("Lien Quitus dissocié.");
+  const confirmerDissocier = async () => {
+    try {
+      await clearLienQuitus();
+      setLien(null);
+      setChoixId("");
+      setDissocierOpen(false);
+      showToast("Lien Quitus dissocié.");
+    } catch (err) {
+      showToast(err.message || "Dissociation impossible.", "error");
+    }
   };
+
+  if (!withQuitus) {
+    return (
+      <section className="mx-auto flex w-full max-w-3xl flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-4">
+        <h2 className="m-0 text-lg font-bold text-[var(--Couleurs-Primaire-950,#1E3A8A)]">
+          Offre GIE sans Quitus
+        </h2>
+        <p className="m-0 text-sm leading-relaxed text-amber-950">
+          Cette entreprise n&apos;a pas l&apos;offre GIE + Quitus. Les modules
+          Factures, Produits et Finance restent indisponibles. Contactez
+          l&apos;administration GIE pour activer Quitus.
+        </p>
+      </section>
+    );
+  }
 
   if (loading) {
     return <LoadingState variant="quitus" label="Chargement des sociétés Quitus…" />;

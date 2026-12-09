@@ -73,3 +73,13 @@ export async function updateCompanyModules(id, modules) {
   });
   return handleResponse(res);
 }
+
+/** Active ou retire l'offre GIE + Quitus pour une entreprise. */
+export async function updateCompanyQuitusOffer(id, withQuitus) {
+  const res = await fetch(`${API_BASE_URL}/admin/companies/${id}/quitus-offer`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify({ withQuitus: Boolean(withQuitus) }),
+  });
+  return handleResponse(res);
+}

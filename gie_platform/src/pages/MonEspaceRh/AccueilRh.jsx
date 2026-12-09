@@ -1,7 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  CalendarDays,
+  ChevronRight,
+  FileText,
+  GraduationCap,
+  UserRound,
+} from "lucide-react";
 import authService from "../../services/authService";
 import { getEmployeRhDataPortal } from "../../services/rhSharedService";
+import DashboardKpi from "../../components/features/dashboard/DashboardKpi";
+import Panel from "../SuperAdmin/dashboard/Panel";
 
 function greetingForHour(date = new Date()) {
   const h = date.getHours();
@@ -19,155 +28,39 @@ function formatLongDate(date = new Date()) {
   });
 }
 
-function initialsFromName(name) {
-  const parts = String(name || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!parts.length) return "C";
-  return parts
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() || "")
-    .join("");
-}
-
-function SoldeRing({ remaining, total }) {
-  const safeTotal = Math.max(1, Number(total) || 30);
-  const safeRemaining = Math.max(0, Math.min(safeTotal, Number(remaining) || 0));
-  const ratio = safeRemaining / safeTotal;
-  const radius = 36;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference * (1 - ratio);
-
-  return (
-    <div className="employee-home-ring" aria-hidden="true">
-      <svg viewBox="0 0 88 88" width="88" height="88">
-        <circle
-          className="employee-home-ring__track"
-          cx="44"
-          cy="44"
-          r={radius}
-          fill="none"
-          strokeWidth="8"
-        />
-        <circle
-          className="employee-home-ring__progress"
-          cx="44"
-          cy="44"
-          r={radius}
-          fill="none"
-          strokeWidth="8"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          transform="rotate(-90 44 44)"
-        />
-      </svg>
-      <div className="employee-home-ring__label">
-        <strong>{safeRemaining}</strong>
-        <span>j restants</span>
-      </div>
-    </div>
-  );
-}
-
-function IconConges() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function IconBulletins() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      />
-      <path d="M14 3v5h5M9 13h6M9 17h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function IconFormations() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M3 8.5 12 4l9 4.5-9 4.5L3 8.5Z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <path d="M7 11v5.5c0 .8 2.2 2.5 5 2.5s5-1.7 5-2.5V11" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M21 8.5V14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function IconProfil() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8" />
-      <path
-        d="M5 19.5c1.5-3.2 3.8-4.8 7-4.8s5.5 1.6 7 4.8"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function IconArrow() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M5 12h14M13 6l6 6-6 6"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 const QUICK_LINKS = [
   {
     to: "/mon-espace/conges",
     title: "Mes congés",
     desc: "Solde, demandes et historique",
-    icon: IconConges,
-    tone: "gold",
+    Icon: CalendarDays,
+    tone: "sky",
   },
   {
     to: "/mon-espace/bulletins",
     title: "Mes bulletins",
     desc: "Consulter et télécharger vos fiches",
-    icon: IconBulletins,
-    tone: "sand",
+    Icon: FileText,
+    tone: "teal",
   },
   {
     to: "/mon-espace/formations",
     title: "Mes formations",
     desc: "Disponible bientôt",
-    icon: IconFormations,
-    tone: "cream",
+    Icon: GraduationCap,
+    tone: "violet",
   },
   {
     to: "/mon-espace/profil",
     title: "Mon profil",
     desc: "Informations personnelles et contrat",
-    icon: IconProfil,
-    tone: "brown",
+    Icon: UserRound,
+    tone: "slate",
   },
 ];
 
 export default function AccueilRh() {
+  const navigate = useNavigate();
   const user = authService.getUser();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -189,7 +82,6 @@ export default function AccueilRh() {
   const greeting = greetingForHour(now);
   const dateLabel = formatLongDate(now);
   const displayName = user?.fullName || "Collaborateur";
-  const initials = initialsFromName(displayName);
 
   const summary = data?.congesSummary || {
     remaining: 30,
@@ -198,74 +90,105 @@ export default function AccueilRh() {
     total: 30,
     reserved: 0,
   };
-  const poste = data?.employe?.poste || "—";
-  const departement = data?.employe?.departement || "—";
+  const pro = data?.sections?.professionnel || {};
+  const poste = data?.employe?.poste || pro.poste || "—";
+  const departement = data?.employe?.departement || pro.departement || "—";
+  const bulletinsCount = Array.isArray(data?.bulletins) ? data.bulletins.length : 0;
 
-  const usedPct = Math.min(
-    100,
-    Math.round(((Number(summary.used) || 0) / Math.max(1, Number(summary.total) || 30)) * 100),
-  );
+  const kpis = [
+    {
+      id: "employees",
+      title: "Solde de congés",
+      value: String(summary.remaining ?? 0),
+      subtitle: `${summary.used ?? 0} pris · ${summary.total ?? 30} au total`,
+    },
+    {
+      id: "projets",
+      title: "Demandes en attente",
+      value: String(summary.pending ?? 0),
+      subtitle:
+        (summary.reserved ?? 0) > 0
+          ? `${summary.reserved} jour${summary.reserved > 1 ? "s" : ""} réservés`
+          : "Aucune demande en cours",
+    },
+    {
+      id: "clients",
+      title: "Bulletins disponibles",
+      value: String(bulletinsCount),
+      subtitle: "Fiches de paie à consulter",
+    },
+    {
+      id: "filiales",
+      title: "Jours validés",
+      value: `${summary.used ?? 0}`,
+      subtitle: `Sur ${summary.total ?? 30} jours annuels`,
+    },
+  ];
 
   return (
-    <div className="employee-home">
-      <section className="employee-home-hero" aria-labelledby="employee-home-title">
+    <div className="employee-home employee-home--admin dashboard-page">
+      <section className="employee-home-hero employee-home-hero--admin">
         <div className="employee-home-hero__main">
-          <div className="employee-home-hero__identity">
-            <p className="employee-home-hero__eyebrow">
-              {greeting}
-              <span aria-hidden="true"> · </span>
-              <time dateTime={now.toISOString()}>{dateLabel}</time>
-            </p>
-            <div className="employee-home-hero__identity-row">
-              <div className="employee-home-avatar" aria-hidden="true">
-                {initials}
-              </div>
-              <div className="employee-home-hero__identity-copy">
-                <h1 id="employee-home-title" className="employee-home-hero__title">
-                  {displayName}
-                </h1>
-                <p className="employee-home-hero__meta">
-                  <span className="employee-home-chip">{poste}</span>
-                  <span className="employee-home-chip employee-home-chip--soft">
-                    {departement}
-                  </span>
-                </p>
-                <div className="employee-home-hero__actions">
-                  <Link to="/mon-espace/profil" className="employee-home-cta-ghost">
-                    Voir mon profil
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="employee-home-hero__aside" aria-label="Solde de congés">
-          <SoldeRing remaining={summary.remaining} total={summary.total} />
-          <div className="employee-home-hero__aside-copy">
-            <p className="employee-home-hero__aside-title">Solde annuel</p>
-            <p className="employee-home-hero__aside-text">
-              {loading
-                ? "Chargement…"
-                : `${summary.used} jour${summary.used > 1 ? "s" : ""} pris · ${summary.reserved} en réserve`}
-            </p>
-            <div className="employee-home-meter" aria-hidden="true">
-              <span style={{ width: `${usedPct}%` }} />
-            </div>
-            <Link to="/mon-espace/conges" className="employee-home-inline-link">
-              Gérer mes congés <IconArrow />
+          <p className="employee-home-hero__eyebrow">
+            {greeting}
+            <span aria-hidden="true"> · </span>
+            <time dateTime={now.toISOString()}>{dateLabel}</time>
+          </p>
+          <h1 className="employee-home-hero__title">{displayName}</h1>
+          <p className="employee-home-hero__meta">
+            <span className="employee-home-chip">{poste}</span>
+            <span className="employee-home-chip employee-home-chip--soft">
+              {departement}
+            </span>
+          </p>
+          <div className="employee-home-hero__actions">
+            <Link to="/mon-espace/profil" className="btn-outline">
+              Voir mon profil
+            </Link>
+            <Link to="/mon-espace/conges/nouveau" className="btn-primary">
+              Nouvelle demande de congé
             </Link>
           </div>
         </div>
+        <div className="employee-home-hero__aside employee-home-hero__aside--admin">
+          <p className="employee-home-hero__aside-kicker">Solde annuel</p>
+          <p className="employee-home-hero__aside-value">
+            {loading ? "…" : summary.remaining}
+            <span> jours restants</span>
+          </p>
+          <p className="employee-home-hero__aside-text">
+            {loading
+              ? "Chargement…"
+              : `${summary.used} jour${summary.used > 1 ? "s" : ""} pris · ${summary.reserved} en réserve`}
+          </p>
+          <Link to="/mon-espace/conges" className="employee-home-inline-link">
+            Gérer mes congés
+            <ChevronRight size={16} aria-hidden />
+          </Link>
+        </div>
       </section>
 
-      <section className="employee-home-section" aria-labelledby="employee-quick-title">
-        <div className="employee-home-panel__head">
-          <h2 id="employee-quick-title">Accès rapide</h2>
-        </div>
-        <div className="employee-home-quick">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {kpis.map((stat, index) => (
+          <DashboardKpi
+            key={stat.id}
+            stat={stat}
+            index={index}
+            onClick={
+              stat.id === "employees" || stat.id === "projets"
+                ? () => navigate("/mon-espace/conges")
+                : stat.id === "clients"
+                  ? () => navigate("/mon-espace/bulletins")
+                  : undefined
+            }
+          />
+        ))}
+      </div>
+
+      <Panel title="Accès rapide" delay={420}>
+        <div className="employee-home-quick employee-home-quick--admin">
           {QUICK_LINKS.map((link) => {
-            const Icon = link.icon;
+            const Icon = link.Icon;
             return (
               <Link
                 key={link.to}
@@ -273,20 +196,20 @@ export default function AccueilRh() {
                 className={`employee-home-quick__card employee-home-quick__card--${link.tone}`}
               >
                 <span className="employee-home-quick__icon">
-                  <Icon />
+                  <Icon size={18} aria-hidden strokeWidth={1.85} />
                 </span>
                 <div className="employee-home-quick__copy">
                   <h3>{link.title}</h3>
                   <p>{link.desc}</p>
                 </div>
-                <span className="employee-home-quick__go" aria-hidden="true">
-                  <IconArrow />
+                <span className="employee-home-quick__go" aria-hidden>
+                  <ChevronRight size={16} />
                 </span>
               </Link>
             );
           })}
         </div>
-      </section>
+      </Panel>
     </div>
   );
 }

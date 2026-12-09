@@ -23,8 +23,17 @@
   min-width: 0;
 }
 
+.pf-field-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #64748b;
+}
+
 .pf-field--full {
   width: 100%;
+  grid-column: 1 / -1;
 }
 
 .pf-field span {

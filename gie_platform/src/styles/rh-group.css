@@ -228,6 +228,106 @@
   border-top: 1px solid rgba(30, 58, 138, 0.08);
 }
 
+.rh-group-detail__lead {
+  margin: -4px 0 18px;
+  font-size: 14px;
+  color: rgba(30, 58, 138, 0.65);
+}
+
+.rh-group-detail__lead strong {
+  color: var(--Couleurs-Primaire-950, #1e3a8a);
+}
+
+.rh-group-detail__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rh-group-detail-card {
+  background: #fff;
+  border: 1px solid rgba(30, 58, 138, 0.06);
+  border-radius: 4px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.rh-group-detail-card__title {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #1e3a8a);
+}
+
+.rh-group-detail-dl--page {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+
+.rh-group-detail-dl--page div {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.rh-group-detail__actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rh-group-detail__tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.rh-group-detail__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(30, 58, 138, 0.14);
+  background: #fff;
+  color: var(--Couleurs-Primaire-950, #1e3a8a);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rh-group-detail__tab.is-active {
+  background: #557c91;
+  border-color: #557c91;
+  color: #fff;
+}
+
+.rh-group-detail__tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.rh-group-detail__tab.is-active .rh-group-detail__tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.rh-group-detail__hint {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: rgba(30, 58, 138, 0.65);
+}
+
 .btn-outline--danger {
   border-color: rgba(180, 35, 24, 0.35);
   color: #b42318;
@@ -243,6 +343,10 @@
   }
 
   .rh-group-detail-dl div {
+    grid-template-columns: 1fr;
+  }
+
+  .rh-group-detail-dl--page {
     grid-template-columns: 1fr;
   }
 }

@@ -87,17 +87,21 @@ export function buildEmployesListTableColumns({
             items={[
               { key: "view", label: "Voir détails", icon: "eye" },
               { key: "edit", label: "Modifier", icon: "edit" },
-              row.statut === "Actif"
-                ? { key: "toggleStatus", label: "Inactif", icon: "refresh" }
-                : row.statut === "Inactif"
-                  ? { key: "toggleStatus", label: "Actif", icon: "refresh" }
-                  : null,
-              {
-                key: "delete",
-                label: "Supprimer",
-                icon: "trash",
-                danger: true,
-              },
+              onToggleStatus
+                ? row.statut === "Actif"
+                  ? { key: "toggleStatus", label: "Inactif", icon: "refresh" }
+                  : row.statut === "Inactif"
+                    ? { key: "toggleStatus", label: "Actif", icon: "refresh" }
+                    : null
+                : null,
+              onDeleteRow
+                ? {
+                    key: "delete",
+                    label: "Supprimer",
+                    icon: "trash",
+                    danger: true,
+                  }
+                : null,
             ].filter(Boolean)}
             onAction={(key) => {
               if (key === "view") {

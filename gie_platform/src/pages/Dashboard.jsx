@@ -11,6 +11,7 @@ import AvancementTaches from "../components/features/dashboard/AvancementTaches"
 import ListeATraiter from "../components/features/dashboard/ListeATraiter";
 import Panel from "./SuperAdmin/dashboard/Panel";
 import { getDashboardResume } from "../services/dashboardService";
+import { SUBSIDIARY_CONTEXT_EVENT } from "../services/subsidiaryContext";
 
 /** Pages ouvertes depuis les cartes et la liste « À traiter ». */
 const CIBLES = {
@@ -43,25 +44,34 @@ export default function Dashboard() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError("");
+    let requestId = 0;
 
-    getDashboardResume()
-      .then((data) => {
-        if (!cancelled) setResume(data);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.error(err);
-        setError(err.message || "Impossible de charger le tableau de bord");
-        setResume(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    const charger = () => {
+      const id = ++requestId;
+      setLoading(true);
+      setError("");
 
+      getDashboardResume()
+        .then((data) => {
+          if (cancelled || id !== requestId) return;
+          setResume(data);
+        })
+        .catch((err) => {
+          if (cancelled || id !== requestId) return;
+          console.error(err);
+          setError(err.message || "Impossible de charger le tableau de bord");
+          setResume(null);
+        })
+        .finally(() => {
+          if (!cancelled && id === requestId) setLoading(false);
+        });
+    };
+
+    charger();
+    window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, charger);
     return () => {
       cancelled = true;
+      window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, charger);
     };
   }, []);
 
@@ -85,7 +95,9 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {loading
-          ? Array.from({ length: 6 }, (_, i) => <DashboardKpiSquelette key={i} />)
+          ? Array.from({ length: resume?.cartes?.length || 5 }, (_, i) => (
+              <DashboardKpiSquelette key={i} />
+            ))
           : (resume?.cartes || []).map((carte, index) => (
               <DashboardKpi
                 key={carte.id}

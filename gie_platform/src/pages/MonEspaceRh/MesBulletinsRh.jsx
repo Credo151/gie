@@ -47,7 +47,7 @@ export default function MesBulletinsRh() {
   );
 
   return (
-    <div className="employee-page rh-liste-paie rh-liste-paie--portal">
+    <div className="employee-page employee-page--admin rh-liste-paie rh-liste-paie--portal">
       <BulletinPaiePreviewModal
         open={Boolean(previewBulletin)}
         bulletin={previewBulletin}
@@ -56,6 +56,9 @@ export default function MesBulletinsRh() {
 
       <header className="employee-page__head">
         <h1>Mes bulletins de paie</h1>
+        <p className="employee-page__intro">
+          Consultez et téléchargez vos fiches de paie disponibles.
+        </p>
       </header>
 
       {loading ? (

@@ -6,7 +6,11 @@
  */
 
 import { Router } from "express";
-import { authenticate, requireCompanyStaff } from "../../middleware/auth.js";
+import {
+  authenticate,
+  requireCompanyQuitusOffer,
+  requireCompanyStaff,
+} from "../../middleware/auth.js";
 import { PLATFORM_STAFF_ROLES } from "../../constants/roles.js";
 import {
   getResumeGie,
@@ -23,7 +27,8 @@ function requireLecteurQuitus(req, res, next) {
 }
 
 // Utilisateur GIE connecté — pas le compte Quitus.
-router.use(authenticate, requireLecteurQuitus);
+// Entreprise : offre GIE + Quitus obligatoire.
+router.use(authenticate, requireLecteurQuitus, requireCompanyQuitusOffer);
 
 /**
  * @openapi

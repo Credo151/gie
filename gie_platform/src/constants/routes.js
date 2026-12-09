@@ -73,3 +73,10 @@ export const MODULE_LABELS = {
 };
 
 export const ALL_MODULE_KEYS = Object.keys(MODULE_LABELS);
+
+/** Modules disponibles uniquement avec l'offre GIE + Quitus. */
+export const QUITUS_DEPENDENT_MODULES = ["factures", "produits", "finances"];
+
+export const MODULES_SANS_QUITUS = ALL_MODULE_KEYS.filter(
+  (key) => !QUITUS_DEPENDENT_MODULES.includes(key),
+);

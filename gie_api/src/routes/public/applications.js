@@ -57,6 +57,8 @@ router.post("/", async (req, res) => {
     return res.status(201).json({
       id: created.id,
       status: created.status,
+      withQuitus: created.withQuitus,
+      requestedModules: created.requestedModules,
       message:
         source === "demo"
           ? "Votre demande de démonstration a bien été transmise."

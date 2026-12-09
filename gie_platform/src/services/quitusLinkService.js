@@ -1,15 +1,12 @@
 /**
- * Lien Entreprise GIE ↔ Société Quitus (front d’abord).
+ * Lien Entreprise GIE ↔ Société Quitus.
  *
- * Architecture :
- * - Une entreprise GIE (companyId) a au plus une société Quitus associée.
- * - Le snapshot (groupe / filiale / nom) est stocké localement pour l’UI.
- * - La compta lit ce lien plutôt qu’un id orphelin dans le navigateur.
- * - Plus tard : persistance API GIE + métadonnées renvoyées par Quitus.
+ * - Persistance API : GET/PUT/DELETE /settings/entreprise/quitus
+ * - Cache localStorage pour l’UI (topbar, pages compta)
  */
 
 import authService from "./authService";
-import { USE_MOCK_JSON } from "./dataConfig";
+import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import {
   SOCIETES_QUITUS_MOCK,
   enrichirLienQuitus,
@@ -66,6 +63,63 @@ function ecrireLiens(liens) {
   localStorage.setItem(STORAGE_LINKS, JSON.stringify(liens));
 }
 
+function persistLocal(lien) {
+  const companyId = String(lien.companyId || getGieCompanyId());
+  if (!companyId || !lien?.societeId) return;
+  const liens = lireLiens();
+  liens[companyId] = { ...lien, companyId };
+  ecrireLiens(liens);
+  localStorage.setItem(STORAGE_COMPAT_SOCIETE, String(lien.societeId));
+  notifierLienQuitus();
+}
+
+function clearLocal(companyId) {
+  if (!companyId) return;
+  const liens = lireLiens();
+  const societeId = liens[companyId]?.societeId;
+  delete liens[companyId];
+  ecrireLiens(liens);
+  if (societeId && localStorage.getItem(STORAGE_COMPAT_SOCIETE) === String(societeId)) {
+    localStorage.removeItem(STORAGE_COMPAT_SOCIETE);
+  }
+  notifierLienQuitus();
+}
+
+async function apiQuitusLink(method, body) {
+  const res = await fetch(`${API_BASE_URL}/settings/entreprise/quitus`, {
+    method,
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+      "X-Requested-With": "XMLHttpRequest",
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || "Erreur lien Quitus");
+  }
+  return data;
+}
+
+function mapApiLink(data, companyId = getGieCompanyId()) {
+  if (!data?.withQuitus || !data.societeId) return null;
+  const raw = data.link && typeof data.link === "object" ? data.link : {};
+  return enrichirLienQuitus({
+    companyId: String(raw.companyId || companyId),
+    societeId: String(data.societeId || raw.societeId || ""),
+    legalName: String(raw.legalName || ""),
+    currencyCode: String(raw.currencyCode || ""),
+    countryCode: String(raw.countryCode || ""),
+    groupeId: String(raw.groupeId || ""),
+    groupeLibelle: String(raw.groupeLibelle || ""),
+    filialeCode: String(raw.filialeCode || ""),
+    filialeNom: String(raw.filialeNom || ""),
+    linkedAt: String(raw.linkedAt || ""),
+  });
+}
+
 /** @returns {string} */
 export function getGieCompanyId() {
   const user = authService.getUser();
@@ -84,7 +138,6 @@ export async function listSocietesQuitusPourLien() {
   try {
     const liste = await listQuitusSocietes();
     if (!Array.isArray(liste) || liste.length === 0) {
-      // Démo locale si l’API ne renvoie rien (compte service non branché).
       return SOCIETES_QUITUS_MOCK.map((s) => ({ ...s }));
     }
     return liste.map((item) => normaliserSocieteQuitus(item));
@@ -94,15 +147,35 @@ export async function listSocietesQuitusPourLien() {
 }
 
 /**
+ * Cache local (synchrone) — préférer `fetchLienQuitus` au chargement.
  * @param {string} [companyId]
  * @returns {LienQuitus | null}
  */
 export function getLienQuitus(companyId = getGieCompanyId()) {
   if (!companyId) return null;
+  const user = authService.getUser();
+  if (user && user.withQuitus === false) return null;
+
   const liens = lireLiens();
   const lien = liens[companyId];
-  if (!lien || typeof lien !== "object" || !lien.societeId) return null;
-  const base = {
+  if (!lien || typeof lien !== "object" || !lien.societeId) {
+    if (user?.quitusSocieteId) {
+      return enrichirLienQuitus({
+        companyId,
+        societeId: String(user.quitusSocieteId),
+        legalName: "",
+        currencyCode: "",
+        countryCode: "",
+        groupeId: "",
+        groupeLibelle: "",
+        filialeCode: "",
+        filialeNom: "",
+        linkedAt: "",
+      });
+    }
+    return null;
+  }
+  return enrichirLienQuitus({
     companyId: String(lien.companyId || companyId),
     societeId: String(lien.societeId),
     legalName: String(lien.legalName || ""),
@@ -113,26 +186,28 @@ export function getLienQuitus(companyId = getGieCompanyId()) {
     filialeCode: String(lien.filialeCode || ""),
     filialeNom: String(lien.filialeNom || ""),
     linkedAt: String(lien.linkedAt || ""),
-  };
-  const enrichi = enrichirLienQuitus(base);
-  // Persiste le complément (groupe / filiale) pour les prochains chargements.
-  if (
-    enrichi.groupeLibelle !== base.groupeLibelle ||
-    enrichi.filialeNom !== base.filialeNom ||
-    enrichi.groupeId !== base.groupeId
-  ) {
-    liens[companyId] = { ...lien, ...enrichi };
-    ecrireLiens(liens);
+  });
+}
+
+/** Charge le lien depuis l’API et met à jour le cache local. */
+export async function fetchLienQuitus(companyId = getGieCompanyId()) {
+  if (USE_MOCK_JSON) return getLienQuitus(companyId);
+  const data = await apiQuitusLink("GET");
+  const lien = mapApiLink(data, companyId);
+  if (!lien) {
+    clearLocal(companyId);
+    return null;
   }
-  return enrichi;
+  persistLocal(lien);
+  return lien;
 }
 
 /**
  * @param {SocieteQuitusVue} societe
  * @param {string} [companyId]
- * @returns {LienQuitus}
+ * @returns {Promise<LienQuitus>}
  */
-export function saveLienQuitus(societe, companyId = getGieCompanyId()) {
+export async function saveLienQuitus(societe, companyId = getGieCompanyId()) {
   if (!companyId) {
     throw new Error("Aucune entreprise GIE active pour enregistrer le lien Quitus.");
   }
@@ -154,28 +229,26 @@ export function saveLienQuitus(societe, companyId = getGieCompanyId()) {
     linkedAt: new Date().toISOString(),
   };
 
-  const liens = lireLiens();
-  liens[companyId] = lien;
-  ecrireLiens(liens);
-  localStorage.setItem(STORAGE_COMPAT_SOCIETE, lien.societeId);
-  notifierLienQuitus();
-  return lien;
+  if (!USE_MOCK_JSON) {
+    const data = await apiQuitusLink("PUT", lien);
+    const fromApi = mapApiLink(data, companyId) || lien;
+    persistLocal(fromApi);
+    return fromApi;
+  }
+
+  persistLocal(lien);
+  return enrichirLienQuitus(lien);
 }
 
 /**
  * @param {string} [companyId]
  */
-export function clearLienQuitus(companyId = getGieCompanyId()) {
+export async function clearLienQuitus(companyId = getGieCompanyId()) {
   if (!companyId) return;
-  const liens = lireLiens();
-  if (!(companyId in liens)) return;
-  const societeId = liens[companyId]?.societeId;
-  delete liens[companyId];
-  ecrireLiens(liens);
-  if (societeId && localStorage.getItem(STORAGE_COMPAT_SOCIETE) === String(societeId)) {
-    localStorage.removeItem(STORAGE_COMPAT_SOCIETE);
+  if (!USE_MOCK_JSON) {
+    await apiQuitusLink("DELETE");
   }
-  notifierLienQuitus();
+  clearLocal(companyId);
 }
 
 /** Ids des sociétés Quitus déjà associées à une entreprise GIE (toutes entreprises). */

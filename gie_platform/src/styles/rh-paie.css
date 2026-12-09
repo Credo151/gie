@@ -253,10 +253,30 @@
   overflow: hidden;
 }
 
+.rh-payslip-doc--fr {
+  border-color: #3b82f6;
+}
+
+.rh-payslip-doc--cd {
+  border-color: #059669;
+}
+
 .rh-payslip-doc__banner {
   background: var(--primary-200, #BFDBFE);
   padding: 28px 28px;
   border-bottom: 1px solid rgba(30, 58, 138, 0.12);
+}
+
+.rh-payslip-doc--ohada .rh-payslip-doc__banner {
+  background: #f9dc85;
+}
+
+.rh-payslip-doc--fr .rh-payslip-doc__banner {
+  background: #bfdbfe;
+}
+
+.rh-payslip-doc--cd .rh-payslip-doc__banner {
+  background: #a7f3d0;
 }
 
 .rh-payslip-doc__banner-title {
@@ -267,6 +287,14 @@
   letter-spacing: 0.08em;
   text-align: right;
   color: #b76514;
+}
+
+.rh-payslip-doc--fr .rh-payslip-doc__banner-title {
+  color: #1e40af;
+}
+
+.rh-payslip-doc--cd .rh-payslip-doc__banner-title {
+  color: #065f46;
 }
 
 .rh-payslip-doc__infos {

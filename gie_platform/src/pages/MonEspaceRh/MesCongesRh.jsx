@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import authService from "../../services/authService";
 import { getCongesForEmploye } from "../../services/congesService";
 import { computeCongesSummary } from "../../services/rhSharedService";
+import DashboardKpi from "../../components/features/dashboard/DashboardKpi";
 import ZebraDataTable from "../../components/ui/ZebraDataTable";
 import { buildEmployeeCongesTableColumns } from "./employeeCongesTableColumns";
 
@@ -15,6 +16,7 @@ export default function MesCongesRh() {
     pending: 0,
     used: 0,
     total: 30,
+    reserved: 0,
   });
   const [loading, setLoading] = useState(true);
 
@@ -39,11 +41,39 @@ export default function MesCongesRh() {
     [navigate],
   );
 
+  const kpis = [
+    {
+      id: "employees",
+      title: "Solde restant",
+      value: String(summary.remaining ?? 0),
+      subtitle: `${summary.total ?? 30} jours annuels`,
+    },
+    {
+      id: "projets",
+      title: "En attente",
+      value: String(summary.reserved ?? 0),
+      subtitle:
+        summary.pending > 0
+          ? `${summary.pending} demande${summary.pending > 1 ? "s" : ""}`
+          : "Aucune demande en cours",
+    },
+    {
+      id: "filiales",
+      title: "Jours validés",
+      value: String(summary.used ?? 0),
+      subtitle: `Sur ${summary.total ?? 30} jours`,
+    },
+  ];
+
   return (
-    <div className="employee-page rh-liste-conges rh-liste-conges--portal">
+    <div className="employee-page employee-page--admin rh-liste-conges rh-liste-conges--portal">
       <header className="employee-page__head employee-page__head--row">
         <div>
           <h1>Mes congés</h1>
+          <p className="employee-page__intro">
+            Suivez votre solde et vos demandes dans le même esprit que l’espace
+            admin.
+          </p>
         </div>
         <Link to="/mon-espace/conges/nouveau" className="btn-primary">
           Nouvelle demande
@@ -51,30 +81,10 @@ export default function MesCongesRh() {
       </header>
 
       {!loading ? (
-        <div className="employee-conges-summary" aria-label="Synthèse congés">
-          <div className="employee-conges-summary__card employee-conges-summary__card--featured">
-            <span className="employee-conges-summary__label">Solde restant</span>
-            <span className="employee-conges-summary__value">
-              {summary.remaining} jour{summary.remaining > 1 ? "s" : ""}
-            </span>
-          </div>
-          <div className="employee-conges-summary__card">
-            <span className="employee-conges-summary__label">En attente</span>
-            <span className="employee-conges-summary__value">
-              {summary.reserved} jour{summary.reserved > 1 ? "s" : ""}
-            </span>
-            {summary.pending > 0 ? (
-              <span className="employee-conges-summary__meta">
-                {summary.pending} demande{summary.pending > 1 ? "s" : ""}
-              </span>
-            ) : null}
-          </div>
-          <div className="employee-conges-summary__card">
-            <span className="employee-conges-summary__label">Jours validés</span>
-            <span className="employee-conges-summary__value">
-              {summary.used} / {summary.total}
-            </span>
-          </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 mb-5">
+          {kpis.map((stat, index) => (
+            <DashboardKpi key={stat.id} stat={stat} index={index} />
+          ))}
         </div>
       ) : null}
 

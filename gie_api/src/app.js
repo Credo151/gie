@@ -21,6 +21,8 @@ import employeeRoutes from "./routes/employee/index.js";
 import groupRoutes from "./routes/group/index.js";
 import paieRoutes from "./routes/rh/paie.js";
 import documentsRoutes from "./routes/rh/documents.js";
+import produitsRoutes from "./routes/produits/produits.js";
+import financesRoutes from "./routes/finances/index.js";
 import departementsRoutes from "./routes/rh/departements.js";
 import offresRoutes from "./routes/rh/offres.js";
 import presencesRoutes from "./routes/rh/presences.js";
@@ -184,6 +186,8 @@ export function createApp() {
   app.use("/api/exchange-rates", exchangeRatesRoutes);
   app.use("/api/factures/codes-promo", codesPromoRoutes);
   app.use("/api/factures", facturesRoutes);
+  app.use("/api/produits", produitsRoutes);
+  app.use("/api/finances", financesRoutes);
   app.use("/api/clients", clientsRoutes);
   app.use("/api/client-groups", clientGroupsRoutes);
   app.use("/api/entrepots", entrepotsRoutes);

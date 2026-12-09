@@ -6,6 +6,7 @@ import {
   ADMIN_BASE,
   ALL_MODULE_KEYS,
   MODULE_LABELS,
+  QUITUS_DEPENDENT_MODULES,
 } from "../../constants/routes";
 import {
   STANDALONE,
@@ -35,12 +36,14 @@ export default function NouvelleEntreprise() {
   const [adminEmail, setAdminEmail] = useState("");
   const [adminFullName, setAdminFullName] = useState("");
   const [companyType, setCompanyType] = useState(STANDALONE);
+  const [withQuitus, setWithQuitus] = useState(false);
   const [modules, setModules] = useState(["rh"]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [createdAccount, setCreatedAccount] = useState(null);
 
   const toggleModule = (key) => {
+    if (!withQuitus && QUITUS_DEPENDENT_MODULES.includes(key)) return;
     setModules((prev) =>
       prev.includes(key) ? prev.filter((m) => m !== key) : [...prev, key],
     );
@@ -60,6 +63,7 @@ export default function NouvelleEntreprise() {
         adminEmail,
         adminFullName,
         modules,
+        withQuitus,
         companyType,
         groupMode: companyType === HOLDING,
       });
@@ -262,6 +266,45 @@ export default function NouvelleEntreprise() {
         </section>
 
         <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+          <h3 className="m-0 text-[15px] font-extrabold tracking-tight text-[#263746]">
+            Offre
+          </h3>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              aria-pressed={!withQuitus}
+              onClick={() => {
+                setWithQuitus(false);
+                setModules((prev) =>
+                  prev.filter((k) => !QUITUS_DEPENDENT_MODULES.includes(k)),
+                );
+              }}
+              className={cn(
+                "rounded-xl border px-3 py-3 text-left text-[14px] font-bold",
+                !withQuitus
+                  ? "!border-[#557C91]/50 !bg-[#eef3f6] !text-[#263746]"
+                  : "!border-slate-200 !bg-white !text-slate-600",
+              )}
+            >
+              GIE uniquement
+            </button>
+            <button
+              type="button"
+              aria-pressed={withQuitus}
+              onClick={() => setWithQuitus(true)}
+              className={cn(
+                "rounded-xl border px-3 py-3 text-left text-[14px] font-bold",
+                withQuitus
+                  ? "!border-[#557C91]/50 !bg-[#eef3f6] !text-[#263746]"
+                  : "!border-slate-200 !bg-white !text-slate-600",
+              )}
+            >
+              GIE + Quitus
+            </button>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="m-0 text-[15px] font-extrabold tracking-tight text-[#263746]">
               Modules activés
@@ -273,14 +316,18 @@ export default function NouvelleEntreprise() {
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {ALL_MODULE_KEYS.map((key) => {
               const coche = modules.includes(key);
+              const locked =
+                QUITUS_DEPENDENT_MODULES.includes(key) && !withQuitus;
               return (
                 <button
                   key={key}
                   type="button"
                   aria-pressed={coche}
+                  disabled={locked}
                   onClick={() => toggleModule(key)}
                   className={cn(
                     "flex cursor-pointer items-center gap-2.5 !rounded-xl !px-3 !py-3 text-left text-[14px] font-bold",
+                    locked && "cursor-not-allowed opacity-50",
                     coche
                       ? "!border !border-[#557C91]/50 !bg-[#eef3f6] !text-[#263746]"
                       : "!border !border-slate-200 !bg-white !text-slate-600 hover:!border-slate-300",

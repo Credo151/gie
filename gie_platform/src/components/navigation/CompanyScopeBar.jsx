@@ -19,8 +19,9 @@ function useScope() {
 }
 
 /**
- * Groupe = l'entreprise GIE (la même est créée dans Quitus si les deux sont achetés).
- * Filiale = les filiales créées dans GIE (elles existent aussi dans Quitus dans ce cas).
+ * Barre de contexte entreprise :
+ * - à gauche : nom de l'entreprise (holding)
+ * - à droite : pays des filiales GIE (même entités côté Quitus si les deux modules sont achetés)
  */
 export function CompanyScopeProvider({ children }) {
   const [user, setUser] = useState(() => authService.getUser());
@@ -127,17 +128,16 @@ export function CompanyScopeProvider({ children }) {
   );
 }
 
-function Puce({ label, value, tone, className }) {
+function Puce({ value, tone, className, title }) {
   return (
     <span
       className={cn(
-        "inline-flex h-9 max-w-[18rem] shrink-0 items-center gap-1.5 overflow-hidden rounded-md border px-2.5 text-sm font-semibold leading-none text-black",
+        "inline-flex h-9 max-w-[18rem] shrink-0 items-center overflow-hidden rounded-md border px-2.5 text-sm font-semibold leading-none text-black",
         tone === "groupe" && "border-blue-300 bg-blue-50",
         className,
       )}
-      title={value ? `${label} : ${value}` : label}
+      title={title || value || undefined}
     >
-      <em className="shrink-0 not-italic font-bold text-black">{label}</em>
       <strong className="min-w-0 truncate font-bold tracking-tight text-black">
         {value || "—"}
       </strong>
@@ -145,11 +145,14 @@ function Puce({ label, value, tone, className }) {
   );
 }
 
+function paysFiliale(filiale) {
+  return String(filiale?.country || "").trim() || filiale?.name || "—";
+}
+
 export function CompanyGroupSlot() {
   const { groupe, chargement } = useScope();
-  return (
-    <Puce label="Groupe" value={chargement ? "Chargement…" : groupe} tone="groupe" />
-  );
+  const nom = chargement ? "Chargement…" : groupe;
+  return <Puce value={nom} tone="groupe" title={nom} />;
 }
 
 export function CompanyFilialeSlot() {
@@ -164,25 +167,26 @@ export function CompanyFilialeSlot() {
   return (
     <label
       className={cn(
-        "hidden h-9 shrink-0 items-center gap-1.5 rounded-md border border-sky-300 bg-sky-50 px-2.5 text-sm font-bold leading-none text-black sm:inline-flex",
+        "hidden h-9 shrink-0 items-center rounded-md border border-sky-300 bg-sky-50 px-2.5 text-sm font-bold leading-none text-black sm:inline-flex",
         peutChoisir ? "cursor-pointer" : "cursor-not-allowed opacity-60",
       )}
     >
-      <span className="shrink-0 font-bold text-black">Filiale</span>
       <select
         className="w-auto max-w-[14rem] truncate border-0 bg-transparent py-0 pr-1 text-sm font-bold text-black outline-none"
-        aria-label="Filiale"
+        aria-label="Pays de la filiale"
         value={valeur}
         disabled={!peutChoisir}
         onChange={(e) => choisirFiliale(e.target.value)}
       >
-        {peutChoisir ? <option value="">Siège</option> : null}
+        {peutChoisir ? (
+          <option value="">Tous les pays</option>
+        ) : null}
         {filiales.length === 0 ? (
-          <option value="">{chargement ? "Chargement…" : "Aucune filiale"}</option>
+          <option value="">{chargement ? "Chargement…" : "Aucun pays"}</option>
         ) : (
           filiales.map((f) => (
             <option key={f.id} value={String(f.id)}>
-              {f.name}
+              {paysFiliale(f)}
             </option>
           ))
         )}

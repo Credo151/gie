@@ -4,6 +4,8 @@ import {
   DEFAULT_COMPANY_MODULES,
   COMPANY_ADMIN,
   PLATFORM_STAFF_ROLES,
+  QUITUS_DEPENDENT_MODULES,
+  sanitizeModulesForOffer,
 } from "../constants/roles.js";
 import {
   STANDALONE,
@@ -56,8 +58,21 @@ function resolveCompanyType(payload) {
   return STANDALONE;
 }
 
+function parseQuitusLinkJson(raw) {
+  if (!raw) return null;
+  if (typeof raw === "object") return raw;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function mapCompanyRow(row, modules = [], extras = {}) {
   if (!row) return null;
+  const withQuitus = Boolean(row.with_quitus);
+  const quitusLink = parseQuitusLinkJson(row.quitus_link_json);
   return {
     id: row.id,
     name: row.name,
@@ -66,6 +81,9 @@ function mapCompanyRow(row, modules = [], extras = {}) {
     companyType: row.company_type || STANDALONE,
     parentId: row.parent_id ?? null,
     country: row.country ?? null,
+    withQuitus,
+    quitusSocieteId: row.quitus_societe_id || null,
+    quitusLink,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     modules,
@@ -388,10 +406,17 @@ export async function createCompany(payload, audit = {}) {
     String(payload.adminFullName || "").trim() || "Administrateur";
   const { name, adminEmail } = await validateCreatePayload(payload, companyType);
 
-  const modules =
+  const withQuitus = Boolean(payload.withQuitus);
+  const modules = sanitizeModulesForOffer(
     Array.isArray(payload.modules) && payload.modules.length
       ? payload.modules
-      : DEFAULT_COMPANY_MODULES;
+      : withQuitus
+        ? DEFAULT_COMPANY_MODULES
+        : DEFAULT_COMPANY_MODULES.filter(
+            (key) => !QUITUS_DEPENDENT_MODULES.includes(key),
+          ),
+    withQuitus,
+  );
 
   const matriculePrefix = suggestMatriculePrefix(name);
   const country = String(payload.country || "").trim() || null;
@@ -401,9 +426,9 @@ export async function createCompany(payload, audit = {}) {
   const result = await tx(async (db) => {
     const slug = await uniqueSlug(db, slugify(payload.slug || name));
     const { id: companyId } = await db.run(
-      `INSERT INTO companies (name, slug, status, company_type, parent_id, country)
-       VALUES (?, ?, 'active', ?, ?, ?)`,
-      [name, slug, companyType, parentId, country],
+      `INSERT INTO companies (name, slug, status, company_type, parent_id, country, with_quitus)
+       VALUES (?, ?, 'active', ?, ?, ?, ?)`,
+      [name, slug, companyType, parentId, country, withQuitus ? 1 : 0],
     );
 
     const settingsCountry = String(payload.country || country || "").trim();
@@ -520,13 +545,156 @@ export async function deleteCompany(companyId) {
   return { id: String(id), deleted: true };
 }
 
-export async function updateCompanyModules(companyId, modules) {
+export async function companyHasQuitus(companyId) {
+  const row = await getCompanyRecord(companyId);
+  return Boolean(row?.with_quitus);
+}
+
+export async function updateCompanyQuitusOffer(companyId, withQuitus, audit = {}) {
+  const id = Number(companyId);
+  await assertCompanyExists(id);
+  const enabled = Boolean(withQuitus);
+
+  await tx(async (db) => {
+    await db.run(
+      `UPDATE companies
+       SET with_quitus = ?,
+           quitus_societe_id = CASE WHEN ? = 1 THEN quitus_societe_id ELSE NULL END,
+           quitus_link_json = CASE WHEN ? = 1 THEN quitus_link_json ELSE NULL END,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [enabled ? 1 : 0, enabled ? 1 : 0, enabled ? 1 : 0, id],
+    );
+
+    if (!enabled) {
+      for (const key of QUITUS_DEPENDENT_MODULES) {
+        await db.run(
+          `INSERT INTO company_modules (company_id, module_key, enabled)
+           VALUES (?, ?, 0)
+           ON CONFLICT(company_id, module_key) DO UPDATE SET enabled = 0`,
+          [id, key],
+        );
+      }
+    }
+  });
+
+  await logActivity({
+    type: enabled ? "company_quitus_enabled" : "company_quitus_disabled",
+    label: enabled ? "Offre Quitus activée" : "Offre Quitus désactivée",
+    detail: `Entreprise #${id}`,
+    actorId: audit.actorId,
+    actorName: audit.actorName,
+    ipAddress: audit.ipAddress,
+  });
+
+  return getCompanyById(id);
+}
+
+export async function getCompanyQuitusLink(companyId) {
+  const row = await getCompanyRecord(companyId);
+  if (!row) {
+    const err = new Error("Entreprise introuvable");
+    err.status = 404;
+    throw err;
+  }
+  if (!row.with_quitus) {
+    return {
+      withQuitus: false,
+      societeId: null,
+      link: null,
+    };
+  }
+  const link = parseQuitusLinkJson(row.quitus_link_json);
+  return {
+    withQuitus: true,
+    societeId: row.quitus_societe_id || link?.societeId || null,
+    link,
+  };
+}
+
+export async function setCompanyQuitusLink(companyId, payload = {}, audit = {}) {
+  const id = Number(companyId);
+  const row = await getCompanyRecord(id);
+  if (!row || row.deleted_at) {
+    const err = new Error("Entreprise introuvable");
+    err.status = 404;
+    throw err;
+  }
+  if (!row.with_quitus) {
+    const err = new Error(
+      "Activez d'abord l'offre GIE + Quitus pour lier une société",
+    );
+    err.status = 403;
+    throw err;
+  }
+
+  const societeId = String(payload.societeId || payload.id || "").trim();
+  if (!societeId) {
+    const err = new Error("Choisissez une société Quitus");
+    err.status = 400;
+    throw err;
+  }
+
+  const link = {
+    companyId: String(id),
+    societeId,
+    legalName: String(payload.legalName || "").trim(),
+    currencyCode: String(payload.currencyCode || "").trim(),
+    countryCode: String(payload.countryCode || "").trim(),
+    groupeId: String(payload.groupeId || "").trim(),
+    groupeLibelle: String(payload.groupeLibelle || "").trim(),
+    filialeCode: String(payload.filialeCode || "").trim(),
+    filialeNom: String(payload.filialeNom || "").trim(),
+    linkedAt: new Date().toISOString(),
+  };
+
+  await run(
+    `UPDATE companies
+     SET quitus_societe_id = ?, quitus_link_json = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ?`,
+    [societeId, JSON.stringify(link), id],
+  );
+
+  await logActivity({
+    type: "company_quitus_linked",
+    label: "Société Quitus liée",
+    detail: `${link.legalName || societeId} → entreprise #${id}`,
+    actorId: audit.actorId,
+    actorName: audit.actorName,
+    ipAddress: audit.ipAddress,
+  });
+
+  return getCompanyQuitusLink(id);
+}
+
+export async function clearCompanyQuitusLink(companyId, audit = {}) {
   const id = Number(companyId);
   await assertCompanyExists(id);
 
-  const enabledSet = new Set(
-    Array.isArray(modules) ? modules.filter(Boolean) : [],
+  await run(
+    `UPDATE companies
+     SET quitus_societe_id = NULL, quitus_link_json = NULL, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ?`,
+    [id],
   );
+
+  await logActivity({
+    type: "company_quitus_unlinked",
+    label: "Lien Quitus retiré",
+    detail: `Entreprise #${id}`,
+    actorId: audit.actorId,
+    actorName: audit.actorName,
+    ipAddress: audit.ipAddress,
+  });
+
+  return getCompanyQuitusLink(id);
+}
+
+export async function updateCompanyModules(companyId, modules) {
+  const id = Number(companyId);
+  await assertCompanyExists(id);
+  const withQuitus = await companyHasQuitus(id);
+  const enabledSet = new Set(sanitizeModulesForOffer(modules, withQuitus));
 
   await tx(async (db) => {
     for (const key of DEFAULT_COMPANY_MODULES) {
@@ -567,14 +735,15 @@ export async function isModuleEnabled(companyId, moduleKey) {
 }
 
 export async function getEnabledModuleKeys(companyId) {
+  const withQuitus = await companyHasQuitus(companyId);
   const rows = await many(
     `SELECT module_key, enabled FROM company_modules WHERE company_id = ? ORDER BY module_key`,
     [Number(companyId)],
   );
 
-  if (!rows.length) {
-    return [...DEFAULT_COMPANY_MODULES];
-  }
+  const enabled = !rows.length
+    ? [...DEFAULT_COMPANY_MODULES]
+    : rows.filter((row) => row.enabled).map((row) => row.module_key);
 
-  return rows.filter((row) => row.enabled).map((row) => row.module_key);
+  return sanitizeModulesForOffer(enabled, withQuitus);
 }

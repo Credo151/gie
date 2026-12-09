@@ -15,12 +15,14 @@ import {
   ADMIN_BASE,
   ALL_MODULE_KEYS,
   MODULE_LABELS,
+  QUITUS_DEPENDENT_MODULES,
 } from "../../constants/routes";
 import AppToast from "../../components/ui/AppToast";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import {
   getCompanyById,
   updateCompanyModules,
+  updateCompanyQuitusOffer,
   updateCompanyStatus,
 } from "../../services/companiesService";
 import { getCompanyAccounts } from "../../services/adminPlatformService";
@@ -67,9 +69,11 @@ export default function DetailEntreprise() {
   const location = useLocation();
   const [company, setCompany] = useState(null);
   const [modules, setModules] = useState([]);
+  const [withQuitus, setWithQuitus] = useState(false);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingOffer, setSavingOffer] = useState(false);
   const [rechercheCompte, setRechercheCompte] = useState("");
   const [filtreRole, setFiltreRole] = useState("");
   const [toast, setToast] = useState({ open: false, message: "", tone: "success" });
@@ -89,6 +93,7 @@ export default function DetailEntreprise() {
       setCompany(demo);
       const enabled = (demo.modules || []).filter((m) => m.enabled).map((m) => m.moduleKey);
       setModules(enabled.length ? enabled : ["rh"]);
+      setWithQuitus(Boolean(demo.withQuitus));
       setAccounts([]);
       setLoading(false);
       return;
@@ -99,6 +104,7 @@ export default function DetailEntreprise() {
         setCompany(data);
         const enabled = (data.modules || []).filter((m) => m.enabled).map((m) => m.moduleKey);
         setModules(enabled.length ? enabled : ["rh"]);
+        setWithQuitus(Boolean(data.withQuitus));
         const rows = Array.isArray(list) ? list : [];
         setAccounts(rows.filter((account) => String(account.companyId) === String(data.id)));
       })
@@ -114,7 +120,37 @@ export default function DetailEntreprise() {
   }, [reload]);
 
   const toggleModule = (key) => {
+    if (!withQuitus && QUITUS_DEPENDENT_MODULES.includes(key)) return;
     setModules((prev) => (prev.includes(key) ? prev.filter((m) => m !== key) : [...prev, key]));
+  };
+
+  const handleToggleQuitusOffer = async () => {
+    const next = !withQuitus;
+    setSavingOffer(true);
+    if (company?.demo) {
+      setWithQuitus(next);
+      if (!next) {
+        setModules((prev) => prev.filter((k) => !QUITUS_DEPENDENT_MODULES.includes(k)));
+      }
+      setCompany((actuel) => ({ ...actuel, withQuitus: next }));
+      notifier(next ? "Offre GIE + Quitus activée." : "Offre Quitus retirée.");
+      setSavingOffer(false);
+      return;
+    }
+    try {
+      const updated = await updateCompanyQuitusOffer(companyId, next);
+      setCompany(updated);
+      setWithQuitus(Boolean(updated.withQuitus));
+      const enabled = (updated.modules || [])
+        .filter((m) => m.enabled)
+        .map((m) => m.moduleKey);
+      setModules(enabled.length ? enabled : ["rh"]);
+      notifier(next ? "Offre GIE + Quitus activée." : "Offre Quitus retirée.");
+    } catch (err) {
+      notifier(err.message || "Impossible de modifier l'offre Quitus.", "error");
+    } finally {
+      setSavingOffer(false);
+    }
   };
 
   const handleSaveModules = async () => {
@@ -297,6 +333,31 @@ export default function DetailEntreprise() {
       </div>
 
       <Panel
+        title="Offre Quitus"
+        delay={260}
+        action={
+          <button
+            type="button"
+            disabled={savingOffer}
+            onClick={handleToggleQuitusOffer}
+            className="inline-flex h-8 cursor-pointer items-center rounded-lg !border-0 !bg-[#557C91] px-3 text-xs font-semibold !text-white shadow-sm hover:!bg-[#446578] disabled:cursor-wait disabled:opacity-60"
+          >
+            {savingOffer
+              ? "…"
+              : withQuitus
+                ? "Retirer Quitus"
+                : "Activer GIE + Quitus"}
+          </button>
+        }
+      >
+        <p className="m-0 text-[13px] leading-relaxed text-slate-600">
+          {withQuitus
+            ? "Offre GIE + Quitus active : Factures, Produits et Finance peuvent être activés."
+            : "GIE seul : Factures, Produits et Finance restent indisponibles."}
+        </p>
+      </Panel>
+
+      <Panel
         title="Modules activés"
         delay={280}
         action={
@@ -313,14 +374,18 @@ export default function DetailEntreprise() {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {ALL_MODULE_KEYS.map((key) => {
             const coche = modules.includes(key);
+            const quitusOnly = QUITUS_DEPENDENT_MODULES.includes(key);
+            const locked = quitusOnly && !withQuitus;
             return (
               <button
                 key={key}
                 type="button"
                 aria-pressed={coche}
+                disabled={locked}
                 onClick={() => toggleModule(key)}
                 className={cn(
                   "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[12px] font-semibold shadow-sm transition-all",
+                  locked && "cursor-not-allowed opacity-50",
                   coche
                     ? "!border-[#557C91]/50 !bg-[#eef3f6] !text-[#263746]"
                     : "!border-slate-200 !bg-white !text-slate-500 hover:!border-slate-300",
@@ -338,6 +403,11 @@ export default function DetailEntreprise() {
                   ✓
                 </span>
                 {MODULE_LABELS[key]}
+                {quitusOnly ? (
+                  <span className="ml-auto text-[10px] font-bold text-slate-400">
+                    Quitus
+                  </span>
+                ) : null}
               </button>
             );
           })}

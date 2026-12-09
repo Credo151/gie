@@ -16,10 +16,9 @@ export function resumeVide() {
     cartes: [
       carte("ca", "Chiffre d'affaires", "0 FCFA", "Aucune facture émise", "factures"),
       carte("clients", "Clients", "0", "Aucun client", "clients"),
-      carte("support", "Support client", "0", "tickets ouverts", "tickets"),
+      carte("filiales", "Nombre de filiales", "0", "Aucune filiale", "filiales"),
       carte("employees", "Employés actifs", "0", "Liste des employés", "employes"),
       carte("projets", "Projets en cours", "0", "Aucun projet", "projets"),
-      carte("filiales", "Filiales actives", "0", "Aucune filiale"),
     ],
     graphiques: {
       chiffreAffaires: MOIS_COURTS.map((mois) => ({ mois, facture: 0, encaisse: 0 })),
@@ -39,8 +38,8 @@ export function resumeVide() {
 }
 
 /**
- * Résumé du tableau de bord entreprise : cartes (CA, clients, support, employés,
- * projets, filiales), graphiques et points à traiter.
+ * Résumé du tableau de bord entreprise : cartes (CA, clients, filiales, employés,
+ * projets), graphiques et points à traiter.
  * @returns {Promise<ReturnType<typeof resumeVide>>}
  */
 export async function getDashboardResume() {

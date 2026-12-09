@@ -92,6 +92,12 @@ export const DEFAULT_COMPANY_MODULES = [
   "administrations",
 ];
 
+/**
+ * Modules réservés à l'offre « GIE + Quitus ».
+ * Sans Quitus, ils restent absents du catalogue client et des routes API.
+ */
+export const QUITUS_DEPENDENT_MODULES = ["factures", "produits", "finances"];
+
 export const COMPANY_MODULE_LABELS = {
   rh: "Ressources Humaines",
   crm: "CRM",
@@ -102,6 +108,19 @@ export const COMPANY_MODULE_LABELS = {
   statistiques: "Statistiques",
   administrations: "Administrations",
 };
+
+/** Filtre les modules selon l'offre (avec / sans Quitus). */
+export function sanitizeModulesForOffer(modules, withQuitus) {
+  const list = (Array.isArray(modules) ? modules : [])
+    .map((key) => String(key || "").trim())
+    .filter((key) => DEFAULT_COMPANY_MODULES.includes(key));
+  if (withQuitus) return [...new Set(list)];
+  return [...new Set(list.filter((key) => !QUITUS_DEPENDENT_MODULES.includes(key)))];
+}
+
+export function isQuitusDependentModule(moduleKey) {
+  return QUITUS_DEPENDENT_MODULES.includes(String(moduleKey || ""));
+}
 
 /** Sections du portail Administration GIE (permissions staff). */
 export const PLATFORM_ADMIN_MODULE_KEYS = [

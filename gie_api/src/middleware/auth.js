@@ -10,8 +10,14 @@ import {
   EMPLOYEE,
   PLATFORM_FULL_ACCESS_ROLES,
   PLATFORM_STAFF_ROLES,
+  isQuitusDependentModule,
 } from "../constants/roles.js";
+import {
+  companyHasQuitus,
+  isModuleEnabled,
+} from "../services/companiesService.js";
 import { getCompanyUserAccess } from "../services/companyTeamService.js";
+import { requireResolvedCompanyId } from "../utils/companyScope.js";
 import { readSessionToken } from "../utils/session.js";
 
 export const PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
@@ -128,6 +134,54 @@ export function requireModuleAccess(moduleKey, { openRead = false } = {}) {
         : "Votre rôle ne donne pas accès à ce module",
     });
   };
+}
+
+/**
+ * Vérifie que le module est activé pour l'entreprise (et l'offre Quitus
+ * si le module en dépend). Les rôles plateforme passent sans filtre.
+ */
+export function requireEnabledCompanyModule(moduleKey) {
+  return async (req, res, next) => {
+    if (req.user && PLATFORM_STAFF_ROLES.includes(req.user.role)) return next();
+    try {
+      const companyId = await requireResolvedCompanyId(req);
+      if (isQuitusDependentModule(moduleKey) && !(await companyHasQuitus(companyId))) {
+        return res.status(403).json({
+          message: "Module réservé à l'offre GIE + Quitus",
+        });
+      }
+      if (!(await isModuleEnabled(companyId, moduleKey))) {
+        return res.status(403).json({
+          message: "Module non activé pour cette entreprise",
+        });
+      }
+      return next();
+    } catch (err) {
+      return res.status(err.status || 403).json({
+        message: err.message || "Accès module refusé",
+      });
+    }
+  };
+}
+
+/** Entreprise avec offre Quitus obligatoire (sauf staff plateforme). */
+export function requireCompanyQuitusOffer(req, res, next) {
+  if (req.user && PLATFORM_STAFF_ROLES.includes(req.user.role)) return next();
+  return (async () => {
+    try {
+      const companyId = await requireResolvedCompanyId(req);
+      if (!(await companyHasQuitus(companyId))) {
+        return res.status(403).json({
+          message: "Offre GIE + Quitus requise",
+        });
+      }
+      return next();
+    } catch (err) {
+      return res.status(err.status || 403).json({
+        message: err.message || "Accès Quitus refusé",
+      });
+    }
+  })();
 }
 
 export function requireEmployee(req, res, next) {

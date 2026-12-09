@@ -4,7 +4,6 @@ import {
   ChevronRight,
   FolderKanban,
   Handshake,
-  LifeBuoy,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -24,12 +23,6 @@ const TONES = {
     pastille: "bg-linear-to-br from-teal-400 to-cyan-600 shadow-teal-500/40",
     halo: "bg-teal-500",
     barre: "bg-linear-to-r from-teal-400 to-cyan-600",
-  },
-  support: {
-    Icone: LifeBuoy,
-    pastille: "bg-linear-to-br from-amber-400 to-orange-500 shadow-amber-500/40",
-    halo: "bg-amber-500",
-    barre: "bg-linear-to-r from-amber-400 to-orange-500",
   },
   employees: {
     Icone: Users,
@@ -51,7 +44,7 @@ const TONES = {
   },
 };
 
-/** Style d'une carte : son `id` (ca, clients, support, employees, projets, filiales). */
+/** Style d'une carte : son `id` (ca, clients, employees, projets, filiales). */
 function cleDeStat(stat) {
   return TONES[stat.id] ? stat.id : "ca";
 }

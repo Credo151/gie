@@ -79,6 +79,17 @@ export function runMigrations(db) {
   if (!hasColumn(db, "companies", "deleted_at")) {
     db.exec("ALTER TABLE companies ADD COLUMN deleted_at TEXT");
   }
+  if (!hasColumn(db, "companies", "with_quitus")) {
+    db.exec(
+      "ALTER TABLE companies ADD COLUMN with_quitus INTEGER NOT NULL DEFAULT 0",
+    );
+  }
+  if (!hasColumn(db, "companies", "quitus_societe_id")) {
+    db.exec("ALTER TABLE companies ADD COLUMN quitus_societe_id TEXT");
+  }
+  if (!hasColumn(db, "companies", "quitus_link_json")) {
+    db.exec("ALTER TABLE companies ADD COLUMN quitus_link_json TEXT");
+  }
   if (!hasColumn(db, "users", "status")) {
     db.exec("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
   }
@@ -134,6 +145,7 @@ export function runMigrations(db) {
   ensureCodesPromoTable(db);
   ensureClientsTables(db);
   ensureProjectsTables(db);
+  ensureProduitsTable(db);
   ensureCompanyApplicationsTable(db);
   ensureActivityLogsTable(db);
 
@@ -255,6 +267,11 @@ function ensureCompanyApplicationsTable(db) {
   }
   if (!hasColumn(db, "company_applications", "candidate_message")) {
     db.exec("ALTER TABLE company_applications ADD COLUMN candidate_message TEXT");
+  }
+  if (!hasColumn(db, "company_applications", "with_quitus")) {
+    db.exec(
+      "ALTER TABLE company_applications ADD COLUMN with_quitus INTEGER NOT NULL DEFAULT 0",
+    );
   }
 }
 
@@ -596,6 +613,30 @@ function ensureClientsTables(db) {
 
     CREATE INDEX IF NOT EXISTS idx_support_tickets_company
       ON support_tickets (company_id, deleted_at);
+  `);
+}
+
+function ensureProduitsTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS produits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      sku TEXT,
+      category TEXT,
+      stock INTEGER NOT NULL DEFAULT 0,
+      price TEXT,
+      status TEXT NOT NULL DEFAULT 'Actif',
+      description TEXT,
+      image_url TEXT,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_produits_company
+      ON produits (company_id, deleted_at);
   `);
 }
 

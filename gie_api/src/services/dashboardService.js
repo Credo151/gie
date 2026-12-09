@@ -1,9 +1,6 @@
 import { many, one } from "../db/client.js";
 import { HOLDING, SUBSIDIARY } from "../constants/companyTypes.js";
-import {
-  getCompanyRecord,
-  listCompanies,
-} from "./companiesService.js";
+import { getCompanyRecord } from "./companiesService.js";
 import { listClients } from "./clientsService.js";
 import { listProjects } from "./projectsService.js";
 import { listTickets } from "./supportTicketsService.js";
@@ -27,25 +24,90 @@ function formatMoney(amount, currency = "XOF") {
 
 const sum = (rows, pick) => rows.reduce((total, row) => total + pick(row), 0);
 const horsTaxe = (row) => row.montant - (row.tva ?? 0);
+const placeholders = (list) => list.map(() => "?").join(", ");
+
+function entityRole(company) {
+  if (company?.company_type === HOLDING) return "siege";
+  if (company?.company_type === SUBSIDIARY) return "filiale";
+  return "entreprise";
+}
+
+async function getActiveSubsidiaries(holdingId) {
+  return many(
+    `SELECT * FROM companies
+     WHERE parent_id = ?
+       AND company_type = 'subsidiary'
+       AND status = 'active'
+       AND deleted_at IS NULL
+     ORDER BY name ASC`,
+    [holdingId],
+  );
+}
 
 /**
- * Indicateurs financiers de l'année civile, dans la devise de l'entreprise
- * (les factures dans une autre devise ne sont pas converties, donc ignorées).
- * Montants HT : la TVA collectée ou payée n'est ni un produit ni une charge.
- * Bénéfice = CA − factures reçues − coût employeur des bulletins (hors annulés).
+ * Siège sans pays choisi → siège + filiales actives (vue consolidée).
+ * Filiale (pays choisi via x-company-id) → cette entreprise seule.
  */
-async function getFinancialSummary(company, now = new Date()) {
-  const entity = await toEntity(company, "entreprise");
+async function resolveDashboardScope(company) {
+  if (!company) {
+    return { root: null, companies: [], ids: [], consolidated: false, isHolding: false };
+  }
+  if (company.company_type !== HOLDING) {
+    return {
+      root: company,
+      companies: [company],
+      ids: [company.id],
+      consolidated: false,
+      isHolding: false,
+    };
+  }
+  const active = await getActiveSubsidiaries(company.id);
+  const companies = [company, ...active];
+  return {
+    root: company,
+    companies,
+    ids: companies.map((c) => c.id),
+    consolidated: active.length > 0,
+    isHolding: true,
+  };
+}
+
+/**
+ * Indicateurs financiers de l'année civile, dans la devise du siège / de l'entité.
+ * Montants HT ; bénéfice = CA − achats − coût employeur des bulletins (hors annulés).
+ * Accepte une ou plusieurs entreprises (vue consolidée groupe).
+ */
+async function getFinancialSummary(companies, now = new Date()) {
+  const list = Array.isArray(companies) ? companies.filter(Boolean) : [companies].filter(Boolean);
+  if (list.length === 0) {
+    const year = String(now.getFullYear());
+    return {
+      year,
+      currency: "XOF",
+      chiffreAffaires: 0,
+      encaisse: 0,
+      benefice: 0,
+      ventesDuMois: 0,
+      moisLabel: MONTHS_FR[now.getMonth()],
+    };
+  }
+
+  const entities = await Promise.all(
+    list.map((company) => toEntity(company, entityRole(company))),
+  );
+  const currency = entities[0].currency;
   const year = String(now.getFullYear());
   const month = `${year}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const inYear = (row) => row.date?.startsWith(year) && row.devise === entity.currency;
+  const inYear = (row) => row.date?.startsWith(year) && row.devise === currency;
 
-  const emitted = await listEmittedInvoices([entity]);
+  const emitted = await listEmittedInvoices(entities);
   const ventes = emitted.filter(inYear);
-  const achats = (await listReceivedInvoices([entity])).filter(inYear);
-  const bulletins = (await listBulletins(company.id, { annee: year })).filter(
-    (b) => b.statut !== "Annulé",
+  const achats = (await listReceivedInvoices(entities)).filter(inYear);
+
+  const bulletinsNested = await Promise.all(
+    list.map((company) => listBulletins(company.id, { annee: year })),
   );
+  const bulletins = bulletinsNested.flat().filter((b) => b.statut !== "Annulé");
 
   const chiffreAffaires = sum(ventes, horsTaxe);
   const encaisse = sum(ventes.filter((row) => row.statut === "Payé"), horsTaxe);
@@ -54,7 +116,7 @@ async function getFinancialSummary(company, now = new Date()) {
 
   return {
     year,
-    currency: entity.currency,
+    currency,
     chiffreAffaires,
     encaisse,
     benefice,
@@ -63,23 +125,19 @@ async function getFinancialSummary(company, now = new Date()) {
   };
 }
 
-async function countActiveEmployes(companyId) {
+async function countActiveEmployes(companyIds) {
+  const ids = (Array.isArray(companyIds) ? companyIds : [companyIds]).filter(
+    (id) => id != null,
+  );
+  if (ids.length === 0) return 0;
   const row = await one(
     `SELECT COUNT(*) AS n FROM employes
-     WHERE company_id = ?
+     WHERE company_id IN (${placeholders(ids)})
        AND deleted_at IS NULL
        AND statut = 'Actif'`,
-    [companyId],
+    ids,
   );
   return row?.n ?? 0;
-}
-
-async function getActiveSubsidiaries(holdingId) {
-  const subsidiaries = await listCompanies({
-    parentId: holdingId,
-    companyType: SUBSIDIARY,
-  });
-  return subsidiaries.filter((s) => s.status === "active");
 }
 
 /** Filiales actives d'une holding : nombre, texte d'aide et présence d'une vue groupe. */
@@ -103,19 +161,20 @@ async function getSubsidiariesSummary(company, companyId) {
 
 /**
  * Stats du dashboard général entreprise.
- * Facturation, paie, RH et filiales : calculés depuis la base. Stock (module absent) → 0.
+ * Holding : vue consolidée (siège + filiales). Filiale : stats de cette entité seule.
  */
 export async function getCompanyDashboardStats(companyId) {
   const company = await getCompanyRecord(companyId);
-  const employesActifs = await countActiveEmployes(companyId);
-  const finances = await getFinancialSummary(company);
+  const scope = await resolveDashboardScope(company);
+  const employesActifs = await countActiveEmployes(scope.ids);
+  const finances = await getFinancialSummary(scope.companies);
   const {
     actives: filialesActives,
     subtitle: filialesSubtitle,
     route: filialesRoute,
-  } = await getSubsidiariesSummary(company, companyId);
+  } = await getSubsidiariesSummary(scope.root, scope.root?.id);
 
-  return [
+  const cards = [
     {
       title: "Chiffre d'affaires global",
       value: formatMoney(finances.chiffreAffaires, finances.currency),
@@ -136,13 +195,19 @@ export async function getCompanyDashboardStats(companyId) {
       iconKey: "employees",
       route: "/rh/employes",
     },
-    {
-      title: "Filiales actives",
+  ];
+
+  if (scope.isHolding) {
+    cards.push({
+      title: "Nombre de filiales",
       value: String(filialesActives),
       subtitle: filialesSubtitle,
       iconKey: null,
       ...(filialesRoute ? { route: filialesRoute } : {}),
-    },
+    });
+  }
+
+  cards.push(
     {
       title: "Ventes du mois",
       value: String(finances.ventesDuMois),
@@ -155,7 +220,9 @@ export async function getCompanyDashboardStats(companyId) {
       subtitle: "produits en rupture",
       iconKey: "alertes",
     },
-  ];
+  );
+
+  return cards;
 }
 
 // ---------------------------------------------------------------------------
@@ -176,12 +243,20 @@ function cleMois(valeur) {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 7);
 }
 
-/** Facturé et encaissé (HT) par mois de l'année civile, dans la devise de l'entreprise. */
-async function getMonthlySales(company, now) {
-  const entity = await toEntity(company, "entreprise");
+/** Facturé et encaissé (HT) par mois — une ou plusieurs entreprises. */
+async function getMonthlySales(companies, now) {
+  const list = Array.isArray(companies) ? companies.filter(Boolean) : [companies].filter(Boolean);
+  if (list.length === 0) {
+    return MOIS_COURTS.map((label) => ({ mois: label, facture: 0, encaisse: 0 }));
+  }
+
+  const entities = await Promise.all(
+    list.map((company) => toEntity(company, entityRole(company))),
+  );
+  const currency = entities[0].currency;
   const year = String(now.getFullYear());
-  const rows = (await listEmittedInvoices([entity])).filter(
-    (row) => row.date?.startsWith(year) && row.devise === entity.currency,
+  const rows = (await listEmittedInvoices(entities)).filter(
+    (row) => row.date?.startsWith(year) && row.devise === currency,
   );
   const mois = MOIS_COURTS.map((label) => ({ mois: label, facture: 0, encaisse: 0 }));
   rows.forEach((row) => {
@@ -198,13 +273,20 @@ async function getMonthlySales(company, now) {
   return mois;
 }
 
-/** Effectif par département et statuts, sur les employés non supprimés. */
-async function getTeamSummary(companyId) {
+/** Effectif consolidé sur une ou plusieurs entreprises. */
+async function getTeamSummary(companyIds) {
+  const ids = (Array.isArray(companyIds) ? companyIds : [companyIds]).filter(
+    (id) => id != null,
+  );
+  if (ids.length === 0) {
+    return { actifs: 0, enConge: 0, congesEnAttente: 0, parDepartement: [] };
+  }
+
   const rows = await many(
     `SELECT departement, statut, COUNT(*) AS n FROM employes
-     WHERE company_id = ? AND deleted_at IS NULL
+     WHERE company_id IN (${placeholders(ids)}) AND deleted_at IS NULL
      GROUP BY departement, statut`,
-    [companyId],
+    ids,
   );
   let actifs = 0;
   let enConge = 0;
@@ -225,8 +307,9 @@ async function getTeamSummary(companyId) {
   if (autres > 0) principaux.push({ nom: "Autres", valeur: autres });
 
   const conges = await one(
-    "SELECT COUNT(*) AS n FROM conges WHERE company_id = ? AND statut = 'En attente'",
-    [companyId],
+    `SELECT COUNT(*) AS n FROM conges
+     WHERE company_id IN (${placeholders(ids)}) AND statut = 'En attente'`,
+    ids,
   );
   return {
     actifs,
@@ -236,17 +319,31 @@ async function getTeamSummary(companyId) {
   };
 }
 
-/** Projets par statut et avancement des tâches. */
-async function getProjectsSummary(companyId) {
-  const projets = await listProjects(companyId);
+/** Projets consolidés sur une ou plusieurs entreprises. */
+async function getProjectsSummary(companyIds) {
+  const ids = (Array.isArray(companyIds) ? companyIds : [companyIds]).filter(
+    (id) => id != null,
+  );
+  if (ids.length === 0) {
+    return {
+      actifs: 0,
+      enAttente: 0,
+      termines: 0,
+      taches: { aFaire: 0, enCours: 0, terminees: 0 },
+    };
+  }
+
+  const projetsNested = await Promise.all(ids.map((id) => listProjects(id)));
+  const projets = projetsNested.flat();
   const compte = (statut) => projets.filter((p) => p.status === statut).length;
   const taches = await many(
     `SELECT t.column_key AS colonne, COUNT(*) AS n
      FROM project_tasks t
      JOIN projects p ON p.id = t.project_id
-     WHERE p.company_id = ? AND p.deleted_at IS NULL AND t.deleted_at IS NULL
+     WHERE p.company_id IN (${placeholders(ids)})
+       AND p.deleted_at IS NULL AND t.deleted_at IS NULL
      GROUP BY t.column_key`,
-    [companyId],
+    ids,
   );
   const parColonne = Object.fromEntries(taches.map((t) => [t.colonne, Number(t.n) || 0]));
   return {
@@ -261,13 +358,35 @@ async function getProjectsSummary(companyId) {
   };
 }
 
-/** Clients et tickets d'assistance. */
-async function getCrmSummary(companyId, now) {
-  const clients = await listClients(companyId);
+/** Clients et tickets consolidés. */
+async function getCrmSummary(companyIds, now) {
+  const ids = (Array.isArray(companyIds) ? companyIds : [companyIds]).filter(
+    (id) => id != null,
+  );
+  if (ids.length === 0) {
+    return {
+      clients: 0,
+      nouveauxClients: 0,
+      ticketsOuverts: 0,
+      ticketsUrgents: 0,
+      ticketsParStatut: [
+        { nom: "Ouvert", valeur: 0 },
+        { nom: "En cours", valeur: 0 },
+        { nom: "Résolu", valeur: 0 },
+        { nom: "Fermé", valeur: 0 },
+      ],
+    };
+  }
+
+  const [clientsNested, ticketsNested] = await Promise.all([
+    Promise.all(ids.map((id) => listClients(id))),
+    Promise.all(ids.map((id) => listTickets(id))),
+  ]);
+  const clients = clientsNested.flat();
+  const tickets = ticketsNested.flat();
   const mois = cleMois(now);
   const nouveaux = clients.filter((c) => cleMois(c.createdAt) === mois).length;
 
-  const tickets = await listTickets(companyId);
   const statut = (s) => tickets.filter((t) => t.status === s).length;
   const ouverts = tickets.filter((t) => t.status === "Ouvert" || t.status === "En cours");
   const urgents = ouverts.filter((t) => t.priority === "Haute" || t.priority === "Urgente");
@@ -287,17 +406,20 @@ async function getCrmSummary(companyId, now) {
 
 /**
  * Résumé du tableau de bord entreprise : cartes, graphiques et points à traiter.
- * Les routes (`cible`) sont des clés : le front choisit les adresses.
+ * Holding sans x-company-id → consolidé (siège + filiales).
+ * Filiale (pays choisi) → stats de cette filiale uniquement.
  */
 export async function getCompanyDashboardResume(companyId, now = new Date()) {
   const company = await getCompanyRecord(companyId);
+  const scope = await resolveDashboardScope(company);
+
   const [finances, mensuel, equipe, projets, crm, filiales] = await Promise.all([
-    getFinancialSummary(company, now),
-    getMonthlySales(company, now),
-    getTeamSummary(companyId),
-    getProjectsSummary(companyId),
-    getCrmSummary(companyId, now),
-    getSubsidiariesSummary(company, companyId),
+    getFinancialSummary(scope.companies, now),
+    getMonthlySales(scope.companies, now),
+    getTeamSummary(scope.ids),
+    getProjectsSummary(scope.ids),
+    getCrmSummary(scope.ids, now),
+    getSubsidiariesSummary(scope.root, scope.root?.id),
   ]);
 
   const cartes = [
@@ -317,15 +439,19 @@ export async function getCompanyDashboardResume(companyId, now = new Date()) {
         : "Aucun nouveau client ce mois-ci",
       cible: "clients",
     },
-    {
-      id: "support",
-      title: "Support client",
-      value: String(crm.ticketsOuverts),
-      subtitle: crm.ticketsUrgents
-        ? `${crm.ticketsUrgents} ${plural(crm.ticketsUrgents, "urgent", "urgents")} · tickets ouverts`
-        : "tickets ouverts, aucun urgent",
-      cible: "tickets",
-    },
+  ];
+
+  if (scope.isHolding) {
+    cartes.push({
+      id: "filiales",
+      title: "Nombre de filiales",
+      value: String(filiales.actives),
+      subtitle: filiales.subtitle,
+      cible: filiales.route ? "filiales" : undefined,
+    });
+  }
+
+  cartes.push(
     {
       id: "employees",
       title: "Employés actifs",
@@ -340,14 +466,7 @@ export async function getCompanyDashboardResume(companyId, now = new Date()) {
       subtitle: `${projets.enAttente} en attente · ${projets.termines} ${plural(projets.termines, "terminé", "terminés")}`,
       cible: "projets",
     },
-    {
-      id: "filiales",
-      title: "Filiales actives",
-      value: String(filiales.actives),
-      subtitle: filiales.subtitle,
-      cible: filiales.route ? "filiales" : undefined,
-    },
-  ];
+  );
 
   const aTraiter = [];
   if (equipe.congesEnAttente > 0) {
@@ -382,6 +501,7 @@ export async function getCompanyDashboardResume(companyId, now = new Date()) {
     devise: finances.currency,
     deviseLabel: finances.currency === "XOF" || finances.currency === "XAF" ? "FCFA" : finances.currency,
     annee: finances.year,
+    consolide: scope.consolidated,
     cartes,
     graphiques: {
       chiffreAffaires: mensuel,

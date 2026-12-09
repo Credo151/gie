@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import {
   ADMIN_BASE,
-  ALL_MODULE_KEYS,
   MODULE_LABELS,
 } from "../../constants/routes";
 import { COMPANY_TYPE_LABELS } from "../../constants/companyTypes";
@@ -267,6 +266,9 @@ export default function DetailDemande() {
           <Ligne label="Site web">{application.website}</Ligne>
           <Ligne label="Effectif">{EFFECTIFS[application.employeeCount] || application.employeeCount}</Ligne>
           <Ligne label="NIF / IFU">{application.taxId}</Ligne>
+          <Ligne label="Offre">
+            {application.withQuitus ? "GIE + Quitus" : "GIE uniquement"}
+          </Ligne>
           <Ligne label="Origine">
             {application.source === "demo" ? "Demande de démonstration" : "Inscription"}
           </Ligne>
@@ -295,7 +297,9 @@ export default function DetailDemande() {
         <div className="flex items-center justify-between gap-3">
           <h3 className="m-0 text-[15px] font-extrabold text-[#263746]">Modules demandés</h3>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-bold text-slate-600">
-            {application.requestedModules?.length || 0} / {ALL_MODULE_KEYS.length}
+            {application.withQuitus ? "GIE + Quitus" : "GIE seul"} ·{" "}
+            {application.requestedModules?.length || 0} module
+            {(application.requestedModules?.length || 0) > 1 ? "s" : ""}
           </span>
         </div>
         {application.requestedModules?.length ? (

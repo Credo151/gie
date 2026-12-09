@@ -1,5 +1,9 @@
 import { many, one, run } from "../db/client.js";
-import { COMPANY_MODULE_LABELS, DEFAULT_COMPANY_MODULES } from "../constants/roles.js";
+import {
+  COMPANY_MODULE_LABELS,
+  DEFAULT_COMPANY_MODULES,
+  sanitizeModulesForOffer,
+} from "../constants/roles.js";
 import { HOLDING, STANDALONE } from "../constants/companyTypes.js";
 import { REJECTION_REASON_KEYS, REJECTION_REASONS } from "../constants/applicationReasons.js";
 import { createCompany } from "./companiesService.js";
@@ -54,6 +58,7 @@ export function mapApplicationRow(row) {
     website: row.website || "",
     employeeCount: row.employee_count || "",
     taxId: row.tax_id || "",
+    withQuitus: Boolean(row.with_quitus),
     requestedModules: parseModules(row.requested_modules),
     contactName: row.contact_name,
     contactRole: row.contact_role || "",
@@ -76,7 +81,16 @@ function normalizePayload(payload = {}, source = "registration") {
   const companyType = ALLOWED_TYPES.includes(payload.companyType)
     ? payload.companyType
     : STANDALONE;
-  const requestedModules = parseModules(payload.requestedModules);
+  const withQuitus = Boolean(
+    payload.withQuitus === true ||
+      payload.withQuitus === 1 ||
+      payload.withQuitus === "true" ||
+      payload.offer === "gie_quitus",
+  );
+  const requestedModules = sanitizeModulesForOffer(
+    parseModules(payload.requestedModules),
+    withQuitus,
+  );
   const resolvedSource = APPLICATION_SOURCES.includes(source)
     ? source
     : "registration";
@@ -92,6 +106,7 @@ function normalizePayload(payload = {}, source = "registration") {
     website: clip(payload.website, 160),
     employeeCount: clip(payload.employeeCount, 40),
     taxId: clip(payload.taxId, 40),
+    withQuitus,
     requestedModules:
       requestedModules.length > 0 ? requestedModules : ["rh"],
     contactName: clip(payload.contactName || payload.name, 120),
@@ -171,15 +186,16 @@ export async function createApplication(payload, source = "registration", audit 
   const result = await run(
       `INSERT INTO company_applications (
         source, company_name, company_type, country, city, address,
-        company_phone, website, employee_count, tax_id, requested_modules,
+        company_phone, website, employee_count, tax_id, with_quitus, requested_modules,
         contact_name, contact_role, contact_email, contact_phone, message, status
       ) VALUES (
         @source, @companyName, @companyType, @country, @city, @address,
-        @companyPhone, @website, @employeeCount, @taxId, @requestedModules,
+        @companyPhone, @website, @employeeCount, @taxId, @withQuitus, @requestedModules,
         @contactName, @contactRole, @contactEmail, @contactPhone, @message, 'pending'
       )`,
     {
       ...fields,
+      withQuitus: fields.withQuitus ? 1 : 0,
       requestedModules: JSON.stringify(fields.requestedModules),
     },
   );
@@ -289,8 +305,11 @@ export async function approveApplication(
     throw httpError(400, "Cette demande a déjà été traitée");
   }
 
-  const chosenModules = parseModules(modules);
-  const grantedModules = chosenModules.length ? chosenModules : existing.requestedModules;
+  const withQuitus = Boolean(existing.withQuitus);
+  const chosenModules = sanitizeModulesForOffer(parseModules(modules), withQuitus);
+  const grantedModules = chosenModules.length
+    ? chosenModules
+    : sanitizeModulesForOffer(existing.requestedModules, withQuitus);
   const result = await createCompany(
     {
       name: existing.companyName,
@@ -300,6 +319,7 @@ export async function approveApplication(
       adminEmail: existing.contactEmail,
       adminFullName: existing.contactName,
       modules: grantedModules,
+      withQuitus,
     },
     audit,
   );

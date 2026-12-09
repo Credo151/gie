@@ -9,7 +9,10 @@ const EMPLOYES_URL = "/data/employes.json";
 const STORAGE_KEY = "gie_rh_employes_created";
 const HIDDEN_KEY = "gie_rh_employes_hidden";
 
-function authHeaders() {
+function authHeaders(companyId) {
+  if (companyId != null && companyId !== "") {
+    return { "x-company-id": String(companyId) };
+  }
   return subsidiaryAwareHeaders();
 }
 
@@ -66,19 +69,30 @@ function mergeLocalEmployes(base) {
 }
 
 /**
+ * @param {{ companyId?: string|number }} [options] — force le scope filiale (x-company-id)
  * @returns {Promise<Array>}
  */
-export async function getEmployes() {
+export async function getEmployes(options = {}) {
+  const companyId = options.companyId;
+
   if (USE_MOCK_JSON) {
     const res = await fetch(EMPLOYES_URL);
     if (!res.ok) throw new Error("Impossible de charger les employés");
     const data = await res.json();
     const base = Array.isArray(data) ? data : [];
-    return mergeLocalEmployes(base);
+    let list = mergeLocalEmployes(base);
+    if (companyId != null && companyId !== "") {
+      list = list.filter(
+        (e) =>
+          e.companyId == null ||
+          String(e.companyId) === String(companyId),
+      );
+    }
+    return list;
   }
 
   const res = await fetch(`${API_BASE_URL}/rh/employes`, {
-    headers: authHeaders(),
+    headers: authHeaders(companyId),
   });
   if (!res.ok) throw new Error("Impossible de charger les employés");
   const data = await res.json();

@@ -1,11 +1,13 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Building2, Layers, UserRound } from "lucide-react";
 import BrandLogo from "../components/navigation/BrandLogo";
 import {
   ACCUEIL,
-  ALL_MODULE_KEYS,
   LOGIN_ENTRY,
   MODULE_LABELS,
+  MODULES_SANS_QUITUS,
+  QUITUS_DEPENDENT_MODULES,
   QUITUS_PRESENTATION,
 } from "../constants/routes";
 import {
@@ -27,6 +29,7 @@ const EMPTY = {
   website: "",
   employeeCount: "",
   taxId: "",
+  withQuitus: false,
   requestedModules: ["rh"],
   contactName: "",
   contactRole: "Direction",
@@ -36,12 +39,6 @@ const EMPTY = {
 };
 
 const PUBLIC_TYPES = [STANDALONE, HOLDING];
-
-// La comptabilité est fournie par Quitus : présentée à part, sous les autres modules.
-const MODULE_COMPTABILITE = "finances";
-const MODULES_STANDARD = ALL_MODULE_KEYS.filter(
-  (key) => key !== MODULE_COMPTABILITE
-);
 
 const EFFECTIFS = {
   "": "À préciser",
@@ -62,6 +59,14 @@ const ETAPES = [
     texte: "Votre espace entreprise est créé après validation.",
   },
 ];
+
+/** Onglets du formulaire (switcher). */
+const ONGLETS = [
+  { id: "entreprise", label: "Info entreprise", Icone: Building2 },
+  { id: "offre", label: "Offre", Icone: Layers },
+  { id: "contact", label: "Personne à contacter", Icone: UserRound },
+];
+const DERNIERE_ETAPE = ONGLETS.length - 1;
 
 /*
  * Textes en noir par défaut. Le suffixe « ! » est nécessaire là où les règles
@@ -112,6 +117,53 @@ function Rubrique({ children, espace = false }) {
     >
       {children}
     </h2>
+  );
+}
+
+/** Switcher d'étapes style « pill » (onglets côte à côte). */
+function SwitchEtapes({ etape, onChange }) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Étapes du dossier"
+      className="flex w-full gap-1 rounded-full bg-[#EEF1F2] p-1 sm:col-span-2"
+    >
+      {ONGLETS.map((onglet, index) => {
+        const actif = etape === index;
+        const { Icone } = onglet;
+        return (
+          <button
+            key={onglet.id}
+            type="button"
+            role="tab"
+            id={`inscription-tab-${onglet.id}`}
+            aria-selected={actif}
+            aria-controls={`inscription-panel-${onglet.id}`}
+            tabIndex={actif ? 0 : -1}
+            className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 py-2 text-[12px] font-semibold transition sm:gap-2 sm:px-3 sm:text-[13px] ${
+              actif
+                ? "border-[#557C91]! bg-[#557C91]! text-white! shadow-[0_1px_3px_rgba(85,124,145,0.35)]"
+                : "border-transparent! bg-transparent! text-[#5B6B75]! hover:bg-white/70! hover:text-black!"
+            }`}
+            style={
+              actif
+                ? { backgroundColor: "#557C91", color: "#fff", borderColor: "#557C91" }
+                : { backgroundColor: "transparent", color: "#5B6B75", borderColor: "transparent" }
+            }
+            onClick={() => onChange(index)}
+          >
+            <Icone
+              size={15}
+              aria-hidden
+              className="shrink-0"
+              strokeWidth={2.25}
+              color={actif ? "#ffffff" : "#5B6B75"}
+            />
+            <span className="truncate">{onglet.label}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -181,10 +233,12 @@ function Resume({ titre, lignes, className = "" }) {
 export default function Inscription() {
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY);
+  const [etape, setEtape] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState(false);
   const [done, setDone] = useState(false);
+  const panneauRef = useRef(null);
 
   useEffect(() => {
     document.title = "S'enregistrer — GIE";
@@ -202,6 +256,9 @@ export default function Inscription() {
 
   const toggleModule = (key) => {
     setForm((current) => {
+      if (!current.withQuitus && QUITUS_DEPENDENT_MODULES.includes(key)) {
+        return current;
+      }
       const next = current.requestedModules.includes(key)
         ? current.requestedModules.filter((item) => item !== key)
         : [...current.requestedModules, key];
@@ -212,10 +269,59 @@ export default function Inscription() {
     });
   };
 
-  // Le navigateur valide les champs « required » avant d'arriver ici.
+  const setOffer = (withQuitus) => {
+    setForm((current) => {
+      const modules = withQuitus
+        ? current.requestedModules
+        : current.requestedModules.filter(
+            (key) => !QUITUS_DEPENDENT_MODULES.includes(key),
+          );
+      return {
+        ...current,
+        withQuitus,
+        requestedModules: modules.length ? modules : ["rh"],
+      };
+    });
+  };
+
+  /** Valide les champs requis de l'étape visible (HTML5). */
+  const etapeValide = () => {
+    const panneau = panneauRef.current;
+    if (!panneau) return true;
+    const invalide = panneau.querySelector(":invalid");
+    if (invalide) {
+      invalide.reportValidity();
+      invalide.focus?.();
+      return false;
+    }
+    return true;
+  };
+
+  const allerEtape = (index) => {
+    setError("");
+    setEtape(Math.max(0, Math.min(DERNIERE_ETAPE, index)));
+  };
+
+  const etapeSuivante = () => {
+    if (!etapeValide()) return;
+    setError("");
+    setEtape((actuelle) => Math.min(DERNIERE_ETAPE, actuelle + 1));
+  };
+
+  const etapePrecedente = () => {
+    setError("");
+    setEtape((actuelle) => Math.max(0, actuelle - 1));
+  };
+
+  // Le navigateur valide les champs « required » de l'étape contact avant d'arriver ici.
   // On n'envoie rien : on ouvre d'abord le récapitulatif.
   const handleSubmit = (event) => {
     event.preventDefault();
+    if (etape !== DERNIERE_ETAPE) {
+      etapeSuivante();
+      return;
+    }
+    if (!etapeValide()) return;
     setError("");
     setConfirmation(true);
   };
@@ -240,15 +346,17 @@ export default function Inscription() {
   const handleNewSubmission = () => {
     setDone(false);
     setForm(EMPTY);
+    setEtape(0);
     setError("");
   };
 
-  const compta = form.requestedModules.includes(MODULE_COMPTABILITE);
+  const modulesChoix = form.withQuitus
+    ? [...MODULES_SANS_QUITUS, ...QUITUS_DEPENDENT_MODULES]
+    : MODULES_SANS_QUITUS;
   const modules = form.requestedModules
-    .map((key) =>
-      key === MODULE_COMPTABILITE ? "Comptabilité (Quitus)" : MODULE_LABELS[key]
-    )
+    .map((key) => MODULE_LABELS[key] || key)
     .join(", ");
+  const offreLabel = form.withQuitus ? "GIE + Quitus" : "GIE uniquement";
 
   return (
     <div className="accueil-page">
@@ -314,270 +422,369 @@ export default function Inscription() {
           <form
             className="grid w-full grid-cols-1 gap-4 rounded-2xl border border-[#E5EAE9] bg-white p-5 shadow-sm sm:grid-cols-2 sm:p-7"
             onSubmit={handleSubmit}
+            noValidate={etape !== DERNIERE_ETAPE}
           >
+            <SwitchEtapes etape={etape} onChange={allerEtape} />
+
             <p className={`m-0 text-sm sm:col-span-2 ${TEXTE}`}>
               <span className="font-bold text-red-600" aria-hidden="true">
                 *
               </span>{" "}
-              Champs obligatoires
+              Champs obligatoires — étape {etape + 1} sur {ONGLETS.length}
             </p>
-            <Rubrique>Entreprise</Rubrique>
 
-            <Champ label="Nom de l'entreprise" pleine requis>
-              <input
-                className={CHAMP}
-                name="companyName"
-                value={form.companyName}
-                onChange={handleChange}
-                required
-                autoComplete="organization"
-              />
-            </Champ>
-
-            <fieldset className="m-0 min-w-0 border-0 p-0 sm:col-span-2">
-              <legend className={`mb-2 p-0 text-sm font-semibold ${TEXTE}`}>
-                Type d'organisation
-              </legend>
-              <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2">
-                {PUBLIC_TYPES.map((type) => {
-                  const actif = form.companyType === type;
-                  return (
-                    <label
-                      key={type}
-                      className={`${CARTE_CHOIX} flex-col py-3.5 pl-12 pr-4 ${
-                        actif ? CARTE_ACTIVE : CARTE_INACTIVE
-                      }`}
-                    >
-                      <input
-                        className="sr-only"
-                        type="radio"
-                        name="companyType"
-                        value={type}
-                        checked={actif}
-                        onChange={() =>
-                          setForm((current) => ({ ...current, companyType: type }))
-                        }
-                      />
-                      <span
-                        aria-hidden
-                        className={`absolute left-4 top-4 grid size-[18px] place-items-center rounded-full border-2 bg-white ${
-                          actif ? "border-[#557C91]" : "border-slate-400"
-                        }`}
-                      >
-                        {actif ? (
-                          <span className="size-2 rounded-full bg-[#557C91]" />
-                        ) : null}
-                      </span>
-                      <strong className={`text-[15px] font-bold ${TEXTE}`}>
-                        {COMPANY_TYPE_LABELS[type]}
-                      </strong>
-                      <span className={`text-[13px] font-normal leading-snug ${TEXTE}`}>
-                        {COMPANY_TYPE_DESCRIPTIONS[type]}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            <Champ label="Pays" requis>
-              <input
-                className={CHAMP}
-                name="country"
-                value={form.country}
-                onChange={handleChange}
-                required
-                placeholder="ex. Bénin"
-                autoComplete="country-name"
-              />
-            </Champ>
-            <Champ label="Ville">
-              <input
-                className={CHAMP}
-                name="city"
-                value={form.city}
-                onChange={handleChange}
-                placeholder="ex. Cotonou"
-                autoComplete="address-level2"
-              />
-            </Champ>
-            <Champ label="Adresse" pleine>
-              <input
-                className={CHAMP}
-                name="address"
-                value={form.address}
-                onChange={handleChange}
-                autoComplete="street-address"
-              />
-            </Champ>
-            <Champ label="Téléphone de l'entreprise" requis>
-              <input
-                className={CHAMP}
-                name="companyPhone"
-                value={form.companyPhone}
-                onChange={handleChange}
-                required
-                autoComplete="tel"
-              />
-            </Champ>
-            <Champ label="Site web">
-              <input
-                className={CHAMP}
-                name="website"
-                value={form.website}
-                onChange={handleChange}
-                placeholder="https://"
-                autoComplete="url"
-              />
-            </Champ>
-            <Champ label="Effectif approximatif">
-              <select
-                className={`${CHAMP} app-native-select`}
-                name="employeeCount"
-                value={form.employeeCount}
-                onChange={handleChange}
-              >
-                {Object.entries(EFFECTIFS).map(([valeur, libelle]) => (
-                  <option key={valeur} value={valeur}>
-                    {libelle}
-                  </option>
-                ))}
-              </select>
-            </Champ>
-            <Champ label="NIF / IFU (facultatif)">
-              <input
-                className={CHAMP}
-                name="taxId"
-                value={form.taxId}
-                onChange={handleChange}
-              />
-            </Champ>
-
-            <fieldset className="m-0 min-w-0 border-0 p-0 sm:col-span-2">
-              <legend className={`mb-1.5 p-0 text-sm font-semibold ${TEXTE}`}>
-                Modules souhaités
-              </legend>
-              <p className={`mb-3 text-sm ${TEXTE}`}>
-                Le RH est disponible dès l'ouverture. Les autres modules se
-                déploient progressivement.
-              </p>
-              <div className="grid grid-cols-1 gap-2.5 min-[520px]:grid-cols-2">
-                {MODULES_STANDARD.map((key) => {
-                  const actif = form.requestedModules.includes(key);
-                  return (
-                    <label
-                      key={key}
-                      className={`flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2.5 text-sm font-medium transition ${TEXTE} ${
-                        actif ? CARTE_ACTIVE : CARTE_INACTIVE
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="size-4 shrink-0 accent-[#557C91]"
-                        checked={actif}
-                        onChange={() => toggleModule(key)}
-                      />
-                      <span>
-                        {MODULE_LABELS[key]}
-                        {key === "rh" ? " (recommandé)" : ""}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-
+            {etape === 0 ? (
               <div
-                className={`mt-3 rounded-xl border p-3.5 transition has-[:focus-visible]:ring-4! has-[:focus-visible]:ring-[#557C91]/25! ${
-                  compta ? CARTE_ACTIVE : CARTE_INACTIVE
-                }`}
+                ref={panneauRef}
+                role="tabpanel"
+                id="inscription-panel-entreprise"
+                aria-labelledby="inscription-tab-entreprise"
+                className="contents"
               >
-                <label className="flex cursor-pointer items-start gap-2.5">
+                <Rubrique>Info entreprise</Rubrique>
+
+                <Champ label="Nom de l'entreprise" pleine requis>
                   <input
-                    type="checkbox"
-                    className="mt-0.5 size-4 shrink-0 accent-[#557C91]"
-                    checked={compta}
-                    onChange={() => toggleModule(MODULE_COMPTABILITE)}
+                    className={CHAMP}
+                    name="companyName"
+                    value={form.companyName}
+                    onChange={handleChange}
+                    required
+                    autoComplete="organization"
                   />
-                  <span className="flex flex-col gap-0.5">
-                    <span className={`text-sm font-semibold ${TEXTE}`}>
-                      Comptabilité avec Quitus
-                    </span>
-                    <span className={`text-[13px] font-normal leading-snug ${TEXTE}`}>
-                      La comptabilité est assurée par Quitus, notre logiciel
-                      comptable. En cochant cette option, Quitus est ajouté à
-                      votre offre.
-                    </span>
-                  </span>
-                </label>
-                <a
-                  href={QUITUS_PRESENTATION}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2 inline-block pl-[26px] text-[13px] font-semibold text-black! underline! underline-offset-2 hover:no-underline!"
+                </Champ>
+
+                <fieldset className="m-0 min-w-0 border-0 p-0 sm:col-span-2">
+                  <legend className={`mb-2 p-0 text-sm font-semibold ${TEXTE}`}>
+                    Type d&apos;organisation
+                  </legend>
+                  <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2">
+                    {PUBLIC_TYPES.map((type) => {
+                      const actif = form.companyType === type;
+                      return (
+                        <label
+                          key={type}
+                          className={`${CARTE_CHOIX} flex-col py-3.5 pl-12 pr-4 ${
+                            actif ? CARTE_ACTIVE : CARTE_INACTIVE
+                          }`}
+                        >
+                          <input
+                            className="sr-only"
+                            type="radio"
+                            name="companyType"
+                            value={type}
+                            checked={actif}
+                            onChange={() =>
+                              setForm((current) => ({
+                                ...current,
+                                companyType: type,
+                              }))
+                            }
+                          />
+                          <span
+                            aria-hidden
+                            className={`absolute left-4 top-4 grid size-[18px] place-items-center rounded-full border-2 bg-white ${
+                              actif ? "border-[#557C91]" : "border-slate-400"
+                            }`}
+                          >
+                            {actif ? (
+                              <span className="size-2 rounded-full bg-[#557C91]" />
+                            ) : null}
+                          </span>
+                          <strong className={`text-[15px] font-bold ${TEXTE}`}>
+                            {COMPANY_TYPE_LABELS[type]}
+                          </strong>
+                          <span
+                            className={`text-[13px] font-normal leading-snug ${TEXTE}`}
+                          >
+                            {COMPANY_TYPE_DESCRIPTIONS[type]}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <Champ label="Pays" requis>
+                  <input
+                    className={CHAMP}
+                    name="country"
+                    value={form.country}
+                    onChange={handleChange}
+                    required
+                    placeholder="ex. Bénin"
+                    autoComplete="country-name"
+                  />
+                </Champ>
+                <Champ label="Ville">
+                  <input
+                    className={CHAMP}
+                    name="city"
+                    value={form.city}
+                    onChange={handleChange}
+                    placeholder="ex. Cotonou"
+                    autoComplete="address-level2"
+                  />
+                </Champ>
+                <Champ label="Adresse" pleine>
+                  <input
+                    className={CHAMP}
+                    name="address"
+                    value={form.address}
+                    onChange={handleChange}
+                    autoComplete="street-address"
+                  />
+                </Champ>
+                <Champ label="Téléphone de l'entreprise" requis>
+                  <input
+                    className={CHAMP}
+                    name="companyPhone"
+                    value={form.companyPhone}
+                    onChange={handleChange}
+                    required
+                    autoComplete="tel"
+                  />
+                </Champ>
+                <Champ label="Site web">
+                  <input
+                    className={CHAMP}
+                    name="website"
+                    value={form.website}
+                    onChange={handleChange}
+                    placeholder="https://"
+                    autoComplete="url"
+                  />
+                </Champ>
+                <Champ label="Effectif approximatif">
+                  <select
+                    className={`${CHAMP} app-native-select`}
+                    name="employeeCount"
+                    value={form.employeeCount}
+                    onChange={handleChange}
+                  >
+                    {Object.entries(EFFECTIFS).map(([valeur, libelle]) => (
+                      <option key={valeur} value={valeur}>
+                        {libelle}
+                      </option>
+                    ))}
+                  </select>
+                </Champ>
+                <Champ
+                  label={
+                    form.withQuitus
+                      ? "NIF / IFU (recommandé pour le lien Quitus)"
+                      : "NIF / IFU (facultatif)"
+                  }
                 >
-                  Découvrir Quitus avant de choisir
-                  <span aria-hidden> →</span>
-                  <span className="sr-only"> (s'ouvre dans un nouvel onglet)</span>
-                </a>
+                  <input
+                    className={CHAMP}
+                    name="taxId"
+                    value={form.taxId}
+                    onChange={handleChange}
+                  />
+                </Champ>
               </div>
-            </fieldset>
+            ) : null}
 
-            <Rubrique espace>Personne de contact</Rubrique>
-
-            <Champ label="Nom complet" requis>
-              <input
-                className={CHAMP}
-                name="contactName"
-                value={form.contactName}
-                onChange={handleChange}
-                required
-                autoComplete="name"
-              />
-            </Champ>
-            <Champ label="Fonction">
-              <select
-                className={`${CHAMP} app-native-select`}
-                name="contactRole"
-                value={form.contactRole}
-                onChange={handleChange}
+            {etape === 1 ? (
+              <div
+                ref={panneauRef}
+                role="tabpanel"
+                id="inscription-panel-offre"
+                aria-labelledby="inscription-tab-offre"
+                className="contents"
               >
-                <option>Direction</option>
-                <option>RH</option>
-                <option>Finance</option>
-                <option>IT</option>
-                <option>Autre</option>
-              </select>
-            </Champ>
-            <Champ label="Email" requis>
-              <input
-                className={CHAMP}
-                type="email"
-                name="contactEmail"
-                value={form.contactEmail}
-                onChange={handleChange}
-                required
-                autoComplete="email"
-              />
-            </Champ>
-            <Champ label="Téléphone">
-              <input
-                className={CHAMP}
-                name="contactPhone"
-                value={form.contactPhone}
-                onChange={handleChange}
-                autoComplete="tel"
-              />
-            </Champ>
-            <Champ label="Présentez votre besoin" pleine>
-              <textarea
-                className={`${CHAMP} min-h-28 resize-y`}
-                name="message"
-                rows="4"
-                value={form.message}
-                onChange={handleChange}
-                placeholder="Organisation, filiales, modules prioritaires…"
-              />
-            </Champ>
+                <Rubrique>Offre</Rubrique>
+
+                <fieldset className="m-0 min-w-0 border-0 p-0 sm:col-span-2">
+                  <legend className={`mb-1.5 p-0 text-sm font-semibold ${TEXTE}`}>
+                    Votre offre
+                  </legend>
+                  <div className="grid grid-cols-1 gap-2.5 min-[520px]:grid-cols-2">
+                    <label
+                      className={`${CARTE_CHOIX} flex-col p-3.5 ${
+                        !form.withQuitus ? CARTE_ACTIVE : CARTE_INACTIVE
+                      }`}
+                    >
+                      <span className="flex items-start gap-2.5">
+                        <input
+                          type="radio"
+                          name="offer"
+                          className="mt-0.5 size-4 shrink-0 accent-[#557C91]"
+                          checked={!form.withQuitus}
+                          onChange={() => setOffer(false)}
+                        />
+                        <span className="flex flex-col gap-0.5">
+                          <span className={`text-sm font-semibold ${TEXTE}`}>
+                            GIE uniquement
+                          </span>
+                          <span
+                            className={`text-[13px] font-normal leading-snug ${TEXTE}`}
+                          >
+                            Gestion d&apos;entreprise sans comptabilité Quitus.
+                            Vous pourrez ajouter Quitus plus tard.
+                          </span>
+                        </span>
+                      </span>
+                    </label>
+                    <label
+                      className={`${CARTE_CHOIX} flex-col p-3.5 ${
+                        form.withQuitus ? CARTE_ACTIVE : CARTE_INACTIVE
+                      }`}
+                    >
+                      <span className="flex items-start gap-2.5">
+                        <input
+                          type="radio"
+                          name="offer"
+                          className="mt-0.5 size-4 shrink-0 accent-[#557C91]"
+                          checked={form.withQuitus}
+                          onChange={() => setOffer(true)}
+                        />
+                        <span className="flex flex-col gap-0.5">
+                          <span
+                            className={`flex flex-wrap items-center gap-2 text-sm font-semibold ${TEXTE}`}
+                          >
+                            GIE + Quitus
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                              Synchronisé
+                            </span>
+                          </span>
+                          <span
+                            className={`text-[13px] font-normal leading-snug ${TEXTE}`}
+                          >
+                            Active la synchro comptable et débloque Factures,
+                            Produits et Finance.
+                          </span>
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                  <a
+                    href={QUITUS_PRESENTATION}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-block text-[13px] font-semibold text-black! underline! underline-offset-2 hover:no-underline!"
+                  >
+                    Découvrir Quitus avant de choisir
+                    <span aria-hidden> →</span>
+                    <span className="sr-only">
+                      {" "}
+                      (s&apos;ouvre dans un nouvel onglet)
+                    </span>
+                  </a>
+                </fieldset>
+
+                <fieldset className="m-0 min-w-0 border-0 p-0 sm:col-span-2">
+                  <legend className={`mb-1.5 p-0 text-sm font-semibold ${TEXTE}`}>
+                    Modules souhaités
+                  </legend>
+                  <p className={`mb-3 text-sm ${TEXTE}`}>
+                    Le RH est recommandé dès l&apos;ouverture.
+                    {form.withQuitus
+                      ? " Factures, Produits et Finance sont disponibles avec Quitus."
+                      : " Factures, Produits et Finance apparaissent si vous choisissez GIE + Quitus."}
+                  </p>
+                  <div className="grid grid-cols-1 gap-2.5 min-[520px]:grid-cols-2">
+                    {modulesChoix.map((key) => {
+                      const actif = form.requestedModules.includes(key);
+                      const quitusOnly = QUITUS_DEPENDENT_MODULES.includes(key);
+                      return (
+                        <label
+                          key={key}
+                          className={`flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2.5 text-sm font-medium transition ${TEXTE} ${
+                            actif ? CARTE_ACTIVE : CARTE_INACTIVE
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            className="size-4 shrink-0 accent-[#557C91]"
+                            checked={actif}
+                            onChange={() => toggleModule(key)}
+                          />
+                          <span>
+                            {MODULE_LABELS[key]}
+                            {key === "rh" ? " (recommandé)" : ""}
+                            {quitusOnly ? " · Quitus" : ""}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              </div>
+            ) : null}
+
+            {etape === 2 ? (
+              <div
+                ref={panneauRef}
+                role="tabpanel"
+                id="inscription-panel-contact"
+                aria-labelledby="inscription-tab-contact"
+                className="contents"
+              >
+                <Rubrique>Personne à contacter</Rubrique>
+
+                <Champ label="Nom complet" requis>
+                  <input
+                    className={CHAMP}
+                    name="contactName"
+                    value={form.contactName}
+                    onChange={handleChange}
+                    required
+                    autoComplete="name"
+                  />
+                </Champ>
+                <Champ label="Fonction">
+                  <select
+                    className={`${CHAMP} app-native-select`}
+                    name="contactRole"
+                    value={form.contactRole}
+                    onChange={handleChange}
+                  >
+                    <option>Direction</option>
+                    <option>RH</option>
+                    <option>Finance</option>
+                    <option>IT</option>
+                    <option>Autre</option>
+                  </select>
+                </Champ>
+                <Champ label="Email" requis>
+                  <input
+                    className={CHAMP}
+                    type="email"
+                    name="contactEmail"
+                    value={form.contactEmail}
+                    onChange={handleChange}
+                    required
+                    autoComplete="email"
+                  />
+                </Champ>
+                <Champ label="Téléphone">
+                  <input
+                    className={CHAMP}
+                    name="contactPhone"
+                    value={form.contactPhone}
+                    onChange={handleChange}
+                    autoComplete="tel"
+                  />
+                </Champ>
+                <Champ label="Présentez votre besoin" pleine>
+                  <textarea
+                    className={`${CHAMP} min-h-28 resize-y`}
+                    name="message"
+                    rows="4"
+                    value={form.message}
+                    onChange={handleChange}
+                    placeholder="Organisation, filiales, modules prioritaires…"
+                  />
+                </Champ>
+
+                <p className={`text-[13px] leading-normal sm:col-span-2 ${TEXTE}`}>
+                  En envoyant ce dossier, vous acceptez d&apos;être recontacté par
+                  l&apos;équipe GIE pour l&apos;examen de votre demande.
+                </p>
+              </div>
+            ) : null}
 
             {error ? (
               <p className="rounded-[10px] border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 sm:col-span-2">
@@ -585,12 +792,7 @@ export default function Inscription() {
               </p>
             ) : null}
 
-            <p className={`text-[13px] leading-normal sm:col-span-2 ${TEXTE}`}>
-              En envoyant ce dossier, vous acceptez d'être recontacté par
-              l'équipe GIE pour l'examen de votre demande.
-            </p>
-
-            <div className="flex flex-col-reverse gap-2.5 border-t border-[#E5EAE9] pt-4 sm:col-span-2 sm:flex-row sm:justify-end">
+            <div className="flex flex-col-reverse gap-2.5 border-t border-[#E5EAE9] pt-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
               <button
                 type="button"
                 className={BOUTON_SECONDAIRE}
@@ -598,9 +800,30 @@ export default function Inscription() {
               >
                 Annuler
               </button>
-              <button type="submit" className={BOUTON_PRINCIPAL}>
-                Vérifier le dossier
-              </button>
+              <div className="flex flex-col-reverse gap-2.5 sm:flex-row">
+                {etape > 0 ? (
+                  <button
+                    type="button"
+                    className={BOUTON_SECONDAIRE}
+                    onClick={etapePrecedente}
+                  >
+                    Précédent
+                  </button>
+                ) : null}
+                {etape < DERNIERE_ETAPE ? (
+                  <button
+                    type="button"
+                    className={BOUTON_PRINCIPAL}
+                    onClick={etapeSuivante}
+                  >
+                    Suivant
+                  </button>
+                ) : (
+                  <button type="submit" className={BOUTON_PRINCIPAL}>
+                    Vérifier le dossier
+                  </button>
+                )}
+              </div>
             </div>
           </form>
         </div>
@@ -634,6 +857,7 @@ export default function Inscription() {
               ["Site web", form.website],
               ["Effectif", EFFECTIFS[form.employeeCount]],
               ["NIF / IFU", form.taxId],
+              ["Offre", offreLabel],
             ]}
           />
           <Resume

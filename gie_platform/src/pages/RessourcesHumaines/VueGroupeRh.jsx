@@ -30,64 +30,12 @@ import { buildGroupSubsidiariesTableColumns } from "./groupSubsidiariesTableColu
 import "../../styles/ressources-humaines.css";
 import "../../styles/rh-group.css";
 
-function SubsidiaryDetailPanel({ subsidiary, onClose, onStatusAction }) {
-  if (!subsidiary) return null;
-
-  const isActive = subsidiary.status === "active";
-
-  return (
-    <div className="rh-group-detail-overlay" role="presentation" onClick={onClose}>
-      <div
-        className="rh-group-detail-panel"
-        role="dialog"
-        aria-labelledby="rh-group-detail-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="rh-group-detail-panel__head">
-          <h2 id="rh-group-detail-title">{subsidiary.name}</h2>
-          <button type="button" className="btn-outline" onClick={onClose}>
-            Fermer
-          </button>
-        </div>
-        <dl className="rh-group-detail-dl">
-          <div>
-            <dt>Identifiant</dt>
-            <dd>{subsidiary.slug}</dd>
-          </div>
-          <div>
-            <dt>Pays</dt>
-            <dd>{subsidiary.country || "—"}</dd>
-          </div>
-          <div>
-            <dt>Employés</dt>
-            <dd>{subsidiary.employesCount ?? 0}</dd>
-          </div>
-          <div>
-            <dt>Statut</dt>
-            <dd>{isActive ? "Active" : "Suspendue"}</dd>
-          </div>
-        </dl>
-        <div className="rh-group-detail-panel__actions">
-          <button
-            type="button"
-            className={isActive ? "btn-outline btn-outline--danger" : "btn-primary"}
-            onClick={() => onStatusAction?.(subsidiary)}
-          >
-            {isActive ? "Suspendre la filiale" : "Réactiver la filiale"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function VueGroupeRh() {
   const navigate = useNavigate();
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [menuOpenId, setMenuOpenId] = useState(null);
-  const [detailTarget, setDetailTarget] = useState(null);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [statusTarget, setStatusTarget] = useState(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
@@ -135,7 +83,6 @@ export default function VueGroupeRh() {
         clearSubsidiaryContext();
       }
       setStatusModalOpen(false);
-      setDetailTarget(null);
       setStatusTarget(null);
       setSuccessMessage(
         nextStatus === "suspended"
@@ -154,7 +101,7 @@ export default function VueGroupeRh() {
   const handleAction = useCallback(
     (key, row) => {
       if (key === "detail") {
-        setDetailTarget(row);
+        navigate(`${RH_BASE}/vue-groupe/${row.id}`);
         return;
       }
       if (key === "suspend" || key === "reactivate") {
@@ -261,12 +208,6 @@ export default function VueGroupeRh() {
         onClose={() => setSuccessOpen(false)}
         ariaLabel="Statut mis à jour"
         title={successMessage || "Statut mis à jour"}
-      />
-
-      <SubsidiaryDetailPanel
-        subsidiary={detailTarget}
-        onClose={() => setDetailTarget(null)}
-        onStatusAction={openStatusModal}
       />
 
       <ListPageHeader

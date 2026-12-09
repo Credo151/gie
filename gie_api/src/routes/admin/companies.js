@@ -19,6 +19,7 @@ import {
   getPlatformStats,
   listCompanies,
   updateCompanyModules,
+  updateCompanyQuitusOffer,
   updateCompanyStatus,
 } from "../../services/companiesService.js";
 import { auditFromRequest } from "../../utils/requestMeta.js";
@@ -225,6 +226,45 @@ router.patch("/:id/status", async (req, res) => {
 router.put("/:id/modules", async (req, res) => {
   try {
     const updated = await updateCompanyModules(req.params.id, req.body?.modules);
+    return res.json(updated);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/admin/companies/{id}/quitus-offer:
+ *   put:
+ *     tags: [Entreprises]
+ *     summary: Activer ou retirer l'offre GIE + Quitus
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [withQuitus]
+ *             properties:
+ *               withQuitus: { type: boolean }
+ *     responses:
+ *       200:
+ *         description: Offre mise à jour
+ */
+router.put("/:id/quitus-offer", requireRole(...PLATFORM_FULL_ACCESS_ROLES), async (req, res) => {
+  try {
+    const updated = await updateCompanyQuitusOffer(
+      req.params.id,
+      req.body?.withQuitus,
+      auditFromRequest(req),
+    );
     return res.json(updated);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });

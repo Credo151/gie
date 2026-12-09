@@ -13,6 +13,10 @@ import {
   computePayroll,
   normalizeCotisations,
 } from "../utils/payroll";
+import {
+  isValidBulletinTemplateId,
+  resolveBulletinTemplateId,
+} from "../payroll/bulletinTemplates";
 
 const STORAGE_PREFIX = "gie_fiscal_config_";
 const DEMO_COMPANY_ID = 1;
@@ -25,6 +29,8 @@ export const EMPTY_FISCAL_CONFIG = {
     arrondi: "entier",
     arrondiNet: 0,
     numeroFiscal: "",
+    /** Override filiale ; vide = hérite du template du pays. */
+    bulletinTemplateId: "",
   },
   taxes: [],
   cotisations: [],
@@ -42,6 +48,7 @@ export const DEMO_FISCAL_CONFIG = {
     arrondi: "entier",
     arrondiNet: 0,
     numeroFiscal: "",
+    bulletinTemplateId: "",
   },
   taxes: [
     { id: "bj-tva", nom: "TVA", taux: "18", defaut: "Oui", statut: "Actif" },
@@ -107,6 +114,18 @@ function defaultConfig(companyId) {
   return emptyConfig();
 }
 
+/** Normalise general.bulletinTemplateId (override optionnel). */
+function normalizeGeneral(general = {}) {
+  const pays = String(general.pays || "").trim();
+  const rawId = String(general.bulletinTemplateId || "").trim();
+  return {
+    ...EMPTY_FISCAL_CONFIG.general,
+    ...general,
+    pays,
+    bulletinTemplateId: isValidBulletinTemplateId(rawId) ? rawId : "",
+  };
+}
+
 function normalizeTax(item) {
   if (!item || typeof item !== "object") return item;
   return {
@@ -167,7 +186,7 @@ export function getFiscalConfig(companyId = currentCompanyId()) {
     return {
       ...fallback,
       ...parsed,
-      general: { ...fallback.general, ...(parsed.general || {}) },
+      general: normalizeGeneral({ ...fallback.general, ...(parsed.general || {}) }),
       taxes: ensureSingleDefaultTax(
         (Array.isArray(parsed.taxes) ? parsed.taxes : fallback.taxes).map(
           normalizeTax,
@@ -188,7 +207,7 @@ export function saveFiscalConfig(config, companyId = currentCompanyId()) {
   const next = {
     ...fallback,
     ...config,
-    general: { ...fallback.general, ...(config?.general || {}) },
+    general: normalizeGeneral({ ...fallback.general, ...(config?.general || {}) }),
     taxes: ensureSingleDefaultTax(
       (Array.isArray(config?.taxes) ? config.taxes : fallback.taxes).map(
         normalizeTax,
@@ -201,6 +220,15 @@ export function saveFiscalConfig(config, companyId = currentCompanyId()) {
   };
   localStorage.setItem(storageKey(companyId), JSON.stringify(next));
   return next;
+}
+
+/** Template effectif (override filiale ou défaut pays). */
+export function getResolvedBulletinTemplateId(companyId = currentCompanyId()) {
+  const general = getFiscalConfig(companyId).general || {};
+  return resolveBulletinTemplateId({
+    bulletinTemplateId: general.bulletinTemplateId,
+    pays: general.pays,
+  });
 }
 
 export function updateFiscalSection(section, value, companyId = currentCompanyId()) {
@@ -255,6 +283,11 @@ export function computePayrollFromFiscal(input, companyId = currentCompanyId()) 
     decimales: config.general.arrondi === "2decimales" ? 2 : 0,
     arrondiNet: Number(config.general.arrondiNet) || 0,
   });
+  const bulletinTemplateId = resolveBulletinTemplateId({
+    bulletinTemplateId: config.general.bulletinTemplateId,
+    pays: config.general.pays,
+  });
+
   return {
     ...payroll,
     fiscalSnapshot: {
@@ -266,6 +299,8 @@ export function computePayrollFromFiscal(input, companyId = currentCompanyId()) 
       arrondi: payroll.arrondi,
       decimales: payroll.decimales,
       devise: config.general.devise,
+      pays: config.general.pays,
+      bulletinTemplateId,
     },
   };
 }

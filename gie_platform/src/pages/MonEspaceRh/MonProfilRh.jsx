@@ -166,7 +166,7 @@ export default function MonProfilRh() {
     .join(" ");
 
   return (
-    <div className="rh-detail-employe rh-detail-employe--portal">
+    <div className="employee-page employee-page--admin rh-detail-employe rh-detail-employe--portal">
       <section className="rh-employe-profile-header" aria-label="Identité employé">
         <div className="rh-employe-profile-header__left">
           <div className="rh-employe-profile-header__avatar">

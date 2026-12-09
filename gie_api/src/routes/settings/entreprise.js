@@ -7,13 +7,19 @@ import {
 } from "../../middleware/auth.js";
 import { COMPANY_STAFF_ROLES } from "../../constants/roles.js";
 import { requireResolvedCompanyId } from "../../utils/companyScope.js";
-import { assertCompanyActive } from "../../services/companiesService.js";
+import {
+  assertCompanyActive,
+  clearCompanyQuitusLink,
+  getCompanyQuitusLink,
+  setCompanyQuitusLink,
+} from "../../services/companiesService.js";
 import {
   getCompanySettings,
   suggestMatriculePrefix,
   updateCompanyProfile,
   updateCompanySettings,
 } from "../../services/companySettingsService.js";
+import { auditFromRequest } from "../../utils/requestMeta.js";
 
 const router = Router();
 
@@ -133,6 +139,80 @@ router.put("/profile", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => 
   try {
     const updated = await updateCompanyProfile(companyId, req.body || {});
     return res.json(updated);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/settings/entreprise/quitus:
+ *   get:
+ *     tags: [Paramètres entreprise]
+ *     summary: Offre Quitus et société liée
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: withQuitus, societeId, link
+ *   put:
+ *     tags: [Paramètres entreprise]
+ *     summary: Lier une société Quitus à l'entreprise GIE
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [societeId]
+ *             properties:
+ *               societeId: { type: string }
+ *               legalName: { type: string }
+ *     responses:
+ *       200:
+ *         description: Lien enregistré
+ *   delete:
+ *     tags: [Paramètres entreprise]
+ *     summary: Dissocier la société Quitus
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Lien retiré
+ */
+router.get("/quitus", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await getCompanyQuitusLink(companyId));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.put("/quitus", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    const link = await setCompanyQuitusLink(
+      companyId,
+      req.body || {},
+      auditFromRequest(req),
+    );
+    return res.json(link);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.delete("/quitus", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    const link = await clearCompanyQuitusLink(companyId, auditFromRequest(req));
+    return res.json(link);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

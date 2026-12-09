@@ -1,10 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import ListPageHeader from "../../../components/ui/ListPageHeader";
 import {
   COUNTRY_CURRENCY_OPTIONS,
   getDeviseForPays,
 } from "../../../constants/countriesCurrencies";
 import { ARRONDIS_NET } from "../../../utils/payroll";
+import {
+  BULLETIN_TEMPLATE_OPTIONS,
+  getDefaultBulletinTemplateIdForPays,
+  getBulletinTemplateById,
+} from "../../../payroll/bulletinTemplates";
 
 const ARRONDI_OPTIONS = [
   { value: "entier", label: "Entier (sans décimale)" },
@@ -24,12 +29,22 @@ export default function FiscalGeneralTab({ value, onChange }) {
     setSaved(false);
   };
 
+  const defaultTemplateId = useMemo(
+    () => getDefaultBulletinTemplateIdForPays(draft.pays),
+    [draft.pays],
+  );
+  const defaultTemplate = getBulletinTemplateById(defaultTemplateId);
+  const effectiveTemplateId = draft.bulletinTemplateId || defaultTemplateId;
+  const effectiveTemplate = getBulletinTemplateById(effectiveTemplateId);
+
   const handlePaysChange = (pays) => {
     const devise = getDeviseForPays(pays);
     setDraft((prev) => ({
       ...prev,
       pays,
       devise: devise || prev.devise,
+      // Changer de pays : on revient à l'héritage (plus d'override forcé).
+      bulletinTemplateId: "",
     }));
     setSaved(false);
   };
@@ -127,6 +142,39 @@ export default function FiscalGeneralTab({ value, onChange }) {
               onChange={(e) => setField("numeroFiscal", e.target.value)}
               placeholder="IFU, NIF, SIRET…"
             />
+          </label>
+          <label className="pf-field pf-field--full">
+            <span>Modèle de fiche de paie</span>
+            <select
+              className="crm-select"
+              value={draft.bulletinTemplateId || ""}
+              onChange={(e) => setField("bulletinTemplateId", e.target.value)}
+            >
+              <option value="">
+                Hériter du pays
+                {draft.pays
+                  ? ` (${defaultTemplate.label})`
+                  : " (OHADA générique)"}
+              </option>
+              {BULLETIN_TEMPLATE_OPTIONS.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.label}
+                </option>
+              ))}
+            </select>
+            <small className="pf-field-hint">
+              Par défaut : template du pays. Vous pouvez forcer un autre modèle
+              pour cette filiale.
+              {effectiveTemplate ? (
+                <>
+                  {" "}
+                  Actuel : <strong>{effectiveTemplate.label}</strong>
+                  {effectiveTemplate.description
+                    ? ` — ${effectiveTemplate.description}`
+                    : null}
+                </>
+              ) : null}
+            </small>
           </label>
         </div>
       </form>

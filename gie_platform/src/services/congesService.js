@@ -30,7 +30,10 @@ const CHRONO_ICONS = {
   rejected: "rejected",
 };
 
-function authHeaders() {
+function authHeaders(companyId) {
+  if (companyId != null && companyId !== "") {
+    return { "x-company-id": String(companyId) };
+  }
   return subsidiaryAwareHeaders();
 }
 
@@ -153,9 +156,12 @@ function buildCongesQuery(filters = {}) {
 }
 
 /**
+ * @param {{ employeId?: string|number, statut?: string, companyId?: string|number }} [filters]
  * @returns {Promise<Array>}
  */
 export async function getConges(filters = {}) {
+  const { companyId, ...apiFilters } = filters;
+
   if (USE_MOCK_JSON) {
     const res = await fetch(CONGES_URL);
     if (!res.ok) throw new Error("Impossible de charger les congés");
@@ -165,21 +171,28 @@ export async function getConges(filters = {}) {
       (a, b) => Number(b.id) - Number(a.id),
     );
 
-    if (filters.employeId != null && filters.employeId !== "") {
+    if (companyId != null && companyId !== "") {
       list = list.filter(
-        (c) => String(c.employeId) === String(filters.employeId),
+        (c) =>
+          c.companyId == null ||
+          String(c.companyId) === String(companyId),
       );
     }
-    if (filters.statut) {
-      list = list.filter((c) => String(c.statut) === String(filters.statut));
+    if (apiFilters.employeId != null && apiFilters.employeId !== "") {
+      list = list.filter(
+        (c) => String(c.employeId) === String(apiFilters.employeId),
+      );
+    }
+    if (apiFilters.statut) {
+      list = list.filter((c) => String(c.statut) === String(apiFilters.statut));
     }
 
     return list;
   }
 
   const res = await fetch(
-    `${API_BASE_URL}/rh/conges${buildCongesQuery(filters)}`,
-    { headers: authHeaders() },
+    `${API_BASE_URL}/rh/conges${buildCongesQuery(apiFilters)}`,
+    { headers: authHeaders(companyId) },
   );
   if (!res.ok) throw new Error("Impossible de charger les congés");
   const data = await res.json();

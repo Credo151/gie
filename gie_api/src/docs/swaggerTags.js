@@ -28,6 +28,7 @@ export const SWAGGER_TAGS = {
   rhFactures: "Factures",
   rhCrm: "CRM",
   rhProduits: "Produits",
+  rhFinance: "Finance",
   rhProjets: "Projets",
   rhDocuments: "Documents RH",
   rhGroupe: "Groupe",
@@ -61,6 +62,7 @@ export const TAG_ROLE_MAP = Object.fromEntries([
     SWAGGER_TAGS.rhFactures,
     SWAGGER_TAGS.rhCrm,
     SWAGGER_TAGS.rhProduits,
+    SWAGGER_TAGS.rhFinance,
     SWAGGER_TAGS.rhProjets,
     SWAGGER_TAGS.rhDocuments,
     SWAGGER_TAGS.rhGroupe,
@@ -98,8 +100,16 @@ export const SWAGGER_TAG_DEFINITIONS = [
   { name: SWAGGER_TAGS.rhParametres, description: "Paramètres entreprise" },
   { name: SWAGGER_TAGS.rhFactures, description: "Factures et codes promo" },
   { name: SWAGGER_TAGS.rhCrm, description: "Clients, groupes et entrepôts" },
-  { name: SWAGGER_TAGS.rhProduits, description: "À venir" },
-  { name: SWAGGER_TAGS.rhProjets, description: "À venir" },
+  {
+    name: SWAGGER_TAGS.rhProduits,
+    description: "Catalogue produits (module réservé à l'offre GIE + Quitus)",
+  },
+  {
+    name: SWAGGER_TAGS.rhFinance,
+    description:
+      "Finance entreprise via Quitus lié (module réservé à l'offre GIE + Quitus)",
+  },
+  { name: SWAGGER_TAGS.rhProjets, description: "Projets et tâches" },
   { name: SWAGGER_TAGS.rhDocuments, description: "Dossiers et fichiers internes" },
   { name: SWAGGER_TAGS.rhGroupe, description: "Siège et filiales" },
   {
@@ -140,6 +150,7 @@ export const SWAGGER_TAG_GROUPS = [
       SWAGGER_TAGS.rhFactures,
       SWAGGER_TAGS.rhCrm,
       SWAGGER_TAGS.rhProduits,
+      SWAGGER_TAGS.rhFinance,
       SWAGGER_TAGS.rhProjets,
       SWAGGER_TAGS.rhDocuments,
       SWAGGER_TAGS.rhGroupe,

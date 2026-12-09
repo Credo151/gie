@@ -11,14 +11,7 @@ import { DropdownIcon } from "../icons/DropdownIcon";
 import "../../styles/topbar.css";
 import "../../styles/mon-espace-rh.css";
 import "../../styles/sidebar.css";
-
-/** Formations volontairement absentes (écran stub) — à réactiver quand branché. */
-export const EMPLOYEE_MENU_ITEMS = [
-  { id: "accueil", path: "/mon-espace", label: "Accueil", exact: true },
-  { id: "conges", path: "/mon-espace/conges", label: "Mes congés" },
-  { id: "bulletins", path: "/mon-espace/bulletins", label: "Mes bulletins" },
-  { id: "profil", path: "/mon-espace/profil", label: "Mon profil" },
-];
+import { EMPLOYEE_MENU_ITEMS } from "../../constants/employeeMenu";
 
 function isItemActive(pathname, item) {
   if (item.exact) {
