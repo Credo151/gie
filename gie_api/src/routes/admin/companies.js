@@ -19,6 +19,7 @@ import {
   getPlatformStats,
   listCompanies,
   updateCompanyModules,
+  updateCompanyName,
   updateCompanyQuitusOffer,
   updateCompanyStatus,
 } from "../../services/companiesService.js";
@@ -187,6 +188,47 @@ router.post("/", requireSuperAdmin, async (req, res) => {
 router.patch("/:id/status", async (req, res) => {
   try {
     const updated = await updateCompanyStatus(req.params.id, req.body?.status);
+    return res.json(updated);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/admin/companies/{id}/name:
+ *   patch:
+ *     tags: [Entreprises]
+ *     summary: Renommer une entreprise (super-admin uniquement)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *             properties:
+ *               name: { type: string }
+ *     responses:
+ *       200:
+ *         description: Nom mis à jour
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+router.patch("/:id/name", requireSuperAdmin, async (req, res) => {
+  try {
+    const updated = await updateCompanyName(
+      req.params.id,
+      req.body?.name,
+      await auditFromRequest(req),
+    );
     return res.json(updated);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });

@@ -34,10 +34,7 @@ export default function EntrepriseMatriculeFields({
   const handleSavePrefix = async () => {
     setSaving(true);
     try {
-      const updated = await updateEntrepriseSettings({
-        companyName,
-        matriculePrefix,
-      });
+      const updated = await updateEntrepriseSettings({ matriculePrefix });
       setMatriculePrefix(updated.matriculePrefix);
       setPreviewMatricule(updated.nextMatriculePreview);
       onUpdated?.(updated);

@@ -142,6 +142,8 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
       // Pays / ville ne se saisissent plus ici : héritage Quitus si lié.
       const payload = {
         ...draft,
+        // Le nom n'est pas modifiable ici (super-admin uniquement).
+        companyName: profile.companyName,
         country: actuel?.filialeNom || draft.country || "",
         city: draft.city || "",
       };
@@ -396,19 +398,16 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
               </div>
             </div>
 
-            <label className="block text-left">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-left">
               <span className={fieldLabelClass}>Nom de l&apos;entreprise</span>
-              <input
-                className={fieldInputClass}
-                value={draft.companyName || ""}
-                onChange={(e) =>
-                  setDraft((d) => ({ ...d, companyName: e.target.value }))
-                }
-                required
-                autoFocus
-                placeholder="Ex. K-POLYGONE Multinational"
-              />
-            </label>
+              <p className="m-0 text-sm font-semibold text-slate-900">
+                {draft.companyName || "—"}
+              </p>
+              <p className="m-0 mt-1 text-[11px] text-slate-500">
+                Réservé à l&apos;équipe GIE — contactez le support pour un changement de
+                raison sociale.
+              </p>
+            </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="block text-left">

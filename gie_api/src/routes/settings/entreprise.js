@@ -51,7 +51,7 @@ async function getCompanyId(req, res) {
  *         $ref: '#/components/responses/Unauthorized'
  *   put:
  *     tags: [Paramètres entreprise]
- *     summary: Mettre à jour nom et préfixe matricule
+ *     summary: Mettre à jour le préfixe matricule (le nom est réservé au super-admin)
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -60,7 +60,6 @@ async function getCompanyId(req, res) {
  *           schema:
  *             type: object
  *             properties:
- *               companyName: { type: string }
  *               matriculePrefix: { type: string }
  *     responses:
  *       200:
@@ -103,7 +102,6 @@ router.put("/", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
 
   try {
     const updated = await updateCompanySettings(companyId, {
-      companyName: body.companyName,
       matriculePrefix: body.matriculePrefix,
     });
     return res.json(updated);
@@ -117,7 +115,7 @@ router.put("/", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
  * /api/settings/entreprise/profile:
  *   put:
  *     tags: [Paramètres entreprise]
- *     summary: Mettre à jour le profil entreprise (adresse, contacts…)
+ *     summary: Mettre à jour le profil entreprise (adresse, contacts… ; nom réservé au super-admin)
  *     security:
  *       - bearerAuth: []
  *     requestBody:

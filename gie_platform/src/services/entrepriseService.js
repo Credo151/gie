@@ -122,13 +122,12 @@ export async function getEntrepriseSettings() {
 }
 
 /** @returns {Promise<{ companyName: string, matriculePrefix: string, nextMatriculePreview: string }>} */
-export async function updateEntrepriseSettings({ companyName, matriculePrefix }) {
+export async function updateEntrepriseSettings({ matriculePrefix }) {
   if (USE_MOCK_JSON) {
     const current = readMockSettings();
     const prefix = normalizeMatriculePrefix(matriculePrefix);
     const next = {
       ...current,
-      companyName: String(companyName || current.companyName || "").trim(),
       matriculePrefix: prefix,
     };
     writeMockSettings(next);
@@ -141,7 +140,7 @@ export async function updateEntrepriseSettings({ companyName, matriculePrefix })
       "Content-Type": "application/json",
       ...authHeaders(),
     },
-    body: JSON.stringify({ companyName, matriculePrefix }),
+    body: JSON.stringify({ matriculePrefix }),
   });
 
   if (!res.ok) {

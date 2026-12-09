@@ -6,9 +6,11 @@ import {
   LayoutGrid,
   Network,
   PauseCircle,
+  Pencil,
   Power,
   Search,
   Users,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -19,9 +21,11 @@ import {
 } from "../../constants/routes";
 import AppToast from "../../components/ui/AppToast";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
+import SurfaceModal from "../../components/ui/SurfaceModal";
 import {
   getCompanyById,
   updateCompanyModules,
+  updateCompanyName,
   updateCompanyQuitusOffer,
   updateCompanyStatus,
 } from "../../services/companiesService";
@@ -78,6 +82,9 @@ export default function DetailEntreprise() {
   const [filtreRole, setFiltreRole] = useState("");
   const [toast, setToast] = useState({ open: false, message: "", tone: "success" });
   const [confirmStatut, setConfirmStatut] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [renaming, setRenaming] = useState(false);
 
   const fermerToast = useCallback(() => {
     setToast((actuel) => ({ ...actuel, open: false }));
@@ -195,6 +202,37 @@ export default function DetailEntreprise() {
     }
   };
 
+  const openRename = () => {
+    setRenameDraft(company?.name || "");
+    setRenameOpen(true);
+  };
+
+  const handleRename = async (e) => {
+    e.preventDefault();
+    const next = renameDraft.trim();
+    if (!next) {
+      notifier("Le nom de l'entreprise est requis.", "error");
+      return;
+    }
+    if (company?.demo) {
+      setCompany((actuel) => ({ ...actuel, name: next }));
+      setRenameOpen(false);
+      notifier("Nom mis à jour.");
+      return;
+    }
+    setRenaming(true);
+    try {
+      const updated = await updateCompanyName(companyId, next);
+      setCompany(updated);
+      setRenameOpen(false);
+      notifier("Nom mis à jour.");
+    } catch (err) {
+      notifier(err.message || "Impossible de renommer l'entreprise.", "error");
+    } finally {
+      setRenaming(false);
+    }
+  };
+
   const filteredAccounts = useMemo(() => {
     let list = accounts;
     const q = rechercheCompte.trim().toLowerCase();
@@ -253,9 +291,20 @@ export default function DetailEntreprise() {
             <ArrowLeft size={14} aria-hidden />
             Entreprises
           </Link>
-          <h2 className="m-0 text-lg font-extrabold tracking-tight text-[var(--Couleurs-Primaire-950,#263746)]">
-            {company.name}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="m-0 text-lg font-extrabold tracking-tight text-[var(--Couleurs-Primaire-950,#263746)]">
+              {company.name}
+            </h2>
+            <button
+              type="button"
+              onClick={openRename}
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-600 shadow-sm transition-colors hover:border-[#557C91]/40 hover:text-[#3f6377]"
+              aria-label="Modifier le nom de l'entreprise"
+            >
+              <Pencil size={12} aria-hidden />
+              Modifier le nom
+            </button>
+          </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Badge ton={actif ? "ok" : "danger"}>{actif ? "Active" : "Suspendue"}</Badge>
             <Badge ton={TON_TYPE[company.companyType] || "neutre"}>
@@ -562,6 +611,66 @@ export default function DetailEntreprise() {
         }
         confirmLabel={company.status === "active" ? "Suspendre" : "Réactiver"}
       />
+
+      <SurfaceModal
+        open={renameOpen}
+        onClose={() => !renaming && setRenameOpen(false)}
+        className="!w-[min(440px,calc(100vw-1.5rem))] !max-w-[440px] !p-0 !text-left"
+        ariaLabel="Modifier le nom de l'entreprise"
+      >
+        <form onSubmit={handleRename}>
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+            <h3 className="m-0 text-base font-bold text-[var(--Couleurs-Primaire-950,#263746)]">
+              Modifier le nom
+            </h3>
+            <button
+              type="button"
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+              onClick={() => setRenameOpen(false)}
+              disabled={renaming}
+              aria-label="Fermer"
+            >
+              <X size={16} aria-hidden />
+            </button>
+          </div>
+          <div className="space-y-2 px-4 py-3">
+            <label className="block text-left">
+              <span className="mb-1 block text-xs font-semibold text-slate-700">
+                Nom de l&apos;entreprise
+              </span>
+              <input
+                className="box-border w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#557C91] focus:ring-2 focus:ring-[#557C91]/20"
+                value={renameDraft}
+                onChange={(e) => setRenameDraft(e.target.value)}
+                required
+                autoFocus
+                maxLength={160}
+                disabled={renaming}
+              />
+            </label>
+            <p className="m-0 text-[11px] text-slate-500">
+              Ce nom apparaît dans le portail RH, les bulletins et la plateforme GIE.
+            </p>
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-200 px-4 py-3">
+            <button
+              type="button"
+              className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600"
+              onClick={() => setRenameOpen(false)}
+              disabled={renaming}
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-[#3f6377] bg-[#3f6377] px-3 text-xs font-semibold text-white disabled:opacity-60"
+              disabled={renaming}
+            >
+              {renaming ? "Enregistrement…" : "Enregistrer"}
+            </button>
+          </div>
+        </form>
+      </SurfaceModal>
 
       <AppToast
         open={toast.open}

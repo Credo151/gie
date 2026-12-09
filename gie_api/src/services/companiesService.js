@@ -15,7 +15,11 @@ import {
 } from "../constants/companyTypes.js";
 import { suggestMatriculePrefix } from "../utils/matricule.js";
 import { generateTemporaryPassword } from "../utils/password.js";
-import { ensureCompanySettings, getCompanySettings } from "./companySettingsService.js";
+import {
+  ensureCompanySettings,
+  getCompanySettings,
+  syncCompanySettingsName,
+} from "./companySettingsService.js";
 import { countPendingApplications } from "./applicationsService.js";
 import { logActivity } from "./activityService.js";
 
@@ -529,6 +533,39 @@ export async function updateCompanyStatus(companyId, status) {
   );
 
   return getCompanyById(companyId);
+}
+
+/** Renommage réservé au super-admin (companies + company_settings). */
+export async function updateCompanyName(companyId, name, audit = {}) {
+  const id = Number(companyId);
+  const nextName = String(name || "").trim().slice(0, 160);
+  if (!nextName) {
+    const err = new Error("Le nom de l'entreprise est requis");
+    err.status = 400;
+    throw err;
+  }
+
+  await assertCompanyExists(id);
+  const previous = await one("SELECT name FROM companies WHERE id = ?", [id]);
+
+  await tx(async (db) => {
+    await db.run(
+      `UPDATE companies SET name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      [nextName, id],
+    );
+    await syncCompanySettingsName(db, id, nextName);
+  });
+
+  await logActivity({
+    type: "company_renamed",
+    label: "Entreprise renommée",
+    detail: `${previous?.name || `#${id}`} → ${nextName}`,
+    actorId: audit.actorId,
+    actorName: audit.actorName,
+    ipAddress: audit.ipAddress,
+  });
+
+  return getCompanyById(id);
 }
 
 export async function deleteCompany(companyId) {

@@ -57,6 +57,15 @@ export async function updateCompanyStatus(id, status) {
   return handleResponse(res);
 }
 
+export async function updateCompanyName(id, name) {
+  const res = await fetch(`${API_BASE_URL}/admin/companies/${id}/name`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify({ name }),
+  });
+  return handleResponse(res);
+}
+
 export async function deleteCompany(id) {
   const res = await fetch(`${API_BASE_URL}/admin/companies/${id}`, {
     method: "DELETE",

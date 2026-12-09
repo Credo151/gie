@@ -94,13 +94,6 @@ export async function getCompanySettings(companyId = 1, db = sharedClient) {
 }
 
 export async function updateCompanyProfile(companyId, payload) {
-  const name = String(payload.companyName || "").trim();
-  if (!name) {
-    const err = new Error("Le nom de l'entreprise est requis");
-    err.status = 400;
-    throw err;
-  }
-
   const logoUrl =
     payload.logoUrl === null || payload.logoUrl === ""
       ? null
@@ -115,6 +108,7 @@ export async function updateCompanyProfile(companyId, payload) {
 
   await tx(async (db) => {
     const current = await ensureCompanySettings(db, companyId);
+    // Le nom légal n'est modifiable que par le super-admin plateforme.
     const prefix = normalizeMatriculePrefix(
       payload.matriculePrefix || current?.matriculePrefix,
     );
@@ -122,12 +116,11 @@ export async function updateCompanyProfile(companyId, payload) {
     await db.run(
       `
       UPDATE company_settings
-      SET company_name = ?, country = ?, city = ?, address = ?, phone = ?, email = ?,
+      SET country = ?, city = ?, address = ?, phone = ?, email = ?,
           matricule_prefix = ?, logo_url = ?, updated_at = CURRENT_TIMESTAMP
       WHERE company_id = ? OR (company_id IS NULL AND id = ?)
     `,
       [
-        name,
         String(payload.country || "").trim(),
         String(payload.city || "").trim(),
         String(payload.address || "").trim(),
@@ -140,25 +133,13 @@ export async function updateCompanyProfile(companyId, payload) {
       ],
     );
 
-    await db.run(
-      `UPDATE companies SET name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-      [name, companyId],
-    );
-
     await syncNextSequence(db, companyId, prefix);
   });
 
   return getCompanySettings(companyId);
 }
 
-export async function updateCompanySettings(companyId, { companyName, matriculePrefix }) {
-  const name = String(companyName || "").trim();
-  if (!name) {
-    const err = new Error("Le nom de l'entreprise est requis");
-    err.status = 400;
-    throw err;
-  }
-
+export async function updateCompanySettings(companyId, { matriculePrefix }) {
   const prefix = normalizeMatriculePrefix(matriculePrefix);
   if (!prefix) {
     const err = new Error("Le préfixe matricule est requis");
@@ -171,16 +152,27 @@ export async function updateCompanySettings(companyId, { companyName, matriculeP
     await db.run(
       `
       UPDATE company_settings
-      SET company_name = ?, matricule_prefix = ?, updated_at = CURRENT_TIMESTAMP
+      SET matricule_prefix = ?, updated_at = CURRENT_TIMESTAMP
       WHERE company_id = ? OR (company_id IS NULL AND id = ?)
     `,
-      [name, prefix, companyId, companyId],
+      [prefix, companyId, companyId],
     );
 
     await syncNextSequence(db, companyId, prefix);
   });
 
   return getCompanySettings(companyId);
+}
+
+/** Sync le nom affiché dans company_settings (appelé uniquement côté admin plateforme). */
+export async function syncCompanySettingsName(db, companyId, name) {
+  await ensureCompanySettings(db, companyId);
+  await db.run(
+    `UPDATE company_settings
+     SET company_name = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE company_id = ? OR (company_id IS NULL AND id = ?)`,
+    [name, companyId, companyId],
+  );
 }
 
 /**
