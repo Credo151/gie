@@ -13,7 +13,10 @@ import {
 import { cn } from "@/lib/utils";
 import { ADMIN_BASE } from "../../constants/routes";
 import { COMPANY_TYPE_LABELS } from "../../constants/companyTypes";
-import { getApplications } from "../../services/applicationsService";
+import {
+  getApplications,
+  syncApplicationsFromQuitus,
+} from "../../services/applicationsService";
 import Badge from "./dashboard/Badge";
 import Panel from "./dashboard/Panel";
 import StatTile from "./dashboard/StatTile";
@@ -47,6 +50,8 @@ export default function ListeDemandes() {
   const [recherche, setRecherche] = useState("");
   const [filtreStatut, setFiltreStatut] = useState("pending");
   const [page, setPage] = useState(1);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState("");
 
   const reload = useCallback(() => {
     setLoading(true);
@@ -59,6 +64,25 @@ export default function ListeDemandes() {
   useEffect(() => {
     reload();
   }, [reload]);
+
+  const handleSyncQuitus = async () => {
+    setSyncing(true);
+    setSyncMsg("");
+    try {
+      const result = await syncApplicationsFromQuitus();
+      const n = result?.imported?.length || 0;
+      setSyncMsg(
+        n > 0
+          ? `${n} demande(s) importée(s) depuis Quitus.`
+          : "Aucune nouvelle demande Quitus à importer.",
+      );
+      reload();
+    } catch (err) {
+      setSyncMsg(err.message || "Import Quitus impossible.");
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const compte = useCallback(
     (statut) => (statut ? items.filter((row) => row.status === statut).length : items.length),
@@ -92,13 +116,27 @@ export default function ListeDemandes() {
 
   return (
     <div className="admin-page flex flex-col gap-4">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="m-0 text-[22px] font-extrabold tracking-tight text-[#263746]">
-          Demandes d&apos;inscription
-        </h2>
-        <p className="m-0 text-[14px] font-medium text-slate-600">
-          Examinez chaque dossier, puis validez ou refusez avec un motif.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h2 className="m-0 text-[22px] font-extrabold tracking-tight text-[#263746]">
+            Demandes d&apos;inscription
+          </h2>
+          <p className="m-0 mt-1 text-[14px] font-medium text-slate-600">
+            Inscriptions GIE et demandes transmises depuis Quitus. Validez pour
+            créer le compte admin et afficher le mot de passe à communiquer.
+          </p>
+          {syncMsg ? (
+            <p className="m-0 mt-1 text-[13px] font-medium text-slate-500">{syncMsg}</p>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          disabled={syncing}
+          onClick={handleSyncQuitus}
+          className="inline-flex h-10 shrink-0 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 text-[13px] font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+        >
+          {syncing ? "Import…" : "Importer depuis Quitus"}
+        </button>
       </header>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

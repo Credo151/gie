@@ -89,6 +89,14 @@ export const config = {
     max: Number(process.env.LOGIN_RATE_LIMIT_MAX) || 3,
   },
   appPublicUrl: process.env.APP_PUBLIC_URL || "http://localhost:5173",
+  // Mail : Resend (recommandé, même stack que Quitus) ou SMTP classique.
+  mail: {
+    provider: String(process.env.MAIL_PROVIDER || "").trim().toLowerCase(),
+    resendApiKey: String(process.env.RESEND_API_KEY || "").trim(),
+    from:
+      String(process.env.MAIL_FROM || process.env.SMTP_FROM || "").trim() ||
+      "GIE <noreply@gie-platform.com>",
+  },
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: Number(process.env.SMTP_PORT) || 587,
@@ -217,4 +225,6 @@ export const config = {
     email: process.env.QUITUS_EMAIL || "",
     password: process.env.QUITUS_PASSWORD || "",
   },
+  /** Secret partagé Quitus → GIE (header X-Gie-Quitus-Ingest-Secret). */
+  quitusIngestSecret: String(process.env.QUITUS_INGEST_SECRET || "").trim(),
 };

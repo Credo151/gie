@@ -5,6 +5,7 @@ import {
   COMPANY_ADMIN,
   PLATFORM_STAFF_ROLES,
   QUITUS_DEPENDENT_MODULES,
+  QUITUS_INCLUDED_MODULES,
   sanitizeModulesForOffer,
 } from "../constants/roles.js";
 import {
@@ -22,6 +23,7 @@ import {
 } from "./companySettingsService.js";
 import { countPendingApplications } from "./applicationsService.js";
 import { logActivity } from "./activityService.js";
+import { getQuitusGieStatus } from "./quitusClient.js";
 
 /*
  * Les fonctions qui acceptent `db` peuvent s'exécuter dans la transaction de
@@ -368,18 +370,67 @@ async function validateCreatePayload(payload, companyType) {
 }
 
 async function createAdminUser(db, { adminEmail, adminFullName, companyId }) {
-  const existingEmail = await db.one("SELECT id FROM users WHERE lower(email) = ?", [
-    adminEmail,
-  ]);
-  if (existingEmail) {
-    const err = new Error("Un compte existe déjà avec cet email");
-    err.status = 409;
-    throw err;
-  }
-
   const temporaryPassword = generateTemporaryPassword();
   // Synchrone : la version async céderait la main pendant la transaction SQLite.
   const passwordHash = bcrypt.hashSync(temporaryPassword, 10);
+
+  const existing = await db.one(
+    `SELECT id, username, company_id, status, role
+     FROM users WHERE lower(email) = ?`,
+    [adminEmail],
+  );
+
+  if (existing) {
+    let linkedCompany = null;
+    if (existing.company_id) {
+      linkedCompany = await db.one(
+        `SELECT id, deleted_at FROM companies WHERE id = ?`,
+        [existing.company_id],
+      );
+    }
+    const orphanOrDisabled =
+      existing.status === "disabled" ||
+      !existing.company_id ||
+      !linkedCompany ||
+      linkedCompany.deleted_at;
+
+    if (!orphanOrDisabled) {
+      const err = new Error("Un compte existe déjà avec cet email");
+      err.status = 409;
+      throw err;
+    }
+
+    // Réactive un compte orphelin / désactivé (retests Quitus→GIE, soft-delete).
+    await db.run(
+      `UPDATE users SET
+         password_hash = ?,
+         role = ?,
+         company_id = ?,
+         full_name = COALESCE(NULLIF(?, ''), full_name),
+         status = 'active',
+         must_change_password = 1,
+         token_version = COALESCE(token_version, 0) + 1,
+         password_changed_at = NULL,
+         updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [
+        passwordHash,
+        COMPANY_ADMIN,
+        companyId,
+        adminFullName || "",
+        existing.id,
+      ],
+    );
+
+    return {
+      email: adminEmail,
+      username: existing.username,
+      temporaryPassword,
+      fullName: adminFullName,
+      reused: true,
+    };
+  }
+
   const usernameBase =
     adminEmail
       .split("@")[0]
@@ -579,7 +630,62 @@ export async function deleteCompany(companyId) {
     [id],
   );
 
+  // Filiales rattachées aussi.
+  await run(
+    `UPDATE companies
+     SET deleted_at = CURRENT_TIMESTAMP, status = 'suspended', updated_at = CURRENT_TIMESTAMP
+     WHERE parent_id = ? AND deleted_at IS NULL`,
+    [id],
+  );
+
   return { id: String(id), deleted: true };
+}
+
+/**
+ * Soft-delete des entreprises GIE liées à des sociétés Quitus (miroir suspension/suppression).
+ * @param {string[]} quitusSocieteIds
+ * @param {{ reason?: string, actorName?: string, ipAddress?: string }} [audit]
+ */
+export async function archiveCompaniesByQuitusIds(quitusSocieteIds = [], audit = {}) {
+  const ids = [...new Set(
+    (Array.isArray(quitusSocieteIds) ? quitusSocieteIds : [])
+      .map((id) => String(id || "").trim())
+      .filter(Boolean),
+  )];
+  if (ids.length === 0) {
+    return { archived: [], skipped: [] };
+  }
+
+  const archived = [];
+  const skipped = [];
+
+  for (const quitusId of ids) {
+    const row = await one(
+      `SELECT id, name, deleted_at FROM companies
+       WHERE quitus_societe_id = ? AND deleted_at IS NULL
+       ORDER BY id DESC LIMIT 1`,
+      [quitusId],
+    );
+    if (!row) {
+      skipped.push({ quitusSocieteId: quitusId, reason: "not_found" });
+      continue;
+    }
+    await deleteCompany(row.id);
+    archived.push({
+      companyId: row.id,
+      name: row.name,
+      quitusSocieteId: quitusId,
+    });
+    await logActivity({
+      type: "company_archived_from_quitus",
+      label: "Entreprise archivée depuis Quitus",
+      detail: `${row.name} (${audit.reason || "archived_on_quitus"})`,
+      actorName: audit.actorName || "Quitus",
+      ipAddress: audit.ipAddress,
+    });
+  }
+
+  return { archived, skipped };
 }
 
 export async function companyHasQuitus(companyId) {
@@ -612,6 +718,15 @@ export async function updateCompanyQuitusOffer(companyId, withQuitus, audit = {}
           [id, key],
         );
       }
+    } else {
+      for (const key of QUITUS_INCLUDED_MODULES) {
+        await db.run(
+          `INSERT INTO company_modules (company_id, module_key, enabled)
+           VALUES (?, ?, 1)
+           ON CONFLICT(company_id, module_key) DO UPDATE SET enabled = 1`,
+          [id, key],
+        );
+      }
     }
   });
 
@@ -639,6 +754,7 @@ export async function getCompanyQuitusLink(companyId) {
       withQuitus: false,
       societeId: null,
       link: null,
+      quitusGie: null,
     };
   }
   const link = parseQuitusLinkJson(row.quitus_link_json);
@@ -646,7 +762,53 @@ export async function getCompanyQuitusLink(companyId) {
     withQuitus: true,
     societeId: row.quitus_societe_id || link?.societeId || null,
     link,
+    quitusGie: null,
   };
+}
+
+/**
+ * Lit Quitus GET /societes/{id}/gie et active les modules GIE correspondants.
+ * @returns {Promise<{ synced: boolean, reason?: string, modules?: string[], status?: object, message?: string }>}
+ */
+export async function syncModulesFromQuitusGie(companyId, audit = {}) {
+  const id = Number(companyId);
+  const link = await getCompanyQuitusLink(id);
+  if (!link.withQuitus || !link.societeId) {
+    return { synced: false, reason: "no_link" };
+  }
+
+  let status;
+  try {
+    status = await getQuitusGieStatus(link.societeId);
+  } catch (err) {
+    return {
+      synced: false,
+      reason: "quitus_error",
+      message: err.message || "Impossible de lire l'état GIE Quitus",
+    };
+  }
+
+  if (!status?.active) {
+    return { synced: false, reason: "inactive", status };
+  }
+
+  const modules = sanitizeModulesForOffer(status.gie_modules || [], true);
+  if (modules.length === 0) {
+    return { synced: false, reason: "no_modules", status };
+  }
+
+  await updateCompanyModules(id, modules);
+
+  await logActivity({
+    type: "company_modules_synced_quitus",
+    label: "Modules alignés sur Quitus",
+    detail: `Entreprise #${id} → ${modules.join(", ")}`,
+    actorId: audit.actorId,
+    actorName: audit.actorName,
+    ipAddress: audit.ipAddress,
+  });
+
+  return { synced: true, modules, status };
 }
 
 export async function setCompanyQuitusLink(companyId, payload = {}, audit = {}) {
@@ -657,12 +819,10 @@ export async function setCompanyQuitusLink(companyId, payload = {}, audit = {}) 
     err.status = 404;
     throw err;
   }
+
+  // Association = besoin de l'offre GIE + Quitus : on l'active si absente.
   if (!row.with_quitus) {
-    const err = new Error(
-      "Activez d'abord l'offre GIE + Quitus pour lier une société",
-    );
-    err.status = 403;
-    throw err;
+    await updateCompanyQuitusOffer(id, true, audit);
   }
 
   const societeId = String(payload.societeId || payload.id || "").trim();
@@ -701,7 +861,23 @@ export async function setCompanyQuitusLink(companyId, payload = {}, audit = {}) 
     ipAddress: audit.ipAddress,
   });
 
-  return getCompanyQuitusLink(id);
+  let sync = { synced: false, reason: "skipped" };
+  try {
+    sync = await syncModulesFromQuitusGie(id, audit);
+  } catch (err) {
+    sync = {
+      synced: false,
+      reason: "error",
+      message: err.message || "Sync modules échouée",
+    };
+  }
+
+  const current = await getCompanyQuitusLink(id);
+  return {
+    ...current,
+    quitusGie: sync.status || null,
+    sync,
+  };
 }
 
 export async function clearCompanyQuitusLink(companyId, audit = {}) {

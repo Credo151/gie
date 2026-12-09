@@ -98,6 +98,12 @@ export const DEFAULT_COMPANY_MODULES = [
  */
 export const QUITUS_DEPENDENT_MODULES = ["factures", "produits", "finances"];
 
+/**
+ * Modules toujours inclus dès que l'entreprise a Quitus
+ * (demande Quitus+GIE = comptabilité Quitus déjà acquise → Finance visible sur GIE).
+ */
+export const QUITUS_INCLUDED_MODULES = ["finances"];
+
 export const COMPANY_MODULE_LABELS = {
   rh: "Ressources Humaines",
   crm: "CRM",
@@ -114,7 +120,9 @@ export function sanitizeModulesForOffer(modules, withQuitus) {
   const list = (Array.isArray(modules) ? modules : [])
     .map((key) => String(key || "").trim())
     .filter((key) => DEFAULT_COMPANY_MODULES.includes(key));
-  if (withQuitus) return [...new Set(list)];
+  if (withQuitus) {
+    return [...new Set([...list, ...QUITUS_INCLUDED_MODULES])];
+  }
   return [...new Set(list.filter((key) => !QUITUS_DEPENDENT_MODULES.includes(key)))];
 }
 

@@ -24,8 +24,80 @@ L'équipe RH — GIE`;
   return { subject, text };
 }
 
+function mailConfigured() {
+  const provider = config.mail?.provider;
+  if (provider === "resend" && config.mail?.resendApiKey) return "resend";
+  if (config.mail?.resendApiKey && !config.smtp?.host) return "resend";
+  if (config.smtp?.host) return "smtp";
+  return null;
+}
+
+async function sendViaResend({ to, subject, text, html }) {
+  const from = config.mail.from || config.smtp.from;
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.mail.resendApiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject,
+      text,
+      ...(html ? { html } : {}),
+    }),
+  });
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 300);
+    throw new Error(`Resend ${res.status}: ${detail}`);
+  }
+  return { sent: true, provider: "resend" };
+}
+
+async function sendViaSmtp({ to, subject, text, html }) {
+  const transporter = nodemailer.createTransport({
+    host: config.smtp.host,
+    port: config.smtp.port,
+    secure: config.smtp.secure,
+    auth:
+      config.smtp.user && config.smtp.pass
+        ? { user: config.smtp.user, pass: config.smtp.pass }
+        : undefined,
+  });
+  await transporter.sendMail({
+    from: config.mail.from || config.smtp.from,
+    to,
+    subject,
+    text,
+    ...(html ? { html } : {}),
+  });
+  return { sent: true, provider: "smtp" };
+}
+
 /**
- * Envoie les identifiants par email. Sans SMTP configuré, simule l'envoi (log console).
+ * Envoi unifié : Resend → SMTP → simulation (log).
+ * @returns {Promise<{ sent: boolean, simulated?: boolean, provider?: string, error?: string }>}
+ */
+export async function deliverMail({ to, subject, text, html, label }) {
+  const mode = mailConfigured();
+  if (!mode) {
+    console.log(`[mail:simulated] ${label || subject} pour ${to} — mail non configuré`);
+    return { sent: false, simulated: true };
+  }
+  try {
+    if (mode === "resend") {
+      return await sendViaResend({ to, subject, text, html });
+    }
+    return await sendViaSmtp({ to, subject, text, html });
+  } catch (err) {
+    console.error("[mail:error]", err.message);
+    return { sent: false, error: err.message };
+  }
+}
+
+/**
+ * Envoie les identifiants par email. Sans mail configuré, simule l'envoi (log console).
  * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}
  */
 export async function sendEmployeeCredentialsEmail({
@@ -40,37 +112,7 @@ export async function sendEmployeeCredentialsEmail({
     username,
     temporaryPassword,
   });
-
-  if (!config.smtp.host) {
-    console.log(
-      `[mail:simulated] Identifiants employé pour ${to} — SMTP non configuré (mot de passe non journalisé)`,
-    );
-    return { sent: false, simulated: true };
-  }
-
-  try {
-    const transporter = nodemailer.createTransport({
-      host: config.smtp.host,
-      port: config.smtp.port,
-      secure: config.smtp.secure,
-      auth:
-        config.smtp.user && config.smtp.pass
-          ? { user: config.smtp.user, pass: config.smtp.pass }
-          : undefined,
-    });
-
-    await transporter.sendMail({
-      from: config.smtp.from,
-      to,
-      subject,
-      text,
-    });
-
-    return { sent: true };
-  } catch (err) {
-    console.error("[mail:error]", err.message);
-    return { sent: false, error: err.message };
-  }
+  return deliverMail({ to, subject, text, label: "Identifiants employé" });
 }
 
 /**
@@ -103,53 +145,7 @@ Vous devrez choisir un nouveau mot de passe lors de votre première connexion.
 Cordialement,
 GIE Platform`;
 
-  if (!config.smtp.host) {
-    console.log(
-      `[mail:simulated] Identifiants gestionnaire pour ${to} — SMTP non configuré (mot de passe non journalisé)`,
-    );
-    return { sent: false, simulated: true };
-  }
-
-  try {
-    const transporter = nodemailer.createTransport({
-      host: config.smtp.host,
-      port: config.smtp.port,
-      secure: config.smtp.secure,
-      auth:
-        config.smtp.user && config.smtp.pass
-          ? { user: config.smtp.user, pass: config.smtp.pass }
-          : undefined,
-    });
-    await transporter.sendMail({ from: config.smtp.from, to, subject, text });
-    return { sent: true };
-  } catch (err) {
-    console.error("[mail:error]", err.message);
-    return { sent: false, error: err.message };
-  }
-}
-
-/** Envoi texte brut ; sans SMTP, simule (le contenu n'est pas journalisé). */
-async function deliverMail({ to, subject, text, label }) {
-  if (!config.smtp.host) {
-    console.log(`[mail:simulated] ${label} pour ${to} — SMTP non configuré`);
-    return { sent: false, simulated: true };
-  }
-  try {
-    const transporter = nodemailer.createTransport({
-      host: config.smtp.host,
-      port: config.smtp.port,
-      secure: config.smtp.secure,
-      auth:
-        config.smtp.user && config.smtp.pass
-          ? { user: config.smtp.user, pass: config.smtp.pass }
-          : undefined,
-    });
-    await transporter.sendMail({ from: config.smtp.from, to, subject, text });
-    return { sent: true };
-  } catch (err) {
-    console.error("[mail:error]", err.message);
-    return { sent: false, error: err.message };
-  }
+  return deliverMail({ to, subject, text, label: "Identifiants gestionnaire" });
 }
 
 /**
@@ -295,33 +291,11 @@ export async function sendInvoicePaymentEmail({
     return { sent: false, simulated: true, skipped: true };
   }
 
-  if (!config.smtp.host) {
-    console.log("[mail:simulated] Lien de paiement facture");
-    console.log(`  Destinataire : ${to}`);
-    console.log(`  Sujet : ${subject}`);
-    console.log(text);
-    return { sent: false, simulated: true, lienPaiement };
-  }
-
-  try {
-    const transporter = nodemailer.createTransport({
-      host: config.smtp.host,
-      port: config.smtp.port,
-      secure: config.smtp.secure,
-      auth:
-        config.smtp.user && config.smtp.pass
-          ? { user: config.smtp.user, pass: config.smtp.pass }
-          : undefined,
-    });
-    await transporter.sendMail({
-      from: config.smtp.from,
-      to,
-      subject,
-      text,
-    });
-    return { sent: true, lienPaiement };
-  } catch (err) {
-    console.error("[mail:error]", err.message);
-    return { sent: false, error: err.message, lienPaiement };
-  }
+  const result = await deliverMail({
+    to,
+    subject,
+    text,
+    label: "Lien de paiement facture",
+  });
+  return { ...result, lienPaiement };
 }

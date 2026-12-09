@@ -6,15 +6,20 @@ import {
 } from "../constants/roles.js";
 import { HOLDING, STANDALONE } from "../constants/companyTypes.js";
 import { REJECTION_REASON_KEYS, REJECTION_REASONS } from "../constants/applicationReasons.js";
-import { createCompany } from "./companiesService.js";
+import {
+  createCompany,
+  getCompanyById,
+  setCompanyQuitusLink,
+} from "./companiesService.js";
 import { logActivity } from "./activityService.js";
 import {
   sendApplicationApprovedEmail,
   sendApplicationRejectedEmail,
 } from "./mailService.js";
+import { getQuitusGieStatus, listQuitusSocietes } from "./quitusClient.js";
 
 export const APPLICATION_STATUSES = ["pending", "approved", "rejected"];
-export const APPLICATION_SOURCES = ["registration", "demo"];
+export const APPLICATION_SOURCES = ["registration", "demo", "quitus"];
 
 const ALLOWED_TYPES = [STANDALONE, HOLDING];
 
@@ -59,6 +64,7 @@ export function mapApplicationRow(row) {
     employeeCount: row.employee_count || "",
     taxId: row.tax_id || "",
     withQuitus: Boolean(row.with_quitus),
+    quitusSocieteId: row.quitus_societe_id || null,
     requestedModules: parseModules(row.requested_modules),
     contactName: row.contact_name,
     contactRole: row.contact_role || "",
@@ -186,16 +192,19 @@ export async function createApplication(payload, source = "registration", audit 
   const result = await run(
       `INSERT INTO company_applications (
         source, company_name, company_type, country, city, address,
-        company_phone, website, employee_count, tax_id, with_quitus, requested_modules,
+        company_phone, website, employee_count, tax_id, with_quitus, quitus_societe_id,
+        requested_modules,
         contact_name, contact_role, contact_email, contact_phone, message, status
       ) VALUES (
         @source, @companyName, @companyType, @country, @city, @address,
-        @companyPhone, @website, @employeeCount, @taxId, @withQuitus, @requestedModules,
+        @companyPhone, @website, @employeeCount, @taxId, @withQuitus, @quitusSocieteId,
+        @requestedModules,
         @contactName, @contactRole, @contactEmail, @contactPhone, @message, 'pending'
       )`,
     {
       ...fields,
       withQuitus: fields.withQuitus ? 1 : 0,
+      quitusSocieteId: null,
       requestedModules: JSON.stringify(fields.requestedModules),
     },
   );
@@ -295,9 +304,206 @@ export async function rejectApplication(
   return { ...(await getApplicationById(id)), ...mailOutcome(mail) };
 }
 
+/**
+ * Demande créée par Quitus après approbation (inscription / activation GIE).
+ * Idempotent : même quitus_societe_id ou e-mail pending → renvoie l'existant.
+ */
+export async function createApplicationFromQuitus(payload = {}, audit = {}) {
+  const quitusSocieteId = clip(payload.quitusSocieteId || payload.companyId, 80);
+  if (!quitusSocieteId) {
+    throw httpError(400, "quitusSocieteId requis");
+  }
+
+  const existingBySociete = await one(
+    `SELECT * FROM company_applications
+     WHERE quitus_societe_id = ?
+     ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, id DESC
+     LIMIT 1`,
+    [quitusSocieteId],
+  );
+  if (existingBySociete) {
+    return {
+      application: mapApplicationRow(existingBySociete),
+      created: false,
+      reason: existingBySociete.status,
+    };
+  }
+
+  const contactEmail = clip(
+    (payload.contactEmail || payload.email || "").toLowerCase(),
+    160,
+  );
+  if (contactEmail) {
+    const pendingEmail = await one(
+      `SELECT * FROM company_applications
+       WHERE lower(contact_email) = ? AND status = 'pending'
+       LIMIT 1`,
+      [contactEmail],
+    );
+    if (pendingEmail) {
+      // Enrichit la demande pending avec le lien Quitus si absente.
+      if (!pendingEmail.quitus_societe_id) {
+        await run(
+          `UPDATE company_applications
+           SET quitus_societe_id = ?, with_quitus = 1, source = 'quitus',
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = ?`,
+          [quitusSocieteId, pendingEmail.id],
+        );
+        return {
+          application: await getApplicationById(pendingEmail.id),
+          created: false,
+          reason: "pending_email_linked",
+        };
+      }
+      return {
+        application: mapApplicationRow(pendingEmail),
+        created: false,
+        reason: "pending_email",
+      };
+    }
+  }
+
+  const orgType = String(payload.organizationType || payload.companyType || "")
+    .trim()
+    .toLowerCase();
+  const companyType = orgType === HOLDING || orgType === "groupe" ? HOLDING : STANDALONE;
+  const modules = sanitizeModulesForOffer(
+    parseModules(payload.gieModules || payload.requestedModules || payload.modules),
+    true,
+  );
+  const companyName = clip(
+    payload.companyName || payload.legalName || payload.name,
+    160,
+  );
+  const contactName = clip(
+    payload.contactName || payload.adminName || companyName,
+    120,
+  );
+  if (!companyName) throw httpError(400, "Nom d'entreprise requis");
+  if (!contactName) throw httpError(400, "Nom du contact requis");
+  if (!contactEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+    throw httpError(400, "Email de contact valide requis");
+  }
+
+  const modulesLabel = modules
+    .map((key) => COMPANY_MODULE_LABELS[key] || key)
+    .join(", ");
+  const message = clip(
+    payload.message ||
+      `Demande transmise depuis Quitus (dossier ${quitusSocieteId}). Modules : ${
+        modulesLabel || "à confirmer"
+      }.`,
+    2000,
+  );
+
+  const result = await run(
+    `INSERT INTO company_applications (
+      source, company_name, company_type, country, city, address,
+      company_phone, website, employee_count, tax_id, with_quitus, quitus_societe_id,
+      requested_modules,
+      contact_name, contact_role, contact_email, contact_phone, message, status
+    ) VALUES (
+      'quitus', @companyName, @companyType, @country, @city, @address,
+      @companyPhone, @website, @employeeCount, @taxId, 1, @quitusSocieteId,
+      @requestedModules,
+      @contactName, @contactRole, @contactEmail, @contactPhone, @message, 'pending'
+    )`,
+    {
+      companyName,
+      companyType,
+      country: clip(payload.country || payload.countryCode, 80),
+      city: clip(payload.city, 80),
+      address: clip(payload.address || payload.addressLine, 240),
+      companyPhone: clip(payload.companyPhone || payload.phone, 40),
+      website: clip(payload.website, 160),
+      employeeCount: clip(payload.employeeCount, 40),
+      taxId: clip(payload.taxId, 40),
+      quitusSocieteId,
+      requestedModules: JSON.stringify(modules.length ? modules : ["rh"]),
+      contactName,
+      contactRole: clip(payload.contactRole || "Administrateur", 80),
+      contactEmail,
+      contactPhone: clip(payload.contactPhone || payload.phone, 40),
+      message,
+    },
+  );
+
+  const created = await getApplicationById(result.id);
+  await logActivity({
+    type: "application_from_quitus",
+    label: "Demande Quitus reçue",
+    detail: `${companyName} — ${contactEmail}`,
+    actorId: audit.actorId,
+    actorName: audit.actorName || "Quitus",
+    ipAddress: audit.ipAddress,
+  });
+
+  return { application: created, created: true };
+}
+
+/**
+ * Importe depuis Quitus les dossiers avec GIE actif encore absents de la file GIE.
+ * Utile pour rattraper les approbations déjà faites avant le pont.
+ */
+export async function syncApplicationsFromQuitus(audit = {}) {
+  const societes = await listQuitusSocietes();
+  const liste = Array.isArray(societes) ? societes : [];
+  const imported = [];
+  const skipped = [];
+
+  for (const soc of liste) {
+    const societeId = String(soc.id || "").trim();
+    if (!societeId) continue;
+    // On privilégie l'entreprise holding / mère (pas les filiales seules).
+    if (soc.parent_company_id) {
+      skipped.push({ societeId, reason: "filiale" });
+      continue;
+    }
+    let status;
+    try {
+      status = await getQuitusGieStatus(societeId);
+    } catch {
+      skipped.push({ societeId, reason: "gie_status_error" });
+      continue;
+    }
+    if (!status?.active) {
+      skipped.push({ societeId, reason: "gie_inactive" });
+      continue;
+    }
+
+    try {
+      const result = await createApplicationFromQuitus(
+        {
+          quitusSocieteId: societeId,
+          companyName: soc.legal_name || soc.usage_name || soc.name,
+          organizationType: soc.organization_type,
+          country: soc.country_code,
+          city: soc.city,
+          address: soc.address_line,
+          companyPhone: soc.phone,
+          website: soc.website,
+          contactEmail: soc.email,
+          contactName: soc.usage_name || soc.legal_name || "Administrateur",
+          contactPhone: soc.phone,
+          gieModules: status.gie_modules || [],
+          message: `Import Quitus (source=${status.source || "inconnu"}).`,
+        },
+        audit,
+      );
+      if (result.created) imported.push(result.application);
+      else skipped.push({ societeId, reason: result.reason });
+    } catch (err) {
+      skipped.push({ societeId, reason: err.message || "error" });
+    }
+  }
+
+  return { imported, skipped, scanned: liste.length };
+}
+
 export async function approveApplication(
   id,
-  { modules, reviewer, note, message, audit = {} } = {},
+  { modules, reviewer, note, message, withQuitus: withQuitusOverride, audit = {} } = {},
 ) {
   const existing = await getApplicationById(id);
   if (!existing) throw httpError(404, "Demande introuvable");
@@ -305,7 +511,13 @@ export async function approveApplication(
     throw httpError(400, "Cette demande a déjà été traitée");
   }
 
-  const withQuitus = Boolean(existing.withQuitus);
+  // Offre GIE + Quitus si demandée, source Quitus, ou forcée à l'approbation.
+  const withQuitus =
+    Boolean(existing.withQuitus) ||
+    existing.source === "quitus" ||
+    Boolean(existing.quitusSocieteId) ||
+    withQuitusOverride === true ||
+    withQuitusOverride === 1;
   const chosenModules = sanitizeModulesForOffer(parseModules(modules), withQuitus);
   const grantedModules = chosenModules.length
     ? chosenModules
@@ -323,6 +535,34 @@ export async function approveApplication(
     },
     audit,
   );
+
+  if (withQuitus && existing.quitusSocieteId) {
+    try {
+      await setCompanyQuitusLink(
+        result.company.id,
+        {
+          societeId: existing.quitusSocieteId,
+          legalName: existing.companyName,
+          countryCode: existing.country,
+          groupeLibelle: existing.companyName,
+        },
+        audit,
+      );
+    } catch {
+      // Lien best-effort : le compte admin est déjà créé.
+    }
+
+    // Matérialise les filiales Quitus en filiales GIE (bandeau / Finance).
+    try {
+      const { syncQuitusFiliales } = await import("./groupService.js");
+      const holding = await getCompanyById(result.company.id);
+      if (holding?.companyType === "holding") {
+        await syncQuitusFiliales(holding);
+      }
+    } catch {
+      // Sync filiales best-effort.
+    }
+  }
 
   const candidateMessage = clip(message, 1500);
   await run(

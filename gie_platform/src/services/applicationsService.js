@@ -98,6 +98,22 @@ export async function submitCompanyApplication(payload) {
   return handleResponse(res, "Impossible d'envoyer la demande");
 }
 
+/** Importe les dossiers Quitus avec GIE actif dans la file Demandes. */
+export async function syncApplicationsFromQuitus() {
+  if (USE_MOCK_JSON) {
+    return { imported: [], skipped: [], scanned: 0 };
+  }
+  const res = await fetch(`${API_BASE_URL}/admin/applications/sync-from-quitus`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Requested-With": "XMLHttpRequest",
+      ...authHeaders(),
+    },
+  });
+  return handleResponse(res, "Import depuis Quitus impossible");
+}
+
 export async function getApplications(filters = {}) {
   if (USE_MOCK_JSON) {
     let list = sortApplications(readMock());
@@ -167,7 +183,10 @@ export async function rejectApplication(id, { reasons = [], message = "", note =
   return handleResponse(res, "Impossible de refuser le dossier");
 }
 
-export async function approveApplication(id, { modules, note, message } = {}) {
+export async function approveApplication(
+  id,
+  { modules, note, message, withQuitus } = {},
+) {
   if (USE_MOCK_JSON) {
     const list = readMock();
     const idx = list.findIndex((row) => String(row.id) === String(id));
@@ -180,6 +199,8 @@ export async function approveApplication(id, { modules, note, message } = {}) {
       ...list[idx],
       status: "approved",
       requestedModules: modules || list[idx].requestedModules,
+      withQuitus:
+        withQuitus === undefined ? list[idx].withQuitus : Boolean(withQuitus),
       reviewNote: note || "",
       reviewedAt: new Date().toISOString(),
       reviewedBy: "Examen local",
@@ -202,7 +223,7 @@ export async function approveApplication(id, { modules, note, message } = {}) {
   const res = await fetch(`${API_BASE_URL}/admin/applications/${id}/approve`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
-    body: JSON.stringify({ modules, note, message }),
+    body: JSON.stringify({ modules, note, message, withQuitus }),
   });
   return handleResponse(res, "Impossible d'approuver le dossier");
 }

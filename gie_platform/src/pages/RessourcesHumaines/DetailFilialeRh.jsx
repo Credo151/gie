@@ -114,7 +114,10 @@ export default function DetailFilialeRh() {
   const naviguerDansFiliale = useCallback(
     (path) => {
       if (!filiale) return;
-      setSubsidiaryContext(filiale.id, filiale.name);
+      setSubsidiaryContext(filiale.id, filiale.name, {
+        country: filiale.country || "",
+        quitusSocieteId: filiale.quitusSocieteId || "",
+      });
       navigate(path);
     },
     [filiale, navigate],
@@ -150,7 +153,10 @@ export default function DetailFilialeRh() {
   const handleValidation = async (payload) => {
     if (!validationTarget || !filiale) return;
     try {
-      setSubsidiaryContext(filiale.id, filiale.name);
+      setSubsidiaryContext(filiale.id, filiale.name, {
+        country: filiale.country || "",
+        quitusSocieteId: filiale.quitusSocieteId || "",
+      });
       const updated = await updateCongeStatut(validationTarget.id, payload);
       if (!updated) {
         window.alert("Impossible de mettre à jour cette demande.");

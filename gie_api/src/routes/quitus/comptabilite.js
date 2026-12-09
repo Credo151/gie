@@ -26,9 +26,7 @@ function requireLecteurQuitus(req, res, next) {
   return requireCompanyStaff(req, res, next);
 }
 
-// Utilisateur GIE connecté — pas le compte Quitus.
-// Entreprise : offre GIE + Quitus obligatoire.
-router.use(authenticate, requireLecteurQuitus, requireCompanyQuitusOffer);
+router.use(authenticate, requireLecteurQuitus);
 
 /**
  * @openapi
@@ -36,6 +34,7 @@ router.use(authenticate, requireLecteurQuitus, requireCompanyQuitusOffer);
  *   get:
  *     tags: [Quitus]
  *     summary: Liste des sociétés Quitus (compte service)
+ *     description: Accessible avant association pour permettre « Associer Quitus ».
  *     security:
  *       - bearerAuth: []
  *     responses:
@@ -55,6 +54,9 @@ router.get("/societes", async (_req, res) => {
     });
   }
 });
+
+// Résumés comptables : offre GIE + Quitus obligatoire.
+router.use(requireCompanyQuitusOffer);
 
 /**
  * @openapi

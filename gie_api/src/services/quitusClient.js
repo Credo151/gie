@@ -130,6 +130,16 @@ export async function listQuitusSocietes() {
 }
 
 /**
+ * État GIE côté Quitus (active + modules autorisés).
+ * @param {string|number} societeId
+ * @returns {Promise<{ active: boolean, source?: string|null, gie_modules?: string[], company_id?: string }>}
+ */
+export async function getQuitusGieStatus(societeId) {
+  const id = encodeURIComponent(String(societeId));
+  return quitusFetch(`/api/plateforme/societes/${id}/gie`);
+}
+
+/**
  * Résumé comptable lecture seule pour une société Quitus.
  * @param {string|number} societeId
  */

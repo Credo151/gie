@@ -9,6 +9,7 @@ import {
   getApplicationById,
   listApplications,
   rejectApplication,
+  syncApplicationsFromQuitus,
 } from "../../services/applicationsService.js";
 import { auditFromRequest } from "../../utils/requestMeta.js";
 
@@ -42,6 +43,18 @@ router.get("/", async (req, res) => {
       source: req.query.source || undefined,
     }),
   );
+});
+
+/**
+ * Rattrapage : importe les dossiers Quitus déjà actifs GIE dans la file Demandes.
+ */
+router.post("/sync-from-quitus", requireSuperAdmin, async (req, res) => {
+  try {
+    const result = await syncApplicationsFromQuitus(await auditFromRequest(req));
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
 });
 
 /**
@@ -114,6 +127,7 @@ router.post("/:id/approve", requireSuperAdmin, async (req, res) => {
       modules: req.body?.modules,
       message: req.body?.message,
       note: req.body?.note,
+      withQuitus: req.body?.withQuitus,
       reviewer: req.user?.fullName || req.user?.username,
       audit: await auditFromRequest(req),
     });

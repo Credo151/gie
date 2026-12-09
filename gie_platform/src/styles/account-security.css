@@ -126,6 +126,22 @@
   color: rgba(30, 58, 138, 0.6) !important;
 }
 
+.pwd-form__forced-hint {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 6px;
+  background: #fffbeb;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #92400e;
+}
+
+.pwd-form__forced-hint strong {
+  font-weight: 700;
+  color: #78350f;
+}
+
 /* Page imposée à la première connexion */
 
 .pwd-page .login-form {

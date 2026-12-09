@@ -12,7 +12,9 @@ import {
   clearCompanyQuitusLink,
   getCompanyQuitusLink,
   setCompanyQuitusLink,
+  syncModulesFromQuitusGie,
 } from "../../services/companiesService.js";
+import { getQuitusGieStatus } from "../../services/quitusClient.js";
 import {
   getCompanySettings,
   suggestMatriculePrefix,
@@ -184,7 +186,15 @@ router.get("/quitus", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   try {
-    return res.json(await getCompanyQuitusLink(companyId));
+    const link = await getCompanyQuitusLink(companyId);
+    if (link.withQuitus && link.societeId && req.query.withGie !== "0") {
+      try {
+        link.quitusGie = await getQuitusGieStatus(link.societeId);
+      } catch {
+        link.quitusGie = null;
+      }
+    }
+    return res.json(link);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
@@ -197,9 +207,23 @@ router.put("/quitus", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
     const link = await setCompanyQuitusLink(
       companyId,
       req.body || {},
-      auditFromRequest(req),
+      await auditFromRequest(req),
     );
     return res.json(link);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.post("/quitus/sync-modules", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    const result = await syncModulesFromQuitusGie(
+      companyId,
+      await auditFromRequest(req),
+    );
+    return res.json(result);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
@@ -209,7 +233,10 @@ router.delete("/quitus", requireRole(...COMPANY_STAFF_ROLES), async (req, res) =
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   try {
-    const link = await clearCompanyQuitusLink(companyId, auditFromRequest(req));
+    const link = await clearCompanyQuitusLink(
+      companyId,
+      await auditFromRequest(req),
+    );
     return res.json(link);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });

@@ -31,9 +31,10 @@ export default function ChangerMotDePasse() {
         </div>
         <h1>Choisissez votre mot de passe</h1>
         <p className="pwd-page__intro">
-          Bienvenue {user.fullName || user.username}. Pour sécuriser votre compte,
-          remplacez le mot de passe temporaire qui vous a été communiqué par un
-          mot de passe personnel.
+          Bienvenue {user.fullName || user.username}. Le premier champ doit
+          contenir <strong>exactement</strong> le mot de passe temporaire
+          communiqué par le super-admin — pas un mot de passe inventé. Ensuite,
+          créez votre mot de passe personnel.
         </p>
         <ChangePasswordForm
           forced

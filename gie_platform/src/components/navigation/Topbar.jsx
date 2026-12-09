@@ -13,12 +13,6 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import authService from "../../services/authService";
-import { HOLDING } from "../../constants/companyTypes";
-import {
-  getSubsidiaryContext,
-  SUBSIDIARY_CONTEXT_EVENT,
-} from "../../services/subsidiaryContext";
-import SubsidiaryContextBanner from "./SubsidiaryContextBanner";
 import {
   CompanyFilialeSlot,
   CompanyGroupSlot,
@@ -72,18 +66,6 @@ export default function Topbar({
   const user = authService.getUser();
   const isPlatform = Boolean(isPlatformStaff(user));
   const isCompany = Boolean(isCompanyStaff(user)) && !isPlatform;
-  const [subsidiaryCtx, setSubsidiaryCtx] = useState(() =>
-    getSubsidiaryContext(),
-  );
-  const showSubsidiaryBanner =
-    user?.companyType === HOLDING && Boolean(subsidiaryCtx?.companyId);
-
-  useEffect(() => {
-    const refresh = () => setSubsidiaryCtx(getSubsidiaryContext());
-    window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, refresh);
-    return () => window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, refresh);
-  }, []);
-
   useEffect(() => {
     applyBrand(brand);
     try {
@@ -159,7 +141,6 @@ export default function Topbar({
 
   const barre = (
     <>
-      {showSubsidiaryBanner ? <SubsidiaryContextBanner /> : null}
       <div className="topbar">
         <div className="topbar-inner">
           <div

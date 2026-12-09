@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import authService from "../../services/authService";
 import { isCompanyAdmin } from "../../utils/authRedirect";
 import {
+  fetchLienQuitus,
   getLienQuitus,
   QUITUS_LIEN_EVENT,
 } from "../../services/quitusLinkService";
@@ -56,6 +57,9 @@ export default function QuitusContextBar({ className }) {
 
   useEffect(() => {
     refresh();
+    fetchLienQuitus()
+      .then((actuel) => setLien(actuel))
+      .catch(() => refresh());
     const onStorage = (e) => {
       if (
         e.key === "gie_quitus_company_links" ||
@@ -76,7 +80,10 @@ export default function QuitusContextBar({ className }) {
   }, [refresh]);
 
   if (!lien?.societeId) {
-    if (!canManageQuitus) return null;
+    // Bouton seulement si l'offre GIE+Quitus est active (évite l'air « demande Quitus »).
+    if (!canManageQuitus || authService.getUser()?.withQuitus !== true) {
+      return null;
+    }
     return (
       <div
         className={cn(
@@ -87,9 +94,10 @@ export default function QuitusContextBar({ className }) {
       >
         <Link
           to="/admin/parametres/entreprise?tab=quitus"
-          className="inline-flex h-8 items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 text-[12px] font-bold leading-none text-amber-950 no-underline transition-colors hover:bg-amber-100 sm:h-9 sm:px-3 sm:text-[13px]"
+          className="inline-flex h-8 items-center rounded-md border border-slate-300 bg-white px-2.5 text-[12px] font-bold leading-none text-slate-700 no-underline transition-colors hover:bg-slate-50 sm:h-9 sm:px-3 sm:text-[13px]"
+          title="Rattacher un dossier comptable Quitus (action GIE, pas une demande)"
         >
-          Associer Quitus
+          Relier Quitus
         </Link>
       </div>
     );

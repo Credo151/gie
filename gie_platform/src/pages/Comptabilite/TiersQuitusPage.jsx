@@ -21,13 +21,22 @@ import {
   listQuitusSocietes,
 } from "../../services/quitusService";
 import { getSocieteIdLiee } from "../../services/quitusLinkService";
+import {
+  optionsSocietesCompta,
+  perimetreSocietesQuitus,
+  societeIdPourContexteCompta,
+  societeSiegePourResume,
+} from "../../services/quitusComptaScope";
+import {
+  SUBSIDIARY_CONTEXT_EVENT,
+} from "../../services/subsidiaryContext";
 import "../../styles/ressources-humaines.css";
 import "../../styles/comptabilite.css";
 
 const STORAGE_KEY = "gie_quitus_societe_id";
 
 function lireSocieteInitiale() {
-  return getSocieteIdLiee() || localStorage.getItem(STORAGE_KEY) || "";
+  return localStorage.getItem(STORAGE_KEY) || getSocieteIdLiee() || "";
 }
 const PAGE_SIZES = [10, 25, 50];
 const DEFAULT_PAGE_SIZE = 10;
@@ -111,20 +120,12 @@ export default function TiersQuitusPage({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
-  const choisirSociete = useCallback((list, courant) => {
-    const liee = getSocieteIdLiee();
-    if (liee && list.some((s) => String(s.id) === String(liee))) {
-      localStorage.setItem(STORAGE_KEY, String(liee));
-      return String(liee);
-    }
-    const stillThere = list.some((s) => String(s.id) === String(courant));
-    if (courant && stillThere) return String(courant);
-    if (list[0]?.id) {
-      const first = String(list[0].id);
-      localStorage.setItem(STORAGE_KEY, first);
-      return first;
-    }
-    return "";
+  const [scopeTick, setScopeTick] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setScopeTick((n) => n + 1);
+    window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, refresh);
+    return () => window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, refresh);
   }, []);
 
   useEffect(() => {
@@ -142,14 +143,25 @@ export default function TiersQuitusPage({
     listQuitusSocietes()
       .then((list) => {
         if (cancelled) return;
-        setSocietes(list);
-        if (!list.length) {
+        const liee = getSocieteIdLiee();
+        const perimetre = liee ? perimetreSocietesQuitus(list, liee) : [];
+        const options = optionsSocietesCompta(perimetre);
+        setSocietes(options);
+        if (!options.length) {
           setSocieteId("");
           setPayload(null);
-          setError("Aucune société Quitus visible pour le compte service.");
+          setError(
+            liee
+              ? "Aucune société comptable dans le périmètre lié à cette entreprise."
+              : "Associez d’abord une société Quitus à cette entreprise.",
+          );
           return;
         }
-        setSocieteId((courant) => choisirSociete(list, courant));
+        const choisi =
+          societeIdPourContexteCompta(options) ||
+          societeSiegePourResume(options, liee);
+        setSocieteId(choisi);
+        if (choisi) localStorage.setItem(STORAGE_KEY, choisi);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -164,7 +176,16 @@ export default function TiersQuitusPage({
     return () => {
       cancelled = true;
     };
-  }, [reloadToken, choisirSociete, societeImposee, societeIdFixe]);
+  }, [reloadToken, societeImposee, societeIdFixe, scopeTick]);
+
+  useEffect(() => {
+    if (societeImposee || !societes.length) return;
+    const choisi = societeIdPourContexteCompta(societes);
+    if (choisi && choisi !== societeId) {
+      setSocieteId(choisi);
+      localStorage.setItem(STORAGE_KEY, choisi);
+    }
+  }, [scopeTick, societes, societeId, societeImposee]);
 
   const loadTiers = useCallback(async (id) => {
     if (!id) {
@@ -188,12 +209,6 @@ export default function TiersQuitusPage({
     loadTiers(societeId);
     return undefined;
   }, [societeId, loadingList, loadTiers]);
-
-  const onChangeSociete = (e) => {
-    const id = e.target.value;
-    setSocieteId(id);
-    localStorage.setItem(STORAGE_KEY, id);
-  };
 
   const actualiser = () => {
     if (societeImposee) {
@@ -324,29 +339,15 @@ export default function TiersQuitusPage({
         </div>
 
         <div className="compta-dashboard__toolbar">
-          {masquerSelecteur ? (
-            <span className="compta-chip">{societeNom || "Société du périmètre"}</span>
-          ) : (
-            <label className="compta-dashboard__select-label">
-              Société
-              <select
-                className="compta-dashboard__select"
-                value={societeId}
-                onChange={onChangeSociete}
-                disabled={loadingList || societes.length === 0}
-              >
-                {societes.length === 0 ? (
-                  <option value="">Aucune société</option>
-                ) : (
-                  societes.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {societeLabel(s)}
-                    </option>
-                  ))
-                )}
-              </select>
-            </label>
-          )}
+          <span className="compta-chip" title="Pilotée via Entreprise / Filiale en haut">
+            {masquerSelecteur
+              ? societeNom || "Société du périmètre"
+              : societes.find((s) => String(s.id) === String(societeId))
+                ? societeLabel(
+                    societes.find((s) => String(s.id) === String(societeId)),
+                  )
+                : societeNom || "Société du périmètre"}
+          </span>
 
           <button
             type="button"

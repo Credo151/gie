@@ -152,32 +152,62 @@ function trouverMockParNom(legalName) {
 
 /**
  * Enrichit une société API brute avec le catalogue mock / appartenances Quitus.
- * @param {{ id?: string, legal_name?: string, nom?: string, name?: string, currency_code?: string, country_code?: string, groupe_id?: string, groupe_libelle?: string }} brute
+ * @param {object} brute
+ * @param {Map<string, object>} [parId] — index de la liste complète (pour résoudre le parent)
  * @returns {SocieteQuitusVue}
  */
-export function normaliserSocieteQuitus(brute) {
+export function normaliserSocieteQuitus(brute, parId = null) {
   const id = String(brute?.id || "");
   const depuisMockId = SOCIETES_QUITUS_MOCK.find((s) => s.id === id);
   if (depuisMockId) return { ...depuisMockId };
 
   const legalName = brute?.legal_name || brute?.nom || brute?.name || "Société";
   const depuisMockNom = trouverMockParNom(legalName);
+  const parentId = String(
+    brute?.parent_company_id || brute?.parent_id || "",
+  ).trim();
+  const parent =
+    parentId && parId instanceof Map ? parId.get(parentId) || null : null;
+  const parentName = parent
+    ? parent.legal_name || parent.usage_name || parent.nom || parent.name || ""
+    : "";
 
   const countryCode = String(
-    brute?.country_code || depuisMockNom?.countryCode || "",
+    brute?.country_code ||
+      brute?.filiale_code ||
+      depuisMockNom?.countryCode ||
+      "",
   ).toUpperCase();
 
+  const orgType = String(brute?.organization_type || "").toLowerCase();
   const appartenanceId = lireAppartenanceGroupeQuitus(id);
-  const groupeId =
+
+  let groupeId =
     String(brute?.groupe_id || "").trim() ||
     appartenanceId ||
     depuisMockNom?.groupeId ||
-    "kp-group";
-
-  const groupeLibelle =
+    "";
+  let groupeLibelle =
     String(brute?.groupe_libelle || "").trim() ||
     libelleGroupeQuitus(groupeId) ||
     depuisMockNom?.groupeLibelle ||
+    "";
+
+  if (!groupeLibelle && parentName) {
+    groupeLibelle = parentName;
+    groupeId = groupeId || parentId || "holding";
+  } else if (!groupeLibelle && orgType === "holding") {
+    groupeLibelle = legalName;
+    groupeId = groupeId || id || "holding";
+  } else if (!groupeId) {
+    groupeId = "kp-group";
+    groupeLibelle = groupeLibelle || libelleGroupeQuitus(groupeId) || "Groupe";
+  }
+
+  const filialeCode =
+    String(brute?.filiale_code || "").toUpperCase() ||
+    countryCode ||
+    depuisMockNom?.filialeCode ||
     "";
 
   return {
@@ -186,16 +216,16 @@ export function normaliserSocieteQuitus(brute) {
     currencyCode:
       brute?.currency_code ||
       depuisMockNom?.currencyCode ||
-      FILIALES_QUITUS.find((f) => f.code === countryCode)?.deviseCode ||
+      FILIALES_QUITUS.find((f) => f.code === filialeCode)?.deviseCode ||
       "EUR",
-    countryCode,
+    countryCode: filialeCode || countryCode,
     groupeId,
     groupeLibelle,
-    filialeCode: countryCode || depuisMockNom?.filialeCode || "",
+    filialeCode,
     filialeNom:
-      nomFilialeQuitus(countryCode) ||
+      nomFilialeQuitus(filialeCode) ||
       depuisMockNom?.filialeNom ||
-      countryCode ||
+      filialeCode ||
       "—",
   };
 }

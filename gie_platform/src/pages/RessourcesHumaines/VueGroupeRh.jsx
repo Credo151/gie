@@ -115,7 +115,10 @@ export default function VueGroupeRh() {
         return;
       }
       if (key === "employees" || key === "conges") {
-        setSubsidiaryContext(row.id, row.name);
+        setSubsidiaryContext(row.id, row.name, {
+          country: row.country || "",
+          quitusSocieteId: row.quitusSocieteId || "",
+        });
         navigate(
           key === "employees" ? `${RH_BASE}/employes` : `${RH_BASE}/conges`,
         );
@@ -130,7 +133,10 @@ export default function VueGroupeRh() {
         (s) => s.status === "active",
       );
       if (!firstActive) return;
-      setSubsidiaryContext(firstActive.id, firstActive.name);
+      setSubsidiaryContext(firstActive.id, firstActive.name, {
+        country: firstActive.country || "",
+        quitusSocieteId: firstActive.quitusSocieteId || "",
+      });
       navigate(path);
     },
     [navigate, overview?.subsidiaries],

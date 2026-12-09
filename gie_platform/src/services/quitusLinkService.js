@@ -106,7 +106,7 @@ async function apiQuitusLink(method, body) {
 function mapApiLink(data, companyId = getGieCompanyId()) {
   if (!data?.withQuitus || !data.societeId) return null;
   const raw = data.link && typeof data.link === "object" ? data.link : {};
-  return enrichirLienQuitus({
+  const lien = enrichirLienQuitus({
     companyId: String(raw.companyId || companyId),
     societeId: String(data.societeId || raw.societeId || ""),
     legalName: String(raw.legalName || ""),
@@ -118,6 +118,13 @@ function mapApiLink(data, companyId = getGieCompanyId()) {
     filialeNom: String(raw.filialeNom || ""),
     linkedAt: String(raw.linkedAt || ""),
   });
+  if (lien && data.quitusGie && typeof data.quitusGie === "object") {
+    lien.quitusGie = data.quitusGie;
+  }
+  if (lien && data.sync && typeof data.sync === "object") {
+    lien.sync = data.sync;
+  }
+  return lien;
 }
 
 /** @returns {string} */
@@ -140,7 +147,10 @@ export async function listSocietesQuitusPourLien() {
     if (!Array.isArray(liste) || liste.length === 0) {
       return SOCIETES_QUITUS_MOCK.map((s) => ({ ...s }));
     }
-    return liste.map((item) => normaliserSocieteQuitus(item));
+    const parId = new Map(
+      liste.map((item) => [String(item.id || ""), item]),
+    );
+    return liste.map((item) => normaliserSocieteQuitus(item, parId));
   } catch {
     return SOCIETES_QUITUS_MOCK.map((s) => ({ ...s }));
   }
@@ -233,11 +243,41 @@ export async function saveLienQuitus(societe, companyId = getGieCompanyId()) {
     const data = await apiQuitusLink("PUT", lien);
     const fromApi = mapApiLink(data, companyId) || lien;
     persistLocal(fromApi);
+    try {
+      await authService.refreshSession();
+    } catch {
+      /* session refresh best-effort */
+    }
     return fromApi;
   }
 
   persistLocal(lien);
   return enrichirLienQuitus(lien);
+}
+
+/** Ré-aligne les modules GIE sur Quitus GET …/gie. */
+export async function syncModulesQuitus() {
+  if (USE_MOCK_JSON) {
+    return { synced: false, reason: "mock" };
+  }
+  const res = await fetch(`${API_BASE_URL}/settings/entreprise/quitus/sync-modules`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+      "X-Requested-With": "XMLHttpRequest",
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || "Synchronisation modules impossible");
+  }
+  try {
+    await authService.refreshSession();
+  } catch {
+    /* ignore */
+  }
+  return data;
 }
 
 /**

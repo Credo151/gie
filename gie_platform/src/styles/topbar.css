@@ -37,9 +37,21 @@
 
 .subsidiary-context-banner__text {
   margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: 13px;
   line-height: 1.4;
   color: var(--Couleurs-Primaire-900, #2563EB);
+}
+
+.subsidiary-context-banner__flag {
+  flex-shrink: 0;
+  width: 24px;
+  height: 18px;
+  border-radius: 2px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.12);
 }
 
 .subsidiary-context-banner__text strong {

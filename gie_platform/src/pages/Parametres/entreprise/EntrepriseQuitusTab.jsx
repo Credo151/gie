@@ -11,7 +11,9 @@ import {
   getLienQuitus,
   listSocietesQuitusPourLien,
   saveLienQuitus,
+  syncModulesQuitus,
 } from "../../../services/quitusLinkService";
+import { MODULE_LABELS } from "../../../constants/routes";
 
 function Badge({ label, value, tone = "default" }) {
   if (!value) return null;
@@ -65,18 +67,23 @@ export default function EntrepriseQuitusTab() {
     setToast((t) => ({ ...t, open: false }));
   }, []);
 
-  const withQuitus = Boolean(authService.getUser()?.withQuitus);
+  const [withQuitus, setWithQuitus] = useState(() =>
+    Boolean(authService.getUser()?.withQuitus),
+  );
+  const [syncing, setSyncing] = useState(false);
 
   const charger = useCallback(() => {
     setLoading(true);
     return Promise.all([
       listSocietesQuitusPourLien().catch(() => []),
       fetchLienQuitus().catch(() => getLienQuitus()),
+      authService.refreshSession().catch(() => authService.getUser()),
     ])
-      .then(([liste, actuel]) => {
+      .then(([liste, actuel, user]) => {
         setSocietes(liste);
         setLien(actuel);
         if (actuel?.societeId) setChoixId(actuel.societeId);
+        setWithQuitus(Boolean(user?.withQuitus ?? authService.getUser()?.withQuitus));
       })
       .catch((err) => {
         showToast(err.message || "Impossible de charger les sociétés Quitus.", "error");
@@ -109,6 +116,12 @@ export default function EntrepriseQuitusTab() {
 
   const dejaAssocie = Boolean(lien?.societeId);
   const memeChoix = dejaAssocie && String(lien.societeId) === String(choixId);
+  const quitusGie = lien?.quitusGie || null;
+  const modulesQuitus = Array.isArray(quitusGie?.gie_modules)
+    ? quitusGie.gie_modules
+    : Array.isArray(lien?.sync?.modules)
+      ? lien.sync.modules
+      : [];
 
   const handleEnregistrer = async (event) => {
     event.preventDefault();
@@ -120,11 +133,56 @@ export default function EntrepriseQuitusTab() {
     try {
       const enregistre = await saveLienQuitus(societeChoisie);
       setLien(enregistre);
-      showToast("Société Quitus associée avec succès.");
+      setWithQuitus(true);
+      const sync = enregistre?.sync;
+      if (sync?.synced) {
+        showToast(
+          `Société Quitus associée. Modules activés : ${(sync.modules || [])
+            .map((k) => MODULE_LABELS[k] || k)
+            .join(", ")}.`,
+        );
+      } else {
+        showToast("Société Quitus associée avec succès.");
+      }
     } catch (err) {
       showToast(err.message || "Enregistrement impossible.", "error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSyncModules = async () => {
+    setSyncing(true);
+    try {
+      const result = await syncModulesQuitus();
+      if (result.synced) {
+        showToast(
+          `Modules alignés : ${(result.modules || [])
+            .map((k) => MODULE_LABELS[k] || k)
+            .join(", ")}.`,
+        );
+        setLien((prev) =>
+          prev
+            ? {
+                ...prev,
+                quitusGie: result.status || prev.quitusGie,
+                sync: result,
+              }
+            : prev,
+        );
+      } else {
+        showToast(
+          result.message ||
+            (result.reason === "inactive"
+              ? "GIE n'est pas actif sur ce dossier Quitus."
+              : "Aucun module à synchroniser."),
+          "error",
+        );
+      }
+    } catch (err) {
+      showToast(err.message || "Synchronisation impossible.", "error");
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -139,21 +197,6 @@ export default function EntrepriseQuitusTab() {
       showToast(err.message || "Dissociation impossible.", "error");
     }
   };
-
-  if (!withQuitus) {
-    return (
-      <section className="mx-auto flex w-full max-w-3xl flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-4">
-        <h2 className="m-0 text-lg font-bold text-[var(--Couleurs-Primaire-950,#1E3A8A)]">
-          Offre GIE sans Quitus
-        </h2>
-        <p className="m-0 text-sm leading-relaxed text-amber-950">
-          Cette entreprise n&apos;a pas l&apos;offre GIE + Quitus. Les modules
-          Factures, Produits et Finance restent indisponibles. Contactez
-          l&apos;administration GIE pour activer Quitus.
-        </p>
-      </section>
-    );
-  }
 
   if (loading) {
     return <LoadingState variant="quitus" label="Chargement des sociétés Quitus…" />;
@@ -170,6 +213,18 @@ export default function EntrepriseQuitusTab() {
           paiements et la compta suivront ce dossier.
         </p>
       </header>
+
+      {!withQuitus ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <p className="m-0 text-sm font-semibold text-amber-950">
+            Offre GIE + Quitus pas encore active
+          </p>
+          <p className="m-0 mt-1 text-xs leading-relaxed text-amber-900/80">
+            En associant une société ci-dessous, l&apos;offre Quitus sera activée
+            automatiquement sur cette entreprise.
+          </p>
+        </div>
+      ) : null}
 
       {lien ? (
         <div
@@ -191,15 +246,43 @@ export default function EntrepriseQuitusTab() {
                 ) : null}
               </div>
             </div>
-            <button
-              type="button"
-              className="pe-btn pe-btn--ghost shrink-0 gap-1.5 text-xs text-red-700"
-              onClick={() => setDissocierOpen(true)}
-            >
-              <Link2Off className="size-3.5" aria-hidden />
-              Dissocier
-            </button>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <button
+                type="button"
+                className="pe-btn pe-btn--ghost gap-1.5 text-xs"
+                disabled={syncing}
+                onClick={handleSyncModules}
+              >
+                <RefreshCw className="size-3.5" aria-hidden />
+                {syncing ? "Sync…" : "Sync modules"}
+              </button>
+              <button
+                type="button"
+                className="pe-btn pe-btn--ghost gap-1.5 text-xs text-red-700"
+                onClick={() => setDissocierOpen(true)}
+              >
+                <Link2Off className="size-3.5" aria-hidden />
+                Dissocier
+              </button>
+            </div>
           </div>
+          {quitusGie || modulesQuitus.length > 0 ? (
+            <div className="mt-3 border-t border-emerald-200/80 pt-3">
+              <p className="m-0 text-xs font-bold uppercase tracking-wide text-emerald-800">
+                Autorisation Quitus
+              </p>
+              <p className="m-0 mt-1 text-sm text-emerald-950">
+                {quitusGie?.active === false
+                  ? "GIE non actif sur ce dossier Quitus."
+                  : `GIE autorisé${quitusGie?.source ? ` (${quitusGie.source})` : ""}`}
+                {modulesQuitus.length > 0
+                  ? ` · modules : ${modulesQuitus
+                      .map((k) => MODULE_LABELS[k] || k)
+                      .join(", ")}`
+                  : ""}
+              </p>
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3.5">

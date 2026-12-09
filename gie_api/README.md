@@ -28,6 +28,12 @@ Déploiement Vercel démo (reseed Postgres après push) : `gie_platform/src/docs
 
 L'API écoute sur `http://localhost:3002`.
 
+### Pont Quitus (ingest)
+
+- `POST /api/internal/quitus/applications` — crée une demande GIE après approbation Quitus+GIE (`X-Gie-Quitus-Ingest-Secret`).
+- `POST /api/internal/quitus/companies/archive` — soft-delete miroir quand une société est suspendue/supprimée sur Quitus.
+- Secret : `QUITUS_INGEST_SECRET` (identique à `GIE_INGEST_SECRET` côté Quitus).
+
 Documentation interactive (Swagger) : [http://localhost:3002/api/docs](http://localhost:3002/api/docs)
 
 La spec est générée au démarrage par `swagger-jsdoc` à partir des commentaires `@openapi` au-dessus des routes.

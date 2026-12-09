@@ -123,6 +123,8 @@ export default function DetailDemande() {
         modules: application.requestedModules,
         note,
         message: message.trim(),
+        // Conserve l'offre choisie à l'inscription (GIE+Quitus si coché).
+        withQuitus: Boolean(application.withQuitus),
       });
       setApplication(result.application);
       setToast({
@@ -270,7 +272,11 @@ export default function DetailDemande() {
             {application.withQuitus ? "GIE + Quitus" : "GIE uniquement"}
           </Ligne>
           <Ligne label="Origine">
-            {application.source === "demo" ? "Demande de démonstration" : "Inscription"}
+            {application.source === "demo"
+              ? "Demande de démonstration"
+              : application.source === "quitus"
+                ? "Inscription Quitus (Quitus + GIE)"
+                : "Inscription GIE"}
           </Ligne>
         </dl>
       </section>

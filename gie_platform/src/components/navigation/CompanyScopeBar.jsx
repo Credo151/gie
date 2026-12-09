@@ -11,6 +11,12 @@ import {
   setSubsidiaryContext,
   SUBSIDIARY_CONTEXT_EVENT,
 } from "../../services/subsidiaryContext";
+import {
+  countryFlagEmoji,
+  countryFlagUrl,
+  countryLabel,
+  countryOptionLabel,
+} from "../../utils/countryFlag";
 
 const ScopeContext = createContext(null);
 
@@ -103,13 +109,32 @@ export function CompanyScopeProvider({ children }) {
     ? filiales.find((f) => String(f.id) === String(contexte?.companyId)) || null
     : null;
 
+  // Enrichit un ancien contexte (sans pays / quitusSocieteId) dès que la liste est connue.
+  useEffect(() => {
+    if (!estSiege || !filialeChoisie || !contexte?.companyId) return;
+    const needsCountry = !contexte.country && filialeChoisie.country;
+    const needsQuitus =
+      !contexte.quitusSocieteId && filialeChoisie.quitusSocieteId;
+    if (!needsCountry && !needsQuitus) return;
+    setSubsidiaryContext(filialeChoisie.id, filialeChoisie.name, {
+      country: filialeChoisie.country || contexte.country || "",
+      quitusSocieteId:
+        filialeChoisie.quitusSocieteId || contexte.quitusSocieteId || "",
+    });
+  }, [estSiege, filialeChoisie, contexte]);
+
   const choisirFiliale = (id) => {
     if (!id) {
       clearSubsidiaryContext();
       return;
     }
     const filiale = filiales.find((f) => String(f.id) === String(id));
-    if (filiale) setSubsidiaryContext(filiale.id, filiale.name);
+    if (filiale) {
+      setSubsidiaryContext(filiale.id, filiale.name, {
+        country: filiale.country || "",
+        quitusSocieteId: filiale.quitusSocieteId || "",
+      });
+    }
   };
 
   return (
@@ -128,16 +153,21 @@ export function CompanyScopeProvider({ children }) {
   );
 }
 
-function Puce({ value, tone, className, title }) {
+function Puce({ label, value, tone, className, title }) {
   return (
     <span
       className={cn(
-        "inline-flex h-9 max-w-[18rem] shrink-0 items-center overflow-hidden rounded-md border px-2.5 text-sm font-semibold leading-none text-black",
+        "inline-flex h-9 max-w-[20rem] shrink-0 items-center gap-1.5 overflow-hidden rounded-md border px-2.5 text-sm font-semibold leading-none text-black",
         tone === "groupe" && "border-blue-300 bg-blue-50",
         className,
       )}
-      title={title || value || undefined}
+      title={title || (label && value ? `${label} : ${value}` : value) || undefined}
     >
+      {label ? (
+        <em className="shrink-0 not-italic font-medium text-slate-600">
+          {label}&nbsp;:
+        </em>
+      ) : null}
       <strong className="min-w-0 truncate font-bold tracking-tight text-black">
         {value || "—"}
       </strong>
@@ -146,13 +176,13 @@ function Puce({ value, tone, className, title }) {
 }
 
 function paysFiliale(filiale) {
-  return String(filiale?.country || "").trim() || filiale?.name || "—";
+  return countryLabel(filiale?.country || filiale?.name || "");
 }
 
 export function CompanyGroupSlot() {
   const { groupe, chargement } = useScope();
   const nom = chargement ? "Chargement…" : groupe;
-  return <Puce value={nom} tone="groupe" title={nom} />;
+  return <Puce label="Entreprise" value={nom} tone="groupe" title={nom} />;
 }
 
 export function CompanyFilialeSlot() {
@@ -163,30 +193,47 @@ export function CompanyFilialeSlot() {
       ? String(filialeChoisie.id)
       : ""
     : String(filiales[0]?.id || "");
+  const flagSelected = filialeChoisie
+    ? countryFlagUrl(filialeChoisie.country || filialeChoisie.name, 20)
+    : "";
 
   return (
     <label
       className={cn(
-        "hidden h-9 shrink-0 items-center rounded-md border border-sky-300 bg-sky-50 px-2.5 text-sm font-bold leading-none text-black sm:inline-flex",
+        "hidden h-9 shrink-0 items-center gap-1.5 rounded-md border border-sky-300 bg-sky-50 px-2.5 text-sm font-bold leading-none text-black sm:inline-flex",
         peutChoisir ? "cursor-pointer" : "cursor-not-allowed opacity-60",
       )}
     >
+      <span className="shrink-0 font-medium text-slate-600" aria-hidden="true">
+        Filiale&nbsp;:
+      </span>
+      {flagSelected ? (
+        <img
+          src={flagSelected}
+          alt=""
+          width={20}
+          height={15}
+          className="shrink-0 rounded-[2px] object-cover shadow-[0_0_0_1px_rgba(15,23,42,0.12)]"
+          loading="lazy"
+        />
+      ) : null}
       <select
         className="w-auto max-w-[14rem] truncate border-0 bg-transparent py-0 pr-1 text-sm font-bold text-black outline-none"
-        aria-label="Pays de la filiale"
+        aria-label="Filiale"
         value={valeur}
         disabled={!peutChoisir}
         onChange={(e) => choisirFiliale(e.target.value)}
       >
         {peutChoisir ? (
-          <option value="">Tous les pays</option>
+          <option value="">Siège (toutes)</option>
         ) : null}
         {filiales.length === 0 ? (
-          <option value="">{chargement ? "Chargement…" : "Aucun pays"}</option>
+          <option value="">{chargement ? "Chargement…" : "Aucune filiale"}</option>
         ) : (
           filiales.map((f) => (
             <option key={f.id} value={String(f.id)}>
-              {paysFiliale(f)}
+              {countryOptionLabel(f.country || f.name) ||
+                `${countryFlagEmoji(f.country)} ${paysFiliale(f)}`.trim()}
             </option>
           ))
         )}

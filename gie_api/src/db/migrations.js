@@ -273,6 +273,9 @@ function ensureCompanyApplicationsTable(db) {
       "ALTER TABLE company_applications ADD COLUMN with_quitus INTEGER NOT NULL DEFAULT 0",
     );
   }
+  if (!hasColumn(db, "company_applications", "quitus_societe_id")) {
+    db.exec("ALTER TABLE company_applications ADD COLUMN quitus_societe_id TEXT");
+  }
 }
 
 function ensurePaieSettingsColumns(db) {

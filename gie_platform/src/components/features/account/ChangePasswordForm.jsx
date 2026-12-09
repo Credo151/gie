@@ -103,9 +103,21 @@ export default function ChangePasswordForm({ forced = false, onSuccess, onCancel
 
   return (
     <form className="pwd-form" onSubmit={handleSubmit} noValidate>
+      {forced ? (
+        <p className="pwd-form__forced-hint">
+          Étape 1 : collez le <strong>mot de passe temporaire</strong> affiché
+          au super-admin (ou reçu par e-mail). Étape 2 : choisissez votre
+          nouveau mot de passe personnel.
+        </p>
+      ) : null}
+
       <PasswordInput
         id="pwd-current"
-        label={forced ? "Mot de passe temporaire (reçu par e-mail)" : "Mot de passe actuel"}
+        label={
+          forced
+            ? "Mot de passe temporaire (communiqué par le super-admin)"
+            : "Mot de passe actuel"
+        }
         value={currentPassword}
         onChange={setCurrentPassword}
         autoComplete="current-password"

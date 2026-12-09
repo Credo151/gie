@@ -313,9 +313,12 @@ router.post("/change-password", authenticate, passwordChangeLimiter, async (req,
   }
   if (!bcrypt.compareSync(String(currentPassword), userRow.password_hash)) {
     res.locals.wrongCurrentPassword = true;
+    const forced = Boolean(userRow.must_change_password);
     return res.status(400).json({
       code: "INVALID_CURRENT_PASSWORD",
-      message: "Le mot de passe actuel est incorrect",
+      message: forced
+        ? "Le mot de passe temporaire est incorrect. Recopiez exactement celui communiqué par le super-admin (sensible à la casse)."
+        : "Le mot de passe actuel est incorrect",
     });
   }
   if (String(newPassword) !== String(confirmPassword)) {

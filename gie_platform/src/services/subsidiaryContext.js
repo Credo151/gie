@@ -5,12 +5,19 @@ function notifyContextChange() {
   window.dispatchEvent(new CustomEvent(CONTEXT_EVENT));
 }
 
-export function setSubsidiaryContext(companyId, companyName) {
+/**
+ * @param {string|number} companyId
+ * @param {string} [companyName]
+ * @param {{ country?: string, quitusSocieteId?: string }} [extras]
+ */
+export function setSubsidiaryContext(companyId, companyName, extras = {}) {
   sessionStorage.setItem(
     STORAGE_KEY,
     JSON.stringify({
       companyId: Number(companyId),
       companyName: String(companyName || ""),
+      country: String(extras.country || ""),
+      quitusSocieteId: String(extras.quitusSocieteId || ""),
     }),
   );
   notifyContextChange();
