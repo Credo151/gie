@@ -37,8 +37,19 @@ export function getDateDisponibiliteForPeriod(mois, annee) {
   return `${nextY}-${String(nextM).padStart(2, "0")}-01`;
 }
 
-export function isBulletinDisponible(bulletin, at = new Date()) {
+export const BULLETIN_STATUTS = ["En attente", "Validé", "Payé", "Annulé"];
+
+/** Statuts publiés : visibles dans l'espace employé après validation RH. */
+export const BULLETIN_STATUTS_EMPLOYE = ["Validé", "Payé"];
+
+export function isBulletinVisibleToEmployee(bulletin) {
   if (!bulletin) return false;
+  return BULLETIN_STATUTS_EMPLOYE.includes(String(bulletin.statut || ""));
+}
+
+/** @deprecated Prefer isBulletinVisibleToEmployee — la date seule ne publie plus. */
+export function isBulletinDisponible(bulletin, at = new Date()) {
+  if (!isBulletinVisibleToEmployee(bulletin)) return false;
   const disponible =
     bulletin.dateDisponibilite ||
     getDateDisponibiliteForPeriod(bulletin.mois, bulletin.annee);

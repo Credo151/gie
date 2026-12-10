@@ -143,6 +143,22 @@ export default function FiscalGeneralTab({ value, onChange }) {
               placeholder="IFU, NIF, SIRET…"
             />
           </label>
+          <label className="pf-field">
+            <span>Code NAF / APE</span>
+            <input
+              value={draft.codeNaf || ""}
+              onChange={(e) => setField("codeNaf", e.target.value)}
+              placeholder="Ex. 6202A"
+            />
+          </label>
+          <label className="pf-field">
+            <span>N° URSSAF / MSA</span>
+            <input
+              value={draft.urssaf || ""}
+              onChange={(e) => setField("urssaf", e.target.value)}
+              placeholder="Identifiant cotisant"
+            />
+          </label>
           <label className="pf-field pf-field--full">
             <span>Modèle de fiche de paie</span>
             <select

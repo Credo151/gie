@@ -104,11 +104,13 @@ export function normalizeCotisations(raw) {
         : parsePercent(item.tauxAssiette, `${nom} (base retenue)`);
     if (tauxAssiette === 0) throw httpError(400, `${nom} : la base retenue ne peut pas être 0 %`);
 
+    const groupe = String(item?.groupe || "").trim().slice(0, 80) || null;
     const common = {
       id: String(item?.id || `cot-${index + 1}`).slice(0, 64),
       nom,
       nature: RUBRIQUE_NATURES.includes(item?.nature) ? item.nature : defaultNature,
       type,
+      groupe,
       assiette: ASSIETTES.includes(item?.assiette) ? item.assiette : "brut",
       tauxAssiette,
       plancher,
@@ -181,6 +183,7 @@ function computeLine(rubrique, assietteValue, round) {
     nom: rubrique.nom,
     nature: rubrique.nature || (rubrique.type === "bareme" ? "impot" : "cotisation"),
     type: rubrique.type || "taux",
+    groupe: rubrique.groupe || null,
     assiette: rubrique.assiette || "brut",
   };
   if (line.type === "fixe") {

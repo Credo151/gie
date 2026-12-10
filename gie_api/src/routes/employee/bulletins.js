@@ -36,6 +36,7 @@ async function resolveEmployeeContext(req, res) {
  *       - in: query
  *         name: disponibleOnly
  *         schema: { type: boolean }
+ *         description: Si true, uniquement les bulletins validés par le RH (publiés)
  *     responses:
  *       200:
  *         description: Bulletins de l'employé connecté
@@ -44,12 +45,10 @@ router.get("/", async (req, res) => {
   const ctx = await resolveEmployeeContext(req, res);
   if (!ctx) return undefined;
 
-  const disponibleOnly =
-    req.query.disponibleOnly === "true" || req.query.disponibleOnly === "1";
-
+  // Toujours limiter l'espace employé aux bulletins validés / payés.
   const bulletins = await listBulletins(ctx.companyId, {
     employeId: ctx.employeeId,
-    disponibleOnly,
+    publishedOnly: true,
   });
 
   return res.json(bulletins);

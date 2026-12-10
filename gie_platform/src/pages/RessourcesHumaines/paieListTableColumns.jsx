@@ -5,19 +5,28 @@ import {
   IconRhPaieDownload,
   IconRhPaieEye,
   IconRhPaieMail,
+  IconRhPaieValidate,
 } from "../../components/icons/RhPaieIcons";
 import { formatMontantFcfa } from "../../services/paieService";
 
 const STATUT_TONE = {
   Payé: "active",
+  Validé: "active",
   "En attente": "busy",
+  Annulé: "inactive",
   Rejeté: "inactive",
 };
 
 /**
  * Colonnes tableau — gestion de la paie (bulletins).
  */
-export function buildPaieListTableColumns({ onView, onSendMail, onDownload }) {
+export function buildPaieListTableColumns({
+  onView,
+  onSendMail,
+  onDownload,
+  onValidate,
+  validatingId = null,
+}) {
   return [
     {
       key: "fullName",
@@ -60,11 +69,7 @@ export function buildPaieListTableColumns({ onView, onSendMail, onDownload }) {
       headerClassName: "rh-paie-col-statut",
       cellClassName: "rh-paie-col-statut",
       render: (row) => (
-        <StatusPill
-          status={row.statut}
-          toneByStatus={STATUT_TONE}
-          activeWhen="Payé"
-        />
+        <StatusPill status={row.statut} toneByStatus={STATUT_TONE} />
       ),
     },
     {
@@ -73,34 +78,50 @@ export function buildPaieListTableColumns({ onView, onSendMail, onDownload }) {
       align: "center",
       headerClassName: "rh-paie-col-actions",
       cellClassName: "rh-paie-col-actions",
-      render: (row) => (
-        <div className="rh-paie-row-actions">
-          <button
-            type="button"
-            className="rh-paie-action-btn"
-            aria-label={`Voir le bulletin de ${row.fullName}`}
-            onClick={() => onView?.(row)}
-          >
-            <IconRhPaieEye />
-          </button>
-          <button
-            type="button"
-            className="rh-paie-action-btn"
-            aria-label={`Envoyer le bulletin de ${row.fullName} par mail`}
-            onClick={() => onSendMail?.(row)}
-          >
-            <IconRhPaieMail />
-          </button>
-          <button
-            type="button"
-            className="rh-paie-action-btn"
-            aria-label={`Télécharger le bulletin de ${row.fullName}`}
-            onClick={() => onDownload?.(row)}
-          >
-            <IconRhPaieDownload />
-          </button>
-        </div>
-      ),
+      render: (row) => {
+        const canValidate = row.statut === "En attente";
+        const isValidating = String(validatingId) === String(row.id);
+        return (
+          <div className="rh-paie-row-actions">
+            {canValidate ? (
+              <button
+                type="button"
+                className="rh-paie-action-btn rh-paie-action-btn--validate"
+                aria-label={`Valider le bulletin de ${row.fullName}`}
+                title="Valider et publier dans l'espace employé"
+                disabled={isValidating}
+                onClick={() => onValidate?.(row)}
+              >
+                <IconRhPaieValidate />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="rh-paie-action-btn"
+              aria-label={`Voir le bulletin de ${row.fullName}`}
+              onClick={() => onView?.(row)}
+            >
+              <IconRhPaieEye />
+            </button>
+            <button
+              type="button"
+              className="rh-paie-action-btn"
+              aria-label={`Envoyer le bulletin de ${row.fullName} par mail`}
+              onClick={() => onSendMail?.(row)}
+            >
+              <IconRhPaieMail />
+            </button>
+            <button
+              type="button"
+              className="rh-paie-action-btn"
+              aria-label={`Télécharger le bulletin de ${row.fullName}`}
+              onClick={() => onDownload?.(row)}
+            >
+              <IconRhPaieDownload />
+            </button>
+          </div>
+        );
+      },
     },
   ];
 }

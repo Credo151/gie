@@ -107,14 +107,83 @@ const PAYSLIP_GROUPS = [
   { nature: "retenue", label: "Autres retenues" },
 ];
 
+/** Ordre des rubriques France (bulletin simplifié). */
+const FR_GROUP_ORDER = [
+  "Santé",
+  "Accidents du travail & mal. professionnelles",
+  "Retraite",
+  "Famille",
+  "Assurance chômage",
+  "Autres contributions dues par l'employeur",
+  "CSG/CRDS",
+  "Impôts et taxes sur salaire",
+  "Autres retenues",
+];
+
+const FR_GROUPE_BY_ID = {
+  "fr-maladie": "Santé",
+  "fr-csa": "Santé",
+  "fr-at": "Accidents du travail & mal. professionnelles",
+  "fr-vieillesse-plaf": "Retraite",
+  "fr-vieillesse-deplaf": "Retraite",
+  "fr-aa-t1": "Retraite",
+  "fr-aa-t2": "Retraite",
+  "fr-ceg-t1": "Retraite",
+  "fr-ceg-t2": "Retraite",
+  "fr-famille": "Famille",
+  "fr-fnal": "Famille",
+  "fr-chomage": "Assurance chômage",
+  "fr-ags": "Assurance chômage",
+  "fr-dialogue": "Autres contributions dues par l'employeur",
+  "fr-csg-ded": "CSG/CRDS",
+  "fr-csg-crds": "CSG/CRDS",
+};
+
 const lineNature = (line) => line.nature || (line.type === "bareme" ? "impot" : "cotisation");
 const positive = (value) => (toNumber(value) > 0 ? toNumber(value) : null);
 
+function resolveFrGroupe(line) {
+  if (line.groupe) return line.groupe;
+  if (FR_GROUPE_BY_ID[line.id]) return FR_GROUPE_BY_ID[line.id];
+  const nature = lineNature(line);
+  if (nature === "impot") return "Impôts et taxes sur salaire";
+  if (nature === "retenue") return "Autres retenues";
+  return "Cotisations sociales";
+}
+
+function pushCotisationLine(push, l) {
+  const isTaux = (l.type || "taux") === "taux";
+  push({
+    label: l.nom,
+    base: l.base ?? null,
+    taux: l.type === "bareme" ? "Barème" : isTaux && positive(l.partSalariale) ? formatPercent(l.partSalariale) : null,
+    retenue: l.type === "bareme" ? toNumber(l.montantSalarial) : positive(l.montantSalarial),
+    tauxPatronal: isTaux && positive(l.partPatronale) ? formatPercent(l.partPatronale) : null,
+    montantPatronal: positive(l.montantPatronal),
+  });
+  if (l.type === "bareme") {
+    (l.tranches || []).forEach((t) =>
+      push({
+        kind: "detail",
+        label:
+          t.jusqua == null
+            ? `Tranche au-delà de ${formatNumber(t.de)}`
+            : `Tranche ${t.de ? formatNumber(t.de + 1) : "0"} – ${formatNumber(t.jusqua)}`,
+        base: toNumber(t.portion),
+        taux: formatPercent(t.taux),
+        retenue: toNumber(t.montant),
+      }),
+    );
+  }
+}
+
 /**
- * Lignes du bulletin, colonnes : Désignation | Base | Taux | Gain | Retenue | Taux patronal | Part patronale.
- * Gains − retenues de la ligne « Total » = net à payer.
+ * Lignes du bulletin.
+ * @param {object} bulletin
+ * @param {{ variant?: string }} [options]  variant "fr" = bulletin simplifié France
  */
-export function buildPayslip(bulletin) {
+export function buildPayslip(bulletin, options = {}) {
+  const variant = options.variant || "ohada";
   const snapshot = bulletin?.fiscalSnapshot || {};
   const lines = Array.isArray(snapshot.cotisations) ? snapshot.cotisations : [];
   const gains = Array.isArray(snapshot.gains) ? snapshot.gains : [];
@@ -137,43 +206,47 @@ export function buildPayslip(bulletin) {
   gainsSoumis.forEach((g) => push({ label: g.libelle, gain: toNumber(g.montant) }));
   push({ kind: "subtotal", label: "Salaire brut", gain: brut });
 
-  PAYSLIP_GROUPS.forEach(({ nature, label }) => {
-    const groupLines = lines.filter(
-      (l) =>
-        lineNature(l) === nature &&
-        (l.type === "bareme" || positive(l.montantSalarial) || positive(l.montantPatronal)),
+  if (variant === "fr") {
+    const visible = lines.filter(
+      (l) => l.type === "bareme" || positive(l.montantSalarial) || positive(l.montantPatronal),
     );
-    const extra = nature === "retenue" ? retenuesEmploye : [];
-    if (!groupLines.length && !extra.length) return;
-
-    push({ kind: "group", label });
-    groupLines.forEach((l) => {
-      const isTaux = (l.type || "taux") === "taux";
-      push({
-        label: l.nom,
-        base: l.base ?? null,
-        taux: l.type === "bareme" ? "Barème" : isTaux && positive(l.partSalariale) ? formatPercent(l.partSalariale) : null,
-        retenue: l.type === "bareme" ? toNumber(l.montantSalarial) : positive(l.montantSalarial),
-        tauxPatronal: isTaux && positive(l.partPatronale) ? formatPercent(l.partPatronale) : null,
-        montantPatronal: positive(l.montantPatronal),
-      });
-      if (l.type === "bareme") {
-        (l.tranches || []).forEach((t) =>
-          push({
-            kind: "detail",
-            label:
-              t.jusqua == null
-                ? `Tranche au-delà de ${formatNumber(t.de)}`
-                : `Tranche ${t.de ? formatNumber(t.de + 1) : "0"} – ${formatNumber(t.jusqua)}`,
-            base: toNumber(t.portion),
-            taux: formatPercent(t.taux),
-            retenue: toNumber(t.montant),
-          }),
-        );
-      }
+    const byGroupe = new Map();
+    visible.forEach((l) => {
+      const g = resolveFrGroupe(l);
+      if (!byGroupe.has(g)) byGroupe.set(g, []);
+      byGroupe.get(g).push(l);
     });
-    extra.forEach((r) => push({ label: r.libelle, retenue: toNumber(r.montant) }));
-  });
+    if (retenuesEmploye.length) {
+      const g = "Autres retenues";
+      if (!byGroupe.has(g)) byGroupe.set(g, []);
+    }
+    const ordered = [
+      ...FR_GROUP_ORDER.filter((g) => byGroupe.has(g)),
+      ...[...byGroupe.keys()].filter((g) => !FR_GROUP_ORDER.includes(g)),
+    ];
+    ordered.forEach((label) => {
+      const groupLines = byGroupe.get(label) || [];
+      const extras = label === "Autres retenues" ? retenuesEmploye : [];
+      if (!groupLines.length && !extras.length) return;
+      push({ kind: "group", label });
+      groupLines.forEach((l) => pushCotisationLine(push, l));
+      extras.forEach((r) => push({ label: r.libelle, retenue: toNumber(r.montant) }));
+    });
+  } else {
+    PAYSLIP_GROUPS.forEach(({ nature, label }) => {
+      const groupLines = lines.filter(
+        (l) =>
+          lineNature(l) === nature &&
+          (l.type === "bareme" || positive(l.montantSalarial) || positive(l.montantPatronal)),
+      );
+      const extra = nature === "retenue" ? retenuesEmploye : [];
+      if (!groupLines.length && !extra.length) return;
+
+      push({ kind: "group", label });
+      groupLines.forEach((l) => pushCotisationLine(push, l));
+      extra.forEach((r) => push({ label: r.libelle, retenue: toNumber(r.montant) }));
+    });
+  }
 
   if (!lines.length && !retenuesEmploye.length && retenues > 0) {
     push({ label: "Retenues", retenue: retenues });
@@ -193,24 +266,50 @@ export function buildPayslip(bulletin) {
   );
   const totalGains =
     brut + gainsNonSoumis.reduce((total, g) => total + toNumber(g.montant), 0) + Math.max(arrondi, 0);
-  push({
-    kind: "total",
-    label: "Total",
-    gain: totalGains,
-    retenue: retenues + Math.max(-arrondi, 0),
-    montantPatronal: chargesPatronales || null,
-  });
+  const totalRetenues = retenues + Math.max(-arrondi, 0);
+
+  if (variant === "fr") {
+    push({
+      kind: "total",
+      label: "Total des cotisations et contributions",
+      retenue: totalRetenues || null,
+      montantPatronal: chargesPatronales || null,
+    });
+  } else {
+    push({
+      kind: "total",
+      label: "Total",
+      gain: totalGains,
+      retenue: totalRetenues,
+      montantPatronal: chargesPatronales || null,
+    });
+  }
 
   const net = toNumber(bulletin?.netAPayer) || Math.max(0, totalGains - retenues);
+  // PAS non calculé pour l'instant : net social / net avant IR ≈ net à payer.
+  const impotIr = toNumber(bulletin?.impotIr ?? snapshot.impotIr);
+  const netAvantImpot = toNumber(bulletin?.netAvantImpot ?? snapshot.netAvantImpot) || net + impotIr;
+  const montantNetSocial =
+    toNumber(bulletin?.montantNetSocial ?? snapshot.montantNetSocial) || netAvantImpot;
+  const netPaye = Math.max(0, netAvantImpot - impotIr);
+
   return {
-    devise: snapshot.devise || "XOF",
-    decimales: toNumber(snapshot.decimales) === 2 ? 2 : 0,
+    variant,
+    devise: snapshot.devise || (variant === "fr" ? "EUR" : "XOF"),
+    decimales: toNumber(snapshot.decimales) === 2 || variant === "fr" ? 2 : 0,
     rows,
     brut,
     retenues,
-    net,
+    net: variant === "fr" ? netPaye : net,
+    netAvantImpot,
+    montantNetSocial,
+    impotIr,
+    netPaye,
     chargesPatronales,
     coutSalarialTotal: toNumber(bulletin?.coutSalarialTotal) || brut + chargesPatronales,
+    heures: toNumber(bulletin?.heures ?? snapshot.heures) || null,
+    netImposable: toNumber(bulletin?.netImposable ?? snapshot.netImposable) || null,
+    allegements: toNumber(bulletin?.allegements ?? snapshot.allegements) || null,
   };
 }
 

@@ -105,7 +105,48 @@
 }
 
 .fiscal-preset-select {
-  min-width: 170px;
+  width: 8.75rem;
+  min-width: 0;
+  max-width: 8.75rem;
+  flex: 0 0 auto;
+}
+
+.fiscal-paie-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .fiscal-paie-actions {
+    width: 100%;
+  }
+
+  .fiscal-preset-select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .fiscal-preview-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+    justify-content: center;
+  }
+}
+
+.fiscal-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.fiscal-preview-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 
 .fiscal-cotisation-type {

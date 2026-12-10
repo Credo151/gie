@@ -1,9 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
 import authService from "../../services/authService";
-import { getBulletins } from "../../services/paieService";
+import {
+  formatBulletinMoisLabel,
+  formatBulletinPeriodeRange,
+  formatMontantFcfa,
+  getBulletins,
+} from "../../services/paieService";
 import ZebraDataTable from "../../components/ui/ZebraDataTable";
 import BulletinPaiePreviewModal from "../../components/features/ressources-humaines/BulletinPaiePreviewModal";
 import { downloadBulletinPaiePdf } from "../../utils/bulletinPaiePdf";
+import { IconRhPaieDownload, IconRhPaieEye } from "../../components/icons/RhPaieIcons";
 import { buildEmployeeBulletinsTableColumns } from "./employeeBulletinsTableColumns";
 
 export default function MesBulletinsRh() {
@@ -57,7 +63,7 @@ export default function MesBulletinsRh() {
       <header className="employee-page__head">
         <h1>Mes bulletins de paie</h1>
         <p className="employee-page__intro">
-          Consultez et téléchargez vos fiches de paie disponibles.
+          Consultez et téléchargez vos fiches de paie validées par l&apos;administration.
         </p>
       </header>
 
@@ -68,11 +74,47 @@ export default function MesBulletinsRh() {
           <p>Aucun bulletin disponible pour le moment.</p>
         </div>
       ) : (
-        <ZebraDataTable
-          columns={columns}
-          rows={items}
-          getRowKey={(row) => row.id}
-        />
+        <>
+          <div className="employee-desktop-only">
+            <ZebraDataTable
+              columns={columns}
+              rows={items}
+              getRowKey={(row) => row.id}
+            />
+          </div>
+
+          <ul className="employee-mobile-cards" aria-label="Bulletins de paie">
+            {items.map((row) => (
+              <li key={row.id} className="employee-mobile-card">
+                <div className="employee-mobile-card__head">
+                  <strong>{formatBulletinMoisLabel(row)}</strong>
+                  <span>{formatMontantFcfa(row.netAPayer)}</span>
+                </div>
+                <p className="employee-mobile-card__meta">
+                  Période {formatBulletinPeriodeRange(row)}
+                </p>
+                <div className="employee-mobile-card__actions">
+                  <button
+                    type="button"
+                    className="btn-outline employee-mobile-card__btn"
+                    onClick={() => setPreviewBulletin(row)}
+                  >
+                    <IconRhPaieEye />
+                    Voir
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary employee-mobile-card__btn"
+                    onClick={() => downloadBulletinPaiePdf(row)}
+                  >
+                    <IconRhPaieDownload />
+                    PDF
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );

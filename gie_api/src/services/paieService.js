@@ -3,9 +3,10 @@ import { computePayroll } from "../domain/payroll.js";
 import { listEmployes } from "./employesService.js";
 import { getFiscalSettings, payrollOptions } from "./fiscalConfigService.js";
 import {
+  BULLETIN_STATUTS,
   getDateDisponibiliteForPeriod,
   getPeriodeForMonth,
-  isBulletinDisponible,
+  isBulletinVisibleToEmployee,
   mapBulletinRow,
   MOIS_LABELS,
 } from "../utils/paieHelpers.js";
@@ -134,8 +135,9 @@ export async function listBulletins(companyId, filters = {}) {
 
   let rows = (await many(sql, params)).map(mapBulletinRow);
 
-  if (filters.disponibleOnly) {
-    rows = rows.filter((b) => isBulletinDisponible(b));
+  // Espace employé : uniquement les bulletins validés / payés (plus de publication auto à date).
+  if (filters.disponibleOnly || filters.publishedOnly) {
+    rows = rows.filter((b) => isBulletinVisibleToEmployee(b));
   }
 
   return sortBulletins(rows);
@@ -269,7 +271,7 @@ export async function autoGenerateIfDue(companyId, options = {}) {
   );
 
   const result = await generateBulletinsForMonth(companyId, targetMonth, targetYear, {
-    defaultStatut: "Payé",
+    defaultStatut: "En attente",
     datePaiement: dateDisponibilite,
     ...options,
   });
@@ -280,8 +282,7 @@ export async function autoGenerateIfDue(companyId, options = {}) {
 }
 
 export async function updateBulletinStatut(id, companyId, statut) {
-  const allowed = ["En attente", "Payé", "Annulé"];
-  if (!allowed.includes(statut)) {
+  if (!BULLETIN_STATUTS.includes(statut)) {
     const err = new Error("Statut invalide");
     err.status = 400;
     throw err;

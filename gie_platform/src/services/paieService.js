@@ -89,17 +89,16 @@ export function getDateDisponibiliteForPeriod(mois, annee) {
   return `${nextY}-${String(nextM).padStart(2, "0")}-01`;
 }
 
-export function isBulletinDisponible(bulletin, at = new Date()) {
+export const BULLETIN_STATUTS_EMPLOYE = ["Validé", "Payé"];
+
+export function isBulletinVisibleToEmployee(bulletin) {
   if (!bulletin) return false;
-  const disponible =
-    bulletin.dateDisponibilite ||
-    getDateDisponibiliteForPeriod(bulletin.mois, bulletin.annee);
-  if (!disponible) return true;
-  const y = at.getFullYear();
-  const m = String(at.getMonth() + 1).padStart(2, "0");
-  const d = String(at.getDate()).padStart(2, "0");
-  const today = `${y}-${m}-${d}`;
-  return disponible <= today;
+  return BULLETIN_STATUTS_EMPLOYE.includes(String(bulletin.statut || ""));
+}
+
+/** Visible employé = validé/payé (plus de publication auto à la date). */
+export function isBulletinDisponible(bulletin) {
+  return isBulletinVisibleToEmployee(bulletin);
 }
 
 function enrichBulletin(raw) {
@@ -353,7 +352,7 @@ export async function autoGenerateIfDue(options = {}) {
     );
 
     const result = await generateBulletinsForMonth(targetMonth, targetYear, {
-      defaultStatut: "Payé",
+      defaultStatut: "En attente",
       datePaiement: dateDisponibilite,
       ...options,
     });

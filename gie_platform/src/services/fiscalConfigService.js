@@ -29,6 +29,8 @@ export const EMPTY_FISCAL_CONFIG = {
     arrondi: "entier",
     arrondiNet: 0,
     numeroFiscal: "",
+    codeNaf: "",
+    urssaf: "",
     /** Override filiale ; vide = hérite du template du pays. */
     bulletinTemplateId: "",
   },
@@ -48,6 +50,8 @@ export const DEMO_FISCAL_CONFIG = {
     arrondi: "entier",
     arrondiNet: 0,
     numeroFiscal: "",
+    codeNaf: "",
+    urssaf: "",
     bulletinTemplateId: "",
   },
   taxes: [

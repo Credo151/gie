@@ -1,8 +1,9 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import SurfaceModal from "../../ui/SurfaceModal";
 import { downloadBulletinPaiePdf } from "../../../utils/bulletinPaiePdf";
 import { IconRhPaieDownload } from "../../icons/RhPaieIcons";
 import { getFiscalConfig } from "../../../services/fiscalConfigService";
+import { getEntrepriseProfile } from "../../../services/entrepriseService";
 import { buildPayslip } from "../../../utils/payroll";
 import {
   PayslipDocument,
@@ -11,14 +12,42 @@ import {
 
 /**
  * Aperçu bulletin de paie (action œil) — rendu selon le template pays.
+ * @param {object} [fiscalConfigOverride]  config brouillon (ex. écran Paramètres fiscaux)
  */
-export default function BulletinPaiePreviewModal({ open, bulletin, onClose }) {
-  const fiscalConfig = useMemo(() => getFiscalConfig(), [open, bulletin?.id]);
+export default function BulletinPaiePreviewModal({
+  open,
+  bulletin,
+  onClose,
+  fiscalConfigOverride = null,
+}) {
+  const fiscalConfig = useMemo(
+    () => fiscalConfigOverride || getFiscalConfig(),
+    [open, bulletin?.id, fiscalConfigOverride],
+  );
   const template = useMemo(
     () => resolveBulletinTemplate({ bulletin, fiscalConfig }),
     [bulletin, fiscalConfig],
   );
-  const payslip = useMemo(() => (bulletin ? buildPayslip(bulletin) : null), [bulletin]);
+  const payslip = useMemo(
+    () => (bulletin ? buildPayslip(bulletin, { variant: template.variant }) : null),
+    [bulletin, template.variant],
+  );
+  const [entreprise, setEntreprise] = useState(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
+    getEntrepriseProfile()
+      .then((profile) => {
+        if (!cancelled) setEntreprise(profile);
+      })
+      .catch(() => {
+        if (!cancelled) setEntreprise(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, bulletin?.id]);
 
   if (!open || !bulletin || !payslip) return null;
 
@@ -50,6 +79,8 @@ export default function BulletinPaiePreviewModal({ open, bulletin, onClose }) {
           payslip={payslip}
           template={template}
           mention={mention}
+          entreprise={entreprise}
+          fiscalGeneral={fiscalConfig.general}
         />
       </div>
 
@@ -64,7 +95,7 @@ export default function BulletinPaiePreviewModal({ open, bulletin, onClose }) {
         <button
           type="button"
           className="rh-payslip-action rh-payslip-action--primary"
-          onClick={() => downloadBulletinPaiePdf(bulletin)}
+          onClick={() => downloadBulletinPaiePdf(bulletin, { entreprise })}
         >
           <IconRhPaieDownload />
           <span>Télécharger</span>

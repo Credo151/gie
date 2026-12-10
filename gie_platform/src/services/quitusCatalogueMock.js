@@ -43,27 +43,27 @@ function filialesQuitusParCodes(codes) {
  */
 export const GROUPES_QUITUS = [
   {
-    id: "kp-property",
-    libelle: "Kp-Property",
-    description: "Périmètre immobilier et filiales associées.",
+    id: "kp-group",
+    libelle: "K-POLYGONE SAS",
+    description: "Entreprise mère — périmètre holding et filiales du groupe.",
     filiales: filialesQuitusParCodes([
-      "FR", "TG", "BJ", "BF", "CI", "GH", "NE", "SN", "ML", "NG",
+      "FR", "CI", "SN", "ML", "BJ", "TG", "BF", "GH", "NE", "NG",
     ]),
   },
   {
-    id: "kp-group",
-    libelle: "Kp-Group",
-    description: "Périmètre holding et filiales du groupe.",
+    id: "kp-property",
+    libelle: "KP PROPERTIES",
+    description: "Entreprise mère — périmètre immobilier et filiales associées.",
     filiales: filialesQuitusParCodes([
-      "FR", "CI", "SN", "ML", "BJ", "TG", "BF", "GH", "NE", "NG",
+      "FR", "TG", "BJ", "BF", "CI", "GH", "NE", "SN", "ML", "NG",
     ]),
   },
 ];
 
 /** @type {Record<string, string>} */
 export const GROUPES_QUITUS_LIBELLES = {
-  "kp-group": "Kp-Group",
-  "kp-property": "Kp-Property",
+  "kp-group": "K-POLYGONE SAS",
+  "kp-property": "KP PROPERTIES",
 };
 
 /** Même clé que Quitus (front d’abord) — utile si le même navigateur a créé la société. */
@@ -77,7 +77,7 @@ export const SOCIETES_QUITUS_MOCK = [
     currencyCode: "EUR",
     countryCode: "FR",
     groupeId: "kp-group",
-    groupeLibelle: "Kp-Group",
+    groupeLibelle: "K-POLYGONE SAS",
     filialeCode: "FR",
     filialeNom: "France",
   },
@@ -87,7 +87,7 @@ export const SOCIETES_QUITUS_MOCK = [
     currencyCode: "XOF",
     countryCode: "CI",
     groupeId: "kp-group",
-    groupeLibelle: "Kp-Group",
+    groupeLibelle: "K-POLYGONE SAS",
     filialeCode: "CI",
     filialeNom: "Côte d’Ivoire",
   },
@@ -97,7 +97,7 @@ export const SOCIETES_QUITUS_MOCK = [
     currencyCode: "XOF",
     countryCode: "TG",
     groupeId: "kp-property",
-    groupeLibelle: "Kp-Property",
+    groupeLibelle: "KP PROPERTIES",
     filialeCode: "TG",
     filialeNom: "Togo",
   },
@@ -107,7 +107,7 @@ export const SOCIETES_QUITUS_MOCK = [
     currencyCode: "XOF",
     countryCode: "BJ",
     groupeId: "kp-property",
-    groupeLibelle: "Kp-Property",
+    groupeLibelle: "KP PROPERTIES",
     filialeCode: "BJ",
     filialeNom: "Bénin",
   },

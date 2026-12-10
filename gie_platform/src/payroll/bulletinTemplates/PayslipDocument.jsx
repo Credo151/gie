@@ -1,11 +1,32 @@
 import React from "react";
 import { currencyLabel, formatMoney, payslipAmount } from "../../utils/payroll";
+import FrPayslipDocument from "./FrPayslipDocument";
 
 /**
  * Document HTML de fiche de paie — rendu selon le template pays.
  */
-export default function PayslipDocument({ bulletin, payslip, template, mention = "" }) {
+export default function PayslipDocument({
+  bulletin,
+  payslip,
+  template,
+  mention = "",
+  entreprise = null,
+  fiscalGeneral = null,
+}) {
   if (!bulletin || !payslip || !template) return null;
+
+  if (template.variant === "fr") {
+    return (
+      <FrPayslipDocument
+        bulletin={bulletin}
+        payslip={payslip}
+        template={template}
+        mention={mention}
+        entreprise={entreprise}
+        fiscalGeneral={fiscalGeneral}
+      />
+    );
+  }
 
   const { devise, decimales } = payslip;
   const amount = (value) => payslipAmount(value, decimales);

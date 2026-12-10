@@ -196,7 +196,7 @@ router.get("/:id", async (req, res) => {
  *             properties:
  *               statut:
  *                 type: string
- *                 enum: [En attente, Payé, Annulé]
+ *                 enum: [En attente, Validé, Payé, Annulé]
  *     responses:
  *       200:
  *         description: Bulletin mis à jour

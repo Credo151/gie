@@ -1647,3 +1647,226 @@ body.employee-menu-open {
     grid-template-columns: 1fr;
   }
 }
+
+/* —— Responsive portail employé (tablette / téléphone) —— */
+.employee-desktop-only {
+  display: block;
+}
+
+.employee-mobile-cards {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 10px;
+}
+
+.employee-mobile-card {
+  margin: 0;
+  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  overflow: hidden;
+}
+
+.employee-mobile-card__hit {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.employee-mobile-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.employee-mobile-card__head strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.employee-mobile-card__head span {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.employee-mobile-card__status {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #557c91 !important;
+  background: color-mix(in srgb, #557c91 12%, #fff);
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+
+.employee-mobile-card__meta,
+.employee-mobile-card__ref {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.employee-mobile-card__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+
+.employee-mobile-card__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.employee-mobile-card__btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.crm-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.dashboard-layout--employee .content-area {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 900px) {
+  .dashboard-layout--employee .main-content {
+    padding: 10px 12px 12px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .employee-page,
+  .employee-home {
+    padding-bottom: 8px;
+  }
+
+  .employee-page__head {
+    margin-bottom: 16px;
+  }
+
+  .employee-page__head--row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .employee-page__head--row .btn-primary {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .employee-page__head h1 {
+    font-size: 1.35rem;
+  }
+
+  .employee-page__intro {
+    max-width: none;
+    font-size: 14px;
+  }
+
+  .employee-form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .employee-form-actions .btn-primary,
+  .employee-form-actions .btn-outline,
+  .employee-form-actions button {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .employee-conge-detail__actions,
+  .rh-detail-employe--portal .rh-employe-actions {
+    flex-wrap: wrap;
+  }
+
+  .employee-conge-detail__actions .btn-primary,
+  .employee-conge-detail__actions .btn-outline,
+  .rh-detail-employe--portal .rh-employe-btn {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  .employee-desktop-only {
+    display: none;
+  }
+
+  .employee-mobile-cards {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .employee-home-hero--admin {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  .employee-home-hero__aside--admin {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .employee-home-hero__aside-value {
+    font-size: 1.65rem;
+  }
+
+  .employee-home-hero__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .employee-home-hero__actions .btn-primary,
+  .employee-home-hero__actions .btn-outline {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .employee-home-quick__card {
+    min-height: 72px;
+    padding: 12px;
+  }
+
+  .employee-empty {
+    padding: 20px 16px;
+    text-align: center;
+  }
+
+  .employee-empty .btn-primary {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+}

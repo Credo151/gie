@@ -610,7 +610,10 @@ html[data-brand="violet"] .submenu-link.active {
     margin-left: 0;
     width: 100vw;
     max-width: 100vw;
-    padding: 12px;
+    padding: 10px 12px 12px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
 
   .submenu-panel--floating,

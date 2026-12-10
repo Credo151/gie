@@ -98,12 +98,41 @@ export default function MesCongesRh() {
           </Link>
         </div>
       ) : (
-        <ZebraDataTable
-          columns={columns}
-          rows={items}
-          getRowKey={(row) => row.id}
-          onRowClick={openDetail}
-        />
+        <>
+          <div className="employee-desktop-only">
+            <ZebraDataTable
+              columns={columns}
+              rows={items}
+              getRowKey={(row) => row.id}
+              onRowClick={openDetail}
+            />
+          </div>
+
+          <ul className="employee-mobile-cards" aria-label="Demandes de congé">
+            {items.map((row) => (
+              <li key={row.id} className="employee-mobile-card">
+                <button
+                  type="button"
+                  className="employee-mobile-card__hit"
+                  onClick={() => openDetail(row)}
+                >
+                  <div className="employee-mobile-card__head">
+                    <strong>{row.typeConge || "Congé"}</strong>
+                    <span className="employee-mobile-card__status">{row.statut}</span>
+                  </div>
+                  <p className="employee-mobile-card__meta">
+                    {row.dateDebutLabel || row.dateDebut || "—"} →{" "}
+                    {row.dateFinLabel || row.dateFin || "—"}
+                    {row.nbJours != null ? ` · ${row.nbJours} j` : ""}
+                  </p>
+                  {row.reference ? (
+                    <p className="employee-mobile-card__ref">{row.reference}</p>
+                  ) : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );

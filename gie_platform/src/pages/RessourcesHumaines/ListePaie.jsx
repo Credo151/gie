@@ -12,9 +12,11 @@ import {
   formatMontantFcfa,
   getBulletins,
   MOIS_LABELS,
+  updateBulletinStatut,
 } from "../../services/paieService";
 import { getEmployeById } from "../../services/employesService";
 import SystemNoticeModal from "../../components/ui/SystemNoticeModal";
+import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import { downloadBulletinPaiePdf } from "../../utils/bulletinPaiePdf";
 import { buildPaieListTableColumns } from "./paieListTableColumns";
 
@@ -48,6 +50,10 @@ export default function ListePaie() {
   const [noticeTitle, setNoticeTitle] = useState("");
   const [employeFilterName, setEmployeFilterName] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [pendingValidate, setPendingValidate] = useState(null);
+  const [validatingId, setValidatingId] = useState(null);
+  const [bulkValidateOpen, setBulkValidateOpen] = useState(false);
+  const [bulkValidating, setBulkValidating] = useState(false);
 
   const reload = useCallback(() => {
     const filters = { departement: departement || undefined };
@@ -89,12 +95,16 @@ export default function ListePaie() {
   }, [items, page]);
 
   const masseSalariale = useMemo(() => computeMasseSalariale(items), [items]);
-  const payesCount = useMemo(
-    () => items.filter((b) => b.statut === "Payé").length,
+  const publiesCount = useMemo(
+    () => items.filter((b) => b.statut === "Validé" || b.statut === "Payé").length,
     [items],
   );
   const enAttenteCount = useMemo(
     () => items.filter((b) => b.statut === "En attente").length,
+    [items],
+  );
+  const pendingBulletins = useMemo(
+    () => items.filter((b) => b.statut === "En attente"),
     [items],
   );
 
@@ -144,14 +154,67 @@ export default function ListePaie() {
     [periodeLabel],
   );
 
+  const handleValidate = useCallback(async (row) => {
+    setValidatingId(row.id);
+    try {
+      const updated = await updateBulletinStatut(row.id, "Validé");
+      setItems((prev) =>
+        prev.map((b) => (String(b.id) === String(row.id) ? updated || { ...b, statut: "Validé" } : b)),
+      );
+      setNoticeTitle("Bulletin validé");
+      setNoticeMessage(
+        `Le bulletin de ${row.fullName} est publié dans l'espace employé.`,
+      );
+      setNoticeOpen(true);
+    } catch (err) {
+      setNoticeTitle("Validation impossible");
+      setNoticeMessage(err.message || "Impossible de valider ce bulletin.");
+      setNoticeOpen(true);
+    } finally {
+      setValidatingId(null);
+      setPendingValidate(null);
+    }
+  }, []);
+
+  const handleBulkValidate = useCallback(async () => {
+    setBulkValidating(true);
+    try {
+      const results = await Promise.all(
+        pendingBulletins.map((b) => updateBulletinStatut(b.id, "Validé")),
+      );
+      const byId = new Map(results.filter(Boolean).map((b) => [String(b.id), b]));
+      setItems((prev) =>
+        prev.map((b) => {
+          if (b.statut !== "En attente") return b;
+          return byId.get(String(b.id)) || { ...b, statut: "Validé" };
+        }),
+      );
+      setNoticeTitle("Bulletins validés");
+      setNoticeMessage(
+        `${pendingBulletins.length} bulletin(s) publié(s) dans les espaces employés.`,
+      );
+      setNoticeOpen(true);
+    } catch (err) {
+      setNoticeTitle("Validation impossible");
+      setNoticeMessage(err.message || "Impossible de valider les bulletins.");
+      setNoticeOpen(true);
+      reload();
+    } finally {
+      setBulkValidating(false);
+      setBulkValidateOpen(false);
+    }
+  }, [pendingBulletins, reload]);
+
   const columns = useMemo(
     () =>
       buildPaieListTableColumns({
         onView: (row) => setPreviewBulletin(row),
         onSendMail: (row) => handleSendMail(row),
         onDownload: (row) => downloadBulletinPaiePdf(row),
+        onValidate: (row) => setPendingValidate(row),
+        validatingId,
       }),
-    [handleSendMail],
+    [handleSendMail, validatingId],
   );
 
   return (
@@ -192,23 +255,35 @@ export default function ListePaie() {
           />
         }
         actions={
-          <ExporterButton
-            data={exportRows}
-            filename={`bulletins-paie-${periodeLabel.replace(/\s+/g, "-")}.csv`}
-            fields={[
-              "matricule",
-              "fullName",
-              "departement",
-              "periode",
-              "salaireBrut",
-              "retenues",
-              "netAPayer",
-              "statut",
-            ]}
-            className="btn-outline"
-          >
-            Exporter
-          </ExporterButton>
+          <>
+            {enAttenteCount > 0 ? (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setBulkValidateOpen(true)}
+                disabled={bulkValidating}
+              >
+                Valider tout ({enAttenteCount})
+              </button>
+            ) : null}
+            <ExporterButton
+              data={exportRows}
+              filename={`bulletins-paie-${periodeLabel.replace(/\s+/g, "-")}.csv`}
+              fields={[
+                "matricule",
+                "fullName",
+                "departement",
+                "periode",
+                "salaireBrut",
+                "retenues",
+                "netAPayer",
+                "statut",
+              ]}
+              className="btn-outline"
+            >
+              Exporter
+            </ExporterButton>
+          </>
         }
       />
 
@@ -221,10 +296,10 @@ export default function ListePaie() {
           <span className="rh-paie-summary__hint">{periodeLabel}</span>
         </div>
         <div className="rh-paie-summary__card">
-          <span className="rh-paie-summary__label">Bulletins payés</span>
-          <strong className="rh-paie-summary__value">{payesCount}</strong>
+          <span className="rh-paie-summary__label">Publiés</span>
+          <strong className="rh-paie-summary__value">{publiesCount}</strong>
           <span className="rh-paie-summary__hint">
-            sur {items.length} bulletin(s)
+            visibles côté employé
           </span>
         </div>
         <div className="rh-paie-summary__card">
@@ -232,7 +307,7 @@ export default function ListePaie() {
           <strong className="rh-paie-summary__value rh-paie-summary__value--warn">
             {enAttenteCount}
           </strong>
-          <span className="rh-paie-summary__hint">à valider / payer</span>
+          <span className="rh-paie-summary__hint">à valider avant publication</span>
         </div>
       </div>
 
@@ -323,6 +398,32 @@ export default function ListePaie() {
           }
         />
       </div>
+
+      <ConfirmDangerModal
+        open={Boolean(pendingValidate)}
+        onCancel={() => setPendingValidate(null)}
+        onConfirm={() => pendingValidate && handleValidate(pendingValidate)}
+        showIcon={false}
+        confirmDanger={false}
+        title="Valider ce bulletin ?"
+        message={
+          pendingValidate
+            ? `Le bulletin de « ${pendingValidate.fullName} » (${pendingValidate.periodeLabel}) sera publié dans son espace employé.`
+            : ""
+        }
+        confirmLabel={validatingId ? "Validation…" : "Valider"}
+      />
+
+      <ConfirmDangerModal
+        open={bulkValidateOpen}
+        onCancel={() => !bulkValidating && setBulkValidateOpen(false)}
+        onConfirm={handleBulkValidate}
+        showIcon={false}
+        confirmDanger={false}
+        title={`Valider ${enAttenteCount} bulletin(s) ?`}
+        message="Tous les bulletins en attente de la liste actuelle seront publiés dans les espaces employés."
+        confirmLabel={bulkValidating ? "Validation…" : "Tout valider"}
+      />
     </div>
   );
 }

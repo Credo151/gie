@@ -47,6 +47,13 @@
   box-sizing: border-box;
 }
 
+.crm-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .crm-data-table {
   width: 100%;
 }

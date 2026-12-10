@@ -61,10 +61,11 @@ export const BULLETIN_TEMPLATES = {
   "fr-standard": {
     id: "fr-standard",
     label: "France — Bulletin de paie",
-    description: "Bulletin de paie France (parts salariale / patronale).",
+    description:
+      "Bulletin simplifié France (Santé / Retraite / CSG, net social, PAS, cumuls).",
     variant: "fr",
-    documentTitle: "BULLETIN DE PAIE",
-    modalTitle: "Bulletin de paie",
+    documentTitle: "BULLETIN DE SALAIRE",
+    modalTitle: "Bulletin de salaire",
     labels: {
       employee: "Salarié",
       matricule: "Matricule",
@@ -77,8 +78,8 @@ export const BULLETIN_TEMPLATES = {
     },
     columns: {
       employeeShare: "Part salariale",
-      employerShare: "Part patronale",
-      designation: "Libellé",
+      employerShare: "Charges patronales",
+      designation: "Éléments de paie",
       base: "Base",
       rate: "Taux",
       earning: "À payer",
@@ -86,9 +87,9 @@ export const BULLETIN_TEMPLATES = {
       amount: "Montant",
     },
     summary: {
-      net: "Net à payer",
+      net: "Net payé",
       employerCharges: "Charges patronales",
-      totalCost: "Coût global employeur",
+      totalCost: "Coût global",
     },
     countries: ["France", "Belgique", "Luxembourg", "Monaco"],
   },

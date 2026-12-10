@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchFiscalSettings,
   getFiscalConfig,
@@ -9,13 +9,18 @@ import FiscalGeneralTab from "./fiscales/FiscalGeneralTab";
 import FiscalMentionsTab from "./fiscales/FiscalMentionsTab";
 import CotisationModal from "./fiscales/CotisationModal";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
+import BulletinPaiePreviewModal from "../../components/features/ressources-humaines/BulletinPaiePreviewModal";
+import { IconRhPaieEye } from "../../components/icons/RhPaieIcons";
 import {
   NATURE_LABELS,
   TYPE_LABELS,
   baremeSummary,
+  computePayroll,
   formatMoney,
+  normalizeCotisations,
   rubriqueBaseSummary,
 } from "../../utils/payroll";
+import { resolveBulletinTemplateId } from "../../payroll/bulletinTemplates";
 import {
   IconFiscalGeneral,
   IconFiscalFacturation,
@@ -26,6 +31,64 @@ import "../../styles/produits.css";
 import "../../styles/parametres-entreprise.css";
 import "../../styles/parametres-paiements.css";
 import "../../styles/parametres-fiscales.css";
+
+/** Bulletin fictif pour prévisualiser le rendu des rubriques courantes. */
+function buildPreviewBulletin(config) {
+  const general = config?.general || {};
+  const isEur = String(general.devise || "").toUpperCase() === "EUR";
+  const salaireBase = isEur ? 2500 : 250_000;
+  const cotisations = (config?.cotisations || []).flatMap((rubrique) => {
+    try {
+      return normalizeCotisations([rubrique]);
+    } catch {
+      return [];
+    }
+  });
+  const payroll = computePayroll({ salaireBase }, cotisations, {
+    decimales: general.arrondi === "2decimales" ? 2 : 0,
+    arrondiNet: Number(general.arrondiNet) || 0,
+  });
+  const bulletinTemplateId = resolveBulletinTemplateId({
+    bulletinTemplateId: general.bulletinTemplateId,
+    pays: general.pays,
+  });
+  const now = new Date();
+  const periodeLabel = now.toLocaleDateString("fr-FR", {
+    month: "long",
+    year: "numeric",
+  });
+
+  return {
+    id: "fiscal-preview",
+    fullName: "Exemple SALARIÉ",
+    matricule: "00001",
+    poste: "Poste exemple",
+    departement: "RH",
+    periodeLabel: periodeLabel.charAt(0).toUpperCase() + periodeLabel.slice(1),
+    datePaiement: now.toLocaleDateString("fr-FR"),
+    statut: "Aperçu",
+    salaireBrut: payroll.salaireBrut,
+    retenues: payroll.retenues,
+    netAPayer: payroll.netAPayer,
+    chargesPatronales: payroll.chargesPatronales,
+    coutSalarialTotal: payroll.coutSalarialTotal,
+    bulletinTemplateId,
+    pays: general.pays,
+    mentionsBulletin: config?.mentions?.bulletin || "",
+    fiscalSnapshot: {
+      cotisations: payroll.lines,
+      salaireBase: payroll.salaireBase,
+      gains: payroll.gains,
+      retenuesEmploye: payroll.retenuesEmploye,
+      gainsNonSoumis: payroll.gainsNonSoumis,
+      arrondi: payroll.arrondi,
+      decimales: payroll.decimales,
+      devise: general.devise,
+      pays: general.pays,
+      bulletinTemplateId,
+    },
+  };
+}
 
 const TABS = [
   { id: "general", label: "Général", Icon: IconFiscalGeneral },
@@ -68,6 +131,7 @@ export default function ConfigurationsFiscales() {
   const [presets, setPresets] = useState([]);
   const [status, setStatus] = useState(null);
   const [pendingPreset, setPendingPreset] = useState(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const configRef = useRef(config);
 
   const applyConfig = (next) => {
@@ -141,22 +205,44 @@ export default function ConfigurationsFiscales() {
     [updateSection],
   );
 
-  const presetPicker =
-    presets.length > 0 ? (
-      <select
-        className="crm-select fiscal-preset-select"
-        value=""
-        aria-label="Appliquer un modèle de pays"
-        onChange={(e) => setPendingPreset(presets.find((p) => p.country === e.target.value) || null)}
+  const previewBulletin = useMemo(() => buildPreviewBulletin(config), [config]);
+
+  const paieExtraActions = (
+    <div className="fiscal-paie-actions">
+      {presets.length > 0 ? (
+        <select
+          className="crm-select fiscal-preset-select"
+          value=""
+          aria-label="Appliquer un modèle de pays"
+          title="Appliquer un modèle de pays"
+          onChange={(e) =>
+            setPendingPreset(presets.find((p) => p.country === e.target.value) || null)
+          }
+        >
+          <option value="">Modèle…</option>
+          {presets.map((preset) => (
+            <option key={preset.country} value={preset.country}>
+              {preset.country}
+            </option>
+          ))}
+        </select>
+      ) : null}
+      <button
+        type="button"
+        className="btn-outline fiscal-preview-btn"
+        onClick={() => setPreviewOpen(true)}
+        disabled={!config.cotisations?.length}
+        title={
+          config.cotisations?.length
+            ? "Aperçu du bulletin avec les rubriques actuelles"
+            : "Ajoutez des rubriques pour prévisualiser"
+        }
       >
-        <option value="">Modèle par pays…</option>
-        {presets.map((preset) => (
-          <option key={preset.country} value={preset.country}>
-            {preset.country}
-          </option>
-        ))}
-      </select>
-    ) : null;
+        <IconRhPaieEye />
+        <span>Aperçu</span>
+      </button>
+    </div>
+  );
 
   return (
     <div className="pp-page">
@@ -251,7 +337,7 @@ export default function ConfigurationsFiscales() {
             emptyLabel="Aucune rubrique de paie configurée."
             deleteScopeLabel="configuration fiscale"
             ItemModal={CotisationModal}
-            extraActions={presetPicker}
+            extraActions={paieExtraActions}
             mapImported={(row) => ({
               nom: row.nom || row.Nom || row["Nom de la cotisation"],
               type: "taux",
@@ -340,6 +426,13 @@ export default function ConfigurationsFiscales() {
             : ""
         }
         confirmLabel="Appliquer"
+      />
+
+      <BulletinPaiePreviewModal
+        open={previewOpen}
+        bulletin={previewBulletin}
+        fiscalConfigOverride={config}
+        onClose={() => setPreviewOpen(false)}
       />
     </div>
   );

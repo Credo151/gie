@@ -9,6 +9,18 @@ const icon24 = {
   "aria-hidden": true,
 };
 
+/** Icône validation — publier le bulletin côté employé. */
+export function IconRhPaieValidate() {
+  return (
+    <svg {...icon24}>
+      <path
+        d="M12 2.25C6.615 2.25 2.25 6.615 2.25 12S6.615 21.75 12 21.75 21.75 17.385 21.75 12 17.385 2.25 12 2.25Zm4.28 7.03a.75.75 0 0 0-1.06-1.06l-4.72 4.72-1.72-1.72a.75.75 0 1 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.06 0l5.25-5.25Z"
+        fill="var(--brand-primary, #2563EB)"
+      />
+    </svg>
+  );
+}
+
 /** Icône œil — actions bulletin de paie (Figma 24×24, #2563EB). */
 export function IconRhPaieEye() {
   return (
