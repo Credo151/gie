@@ -106,7 +106,11 @@ export async function submitCompanyApplication(payload) {
 
   const res = await fetch(`${API_BASE_URL}/public/applications`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Requested-With": "XMLHttpRequest",
+    },
     body: JSON.stringify(payload),
   });
   return handleResponse(res, "Impossible d'envoyer la demande");

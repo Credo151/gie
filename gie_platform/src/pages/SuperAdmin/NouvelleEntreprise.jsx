@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Building2, Network } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ import {
 } from "../../constants/companyTypes";
 import { COUNTRY_CURRENCY_OPTIONS } from "../../constants/countriesCurrencies";
 import { createCompany } from "../../services/companiesService";
+import { getPlatformSettings } from "../../services/adminPlatformService";
 import EmployeAccountCreatedModal from "../../components/features/ressources-humaines/EmployeAccountCreatedModal";
 
 const CHAMP =
@@ -41,6 +42,17 @@ export default function NouvelleEntreprise() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [createdAccount, setCreatedAccount] = useState(null);
+
+  useEffect(() => {
+    getPlatformSettings()
+      .then((settings) => {
+        const defaults = Array.isArray(settings?.defaultModules)
+          ? settings.defaultModules.filter((key) => ALL_MODULE_KEYS.includes(key))
+          : [];
+        if (defaults.length) setModules(defaults);
+      })
+      .catch(() => {});
+  }, []);
 
   const toggleModule = (key) => {
     if (!withQuitus && QUITUS_DEPENDENT_MODULES.includes(key)) return;

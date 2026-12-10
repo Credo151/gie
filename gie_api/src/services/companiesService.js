@@ -23,6 +23,7 @@ import {
 } from "./companySettingsService.js";
 import { countPendingApplications } from "./applicationsService.js";
 import { logActivity } from "./activityService.js";
+import { getPlatformSettings } from "./adminPlatformService.js";
 import { getQuitusGieStatus } from "./quitusClient.js";
 
 /*
@@ -462,16 +463,25 @@ export async function createCompany(payload, audit = {}) {
   const { name, adminEmail } = await validateCreatePayload(payload, companyType);
 
   const withQuitus = Boolean(payload.withQuitus);
-  const modules = sanitizeModulesForOffer(
-    Array.isArray(payload.modules) && payload.modules.length
-      ? payload.modules
-      : withQuitus
-        ? DEFAULT_COMPANY_MODULES
-        : DEFAULT_COMPANY_MODULES.filter(
-            (key) => !QUITUS_DEPENDENT_MODULES.includes(key),
-          ),
-    withQuitus,
-  );
+  let sourceModules = Array.isArray(payload.modules) ? payload.modules : [];
+  if (!sourceModules.length) {
+    try {
+      const platform = await getPlatformSettings();
+      sourceModules = Array.isArray(platform.defaultModules)
+        ? platform.defaultModules
+        : [];
+    } catch {
+      sourceModules = [];
+    }
+  }
+  if (!sourceModules.length) {
+    sourceModules = withQuitus
+      ? DEFAULT_COMPANY_MODULES
+      : DEFAULT_COMPANY_MODULES.filter(
+          (key) => !QUITUS_DEPENDENT_MODULES.includes(key),
+        );
+  }
+  const modules = sanitizeModulesForOffer(sourceModules, withQuitus);
 
   const matriculePrefix = suggestMatriculePrefix(name);
   const country = String(payload.country || "").trim() || null;
@@ -490,13 +500,22 @@ export async function createCompany(payload, audit = {}) {
     const settingsCity = String(payload.city || "").trim();
     const settingsAddress = String(payload.address || "").trim();
     const settingsPhone = String(payload.phone || payload.companyPhone || "").trim();
+    const settingsEmail = String(
+      payload.email || payload.companyEmail || adminEmail || "",
+    )
+      .trim()
+      .toLowerCase();
+    const documentsJson =
+      payload.documents && typeof payload.documents === "object"
+        ? JSON.stringify(payload.documents)
+        : null;
 
     await db.run(
       `
       INSERT INTO company_settings (
-        company_id, company_name, country, city, address, phone,
-        matricule_prefix, matricule_next_seq
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+        company_id, company_name, country, city, address, phone, email,
+        matricule_prefix, matricule_next_seq, documents_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
     `,
       [
         companyId,
@@ -505,7 +524,9 @@ export async function createCompany(payload, audit = {}) {
         settingsCity,
         settingsAddress,
         settingsPhone,
+        settingsEmail,
         matriculePrefix,
+        documentsJson,
       ],
     );
 
@@ -693,10 +714,18 @@ export async function companyHasQuitus(companyId) {
   return Boolean(row?.with_quitus);
 }
 
-export async function updateCompanyQuitusOffer(companyId, withQuitus, audit = {}) {
+export async function updateCompanyQuitusOffer(
+  companyId,
+  withQuitus,
+  audit = {},
+  options = {},
+) {
   const id = Number(companyId);
   await assertCompanyExists(id);
   const enabled = Boolean(withQuitus);
+  const propagateToSubsidiaries = options.propagateToSubsidiaries !== false;
+
+  const before = await getCompanyRecord(id);
 
   await tx(async (db) => {
     await db.run(
@@ -729,6 +758,19 @@ export async function updateCompanyQuitusOffer(companyId, withQuitus, audit = {}
       }
     }
   });
+
+  // Siège : propage l'offre Quitus vers les filiales (sans boucle).
+  if (
+    propagateToSubsidiaries &&
+    before?.company_type === HOLDING
+  ) {
+    try {
+      const { syncSubsidiariesFromHolding } = await import("./groupService.js");
+      await syncSubsidiariesFromHolding(id, audit);
+    } catch {
+      /* ignore sync errors — l'offre siège est déjà à jour */
+    }
+  }
 
   await logActivity({
     type: enabled ? "company_quitus_enabled" : "company_quitus_disabled",

@@ -304,11 +304,15 @@ html[data-brand="blue"] {
     --info: #557C91;
 
     --Radius-bloc: 8px;
-    --radius-sm: 6px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
-    --radius-xl: 16px;
-    --radius-full: 9999px;
+    /* Rayon unique plateforme (boutons, cartes, inputs, pastilles) */
+    --radius-sm: 4px;
+    --radius-md: 4px;
+    --radius-lg: 4px;
+    --radius-xl: 4px;
+    --radius-2xl: 4px;
+    --radius-3xl: 4px;
+    --radius-full: 4px;
+    --radius: 4px;
 
     --submenu-flyout-width: 264px;
     --submenu-flyout-padding: 24px;
@@ -336,8 +340,10 @@ html[data-brand="blue"] {
     --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
 
     --select-chevron-size: 16px;
-    --select-chevron-offset: 16px;
-    --select-chevron-padding-right: 44px;
+    /* Décalage bord droit → flèche (évite la flèche collée) */
+    --select-chevron-offset: 18px;
+    /* Place pour la flèche + marge texte */
+    --select-chevron-padding-right: 48px;
 }
 
 /*

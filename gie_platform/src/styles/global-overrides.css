@@ -135,3 +135,167 @@ button.btn-secondary:hover,
 .rh-stat-card--clickable:focus-visible .rh-stat-card__arrow {
   color: #ffffff;
 }
+
+/*
+ * Flèches des <select> natifs — renfort global (après styles de pages / Tailwind).
+ * Garde ~18px entre le bord droit et le chevron.
+ */
+select:not([multiple]):not([size]) {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  padding-right: var(--select-chevron-padding-right, 48px) !important;
+  background-image: var(
+    --select-chevron-icon,
+    url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E3A8A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e")
+  ) !important;
+  background-repeat: no-repeat !important;
+  background-position: right var(--select-chevron-offset, 18px) center !important;
+  background-size: var(--select-chevron-size, 16px) var(--select-chevron-size, 16px) !important;
+}
+
+select:not([multiple]):not([size])::-ms-expand {
+  display: none;
+}
+
+/*
+ * Rayon unique 4px — admin, employé, super-admin.
+ * Couvre Tailwind (rounded-*), CSS de pages et états hover/focus.
+ * Les formes SVG (circle, etc.) ne sont pas concernées.
+ */
+:root {
+  --radius: 4px;
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+  --radius-full: 4px;
+}
+
+button,
+a.btn-primary,
+a.btn-outline,
+a.btn-secondary,
+input:not([type="radio"]):not([type="checkbox"]),
+select,
+textarea,
+[role="button"],
+[role="tab"],
+[role="menuitem"],
+[role="option"],
+[role="dialog"],
+[role="listbox"],
+[role="menu"],
+.btn-primary,
+.btn-outline,
+.btn-secondary,
+.btn-ghost,
+.stat-card,
+.rh-stat-card,
+.admin-rise,
+.admin-page section,
+.admin-page article,
+.admin-page aside,
+.sidebar-item,
+.sidebar-item-active,
+.submenu-link,
+.topbar-icon-btn,
+.pe-btn,
+.pe-info-sheet,
+.crm-input,
+.crm-select,
+.app-native-select,
+.admin-filter,
+.admin-filter .crm-select,
+.admin-filter .crm-input,
+.login-page input,
+.login-page button,
+.login-page .btn-primary,
+.login-page .btn-secondary,
+.rh-group-form__field input,
+.rh-group-form__field select,
+.rh-select__trigger,
+.rh-select__menu,
+.rh-datepicker__trigger,
+.SurfaceModal,
+[class*="modal"],
+[class*="card"],
+[class*="Card"],
+[class*="panel"],
+[class*="Panel"],
+[class*="badge"],
+[class*="Badge"],
+[class*="toast"],
+[class*="Toast"] {
+  border-radius: 4px !important;
+}
+
+/* Utilitaires Tailwind → 4px (y compris rounded-full / pastilles) */
+.rounded,
+.rounded-none,
+.rounded-sm,
+.rounded-md,
+.rounded-lg,
+.rounded-xl,
+.rounded-2xl,
+.rounded-3xl,
+.rounded-4xl,
+.rounded-full,
+.rounded-t,
+.rounded-t-sm,
+.rounded-t-md,
+.rounded-t-lg,
+.rounded-t-xl,
+.rounded-t-2xl,
+.rounded-t-full,
+.rounded-b,
+.rounded-b-sm,
+.rounded-b-md,
+.rounded-b-lg,
+.rounded-b-xl,
+.rounded-b-2xl,
+.rounded-b-full,
+.rounded-l,
+.rounded-l-sm,
+.rounded-l-md,
+.rounded-l-lg,
+.rounded-l-xl,
+.rounded-l-2xl,
+.rounded-l-full,
+.rounded-r,
+.rounded-r-sm,
+.rounded-r-md,
+.rounded-r-lg,
+.rounded-r-xl,
+.rounded-r-2xl,
+.rounded-r-full,
+.rounded-tl,
+.rounded-tr,
+.rounded-bl,
+.rounded-br,
+.rounded-ss,
+.rounded-se,
+.rounded-ee,
+.rounded-es,
+[class*="rounded-["] {
+  border-radius: 4px !important;
+}
+
+/* Survol / focus : même rayon (évite un “pill” au hover) */
+button:hover,
+button:focus,
+button:focus-visible,
+button:active,
+a:hover,
+a:focus-visible,
+[role="button"]:hover,
+[role="button"]:focus-visible,
+.stat-card:hover,
+.rh-stat-card:hover,
+.sidebar-item:hover,
+.submenu-link:hover,
+.topbar-icon-btn:hover {
+  border-radius: 4px !important;
+}

@@ -72,7 +72,14 @@ async function getCompanyId(req, res) {
 router.get("/", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
-  return res.json(await getCompanySettings(companyId));
+  return res.json(
+    await getCompanySettings(companyId, undefined, {
+      viewer: {
+        companyId: req.user?.companyId,
+        companyType: req.user?.companyType,
+      },
+    }),
+  );
 });
 
 /**
@@ -137,7 +144,13 @@ router.put("/profile", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => 
   if (companyId == null) return undefined;
 
   try {
-    const updated = await updateCompanyProfile(companyId, req.body || {});
+    const viewer = {
+      companyId: req.user?.companyId,
+      companyType: req.user?.companyType,
+    };
+    const updated = await updateCompanyProfile(companyId, req.body || {}, {
+      viewer,
+    });
     return res.json(updated);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });

@@ -15,8 +15,22 @@ export const DEFAULT_KPPAY = {
   lienBase: "https://pay.kppay.ci/checkout",
 };
 
-function authHeaders() {
-  return {};
+function authHeaders(extra = {}) {
+  return {
+    "X-Requested-With": "XMLHttpRequest",
+    ...extra,
+  };
+}
+
+async function apiFetch(url, options = {}) {
+  return fetch(url, {
+    credentials: "include",
+    ...options,
+    headers: {
+      ...authHeaders(),
+      ...(options.headers || {}),
+    },
+  });
 }
 
 export function normalizeKppay(raw) {
@@ -63,15 +77,14 @@ export function kppayAsPasserelle(kppay) {
 
 export async function getKppayConfig() {
   if (USE_MOCK_JSON) return readMock();
-  try {
-    const res = await fetch(`${API_BASE_URL}/paiement/kppay`, {
-      headers: authHeaders(),
-    });
-    if (!res.ok) throw new Error("Impossible de charger KPPAY");
-    return normalizeKppay(await res.json());
-  } catch {
-    return readMock();
+  const res = await apiFetch(`${API_BASE_URL}/paiement/kppay`);
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: "Impossible de charger KPPAY" }));
+    throw new Error(error.message || "Impossible de charger KPPAY");
   }
+  const saved = normalizeKppay(await res.json());
+  writeMock(saved);
+  return saved;
 }
 
 export async function updateKppayConfig(payload) {
@@ -80,9 +93,9 @@ export async function updateKppayConfig(payload) {
     throw new Error("L’URL hébergée KPPAY est requise.");
   }
   if (USE_MOCK_JSON) return writeMock(next);
-  const res = await fetch(`${API_BASE_URL}/admin/platform/kppay`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/platform/kppay`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(next),
   });
   if (!res.ok) {

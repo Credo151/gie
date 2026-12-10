@@ -34,7 +34,7 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  border-radius: 0 18px 18px 0;
+  border-radius: 0 4px 4px 0;
   box-sizing: border-box;
   position: relative;
   overflow: hidden;
@@ -53,7 +53,7 @@ html[data-brand="violet"] .sidebar {
 html[data-brand="violet"] .brand-logo__line,
 html[data-brand="violet"] .sidebar-title-text {
   color: #ffffff;
-  text-shadow: none;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -162,7 +162,7 @@ html[data-brand="violet"] .submenu-link.active {
   height: 36px;
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 8px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
   cursor: pointer;
@@ -177,7 +177,7 @@ html[data-brand="violet"] .submenu-link.active {
 .logo-circle {
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -197,6 +197,20 @@ html[data-brand="violet"] .submenu-link.active {
   align-items: center;
   gap: 12px;
   min-width: 0;
+}
+
+.brand-logo__mark--image {
+  background: #fff;
+  padding: 2px;
+  overflow: hidden;
+}
+
+.brand-logo__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 2px;
 }
 
 .brand-logo__text {
@@ -254,7 +268,7 @@ html[data-brand="violet"] .submenu-link.active {
   align-items: center;
   gap: 12px;
   padding: 9px 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   width: 100%;
   color: #ffffff;
   border-left: 3px solid transparent;
@@ -433,7 +447,7 @@ html[data-brand="violet"] .submenu-link.active {
   align-items: center;
   align-self: stretch;
   gap: 4px;
-  border-radius: 8px;
+  border-radius: 4px;
   border: none;
   text-decoration: none;
   color: var(--Couleurs-Primaire-950, #1e3a8a);

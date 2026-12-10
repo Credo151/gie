@@ -44,6 +44,7 @@ CREATE TABLE platform_settings (
   support_email TEXT DEFAULT 'support@gie-platform.com',
   default_modules TEXT NOT NULL DEFAULT '["rh"]',
   kppay_json TEXT,
+  settings_json TEXT,
   updated_at TIMESTAMP(0) DEFAULT (now() AT TIME ZONE 'utc')
 );
 

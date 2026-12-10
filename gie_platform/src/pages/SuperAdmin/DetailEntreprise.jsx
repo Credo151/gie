@@ -463,134 +463,147 @@ export default function DetailEntreprise() {
         </div>
       </Panel>
 
-      <Panel
-        title="Comptes"
-        delay={340}
-        bodyClassName="px-0 pb-2"
-        action={
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-            {accounts.length}
-          </span>
-        }
-      >
-        {accounts.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-3 px-4 pb-3">
-            <label className="relative block min-w-[200px] flex-1 sm:max-w-sm">
-              <span className="sr-only">Rechercher un compte</span>
-              <Search
-                size={15}
-                aria-hidden
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="search"
-                value={rechercheCompte}
-                onChange={(e) => setRechercheCompte(e.target.value)}
-                placeholder="Nom, identifiant ou e-mail…"
-                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/60 pl-9 pr-3 text-[13px] text-slate-800 outline-none focus:border-[#557C91] focus:bg-white focus:ring-2 focus:ring-[#557C91]/15"
-              />
-            </label>
-            <select
-              value={filtreRole}
-              onChange={(e) => setFiltreRole(e.target.value)}
-              aria-label="Filtrer par rôle"
-              className="h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#557C91]"
-            >
-              {FILTRE_ROLES.map((opt) => (
-                <option key={opt.value || "tous"} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
-
-        {filteredAccounts.length === 0 ? (
-          <p className="mx-4 mb-3 mt-0 text-[12px] text-slate-400">
-            {accounts.length === 0
-              ? "Aucun compte n'est encore rattaché à cette entreprise."
-              : "Aucun compte ne correspond à votre recherche."}
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] border-collapse text-left text-[14px]">
-              <thead>
-                <tr className="bg-slate-50 text-[12px] font-bold uppercase tracking-wide text-slate-600">
-                  <th className="px-4 py-2.5">Utilisateur</th>
-                  <th className="px-3 py-2.5">Rôle</th>
-                  <th className="px-3 py-2.5">Créé le</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredAccounts.map((compte) => (
-                  <tr key={compte.id} className="border-t border-slate-100">
-                    <td className="px-4 py-3">
-                      <strong className="block text-[15px] font-bold text-slate-900">
-                        {compte.fullName || compte.username}
-                      </strong>
-                      <span className="text-[13px] text-slate-600">
-                        {compte.email || compte.username}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3">
-                      <Badge
-                        ton={compte.role === "rh_manager" ? "info" : "groupe"}
-                        className="text-[13px]"
-                      >
-                        {ROLES[compte.role] || compte.role}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-3 text-[14px] text-slate-700">{formatDate(compte.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      <div
+        className={cn(
+          "grid gap-4",
+          estSiege ? "lg:grid-cols-2 lg:items-start" : "grid-cols-1",
         )}
-      </Panel>
-
-      {estSiege ? (
+      >
         <Panel
-          title="Filiales"
-          delay={400}
+          title="Comptes"
+          delay={340}
+          className="min-w-0"
+          bodyClassName="px-0 pb-2"
           action={
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-              {filiales.length || nombreFiliales}
+              {accounts.length}
             </span>
           }
         >
-          {filiales.length === 0 ? (
-            <p className="m-0 text-[12px] text-slate-400">
-              Ce siège peut créer des filiales. Aucune n'est encore rattachée.
+          {accounts.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-3 px-4 pb-3">
+              <label className="relative block min-w-[160px] flex-1">
+                <span className="sr-only">Rechercher un compte</span>
+                <Search
+                  size={15}
+                  aria-hidden
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  type="search"
+                  value={rechercheCompte}
+                  onChange={(e) => setRechercheCompte(e.target.value)}
+                  placeholder="Nom, identifiant ou e-mail…"
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/60 pl-9 pr-3 text-[13px] text-slate-800 outline-none focus:border-[#557C91] focus:bg-white focus:ring-2 focus:ring-[#557C91]/15"
+                />
+              </label>
+              <select
+                value={filtreRole}
+                onChange={(e) => setFiltreRole(e.target.value)}
+                aria-label="Filtrer par rôle"
+                className="h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#557C91]"
+              >
+                {FILTRE_ROLES.map((opt) => (
+                  <option key={opt.value || "tous"} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
+          {filteredAccounts.length === 0 ? (
+            <p className="mx-4 mb-3 mt-0 text-[12px] text-slate-400">
+              {accounts.length === 0
+                ? "Aucun compte n'est encore rattaché à cette entreprise."
+                : "Aucun compte ne correspond à votre recherche."}
             </p>
           ) : (
-            <div className="flex flex-col gap-2">
-              {filiales.map((filiale) => (
-                <Link
-                  key={filiale.id}
-                  to={`${ADMIN_BASE}/entreprises/${filiale.id}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 no-underline transition-colors hover:border-[#557C91]/40 hover:bg-slate-50"
-                >
-                  <span className="min-w-0">
-                    <strong className="block truncate text-[13px] text-slate-800">
-                      {filiale.name}
-                    </strong>
-                    <span className="text-[11px] text-slate-400">{filiale.country || "—"}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-2">
-                    <span className="text-[12px] font-semibold text-slate-600">
-                      {formatNumber(filiale.employesCount ?? 0)} employés
-                    </span>
-                    <Badge ton={filiale.status === "active" ? "ok" : "danger"}>
-                      {filiale.status === "active" ? "Active" : "Suspendue"}
-                    </Badge>
-                  </span>
-                </Link>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] border-collapse text-left text-[14px]">
+                <thead>
+                  <tr className="bg-slate-50 text-[12px] font-bold uppercase tracking-wide text-slate-600">
+                    <th className="px-4 py-2.5">Utilisateur</th>
+                    <th className="px-3 py-2.5">Rôle</th>
+                    <th className="px-3 py-2.5">Créé le</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAccounts.map((compte) => (
+                    <tr key={compte.id} className="border-t border-slate-100">
+                      <td className="px-4 py-3">
+                        <strong className="block text-[15px] font-bold text-slate-900">
+                          {compte.fullName || compte.username}
+                        </strong>
+                        <span className="text-[13px] text-slate-600">
+                          {compte.email || compte.username}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <Badge
+                          ton={compte.role === "rh_manager" ? "info" : "groupe"}
+                          className="text-[13px]"
+                        >
+                          {ROLES[compte.role] || compte.role}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-3 text-[14px] text-slate-700">
+                        {formatDate(compte.createdAt)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </Panel>
-      ) : null}
+
+        {estSiege ? (
+          <Panel
+            title="Filiales"
+            delay={400}
+            className="min-w-0"
+            action={
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                {filiales.length || nombreFiliales}
+              </span>
+            }
+          >
+            {filiales.length === 0 ? (
+              <p className="m-0 text-[12px] text-slate-400">
+                Ce siège peut créer des filiales. Aucune n'est encore rattachée.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {filiales.map((filiale) => (
+                  <Link
+                    key={filiale.id}
+                    to={`${ADMIN_BASE}/entreprises/${filiale.id}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 no-underline transition-colors hover:border-[#557C91]/40 hover:bg-slate-50"
+                  >
+                    <span className="min-w-0">
+                      <strong className="block truncate text-[13px] text-slate-800">
+                        {filiale.name}
+                      </strong>
+                      <span className="text-[11px] text-slate-400">
+                        {filiale.country || "—"}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="text-[12px] font-semibold text-slate-600">
+                        {formatNumber(filiale.employesCount ?? 0)} employés
+                      </span>
+                      <Badge ton={filiale.status === "active" ? "ok" : "danger"}>
+                        {filiale.status === "active" ? "Active" : "Suspendue"}
+                      </Badge>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Panel>
+        ) : null}
+      </div>
 
       {company.demo ? null : <TvaControlSection companyId={company.id} />}
 

@@ -47,6 +47,10 @@ export function runMigrations(db) {
     db.exec("ALTER TABLE platform_settings ADD COLUMN kppay_json TEXT");
   }
 
+  if (!hasColumn(db, "platform_settings", "settings_json")) {
+    db.exec("ALTER TABLE platform_settings ADD COLUMN settings_json TEXT");
+  }
+
   if (!hasColumn(db, "users", "company_id")) {
     db.exec("ALTER TABLE users ADD COLUMN company_id INTEGER");
   }
@@ -276,6 +280,9 @@ function ensureCompanyApplicationsTable(db) {
   if (!hasColumn(db, "company_applications", "quitus_societe_id")) {
     db.exec("ALTER TABLE company_applications ADD COLUMN quitus_societe_id TEXT");
   }
+  if (!hasColumn(db, "company_applications", "documents_json")) {
+    db.exec("ALTER TABLE company_applications ADD COLUMN documents_json TEXT");
+  }
 }
 
 function ensurePaieSettingsColumns(db) {
@@ -289,6 +296,9 @@ function ensurePaieSettingsColumns(db) {
   }
   if (!hasColumn(db, "company_settings", "fiscal_json")) {
     db.exec("ALTER TABLE company_settings ADD COLUMN fiscal_json TEXT");
+  }
+  if (!hasColumn(db, "company_settings", "documents_json")) {
+    db.exec("ALTER TABLE company_settings ADD COLUMN documents_json TEXT");
   }
   if (!hasColumn(db, "bulletins_paie", "details_json")) {
     db.exec("ALTER TABLE bulletins_paie ADD COLUMN details_json TEXT");

@@ -49,6 +49,43 @@ function parseModules(raw) {
   return [];
 }
 
+function parseDocuments(raw) {
+  if (!raw) return {};
+  if (typeof raw === "object" && !Array.isArray(raw)) return raw;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+function normalizeDocuments(raw) {
+  const source = parseDocuments(raw);
+  const out = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (!value || typeof value !== "object") continue;
+    const fileName = String(value.fileName || "").trim();
+    if (!fileName) continue;
+    out[String(key)] = {
+      key: String(value.key || key),
+      label: String(value.label || key).slice(0, 120),
+      fileName: fileName.slice(0, 240),
+      mimeType: String(value.mimeType || "").slice(0, 80),
+      size: Number(value.size) || 0,
+      uploadedAt: String(value.uploadedAt || "").slice(0, 40),
+      // dataUrl peut être volumineux ; borné pour éviter de saturer la base.
+      dataUrl: String(value.dataUrl || "").slice(0, 3_500_000),
+    };
+  }
+  return out;
+}
+
 export function mapApplicationRow(row) {
   if (!row) return null;
   return {
@@ -71,6 +108,7 @@ export function mapApplicationRow(row) {
     contactEmail: row.contact_email,
     contactPhone: row.contact_phone || "",
     message: row.message || "",
+    documents: parseDocuments(row.documents_json),
     status: row.status,
     reviewNote: row.review_note || "",
     rejectionReasons: parseRejectionReasons(row.rejection_reasons),
@@ -123,6 +161,7 @@ function normalizePayload(payload = {}, source = "registration") {
     ),
     contactPhone: clip(payload.contactPhone, 40),
     message: clip(payload.message, 2000),
+    documents: normalizeDocuments(payload.documents),
   };
 }
 
@@ -194,18 +233,21 @@ export async function createApplication(payload, source = "registration", audit 
         source, company_name, company_type, country, city, address,
         company_phone, website, employee_count, tax_id, with_quitus, quitus_societe_id,
         requested_modules,
-        contact_name, contact_role, contact_email, contact_phone, message, status
+        contact_name, contact_role, contact_email, contact_phone, message,
+        documents_json, status
       ) VALUES (
         @source, @companyName, @companyType, @country, @city, @address,
         @companyPhone, @website, @employeeCount, @taxId, @withQuitus, @quitusSocieteId,
         @requestedModules,
-        @contactName, @contactRole, @contactEmail, @contactPhone, @message, 'pending'
+        @contactName, @contactRole, @contactEmail, @contactPhone, @message,
+        @documentsJson, 'pending'
       )`,
     {
       ...fields,
       withQuitus: fields.withQuitus ? 1 : 0,
       quitusSocieteId: null,
       requestedModules: JSON.stringify(fields.requestedModules),
+      documentsJson: JSON.stringify(fields.documents || {}),
     },
   );
 
@@ -222,6 +264,26 @@ export async function createApplication(payload, source = "registration", audit 
         : fields.contactName,
     ipAddress: audit.ipAddress,
   });
+
+  try {
+    const { getPlatformSettings } = await import("./adminPlatformService.js");
+    const settings = await getPlatformSettings();
+    if (settings?.extras?.notifyNewApplications !== false) {
+      await logActivity({
+        type: "application_notify",
+        label: "Alerte nouvelle demande",
+        detail: settings.extras?.notifyEmail
+          ? `Notification prévue vers ${settings.extras.notifyEmail} — ${fields.companyName}`
+          : `Notification équipe — ${fields.companyName} (${settings.supportEmail || "support"})`,
+        actorId: audit.actorId,
+        actorName: "Système",
+        ipAddress: audit.ipAddress,
+      });
+    }
+  } catch {
+    // La notification journalisée ne doit pas bloquer le dépôt.
+  }
+
   return created;
 }
 
@@ -402,12 +464,14 @@ export async function createApplicationFromQuitus(payload = {}, audit = {}) {
       source, company_name, company_type, country, city, address,
       company_phone, website, employee_count, tax_id, with_quitus, quitus_societe_id,
       requested_modules,
-      contact_name, contact_role, contact_email, contact_phone, message, status
+      contact_name, contact_role, contact_email, contact_phone, message,
+      documents_json, status
     ) VALUES (
       'quitus', @companyName, @companyType, @country, @city, @address,
       @companyPhone, @website, @employeeCount, @taxId, 1, @quitusSocieteId,
       @requestedModules,
-      @contactName, @contactRole, @contactEmail, @contactPhone, @message, 'pending'
+      @contactName, @contactRole, @contactEmail, @contactPhone, @message,
+      '{}', 'pending'
     )`,
     {
       companyName,
@@ -528,6 +592,9 @@ export async function approveApplication(
       companyType: existing.companyType,
       country: existing.country,
       city: existing.city,
+      address: existing.address,
+      phone: existing.contactPhone,
+      email: existing.contactEmail,
       adminEmail: existing.contactEmail,
       adminFullName: existing.contactName,
       modules: grantedModules,

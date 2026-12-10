@@ -1,17 +1,25 @@
 import { one, tx } from "../db/client.js";
 import {
+  companyHasQuitus,
   createCompany,
   getCompanyById,
+  getEnabledModuleKeys,
   isHoldingCompany,
   isSubsidiaryOf,
   listCompanies,
+  updateCompanyModules,
+  updateCompanyQuitusOffer,
   updateCompanyStatus,
 } from "./companiesService.js";
 import { HOLDING, SUBSIDIARY } from "../constants/companyTypes.js";
-import { DEFAULT_COMPANY_MODULES } from "../constants/roles.js";
+import {
+  DEFAULT_COMPANY_MODULES,
+  sanitizeModulesForOffer,
+} from "../constants/roles.js";
 import { listQuitusSocietes } from "./quitusClient.js";
 import { suggestMatriculePrefix } from "../utils/matricule.js";
 import { nomPays } from "../utils/countryNames.js";
+import { logActivity } from "./activityService.js";
 
 function slugify(name) {
   return (
@@ -107,6 +115,7 @@ export async function syncQuitusFiliales(holding) {
     const city = String(enfant.city || "").trim();
     const address = String(enfant.address_line || enfant.address || "").trim();
     const phone = String(enfant.phone || "").trim();
+    const email = String(enfant.email || "").trim().toLowerCase();
 
     await tx(async (db) => {
       let slug = slugify(`${name}-${countryCode || societeId.slice(0, 8)}`);
@@ -126,9 +135,9 @@ export async function syncQuitusFiliales(holding) {
 
       await db.run(
         `INSERT INTO company_settings (
-           company_id, company_name, country, city, address, phone,
+           company_id, company_name, country, city, address, phone, email,
            matricule_prefix, matricule_next_seq
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
         [
           companyId,
           name,
@@ -136,6 +145,7 @@ export async function syncQuitusFiliales(holding) {
           city,
           address,
           phone,
+          email,
           suggestMatriculePrefix(name),
         ],
       );
@@ -202,6 +212,8 @@ export async function getGroupOverview(holdingId) {
       name: holding.name,
       slug: holding.slug,
       status: holding.status,
+      withQuitus: Boolean(holding.withQuitus),
+      modules: holding.modules || [],
       employesCount: holding.employesCount,
       usersCount: holding.usersCount,
     },
@@ -225,14 +237,146 @@ export async function createSubsidiaryForHolding(holdingId, payload, audit = {})
     throw err;
   }
 
+  const holding = await getCompanyById(holdingId);
+  const parentHasQuitus = Boolean(holding?.withQuitus);
+  const parentModules = await getEnabledModuleKeys(holdingId);
+
+  // Modules : intersection avec le plafond du siège (ou héritage complet).
+  let modules = payload.modules;
+  if (!Array.isArray(modules) || modules.length === 0) {
+    modules = parentModules;
+  } else {
+    const allowed = new Set(parentModules);
+    modules = modules.filter((key) => allowed.has(key));
+    if (modules.length === 0) modules = parentModules;
+  }
+
   return createCompany(
     {
       ...payload,
+      modules,
+      // Offre Quitus héritée du siège (lien société Quitus reste à associer par filiale).
+      withQuitus: parentHasQuitus,
       companyType: SUBSIDIARY,
       parentId: holdingId,
     },
     audit,
   );
+}
+
+/**
+ * Active / suspend des modules d'une filiale, plafonnés par ceux du siège.
+ * @returns {Promise<object>} filiale mise à jour
+ */
+export async function updateSubsidiaryModules(
+  holdingId,
+  subsidiaryId,
+  modules,
+  audit = {},
+) {
+  if (!(await isHoldingCompany(holdingId))) {
+    const err = new Error("Seul un siège (holding) peut gérer les modules des filiales");
+    err.status = 403;
+    throw err;
+  }
+
+  if (!(await isSubsidiaryOf(holdingId, subsidiaryId))) {
+    const err = new Error("Filiale introuvable pour ce siège");
+    err.status = 404;
+    throw err;
+  }
+
+  const parentHasQuitus = await companyHasQuitus(holdingId);
+  const parentModules = new Set(await getEnabledModuleKeys(holdingId));
+  const requested = Array.isArray(modules) ? modules : [];
+  const capped = sanitizeModulesForOffer(
+    requested.filter((key) => parentModules.has(key)),
+    parentHasQuitus,
+  );
+
+  // Aligne l'offre Quitus filiale sur le siège (sinon Factures/Produits/Finance filtrés).
+  const subHasQuitus = await companyHasQuitus(subsidiaryId);
+  if (parentHasQuitus && !subHasQuitus) {
+    await updateCompanyQuitusOffer(subsidiaryId, true, audit, {
+      propagateToSubsidiaries: false,
+    });
+  } else if (!parentHasQuitus && subHasQuitus) {
+    await updateCompanyQuitusOffer(subsidiaryId, false, audit, {
+      propagateToSubsidiaries: false,
+    });
+  }
+
+  const updated = await updateCompanyModules(subsidiaryId, capped);
+
+  await logActivity({
+    type: "subsidiary_modules_updated",
+    label: "Modules filiale mis à jour",
+    detail: `Filiale #${subsidiaryId} ← siège #${holdingId}`,
+    actorId: audit.actorId,
+    actorName: audit.actorName,
+    ipAddress: audit.ipAddress,
+  });
+
+  return updated;
+}
+
+/**
+ * Propage l'offre Quitus (+ modules plafond) du siège vers toutes ses filiales.
+ */
+export async function syncSubsidiariesFromHolding(holdingId, audit = {}) {
+  if (!(await isHoldingCompany(holdingId))) {
+    const err = new Error("Siège (holding) introuvable");
+    err.status = 403;
+    throw err;
+  }
+
+  const parentHasQuitus = await companyHasQuitus(holdingId);
+  const parentModules = await getEnabledModuleKeys(holdingId);
+  const subsidiaries = await listCompanies({
+    parentId: holdingId,
+    companyType: SUBSIDIARY,
+  });
+
+  const results = [];
+  for (const sub of subsidiaries) {
+    const subHasQuitus = Boolean(sub.withQuitus);
+    if (parentHasQuitus !== subHasQuitus) {
+      await updateCompanyQuitusOffer(sub.id, parentHasQuitus, audit, {
+        propagateToSubsidiaries: false,
+      });
+    }
+
+    const currentEnabled = (sub.modules || [])
+      .filter((m) => m.enabled)
+      .map((m) => m.moduleKey);
+    // Conserve les modules déjà actifs qui restent dans le plafond ; sinon hérite tout.
+    const parentSet = new Set(parentModules);
+    let next = currentEnabled.filter((key) => parentSet.has(key));
+    if (next.length === 0) next = [...parentModules];
+    // Si le siège ouvre Quitus, assure les modules inclus / hérités disponibles.
+    if (parentHasQuitus) {
+      next = sanitizeModulesForOffer(
+        [...new Set([...next, ...parentModules])],
+        true,
+      );
+    } else {
+      next = sanitizeModulesForOffer(next, false);
+    }
+
+    const updated = await updateCompanyModules(sub.id, next);
+    results.push(updated);
+  }
+
+  await logActivity({
+    type: "group_subsidiaries_synced",
+    label: "Filiales synchronisées depuis le siège",
+    detail: `Siège #${holdingId} · ${results.length} filiale(s)`,
+    actorId: audit.actorId,
+    actorName: audit.actorName,
+    ipAddress: audit.ipAddress,
+  });
+
+  return { synced: results.length, subsidiaries: results };
 }
 
 export async function updateSubsidiaryStatus(holdingId, subsidiaryId, status) {

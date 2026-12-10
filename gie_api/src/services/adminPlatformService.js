@@ -476,6 +476,62 @@ export const DEFAULT_KPPAY = {
   lienBase: "https://pay.kppay.ci/checkout",
 };
 
+export const DEFAULT_PLATFORM_EXTRAS = {
+  supportPhone: "",
+  publicUrl: "",
+  timezone: "Africa/Abidjan",
+  locale: "fr-FR",
+  defaultCurrency: "XOF",
+  allowPublicRegistration: true,
+  notifyNewApplications: true,
+  notifyEmail: "",
+  maintenanceMode: false,
+  maintenanceMessage:
+    "La plateforme est temporairement en maintenance. Réessayez plus tard.",
+  sessionTimeoutMinutes: 480,
+  requireStrongPasswords: true,
+};
+
+export function normalizePlatformExtras(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const timeout = Number(src.sessionTimeoutMinutes);
+  return {
+    supportPhone: String(src.supportPhone || "").trim(),
+    publicUrl: String(src.publicUrl || "").trim(),
+    timezone:
+      String(src.timezone || DEFAULT_PLATFORM_EXTRAS.timezone).trim() ||
+      DEFAULT_PLATFORM_EXTRAS.timezone,
+    locale:
+      String(src.locale || DEFAULT_PLATFORM_EXTRAS.locale).trim() ||
+      DEFAULT_PLATFORM_EXTRAS.locale,
+    defaultCurrency:
+      String(src.defaultCurrency || DEFAULT_PLATFORM_EXTRAS.defaultCurrency)
+        .trim()
+        .toUpperCase() || DEFAULT_PLATFORM_EXTRAS.defaultCurrency,
+    allowPublicRegistration: src.allowPublicRegistration !== false,
+    notifyNewApplications: src.notifyNewApplications !== false,
+    notifyEmail: String(src.notifyEmail || "").trim(),
+    maintenanceMode: Boolean(src.maintenanceMode),
+    maintenanceMessage:
+      String(
+        src.maintenanceMessage || DEFAULT_PLATFORM_EXTRAS.maintenanceMessage,
+      ).trim() || DEFAULT_PLATFORM_EXTRAS.maintenanceMessage,
+    sessionTimeoutMinutes: Number.isFinite(timeout)
+      ? Math.min(10080, Math.max(15, Math.round(timeout)))
+      : DEFAULT_PLATFORM_EXTRAS.sessionTimeoutMinutes,
+    requireStrongPasswords: src.requireStrongPasswords !== false,
+  };
+}
+
+function readExtrasFromRow(row) {
+  if (!row?.settingsJson) return normalizePlatformExtras(DEFAULT_PLATFORM_EXTRAS);
+  try {
+    return normalizePlatformExtras(JSON.parse(row.settingsJson));
+  } catch {
+    return normalizePlatformExtras(DEFAULT_PLATFORM_EXTRAS);
+  }
+}
+
 export function normalizeKppay(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   return {
@@ -528,7 +584,7 @@ export async function getPlatformSettings() {
   const row = await one(
     `SELECT platform_name AS "platformName", support_email AS "supportEmail",
             default_modules AS "defaultModules", kppay_json AS "kppayJson",
-            updated_at AS "updatedAt"
+            settings_json AS "settingsJson", updated_at AS "updatedAt"
      FROM platform_settings WHERE id = 1`,
   );
 
@@ -538,22 +594,41 @@ export async function getPlatformSettings() {
   } catch {
     defaultModules = ["rh"];
   }
+  if (!Array.isArray(defaultModules) || defaultModules.length === 0) {
+    defaultModules = ["rh"];
+  }
+  defaultModules = defaultModules.filter((m) =>
+    DEFAULT_COMPANY_MODULES.includes(m),
+  );
+  if (defaultModules.length === 0) defaultModules = ["rh"];
 
   return {
     platformName: row?.platformName || "GIE Platform",
     supportEmail: row?.supportEmail || "",
     defaultModules,
+    extras: readExtrasFromRow(row),
     kppay: readKppayFromRow(row),
     updatedAt: row?.updatedAt,
   };
 }
 
 export async function updatePlatformSettings(payload) {
-  const platformName = String(payload.platformName || "").trim();
-  const supportEmail = String(payload.supportEmail || "").trim();
+  const current = await getPlatformSettings();
+  const platformName = String(
+    payload.platformName ?? current.platformName ?? "",
+  ).trim();
+  const supportEmail = String(
+    payload.supportEmail ?? current.supportEmail ?? "",
+  ).trim();
   const defaultModules = Array.isArray(payload.defaultModules)
     ? payload.defaultModules.filter((m) => DEFAULT_COMPANY_MODULES.includes(m))
-    : ["rh"];
+    : current.defaultModules;
+  const extras = normalizePlatformExtras({
+    ...current.extras,
+    ...(payload.extras && typeof payload.extras === "object"
+      ? payload.extras
+      : {}),
+  });
 
   if (!platformName) {
     const err = new Error("Le nom de la plateforme est requis");
@@ -561,14 +636,24 @@ export async function updatePlatformSettings(payload) {
     throw err;
   }
 
+  const modulesToSave =
+    Array.isArray(defaultModules) && defaultModules.length > 0
+      ? defaultModules
+      : ["rh"];
+
   await run(
     `
     UPDATE platform_settings
     SET platform_name = ?, support_email = ?, default_modules = ?,
-        updated_at = CURRENT_TIMESTAMP
+        settings_json = ?, updated_at = CURRENT_TIMESTAMP
     WHERE id = 1
   `,
-    [platformName, supportEmail, JSON.stringify(defaultModules)],
+    [
+      platformName,
+      supportEmail,
+      JSON.stringify(modulesToSave),
+      JSON.stringify(extras),
+    ],
   );
 
   return getPlatformSettings();

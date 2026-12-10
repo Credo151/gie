@@ -405,6 +405,100 @@ async function getCrmSummary(companyIds, now) {
 }
 
 /**
+ * Santé brève par entité (siège + filiales) pour la vue groupe.
+ * @returns {Promise<object[]>}
+ */
+async function getGroupEntitiesHealth(scope, now = new Date()) {
+  if (!scope?.isHolding || !scope.companies?.length) return [];
+
+  const ids = scope.ids;
+  const year = String(now.getFullYear());
+
+  const [employesRows, congesRows] = await Promise.all([
+    many(
+      `SELECT company_id AS "companyId",
+              SUM(CASE WHEN statut = 'Actif' THEN 1 ELSE 0 END) AS actifs,
+              SUM(CASE WHEN statut = 'En congé' THEN 1 ELSE 0 END) AS enConge,
+              COUNT(*) AS total
+       FROM employes
+       WHERE company_id IN (${placeholders(ids)}) AND deleted_at IS NULL
+       GROUP BY company_id`,
+      ids,
+    ),
+    many(
+      `SELECT company_id AS "companyId", COUNT(*) AS n
+       FROM conges
+       WHERE company_id IN (${placeholders(ids)}) AND statut = 'En attente'
+       GROUP BY company_id`,
+      ids,
+    ),
+  ]);
+
+  const employesById = Object.fromEntries(
+    employesRows.map((r) => [String(r.companyId), r]),
+  );
+  const congesById = Object.fromEntries(
+    congesRows.map((r) => [String(r.companyId), Number(r.n) || 0]),
+  );
+
+  // CA HT par entité (année) — best-effort, une requête par société via toEntity.
+  const caById = {};
+  await Promise.all(
+    scope.companies.map(async (c) => {
+      try {
+        const finances = await getFinancialSummary([c], now);
+        caById[String(c.id)] = {
+          ca: finances.chiffreAffaires,
+          currency: finances.currency,
+        };
+      } catch {
+        caById[String(c.id)] = { ca: 0, currency: "XOF" };
+      }
+    }),
+  );
+
+  return scope.companies.map((c) => {
+    const id = String(c.id);
+    const isSiege = c.company_type === HOLDING || Number(c.id) === Number(scope.root?.id);
+    const emp = employesById[id] || {};
+    const actifs = Number(emp.actifs) || 0;
+    const enConge = Number(emp.enConge) || 0;
+    const congesAttente = congesById[id] || 0;
+    const status = c.status || "active";
+    const caInfo = caById[id] || { ca: 0, currency: "XOF" };
+
+    let sante = "ok";
+    let santeLabel = "Opérationnel";
+    if (status !== "active") {
+      sante = "critique";
+      santeLabel = "Suspendue";
+    } else if (congesAttente > 0) {
+      sante = "attention";
+      santeLabel = `${congesAttente} congé${congesAttente > 1 ? "s" : ""} en attente`;
+    } else if (actifs === 0 && !isSiege) {
+      sante = "neutre";
+      santeLabel = "Sans effectif";
+    }
+
+    return {
+      id: c.id,
+      nom: c.name,
+      role: isSiege ? "siege" : "filiale",
+      pays: isSiege ? "Siège" : String(c.country || "").trim() || "—",
+      status,
+      sante,
+      santeLabel,
+      employesActifs: actifs,
+      enConge,
+      congesEnAttente: congesAttente,
+      chiffreAffaires: Math.round(caInfo.ca || 0),
+      chiffreAffairesLabel: formatMoney(caInfo.ca || 0, caInfo.currency),
+      annee: year,
+    };
+  });
+}
+
+/**
  * Résumé du tableau de bord entreprise : cartes, graphiques et points à traiter.
  * Holding sans x-company-id → consolidé (siège + filiales).
  * Filiale (pays choisi) → stats de cette filiale uniquement.
@@ -413,14 +507,16 @@ export async function getCompanyDashboardResume(companyId, now = new Date()) {
   const company = await getCompanyRecord(companyId);
   const scope = await resolveDashboardScope(company);
 
-  const [finances, mensuel, equipe, projets, crm, filiales] = await Promise.all([
-    getFinancialSummary(scope.companies, now),
-    getMonthlySales(scope.companies, now),
-    getTeamSummary(scope.ids),
-    getProjectsSummary(scope.ids),
-    getCrmSummary(scope.ids, now),
-    getSubsidiariesSummary(scope.root, scope.root?.id),
-  ]);
+  const [finances, mensuel, equipe, projets, crm, filiales, entites] =
+    await Promise.all([
+      getFinancialSummary(scope.companies, now),
+      getMonthlySales(scope.companies, now),
+      getTeamSummary(scope.ids),
+      getProjectsSummary(scope.ids),
+      getCrmSummary(scope.ids, now),
+      getSubsidiariesSummary(scope.root, scope.root?.id),
+      getGroupEntitiesHealth(scope, now),
+    ]);
 
   const cartes = [
     {
@@ -444,7 +540,7 @@ export async function getCompanyDashboardResume(companyId, now = new Date()) {
   if (scope.isHolding) {
     cartes.push({
       id: "filiales",
-      title: "Nombre de filiales",
+      title: "Filiales actives",
       value: String(filiales.actives),
       subtitle: filiales.subtitle,
       cible: filiales.route ? "filiales" : undefined,
@@ -502,6 +598,9 @@ export async function getCompanyDashboardResume(companyId, now = new Date()) {
     deviseLabel: finances.currency === "XOF" || finances.currency === "XAF" ? "FCFA" : finances.currency,
     annee: finances.year,
     consolide: scope.consolidated,
+    vueGroupe: scope.isHolding,
+    holdingNom: scope.root?.name || "",
+    entites: entites,
     cartes,
     graphiques: {
       chiffreAffaires: mensuel,

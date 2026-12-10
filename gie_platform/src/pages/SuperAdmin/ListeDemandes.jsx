@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   Inbox,
   LayoutGrid,
   Search,
@@ -133,8 +134,9 @@ export default function ListeDemandes() {
           type="button"
           disabled={syncing}
           onClick={handleSyncQuitus}
-          className="inline-flex h-10 shrink-0 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 text-[13px] font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          className="admin-btn-import inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-md px-3.5 text-[13px] font-bold disabled:cursor-wait disabled:opacity-60"
         >
+          <Download size={15} aria-hidden />
           {syncing ? "Import…" : "Importer depuis Quitus"}
         </button>
       </header>

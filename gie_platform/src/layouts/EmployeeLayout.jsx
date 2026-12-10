@@ -62,10 +62,7 @@ export default function EmployeeLayout() {
       ) : null}
 
       <div className="sidebar-wrapper">
-        <EmployeeSidebar
-          mobileOpen={mobileNavOpen}
-          onMobileClose={() => setMobileNavOpen(false)}
-        />
+        <EmployeeSidebar mobileOpen={mobileNavOpen} />
       </div>
 
       <div className="main-content">

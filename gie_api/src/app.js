@@ -36,6 +36,7 @@ import entrepotsRoutes from "./routes/crm/entrepots.js";
 import supportTicketsRoutes from "./routes/crm/supportTickets.js";
 import projectsRoutes from "./routes/projets/projects.js";
 import publicApplicationsRoutes from "./routes/public/applications.js";
+import publicPlatformStatusRoutes from "./routes/public/platformStatus.js";
 import publicPaiementRoutes from "./routes/public/paiement.js";
 import kppayRoutes from "./routes/paiement/kppay.js";
 import adminApplicationsRoutes from "./routes/admin/applications.js";
@@ -45,6 +46,7 @@ import quitusComptabiliteRoutes from "./routes/quitus/comptabilite.js";
 import quitusIngestRoutes from "./routes/internal/quitusIngest.js";
 import { apiLimiter, publicFormLimiter } from "./middleware/rateLimits.js";
 import { errorHandler, maskServerErrors } from "./middleware/errorHandling.js";
+import { enforcePlatformMaintenance } from "./middleware/platformMaintenance.js";
 import { requireCsrfHeader } from "./utils/session.js";
 
 // Routes qui reçoivent des fichiers en base64 (5 × 5 Mo ≈ 34 Mo encodés).
@@ -54,6 +56,8 @@ const UPLOAD_ROUTES = [
   "/api/clients",
   "/api/client-groups",
   "/api/admin/companies/:id/factures-recues/import",
+  // Logo entreprise en data URL (base64) — au-delà de la limite JSON standard.
+  "/api/settings/entreprise/profile",
 ];
 const UPLOAD_BODY_LIMIT = "40mb";
 const DEFAULT_BODY_LIMIT = "3mb";
@@ -130,6 +134,7 @@ export function createApp() {
   app.use(express.json({ limit: DEFAULT_BODY_LIMIT }));
   app.use("/api", apiLimiter);
   app.use("/api", requireCsrfHeader);
+  app.use("/api", enforcePlatformMaintenance);
 
   app.get("/", (_req, res) => {
     if (config.enableApiDocs) return res.redirect("/api/docs");
@@ -165,6 +170,7 @@ export function createApp() {
   app.use("/api/dashboard", dashboardRoutes);
   app.use("/api/auth", authRoutes);
   app.use("/api/public/applications", publicFormLimiter, publicApplicationsRoutes);
+  app.use("/api/public/platform-status", publicPlatformStatusRoutes);
   app.use("/api/public", publicPaiementRoutes);
   app.use("/api/paiement/kppay", kppayRoutes);
   app.use("/api/admin/companies", adminCompaniesRoutes);

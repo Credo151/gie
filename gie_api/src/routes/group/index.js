@@ -4,6 +4,8 @@ import { requireHoldingAdmin } from "../../middleware/groupAuth.js";
 import {
   createSubsidiaryForHolding,
   getGroupOverview,
+  syncSubsidiariesFromHolding,
+  updateSubsidiaryModules,
   updateSubsidiaryStatus,
 } from "../../services/groupService.js";
 import { auditFromRequest } from "../../utils/requestMeta.js";
@@ -105,6 +107,50 @@ router.patch("/subsidiaries/:id/status", async (req, res) => {
       status,
     );
     return res.json(updated);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/group/subsidiaries/{id}/modules:
+ *   put:
+ *     tags: [Groupe]
+ *     summary: Activer / suspendre les modules d'une filiale (plafond = siège)
+ *     security:
+ *       - bearerAuth: []
+ */
+router.put("/subsidiaries/:id/modules", async (req, res) => {
+  try {
+    const updated = await updateSubsidiaryModules(
+      req.user.companyId,
+      req.params.id,
+      req.body?.modules,
+      await auditFromRequest(req),
+    );
+    return res.json(updated);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/group/sync-subsidiaries:
+ *   post:
+ *     tags: [Groupe]
+ *     summary: Synchroniser offre Quitus + modules des filiales depuis le siège
+ *     security:
+ *       - bearerAuth: []
+ */
+router.post("/sync-subsidiaries", async (req, res) => {
+  try {
+    const result = await syncSubsidiariesFromHolding(
+      req.user.companyId,
+      await auditFromRequest(req),
+    );
+    return res.json(result);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { createApplication } from "../../services/applicationsService.js";
+import { getPlatformSettings } from "../../services/adminPlatformService.js";
 import { auditFromRequest } from "../../utils/requestMeta.js";
 
 const router = Router();
@@ -49,6 +50,16 @@ const router = Router();
 router.post("/", async (req, res) => {
   try {
     const source = req.body?.source === "demo" ? "demo" : "registration";
+    if (source === "registration") {
+      const settings = await getPlatformSettings();
+      if (settings?.extras?.allowPublicRegistration === false) {
+        return res.status(403).json({
+          code: "REGISTRATION_CLOSED",
+          message:
+            "Les inscriptions publiques sont temporairement fermées. Contactez le support.",
+        });
+      }
+    }
     const created = await createApplication(
       req.body || {},
       source,

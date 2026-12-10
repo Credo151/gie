@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   CalendarDays,
@@ -26,13 +26,9 @@ function isItemActive(pathname, item) {
   return pathname === item.path || pathname.startsWith(`${item.path}/`);
 }
 
-export default function EmployeeSidebar({ mobileOpen = false, onMobileClose }) {
+export default function EmployeeSidebar({ mobileOpen = false }) {
   const navigate = useNavigate();
   const location = useLocation();
-
-  useEffect(() => {
-    onMobileClose?.();
-  }, [location.pathname, onMobileClose]);
 
   return (
     <aside

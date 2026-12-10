@@ -82,7 +82,7 @@
 .admin-dash-card__count {
   min-width: 22px;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--brand-select, #DBEAFE);
   color: #b25f00;
   font-size: 12px;
@@ -119,7 +119,7 @@
   gap: 12px;
   padding: 11px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   font: inherit;
   text-align: left;
@@ -136,7 +136,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--brand-select, #DBEAFE);
   color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-size: 14px;
@@ -648,6 +648,160 @@
   box-sizing: border-box;
 }
 
+.admin-param-intro {
+  margin: -8px 0 18px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: rgba(30, 58, 138, 0.62);
+}
+
+.admin-param-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.admin-param-shortcut {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 14px 12px;
+  border: 1px solid rgba(30, 58, 138, 0.08);
+  border-radius: 4px;
+  background: #fff;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-param-shortcut:hover {
+  border-color: rgba(37, 99, 235, 0.28);
+  background: rgba(239, 246, 255, 0.65);
+}
+
+.admin-param-shortcut__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--Couleurs-Primaire-900, #2563EB);
+  flex-shrink: 0;
+}
+
+.admin-param-shortcut strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}
+
+.admin-param-shortcut em {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-style: normal;
+  color: rgba(30, 58, 138, 0.55);
+}
+
+.admin-param-section {
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid rgba(30, 58, 138, 0.06);
+}
+
+.admin-param-section:last-of-type {
+  border-bottom: 0;
+  margin-bottom: 8px;
+  padding-bottom: 0;
+}
+
+.admin-param-section__head {
+  margin-bottom: 14px;
+}
+
+.admin-param-section__head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}
+
+.admin-param-section__head p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(30, 58, 138, 0.58);
+}
+
+.admin-param-section__head a {
+  color: var(--Couleurs-Primaire-900, #2563EB);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-param-section__head a:hover {
+  text-decoration: underline;
+}
+
+.admin-param-toggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-param-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(30, 58, 138, 0.08);
+  border-radius: 4px;
+  background: rgba(239, 246, 255, 0.35);
+  cursor: pointer;
+}
+
+.admin-param-toggle input {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.admin-param-toggle strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}
+
+.admin-param-toggle em {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.4;
+  color: rgba(30, 58, 138, 0.55);
+}
+
+.admin-param-textarea {
+  resize: vertical;
+  min-height: 72px;
+  font-family: inherit;
+}
+
+.admin-module-tile.is-on {
+  border-color: rgba(37, 99, 235, 0.35);
+  background: rgba(219, 234, 254, 0.7);
+}
+
+.admin-module-tile input {
+  flex-shrink: 0;
+}
+
 .admin-kppay-card {
   margin-top: 24px;
 }
@@ -1098,14 +1252,23 @@
   }
 }
 
+@media (max-width: 1100px) {
+  .admin-param-shortcuts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 768px) {
   .admin-stats-grid,
   .admin-dashboard-split,
   .admin-detail-grid,
   .admin-form-grid,
   .admin-form-grid.admin-form-grid--duo,
+  .admin-form-grid--row-3,
   .admin-modules-grid,
   .admin-type-options,
+  .admin-param-toggles,
+  .admin-param-shortcuts,
   .admin-parametres .admin-form-card:first-of-type .admin-form-grid,
   .admin-kppay-card .admin-form-grid {
     grid-template-columns: 1fr;
@@ -1167,7 +1330,7 @@
   gap: 10px;
   padding: 9px 12px;
   border: 1px solid #ece6df;
-  border-radius: 6px;
+  border-radius: 4px;
   background: #fff;
   font-size: 14px;
   color: var(--Couleurs-Primaire-950, #1E3A8A);
@@ -1203,7 +1366,7 @@
 .admin-mail-notice {
   margin: 0 0 16px;
   padding: 10px 14px;
-  border-radius: 6px;
+  border-radius: 4px;
   font-size: 13px;
 }
 
@@ -1260,7 +1423,7 @@
 /* Contrôle TVA (détail entreprise) */
 .admin-tva {
   margin-top: 4px;
-  border-radius: 16px;
+  border-radius: 4px;
   border-color: #e2e8f0;
   color: #1e293b;
 }
@@ -1288,7 +1451,7 @@
   height: 38px;
   padding: 8px var(--select-chevron-padding-right, 36px) 8px 12px;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 4px;
   font-size: 14px;
   font-weight: 600;
   color: #1e293b;
@@ -1300,24 +1463,70 @@
   display: inline-flex;
   padding: 3px;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 4px;
   background: #f1f5f9;
 }
 
 .admin-tva__segmented button {
   padding: 8px 14px !important;
   border: 0 !important;
-  border-radius: 8px;
+  border-radius: 4px;
   background: transparent !important;
   font-size: 14px !important;
   font-weight: 600;
   color: #475569 !important;
   cursor: pointer;
-  box-shadow: none !important;
+  box-shadow: none;
 }
 
 .admin-tva__segmented button.is-active {
   background: #557c91 !important;
+  color: #fff !important;
+}
+
+/* Segmented control dashboard (Type / Pays / Modules, etc.) */
+.admin-seg {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: #f1f5f9;
+}
+
+.admin-seg__btn {
+  padding: 6px 10px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: #64748b !important;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-seg__btn:hover {
+  background: rgba(255, 255, 255, 0.7) !important;
+  color: #334155 !important;
+}
+
+.admin-seg__btn.is-active {
+  background: #557c91 !important;
+  color: #fff !important;
+  box-shadow: 0 1px 2px rgba(63, 99, 119, 0.25) !important;
+}
+
+.admin-btn-import {
+  border: 1px solid #3f6377 !important;
+  background: #557c91 !important;
+  color: #fff !important;
+  box-shadow: 0 1px 2px rgba(63, 99, 119, 0.28) !important;
+}
+
+.admin-btn-import:hover:not(:disabled) {
+  background: #446578 !important;
+  border-color: #334e5c !important;
   color: #fff !important;
 }
 
@@ -1355,7 +1564,7 @@
   gap: 4px;
   padding: 16px 18px;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  border-radius: 4px;
   background: #fff;
 }
 
@@ -1395,9 +1604,10 @@
 }
 
 .admin-tva__cards {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 16px;
+  align-items: start;
 }
 
 .admin-tva-card {
@@ -1406,7 +1616,7 @@
   min-width: 0;
   padding: 0;
   border: 1px solid #e2e8f0;
-  border-radius: 16px;
+  border-radius: 4px;
   background: #fff;
 }
 
@@ -1444,7 +1654,7 @@
   gap: 4px 12px;
   margin-bottom: 12px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: #fff;
   border: 1px solid #e2e8f0;
 }
@@ -1556,7 +1766,7 @@
   margin-left: 6px;
   padding: 2px 6px !important;
   border: 1px solid #c5d5df !important;
-  border-radius: 6px;
+  border-radius: 4px;
   background: #eef3f6 !important;
   font-size: 11px !important;
   font-weight: 700;
@@ -1577,6 +1787,10 @@
 
 @media (max-width: 720px) {
   .admin-tva__summary {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-tva__cards {
     grid-template-columns: 1fr;
   }
 
@@ -1630,7 +1844,7 @@
   height: 36px;
   padding: 0 14px !important;
   border: 1px solid #e2e8f0 !important;
-  border-radius: 8px;
+  border-radius: 4px;
   background: #fff !important;
   color: #1e293b !important;
   font-size: 14px !important;
@@ -1642,7 +1856,7 @@
   height: 36px;
   padding: 0 16px !important;
   border: 0 !important;
-  border-radius: 8px;
+  border-radius: 4px;
   background: #557c91 !important;
   color: #fff !important;
   font-size: 14px !important;
@@ -1672,7 +1886,7 @@
 .admin-tva-import-modal__preview {
   padding: 12px;
   border: 1px solid #f0e9e1;
-  border-radius: 6px;
+  border-radius: 4px;
   background: #fdfbf8;
   overflow-x: auto;
 }
@@ -1692,7 +1906,7 @@
 .admin-tva-import-modal__errors {
   margin: 0;
   padding: 10px 14px 10px 30px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: #fdf1ef;
   font-size: 13px;
   color: #a93226;
@@ -1714,7 +1928,7 @@
 .admin-tva-pdf {
   padding: 14px;
   border: 1px solid #f0e9e1;
-  border-radius: 6px;
+  border-radius: 4px;
   background: #fdfbf8;
 }
 
@@ -1794,7 +2008,7 @@
 .admin-tva-pdf__detected {
   margin-left: 6px;
   padding: 0 5px;
-  border-radius: 3px;
+  border-radius: 4px;
   background: #e8f3ea;
   font-size: 10px;
   font-style: normal;
@@ -1855,14 +2069,14 @@
 .admin-menu-pop {
   animation: admin-menu-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
   /* Le reset global annule les ombres : le menu doit quand même se détacher du tableau. */
-  border-radius: 10px !important;
+  border-radius: 4px !important;
   box-shadow:
     0 16px 40px -12px rgb(15 23 42 / 0.28),
     0 0 0 1px rgb(15 23 42 / 0.05) !important;
 }
 
 .admin-toast {
-  border-radius: 12px !important;
+  border-radius: 4px !important;
   color: #fff !important;
   box-shadow: 0 16px 40px -12px rgb(15 23 42 / 0.45) !important;
 }
@@ -1880,7 +2094,7 @@
 }
 
 .admin-facture-pop {
-  border-radius: 16px !important;
+  border-radius: 4px !important;
   box-shadow:
     0 24px 60px -16px rgb(15 23 42 / 0.35),
     0 0 0 1px rgb(15 23 42 / 0.06) !important;

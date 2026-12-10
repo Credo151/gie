@@ -18,7 +18,10 @@ import {
   PLATFORM_FULL_ACCESS_ROLES,
   PLATFORM_STAFF_ROLES,
 } from "../constants/roles.js";
-import { getUserPermissionsMap } from "../services/adminPlatformService.js";
+import {
+  getPlatformSettings,
+  getUserPermissionsMap,
+} from "../services/adminPlatformService.js";
 import { getCompanyUserAccess } from "../services/companyTeamService.js";
 import { enrichUserWithCompanyType } from "../utils/companyScope.js";
 import {
@@ -27,7 +30,10 @@ import {
   passwordChangeLimiter,
 } from "../middleware/rateLimits.js";
 import { authenticate } from "../middleware/auth.js";
-import { checkPasswordStrength } from "../utils/password.js";
+import {
+  PASSWORD_MIN_LENGTH,
+  checkPasswordStrength,
+} from "../utils/password.js";
 import { clearSessionCookie, setSessionCookie } from "../utils/session.js";
 import { logActivity } from "../services/activityService.js";
 
@@ -331,12 +337,25 @@ router.post("/change-password", authenticate, passwordChangeLimiter, async (req,
       .status(400)
       .json({ message: "Le nouveau mot de passe doit être différent de l'actuel" });
   }
-  const weakness = checkPasswordStrength(newPassword, {
-    username: userRow.username,
-    email: userRow.email,
-  });
-  if (weakness) {
-    return res.status(400).json({ message: weakness });
+  let requireStrong = true;
+  try {
+    const settings = await getPlatformSettings();
+    requireStrong = settings?.extras?.requireStrongPasswords !== false;
+  } catch {
+    requireStrong = true;
+  }
+  if (requireStrong) {
+    const weakness = checkPasswordStrength(newPassword, {
+      username: userRow.username,
+      email: userRow.email,
+    });
+    if (weakness) {
+      return res.status(400).json({ message: weakness });
+    }
+  } else if (String(newPassword).length < PASSWORD_MIN_LENGTH) {
+    return res.status(400).json({
+      message: `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères`,
+    });
   }
 
   await run(
