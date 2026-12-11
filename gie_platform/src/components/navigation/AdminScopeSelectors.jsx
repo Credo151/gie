@@ -6,50 +6,8 @@ import {
 } from "../../services/adminScopeContext";
 import useAdminScopeCatalogue from "../../hooks/useAdminScopeCatalogue";
 import useAdminScopeSocietes from "../../hooks/useAdminScopeSocietes";
-
-/** Liste déroulante compacte avec libellé : même gabarit que les pastilles de contexte. */
-function ScopeSelect({
-  label,
-  value,
-  onChange,
-  disabled,
-  tone,
-  placeholder,
-  options,
-  className,
-}) {
-  return (
-    <label
-      className={cn(
-        "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-semibold leading-none transition-colors",
-        tone === "groupe" &&
-          "border-blue-300 bg-blue-50 text-[var(--Couleurs-Primaire-950,#1E3A8A)]",
-        tone === "filiale" && "border-sky-300 bg-sky-50 text-sky-950",
-        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:brightness-95",
-        className,
-      )}
-    >
-      <span className="shrink-0 font-medium text-slate-600">{label}</span>
-      <select
-        className={cn(
-          "w-auto max-w-[14rem] shrink-0 truncate border-0 bg-transparent py-0 pr-1 text-[13px] font-bold text-inherit outline-none focus-visible:underline",
-          disabled ? "cursor-not-allowed" : "cursor-pointer",
-        )}
-        value={value}
-        disabled={disabled}
-        aria-label={label}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {options.length === 0 ? <option value="">{placeholder}</option> : null}
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
+import ScopeDropdown from "./ScopeDropdown";
+import "../../styles/scope-dropdown.css";
 
 /** Groupes Quitus — à gauche de la topbar (le premier est choisi par défaut). */
 export function AdminGroupSelect({ className }) {
@@ -61,14 +19,14 @@ export function AdminGroupSelect({ className }) {
   };
 
   return (
-    <ScopeSelect
-      label="Groupe"
+    <ScopeDropdown
       tone="groupe"
+      aria-label="Groupe"
       value={scope.groupId}
       onChange={handleChange}
-      disabled={groupes.length === 0}
+      disabled={groupes.length === 0 || chargement}
       placeholder={chargement ? "Chargement…" : "Aucun groupe"}
-      options={groupes.map((g) => ({ id: g.id, name: g.name }))}
+      options={groupes.map((g) => ({ id: g.id, value: g.id, label: g.name }))}
       className={className}
     />
   );
@@ -84,19 +42,23 @@ export function AdminFilialeSelect({ className }) {
   };
 
   return (
-    <ScopeSelect
-      label="Filiale"
+    <ScopeDropdown
       tone="filiale"
+      aria-label="Filiale"
       value={scope.filialeCode}
       onChange={handleChange}
-      disabled={filiales.length === 0}
+      disabled={filiales.length === 0 || chargement}
       placeholder={chargement ? "Chargement…" : "Aucune filiale"}
-      options={filiales.map((f) => ({ id: f.code, name: f.name }))}
-      className={cn("hidden sm:inline-flex", className)}
+      options={filiales.map((f) => ({
+        id: f.code,
+        value: f.code,
+        label: f.name,
+      }))}
+      hiddenClassName="hidden sm:inline-flex"
+      className={className}
     />
   );
 }
-
 
 /**
  * Milieu de la topbar : nom de la société Quitus qui tient la comptabilité
@@ -147,4 +109,3 @@ export function AdminScopeSociete({ className }) {
     </div>
   );
 }
-

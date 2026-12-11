@@ -193,13 +193,22 @@ Modules activables par entreprise (`company_modules`) :
 
 `subsidiaryContext.js` + headers dédiés permettent au staff d’un holding d’agir dans le scope d’une filiale (banner `SubsidiaryContextBanner`).
 
+### Offre Quitus & héritage
+
+- Flag `with_quitus` / `withQuitus` au niveau **entreprise** (offre GIE + Quitus).
+- Sur un **holding**, activer/désactiver l’offre propage vers les filiales (`syncSubsidiariesFromHolding`).
+- Modules filiale plafonnés par ceux du siège (`PUT /group/subsidiaries/:id/modules`).
+- Lien dossier Quitus (`quitus_societe_id`) **optionnel par company** (siège ou filiale).
+
 ### API groupe
 
 Préfixe `/api/group` (auth + droits holding) :
 
-- `GET /overview` — vue consolidée
-- `GET|POST /subsidiaries`
+- `GET /overview` — vue consolidée (`holding.withQuitus`, `holding.modules`, `holding.quitusSocieteId` ; filiales avec modules / `withQuitus` / `quitusSocieteId`)
+- `GET|POST /subsidiaries` — liste / création (héritage modules + offre Quitus du siège)
 - `PATCH /subsidiaries/:id/status`
+- `PUT /subsidiaries/:id/modules` — pilotage modules par le siège
+- `POST /sync-subsidiaries` — propage offre Quitus + plafond modules vers toutes les filiales
 
 ---
 
@@ -273,9 +282,15 @@ Matrice permissions : `GET /api/permissions/matrix`
 
 ### Groupe
 
-| Préfixe | Rôle |
-|---------|------|
-| `/group/*` | Vue holding / filiales |
+| Préfixe / route | Rôle |
+|-----------------|------|
+| `GET /group/overview` | Vue consolidée siège + filiales |
+| `GET\|POST /group/subsidiaries` | Liste / créer filiale |
+| `PATCH /group/subsidiaries/:id/status` | Activer / suspendre |
+| `PUT /group/subsidiaries/:id/modules` | Modules filiale (plafond siège) |
+| `POST /group/sync-subsidiaries` | Sync offre Quitus + modules |
+
+Scope filiale : header `x-company-id` (ou `?companyId`) — **403** si non autorisé (pas de fallback silencieux).
 
 ### Employé (`/employee/*`)
 
@@ -290,6 +305,10 @@ Matrice permissions : `GET /api/permissions/matrix`
 | Préfixe | Rôle |
 |---------|------|
 | `/settings/entreprise` | GET/PUT settings, profile, suggest-prefix matricule |
+| `GET\|PUT\|DELETE /settings/entreprise/quitus` | Offre + lien société Quitus (scopable `x-company-id`) |
+| `POST /settings/entreprise/quitus/sync-modules` | Aligner modules GIE sur Quitus |
+
+Session utilisateur (`/auth/login`, `/auth/me`) : `withQuitus`, `quitusSocieteId`, `companyType`, `parentId`.
 
 ---
 
@@ -299,7 +318,7 @@ Principales tables (migrations `gie_api/src/db/migrations.js` + schéma seed) :
 
 | Table | Rôle |
 |-------|------|
-| `companies` | Entreprises (type, parent, pays, soft-delete) |
+| `companies` | Entreprises (type, parent, pays, `with_quitus`, `quitus_societe_id`, soft-delete) |
 | `company_modules` | Modules activés |
 | `company_settings` / MT | Paramètres RH, paie auto, identité |
 | `users` | Comptes (rôle, `company_id`, statut) |

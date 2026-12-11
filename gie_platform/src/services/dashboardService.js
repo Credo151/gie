@@ -48,7 +48,11 @@ export async function getDashboardResume() {
   }
 
   const res = await fetch(`${API_BASE_URL}/dashboard/resume`, {
-    headers: subsidiaryAwareHeaders(),
+    credentials: "include",
+    headers: {
+      "X-Requested-With": "XMLHttpRequest",
+      ...subsidiaryAwareHeaders(),
+    },
   });
 
   if (!res.ok) {

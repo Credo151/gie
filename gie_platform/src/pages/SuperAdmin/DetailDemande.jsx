@@ -300,6 +300,49 @@ export default function DetailDemande() {
       </section>
 
       <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+        <h3 className="m-0 text-[15px] font-extrabold text-[#263746]">
+          Documents KYC
+        </h3>
+        {application.documents &&
+        Object.values(application.documents).some((d) => d?.fileName) ? (
+          <ul className="m-0 mt-3 list-none space-y-2 p-0">
+            {Object.values(application.documents)
+              .filter((d) => d?.fileName)
+              .map((doc) => (
+                <li
+                  key={doc.key || doc.fileName}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="m-0 text-[13px] font-bold text-[#263746]">
+                      {doc.label || doc.key}
+                    </p>
+                    <p className="m-0 truncate text-[12px] font-medium text-slate-500">
+                      {doc.fileName}
+                    </p>
+                  </div>
+                  {doc.dataUrl ? (
+                    <a
+                      href={doc.dataUrl}
+                      download={doc.fileName}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 rounded-lg bg-[#eef3f6] px-3 py-1.5 text-[12px] font-bold text-[#263746] no-underline hover:brightness-95"
+                    >
+                      Télécharger
+                    </a>
+                  ) : null}
+                </li>
+              ))}
+          </ul>
+        ) : (
+          <p className="m-0 mt-3 text-[14px] font-medium text-slate-500">
+            Aucun document joint à cette demande.
+          </p>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="m-0 text-[15px] font-extrabold text-[#263746]">Modules demandés</h3>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-bold text-slate-600">

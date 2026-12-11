@@ -38,7 +38,11 @@ export async function canAccessCompany(user, targetCompanyId) {
   return false;
 }
 
-/** Identifiant entreprise pour les requêtes scopées. */
+/**
+ * Identifiant entreprise pour les requêtes scopées.
+ * Un `x-company-id` / `?companyId` non autorisé → 403 (pas de fallback silencieux
+ * vers le siège, qui pourrait lier Quitus ou lire RH sur la mauvaise company).
+ */
 export async function resolveCompanyId(req) {
   const user = req.user;
   if (!user) return null;
@@ -59,10 +63,19 @@ export async function resolveCompanyId(req) {
 
   if (fromContext != null && fromContext !== "") {
     const targetId = Number(fromContext);
+    if (Number.isNaN(targetId)) {
+      const err = new Error("Identifiant d'entreprise invalide");
+      err.status = 400;
+      throw err;
+    }
     if (await canAccessCompany(user, targetId)) {
       return targetId;
     }
-    return userCompanyId;
+    const err = new Error(
+      "Accès refusé à cette entreprise (scope x-company-id / companyId)",
+    );
+    err.status = 403;
+    throw err;
   }
 
   return userCompanyId;

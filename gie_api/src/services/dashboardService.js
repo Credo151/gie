@@ -1,5 +1,6 @@
 import { many, one } from "../db/client.js";
 import { HOLDING, SUBSIDIARY } from "../constants/companyTypes.js";
+import { countryToIso2 } from "../utils/countryNames.js";
 import { getCompanyRecord } from "./companiesService.js";
 import { listClients } from "./clientsService.js";
 import { listProjects } from "./projectsService.js";
@@ -44,11 +45,25 @@ async function getActiveSubsidiaries(holdingId) {
   );
 }
 
+function normalizeCountryCode(value) {
+  return String(value || "")
+    .trim()
+    .toUpperCase();
+}
+
+function companyMatchesCountries(company, countryCodes) {
+  if (!countryCodes?.length) return true;
+  const iso = countryToIso2(company?.country);
+  if (!iso) return false;
+  return countryCodes.includes(iso);
+}
+
 /**
- * Siège sans pays choisi → siège + filiales actives (vue consolidée).
- * Filiale (pays choisi via x-company-id) → cette entreprise seule.
+ * Siège sans filtre → siège + filiales actives (vue consolidée).
+ * Entreprise mère (x-scope-countries) → filiales de ces pays.
+ * Filiale (x-company-id) → cette entreprise seule.
  */
-async function resolveDashboardScope(company) {
+async function resolveDashboardScope(company, { countryCodes = [] } = {}) {
   if (!company) {
     return { root: null, companies: [], ids: [], consolidated: false, isHolding: false };
   }
@@ -62,6 +77,21 @@ async function resolveDashboardScope(company) {
     };
   }
   const active = await getActiveSubsidiaries(company.id);
+  const codes = (countryCodes || []).map(normalizeCountryCode).filter(Boolean);
+
+  if (codes.length) {
+    const filtered = active.filter((c) => companyMatchesCountries(c, codes));
+    const companies = filtered.length ? filtered : [];
+    return {
+      root: company,
+      companies: companies.length ? companies : [company],
+      ids: (companies.length ? companies : [company]).map((c) => c.id),
+      consolidated: companies.length > 1,
+      isHolding: true,
+      motherScoped: true,
+    };
+  }
+
   const companies = [company, ...active];
   return {
     root: company,
@@ -503,9 +533,13 @@ async function getGroupEntitiesHealth(scope, now = new Date()) {
  * Holding sans x-company-id → consolidé (siège + filiales).
  * Filiale (pays choisi) → stats de cette filiale uniquement.
  */
-export async function getCompanyDashboardResume(companyId, now = new Date()) {
+export async function getCompanyDashboardResume(
+  companyId,
+  now = new Date(),
+  { countryCodes = [] } = {},
+) {
   const company = await getCompanyRecord(companyId);
-  const scope = await resolveDashboardScope(company);
+  const scope = await resolveDashboardScope(company, { countryCodes });
 
   const [finances, mensuel, equipe, projets, crm, filiales, entites] =
     await Promise.all([

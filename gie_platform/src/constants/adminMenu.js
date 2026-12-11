@@ -7,9 +7,10 @@ import {
   Users,
   ScrollText,
   Settings,
-  Contact,
-  Truck,
   BarChart3,
+  FileText,
+  Receipt,
+  TrendingUp,
 } from "lucide-react";
 import { ADMIN_BASE, DASHBOARD_SUPER_ADMIN } from "./routes";
 
@@ -55,8 +56,9 @@ export const ADMIN_MENU_ITEMS = [
     match: (path) => path.startsWith(`${ADMIN_BASE}/finances`),
     children: [
       { to: ".", label: "Vue d'ensemble", icon: BarChart3 },
-      { to: "clients", label: "Clients", icon: Contact },
-      { to: "fournisseurs", label: "Fournisseurs", icon: Truck },
+      { to: "contrats", label: "Contrats", icon: FileText },
+      { to: "factures", label: "Factures", icon: Receipt },
+      { to: "revenus", label: "Revenus & évolution", icon: TrendingUp },
     ],
   },
   {
@@ -102,8 +104,9 @@ export function getAdminPageLabel(pathname) {
   if (pathname === `${ADMIN_BASE}/finances` || pathname === `${ADMIN_BASE}/finances/`) {
     return "Vue d'ensemble";
   }
-  if (pathname.startsWith(`${ADMIN_BASE}/finances/clients`)) return "Clients";
-  if (pathname.startsWith(`${ADMIN_BASE}/finances/fournisseurs`)) return "Fournisseurs";
+  if (pathname.startsWith(`${ADMIN_BASE}/finances/contrats`)) return "Contrats";
+  if (pathname.startsWith(`${ADMIN_BASE}/finances/factures`)) return "Factures";
+  if (pathname.startsWith(`${ADMIN_BASE}/finances/revenus`)) return "Revenus & évolution";
   if (pathname.startsWith(`${ADMIN_BASE}/finances`)) return "Finances";
   if (pathname.includes("/utilisateurs-gie/new")) return "Nouvel utilisateur";
   if (pathname.includes("/utilisateurs-gie/") && pathname.includes("/modifier")) {

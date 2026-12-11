@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { cn } from "@/lib/utils";
 import { API_BASE_URL, USE_MOCK_JSON } from "../../services/dataConfig";
 import authService from "../../services/authService";
 import { isCompanyAdmin } from "../../utils/authRedirect";
@@ -14,8 +13,15 @@ import {
   SCOPE_LEVEL_GROUP,
   SUBSIDIARY_CONTEXT_EVENT,
 } from "../../services/subsidiaryContext";
+import {
+  fetchLienQuitus,
+  getLienQuitus,
+  QUITUS_LIEN_EVENT,
+} from "../../services/quitusLinkService";
 import { GROUPES_QUITUS } from "../../services/quitusCatalogueMock";
 import { countryToIso2 } from "../../utils/countryFlag";
+import ScopeDropdown from "./ScopeDropdown";
+import "../../styles/scope-dropdown.css";
 
 const ScopeContext = createContext(null);
 
@@ -25,16 +31,6 @@ const LEFT_GROUP = SCOPE_LEVEL_GROUP;
 function useScope() {
   return useContext(ScopeContext);
 }
-
-/** Entreprises mères Quitus (K-POLYGONE SAS, KP PROPERTIES). */
-const MERES_QUITUS = GROUPES_QUITUS.map((g) => ({
-  id: g.id,
-  name: g.libelle,
-  filiales: g.filiales.map((f) => ({
-    code: f.code,
-    name: f.nom,
-  })),
-}));
 
 function matchGieFiliale(filialesGie, filialeCode, filialeNom) {
   const iso = String(filialeCode || "").toUpperCase();
@@ -49,10 +45,75 @@ function matchGieFiliale(filialesGie, filialeCode, filialeNom) {
   );
 }
 
+/** Filiales GIE → options pays / entités pour le sélecteur de droite. */
+function mapFilialesGie(filialesGie) {
+  return (Array.isArray(filialesGie) ? filialesGie : [])
+    .map((f) => {
+      const code =
+        countryToIso2(f.country || f.name) ||
+        String(f.country || "")
+          .trim()
+          .toUpperCase() ||
+        `C${f.id}`;
+      const name = String(f.country || f.name || code || "—").trim();
+      return {
+        code,
+        name,
+        companyId: f.id,
+        companyName: f.name,
+        quitusSocieteId: f.quitusSocieteId || "",
+      };
+    })
+    .filter((f) => f.code);
+}
+
 /**
- * Barre de contexte entreprise (reliée Quitus) :
- * - gauche : groupe GIE + entreprises mères Quitus
- * - droite : mères si vue groupe, sinon pays des filiales de la mère
+ * Entreprises mères Quitus — uniquement si un lien Quitus existe pour ce siège.
+ * Sans lien : le sélecteur reste 100 % GIE (siège + filiales pays).
+ */
+function buildMeresFromCatalogue(filialesGie, lienQuitus) {
+  if (!lienQuitus?.societeId && !lienQuitus?.groupeId) return [];
+
+  const gieParPays = new Map();
+  for (const f of Array.isArray(filialesGie) ? filialesGie : []) {
+    const iso =
+      countryToIso2(f.country || f.name) ||
+      String(f.country || "")
+        .trim()
+        .toUpperCase();
+    if (!iso) continue;
+    if (!gieParPays.has(iso)) gieParPays.set(iso, f);
+  }
+
+  const groupeLie = String(lienQuitus.groupeId || "").trim();
+  const catalogue = groupeLie
+    ? GROUPES_QUITUS.filter((g) => String(g.id) === groupeLie)
+    : GROUPES_QUITUS;
+  // Si le lien pointe un groupe inconnu du mock, pas de mères catalogue.
+  const source = catalogue.length > 0 ? catalogue : [];
+
+  return source.map((groupe) => ({
+    id: String(groupe.id),
+    name: String(groupe.libelle),
+    societeId: String(lienQuitus.societeId || ""),
+    filiales: (groupe.filiales || []).map((pays) => {
+      const code = String(pays.code || "").toUpperCase();
+      const gie = gieParPays.get(code) || null;
+      return {
+        code,
+        name: String(pays.nom || code),
+        companyId: gie?.id ?? null,
+        companyName: gie?.name || "",
+        quitusSocieteId: gie?.quitusSocieteId || "",
+      };
+    }),
+  }));
+}
+
+/**
+ * Barre de périmètre GIE :
+ * - gauche : siège GIE (+ entreprises mères Quitus seulement si liées)
+ * - droite : pays des filiales GIE, ou mères Quitus si le siège est lié
  */
 export function CompanyScopeProvider({ children }) {
   const [user, setUser] = useState(() => authService.getUser());
@@ -63,6 +124,7 @@ export function CompanyScopeProvider({ children }) {
     () => (estFiliale ? user?.parentCompanyName : user?.companyName) || "",
   );
   const [filialesGie, setFilialesGie] = useState([]);
+  const [lienQuitus, setLienQuitus] = useState(() => getLienQuitus());
   const [chargement, setChargement] = useState(estSiege || !user?.companyName);
   const [contexte, setContexte] = useState(() => getSubsidiaryContext());
 
@@ -71,6 +133,42 @@ export function CompanyScopeProvider({ children }) {
     window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, lire);
     return () => window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, lire);
   }, []);
+
+  // Invalide un scope résiduel (ex. kp-group) d’une autre entreprise.
+  useEffect(() => {
+    const ctx = getSubsidiaryContext();
+    if (!ctx) return;
+    if (
+      ctx.ownerCompanyId != null &&
+      user?.companyId != null &&
+      String(ctx.ownerCompanyId) !== String(user.companyId)
+    ) {
+      clearSubsidiaryContext();
+    }
+  }, [user?.companyId]);
+
+  useEffect(() => {
+    let annule = false;
+
+    async function chargerLien() {
+      try {
+        const lien = await fetchLienQuitus();
+        if (!annule) setLienQuitus(lien);
+      } catch {
+        if (!annule) setLienQuitus(getLienQuitus());
+      }
+    }
+
+    // Sur événement : lecture cache seule (pas de re-fetch → évite boucle infinie).
+    const syncDepuisCache = () => setLienQuitus(getLienQuitus());
+
+    chargerLien();
+    window.addEventListener(QUITUS_LIEN_EVENT, syncDepuisCache);
+    return () => {
+      annule = true;
+      window.removeEventListener(QUITUS_LIEN_EVENT, syncDepuisCache);
+    };
+  }, [user?.companyId]);
 
   useEffect(() => {
     let annule = false;
@@ -108,7 +206,10 @@ export function CompanyScopeProvider({ children }) {
       let nom = user?.companyName || "";
       if (!nom && !USE_MOCK_JSON) {
         try {
-          const res = await fetch(`${API_BASE_URL}/settings/entreprise`);
+          const res = await fetch(`${API_BASE_URL}/settings/entreprise`, {
+            credentials: "include",
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+          });
           if (res.ok) {
             const data = await res.json();
             nom = data.companyName || "";
@@ -134,10 +235,24 @@ export function CompanyScopeProvider({ children }) {
     };
   }, [estSiege, estFiliale, user?.companyId, user?.companyName, user?.parentCompanyName, user?.country]);
 
+  const meres = useMemo(
+    () => (estSiege ? buildMeresFromCatalogue(filialesGie, lienQuitus) : []),
+    [estSiege, filialesGie, lienQuitus],
+  );
+
+  // Purge un motherId orphelin (catalogue KP résiduel).
+  useEffect(() => {
+    if (!estSiege) return;
+    const ctx = getSubsidiaryContext();
+    if (!ctx?.motherId) return;
+    if (meres.some((m) => m.id === ctx.motherId)) return;
+    clearSubsidiaryContext();
+  }, [estSiege, meres]);
+
   const mereCourante = useMemo(() => {
     if (!contexte?.motherId) return null;
-    return MERES_QUITUS.find((m) => m.id === contexte.motherId) || null;
-  }, [contexte?.motherId]);
+    return meres.find((m) => m.id === contexte.motherId) || null;
+  }, [contexte?.motherId, meres]);
 
   const niveauGauche = useMemo(() => {
     if (!estSiege) return LEFT_GROUP;
@@ -147,73 +262,139 @@ export function CompanyScopeProvider({ children }) {
     return LEFT_GROUP;
   }, [estSiege, contexte]);
 
+  const filialesOptions = useMemo(
+    () =>
+      mapFilialesGie(filialesGie).map((f) => ({
+        kind: "country",
+        id: f.code,
+        label: f.companyName ? `${f.name} · ${f.companyName}` : f.name,
+        companyId: f.companyId,
+        companyName: f.companyName,
+        quitusSocieteId: f.quitusSocieteId,
+        country: f.name,
+      })),
+    [filialesGie],
+  );
+
   const optionsDroite = useMemo(() => {
     if (!estSiege) return [];
+    // Vue groupe : mères Quitus si liées, sinon directement les filiales GIE.
     if (niveauGauche === LEFT_GROUP) {
-      return MERES_QUITUS.map((m) => ({
-        kind: "mother",
-        id: m.id,
-        label: m.name,
-      }));
+      if (meres.length > 0) {
+        return meres.map((m) => ({
+          kind: "mother",
+          id: m.id,
+          label: m.name,
+        }));
+      }
+      return filialesOptions;
     }
-    const mere = MERES_QUITUS.find((m) => m.id === niveauGauche);
+    const mere = meres.find((m) => m.id === niveauGauche);
     return (mere?.filiales || []).map((f) => ({
       kind: "country",
       id: f.code,
-      label: f.name,
+      label: f.companyName ? `${f.name} · ${f.companyName}` : f.name,
+      companyId: f.companyId,
+      companyName: f.companyName,
+      quitusSocieteId: f.quitusSocieteId,
+      country: f.name,
     }));
-  }, [estSiege, niveauGauche]);
+  }, [estSiege, niveauGauche, meres, filialesOptions]);
 
   const valeurDroite = useMemo(() => {
     if (!estSiege) return "";
-    if (niveauGauche === LEFT_GROUP) {
-      // Sur le groupe, la droite liste les mères ; pas de sélection figée
-      // (le drill-down bascule la gauche).
-      return "";
-    }
     if (contexte?.level === "country" && contexte.filialeCode) {
       return String(contexte.filialeCode).toUpperCase();
     }
+    // Vue groupe + mères Quitus : pas de sélection figée à droite.
+    if (niveauGauche === LEFT_GROUP && meres.length > 0) {
+      return "";
+    }
     return "";
-  }, [estSiege, niveauGauche, contexte]);
+  }, [estSiege, niveauGauche, contexte, meres.length]);
+
+  const ownerCompanyId = user?.companyId ?? null;
 
   const choisirGauche = (valeur) => {
     if (!estSiege) return;
     if (!valeur || valeur === LEFT_GROUP) {
-      setGroupScope();
+      setGroupScope({ ownerCompanyId });
       return;
     }
-    const mere = MERES_QUITUS.find((m) => m.id === valeur);
+    const mere = meres.find((m) => m.id === valeur);
     if (!mere) return;
     setScopeContext({
       level: "mother",
       motherId: mere.id,
       motherName: mere.name,
+      countryCodes: mere.filiales.map((f) => f.code).filter(Boolean),
+      ownerCompanyId,
+    });
+  };
+
+  const activerFilialeGie = (opt, mere = null) => {
+    if (!opt) return;
+    const code = String(opt.id || "").toUpperCase();
+    const gie =
+      (opt.companyId
+        ? filialesGie.find((f) => String(f.id) === String(opt.companyId))
+        : null) || matchGieFiliale(filialesGie, code, opt.country || opt.label);
+
+    if (gie) {
+      setSubsidiaryContext(gie.id, gie.name, {
+        level: "country",
+        motherId: mere?.id || "",
+        motherName: mere?.name || "",
+        filialeCode: code,
+        country: opt.country || gie.country || gie.name || "",
+        quitusSocieteId: gie.quitusSocieteId || opt.quitusSocieteId || "",
+        ownerCompanyId,
+      });
+      return;
+    }
+
+    setScopeContext({
+      level: "country",
+      motherId: mere?.id || "",
+      motherName: mere?.name || "",
+      filialeCode: code,
+      country: opt.country || opt.label || "",
+      companyId: opt.companyId || null,
+      companyName: opt.companyName || "",
+      quitusSocieteId: opt.quitusSocieteId || "",
+      ownerCompanyId,
     });
   };
 
   const choisirDroite = (valeur) => {
     if (!estSiege) return;
 
-    // Vue groupe : la droite propose les mères → drill-down à gauche.
     if (niveauGauche === LEFT_GROUP) {
       if (!valeur) {
-        setGroupScope();
+        setGroupScope({ ownerCompanyId });
         return;
       }
-      const mere = MERES_QUITUS.find((m) => m.id === valeur);
+      // Avec mères Quitus : drill-down mère.
+      const mere = meres.find((m) => m.id === valeur);
       if (mere) {
         setScopeContext({
           level: "mother",
           motherId: mere.id,
           motherName: mere.name,
+          countryCodes: mere.filiales.map((f) => f.code).filter(Boolean),
+          ownerCompanyId,
         });
+        return;
       }
+      // Sans mères : sélection directe d'une filiale GIE.
+      const opt = filialesOptions.find(
+        (o) => String(o.id) === String(valeur).toUpperCase(),
+      );
+      activerFilialeGie(opt);
       return;
     }
 
-    // Vue mère : la droite propose les pays.
-    const mere = MERES_QUITUS.find((m) => m.id === niveauGauche);
+    const mere = meres.find((m) => m.id === niveauGauche);
     if (!mere) return;
 
     if (!valeur) {
@@ -221,36 +402,25 @@ export function CompanyScopeProvider({ children }) {
         level: "mother",
         motherId: mere.id,
         motherName: mere.name,
+        countryCodes: mere.filiales.map((f) => f.code).filter(Boolean),
+        ownerCompanyId,
       });
       return;
     }
 
     const pays = mere.filiales.find((f) => f.code === String(valeur).toUpperCase());
     if (!pays) return;
-
-    const gie = matchGieFiliale(filialesGie, pays.code, pays.name);
-    if (gie) {
-      setSubsidiaryContext(gie.id, gie.name, {
-        level: "country",
-        motherId: mere.id,
-        motherName: mere.name,
-        filialeCode: pays.code,
+    activerFilialeGie(
+      {
+        id: pays.code,
         country: pays.name,
-        quitusSocieteId: gie.quitusSocieteId || "",
-      });
-      return;
-    }
-
-    setScopeContext({
-      level: "country",
-      motherId: mere.id,
-      motherName: mere.name,
-      filialeCode: pays.code,
-      country: pays.name,
-      companyId: null,
-      companyName: "",
-      quitusSocieteId: "",
-    });
+        companyId: pays.companyId,
+        companyName: pays.companyName,
+        quitusSocieteId: pays.quitusSocieteId,
+        label: pays.name,
+      },
+      mere,
+    );
   };
 
   return (
@@ -259,7 +429,7 @@ export function CompanyScopeProvider({ children }) {
         estSiege,
         estFiliale,
         groupe,
-        meres: MERES_QUITUS,
+        meres,
         filialesGie,
         chargement,
         contexte,
@@ -270,6 +440,7 @@ export function CompanyScopeProvider({ children }) {
         choisirGauche,
         choisirDroite,
         clearSubsidiaryContext,
+        hasQuitusLink: Boolean(lienQuitus?.societeId),
       }}
     >
       {children}
@@ -277,13 +448,7 @@ export function CompanyScopeProvider({ children }) {
   );
 }
 
-const selectClass =
-  "app-native-select inline-block h-9 max-w-[16rem] shrink-0 truncate rounded-md border border-blue-300 bg-blue-50 py-0 pl-2.5 text-sm font-bold text-black outline-none disabled:cursor-not-allowed disabled:opacity-60";
-
-const selectClassPays =
-  "app-native-select inline-block h-9 max-w-[14rem] shrink-0 truncate rounded-md border border-sky-300 bg-sky-50 py-0 pl-2.5 text-sm font-bold text-black outline-none disabled:cursor-not-allowed disabled:opacity-60";
-
-/** Gauche : groupe GIE + entreprises mères Quitus. */
+/** Gauche : groupe GIE + entreprises mères Quitus liées. */
 export function CompanyGroupSlot() {
   const {
     estSiege,
@@ -307,33 +472,28 @@ export function CompanyGroupSlot() {
   }
 
   const libelleGroupe = chargement ? "Chargement…" : groupe || "Groupe";
+  const options = [
+    { value: LEFT_GROUP, label: libelleGroupe },
+    ...meres.map((m) => ({ value: m.id, label: m.name })),
+  ];
 
   return (
-    <select
-      className={selectClass}
+    <ScopeDropdown
+      tone="groupe"
       aria-label="Groupe ou entreprise mère"
       value={niveauGauche}
       disabled={chargement}
-      onChange={(e) => choisirGauche(e.target.value)}
-      title={
-        niveauGauche === LEFT_GROUP
-          ? libelleGroupe
-          : meres.find((m) => m.id === niveauGauche)?.name || libelleGroupe
-      }
-    >
-      <option value={LEFT_GROUP}>{libelleGroupe}</option>
-      {meres.map((m) => (
-        <option key={m.id} value={m.id}>
-          {m.name}
-        </option>
-      ))}
-    </select>
+      options={options}
+      placeholder={libelleGroupe}
+      onChange={choisirGauche}
+    />
   );
 }
 
 /**
  * Droite :
- * - vue groupe → entreprises mères Quitus
+ * - siège GIE sans Quitus → pays des filiales GIE
+ * - siège lié Quitus (vue groupe) → entreprises mères
  * - vue mère → pays des filiales de cette mère
  */
 export function CompanyFilialeSlot() {
@@ -344,32 +504,39 @@ export function CompanyFilialeSlot() {
     optionsDroite,
     valeurDroite,
     choisirDroite,
+    meres,
   } = useScope();
 
   if (!estSiege) return null;
 
   const surGroupe = niveauGauche === LEFT_GROUP;
-  const placeholder = surGroupe ? "Entreprises mères" : "Tous les pays";
+  const listeMeres = surGroupe && meres.length > 0;
+  const placeholder = listeMeres ? "Entreprises mères" : "Choisir une filiale";
   const vide = chargement
     ? "Chargement…"
-    : surGroupe
+    : listeMeres
       ? "Aucune entreprise mère"
-      : "Aucun pays";
+      : "Aucune filiale";
+
+  const libelleVide = optionsDroite.length ? placeholder : vide;
+  const options = [
+    { value: "", label: libelleVide },
+    ...optionsDroite.map((o) => ({
+      value: o.id,
+      label: o.label,
+    })),
+  ];
 
   return (
-    <select
-      className={cn(selectClassPays, "hidden sm:inline-block")}
-      aria-label={surGroupe ? "Entreprise mère" : "Pays de la filiale"}
+    <ScopeDropdown
+      tone="filiale"
+      hiddenClassName="hidden sm:inline-flex"
+      aria-label={listeMeres ? "Entreprise mère" : "Choisir une filiale"}
       value={valeurDroite}
       disabled={chargement || optionsDroite.length === 0}
-      onChange={(e) => choisirDroite(e.target.value)}
-    >
-      <option value="">{optionsDroite.length ? placeholder : vide}</option>
-      {optionsDroite.map((o) => (
-        <option key={`${o.kind}-${o.id}`} value={o.id}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+      options={options}
+      placeholder={libelleVide}
+      onChange={choisirDroite}
+    />
   );
 }

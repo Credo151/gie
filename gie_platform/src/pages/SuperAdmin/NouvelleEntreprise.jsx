@@ -17,7 +17,11 @@ import {
 import { COUNTRY_CURRENCY_OPTIONS } from "../../constants/countriesCurrencies";
 import { createCompany } from "../../services/companiesService";
 import { getPlatformSettings } from "../../services/adminPlatformService";
+import { missingRequiredKycDocuments } from "../../constants/companyKycDocuments";
+import { serializeKycDocuments } from "../../utils/companyKycFiles";
+import CompanyKycDocumentsField from "../../components/features/entreprise/CompanyKycDocumentsField";
 import EmployeAccountCreatedModal from "../../components/features/ressources-humaines/EmployeAccountCreatedModal";
+import "../../styles/company-kyc.css";
 
 const CHAMP =
   "h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#557C91] focus:ring-2 focus:ring-[#557C91]/15";
@@ -34,11 +38,13 @@ export default function NouvelleEntreprise() {
   const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
   const [adminFullName, setAdminFullName] = useState("");
   const [companyType, setCompanyType] = useState(STANDALONE);
   const [withQuitus, setWithQuitus] = useState(false);
   const [modules, setModules] = useState(["rh"]);
+  const [documents, setDocuments] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [createdAccount, setCreatedAccount] = useState(null);
@@ -64,6 +70,22 @@ export default function NouvelleEntreprise() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    const manquants = missingRequiredKycDocuments(documents);
+    if (manquants.length) {
+      setError(
+        "Ajoutez les documents KYC obligatoires (registre de commerce et pièce d’identité).",
+      );
+      return;
+    }
+    const contactEmail = (email.trim() || adminEmail.trim()).toLowerCase();
+    if (!contactEmail) {
+      setError("L’e-mail de l’entreprise (ou de l’administrateur) est requis.");
+      return;
+    }
+    if (!adminEmail.trim()) {
+      setError("L’e-mail de l’administrateur est requis.");
+      return;
+    }
     setLoading(true);
     try {
       const result = await createCompany({
@@ -72,12 +94,14 @@ export default function NouvelleEntreprise() {
         city,
         address,
         phone,
+        email: contactEmail,
         adminEmail,
         adminFullName,
         modules,
         withQuitus,
         companyType,
         groupMode: companyType === HOLDING,
+        documents: serializeKycDocuments(documents),
       });
       setCreatedAccount({
         companyId: result.company?.id,
@@ -244,6 +268,20 @@ export default function NouvelleEntreprise() {
                 className={CHAMP}
               />
             </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-bold text-slate-700">
+                E-mail de l&apos;entreprise
+              </span>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+                placeholder="contact@entreprise.com"
+                className={CHAMP}
+              />
+            </label>
           </div>
         </section>
 
@@ -274,6 +312,19 @@ export default function NouvelleEntreprise() {
                 className={CHAMP}
               />
             </label>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4">
+          <h3 className="m-0 text-[15px] font-extrabold tracking-tight text-[#263746]">
+            Documents administratifs (KYC)
+          </h3>
+          <div className="mt-3">
+            <CompanyKycDocumentsField
+              value={documents}
+              onChange={setDocuments}
+              dense
+            />
           </div>
         </section>
 

@@ -83,7 +83,7 @@ export default function NotificationsPanel({ open, onClose, items, onChange }) {
 
       <ul className="notif-panel__list">
         {list.length === 0 ? (
-          <li className="notif-panel__empty">Aucune notification</li>
+          <li className="notif-panel__empty">Aucune activité</li>
         ) : (
           list.map((n) => (
             <li key={n.id}>

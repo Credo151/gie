@@ -90,6 +90,73 @@
   color: #0369a1;
 }
 
+.rh-group-quitus-linked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+}
+
+.rh-group-quitus-linked__label {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #065f46;
+}
+
+.rh-group-quitus-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rh-group-quitus-form__label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #1e3a8a;
+}
+
+.rh-group-quitus-form__select {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.rh-group-quitus-form__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rh-group-quitus-form__actions .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rh-group-modules__head .btn-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .rh-group-intro {
   margin: 0 0 20px;
   color: rgba(30, 58, 138, 0.65);
@@ -326,12 +393,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
+  width: 48px;
   height: 100%;
-  flex: 0 0 44px;
+  flex: 0 0 48px;
   color: #64748b;
   background: #f8fafc;
-  border-right: 1px solid rgba(15, 23, 42, 0.08);
+  border-right: 1px solid rgba(15, 23, 42, 0.1);
 }
 
 .rh-group-form__select-row select,
@@ -345,11 +412,11 @@
   min-height: 0 !important;
   max-height: none;
   border: 0 !important;
-  border-radius: 0!important;
-  box-shadow: none;
+  border-radius: 0 !important;
+  box-shadow: none !important;
   outline: none !important;
-  /* Espace clair icône → texte ; select : place pour la flèche */
-  padding: 0 12px 0 14px !important;
+  /* Marge nette entre l’encart icône et le libellé */
+  padding: 0 12px 0 18px !important;
   margin: 0;
   line-height: 1.2;
 }

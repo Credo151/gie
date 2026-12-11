@@ -128,29 +128,29 @@ describe("isolation entre entreprises", () => {
     assert.equal(read.status, 404);
   });
 
-  test("forcer l'entreprise cible (x-company-id / ?companyId) ne donne pas accès à A", async () => {
+  test("forcer l'entreprise cible (x-company-id / ?companyId) est refusé (403)", async () => {
     const viaHeader = await request("/rh/employes", {
       token: tokenB,
       headers: { "x-company-id": "1" },
     });
-    assert.equal(viaHeader.status, 200);
-    assert.ok(
-      viaHeader.data.every((e) => e.id !== employeAId),
-      "en-tête x-company-id : B voit les employés de A",
+    assert.equal(
+      viaHeader.status,
+      403,
+      "en-tête x-company-id non autorisé doit répondre 403",
     );
 
     const viaQuery = await request("/rh/employes?companyId=1", { token: tokenB });
-    assert.equal(viaQuery.status, 200);
-    assert.ok(
-      viaQuery.data.every((e) => e.id !== employeAId),
-      "paramètre companyId : B voit les employés de A",
+    assert.equal(
+      viaQuery.status,
+      403,
+      "paramètre companyId non autorisé doit répondre 403",
     );
 
     const readViaHeader = await request(`/rh/employes/${employeAId}`, {
       token: tokenB,
       headers: { "x-company-id": "1" },
     });
-    assert.equal(readViaHeader.status, 404);
+    assert.equal(readViaHeader.status, 403);
   });
 });
 

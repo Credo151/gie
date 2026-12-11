@@ -1,9 +1,14 @@
 /**
- * Notifications in-app (démo + localStorage).
+ * Notifications in-app (par entreprise) + localStorage.
+ * Liste vide = état légitime — pas de seed démo cross-tenant.
  * Prêt à brancher une API plus tard.
  */
 
-const STORAGE_KEY = "gie_notifications_v1";
+import authService from "./authService";
+
+const STORAGE_PREFIX = "gie_notifications_v1_";
+/** Ancienne clé globale (seed démo K-POLYGONE) — ne plus l’utiliser. */
+const LEGACY_STORAGE_KEY = "gie_notifications_v1";
 const EVENT = "gie:notifications-changed";
 
 /** @typedef {{ id: string, title: string, body: string, createdAt: string, read: boolean, href?: string }} AppNotification */
@@ -12,63 +17,33 @@ function emit() {
   window.dispatchEvent(new CustomEvent(EVENT));
 }
 
-/** @returns {AppNotification[]} */
-function defaultNotifications() {
-  const now = Date.now();
-  return [
-    {
-      id: "n1",
-      title: "Facture en attente",
-      body: "3 factures attendent une validation.",
-      createdAt: new Date(now - 12 * 60 * 1000).toISOString(),
-      read: false,
-      href: "/admin/gestion-factures/factures/gerer",
-    },
-    {
-      id: "n2",
-      title: "Stock bas",
-      body: "2 produits sont sous le seuil d’alerte.",
-      createdAt: new Date(now - 45 * 60 * 1000).toISOString(),
-      read: false,
-      href: "/admin/gestion-produits/produits",
-    },
-    {
-      id: "n3",
-      title: "Congé à valider",
-      body: "Une demande de congé RH est en attente.",
-      createdAt: new Date(now - 3 * 60 * 60 * 1000).toISOString(),
-      read: false,
-      href: "/admin/rh/conges",
-    },
-    {
-      id: "n4",
-      title: "Synchronisation Quitus",
-      body: "Le résumé comptable a été mis à jour.",
-      createdAt: new Date(now - 26 * 60 * 60 * 1000).toISOString(),
-      read: true,
-      href: "/admin/comptabilite/tableau-de-bord",
-    },
-  ];
+function currentCompanyId() {
+  const id = authService.getUser()?.companyId;
+  return id == null || id === "" ? "" : String(id);
+}
+
+function storageKey(companyId = currentCompanyId()) {
+  return `${STORAGE_PREFIX}${companyId || "anon"}`;
 }
 
 /** @returns {AppNotification[]} */
 export function listNotifications() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const seed = defaultNotifications();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-      return seed;
+    // Nettoyage one-shot de l’ancien seed global (Facture / Stock / Congé…).
+    if (localStorage.getItem(LEGACY_STORAGE_KEY)) {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
     }
+    const raw = localStorage.getItem(storageKey());
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : defaultNotifications();
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return defaultNotifications();
+    return [];
   }
 }
 
 function save(list) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  localStorage.setItem(storageKey(), JSON.stringify(list));
   emit();
 }
 

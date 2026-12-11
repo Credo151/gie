@@ -10,6 +10,8 @@ import ZebraDataTable from "../../components/ui/ZebraDataTable";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
 import CongeValidationModal from "../../components/features/ressources-humaines/CongeValidationModal";
+import SubsidiaryModulesPanel from "../../components/features/ressources-humaines/SubsidiaryModulesPanel";
+import SubsidiaryQuitusLinkPanel from "../../components/features/ressources-humaines/SubsidiaryQuitusLinkPanel";
 import {
   getGroupOverview,
   updateSubsidiaryStatus,
@@ -34,7 +36,7 @@ const ONGLETS = [
 export default function DetailFilialeRh() {
   const { companyId } = useParams();
   const navigate = useNavigate();
-  const [holdingName, setHoldingName] = useState("");
+  const [holding, setHolding] = useState(null);
   const [filiale, setFiliale] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -60,7 +62,7 @@ export default function DetailFilialeRh() {
           navigate(`${RH_BASE}/tableau-de-bord`, { replace: true });
           return;
         }
-        setHoldingName(data?.holding?.name || "Siège");
+        setHolding(data?.holding || null);
         const found = (data?.subsidiaries || []).find(
           (s) => String(s.id) === String(companyId),
         );
@@ -295,12 +297,17 @@ export default function DetailFilialeRh() {
       />
 
       <p className="rh-group-detail__lead">
-        Filiale de <strong>{holdingName}</strong>
+        Filiale de <strong>{holding?.name || "Siège"}</strong>
         {filiale.country ? ` · ${filiale.country}` : ""}
         {" · "}
         {employes.length} employé{employes.length > 1 ? "s" : ""}
         {" · "}
         {congesEnAttente} congé{congesEnAttente > 1 ? "s" : ""} en attente
+        {" · "}
+        Offre{" "}
+        {holding?.withQuitus || filiale.withQuitus
+          ? "GIE + Quitus"
+          : "GIE uniquement"}
       </p>
 
       <section className="rh-group-detail-card" aria-labelledby="filiale-infos">
@@ -331,6 +338,34 @@ export default function DetailFilialeRh() {
           </div>
         </dl>
       </section>
+
+      <SubsidiaryModulesPanel
+        filiale={filiale}
+        holdingModules={holding?.modules || []}
+        holdingWithQuitus={Boolean(holding?.withQuitus)}
+        onSaved={(updated) => {
+          if (updated) {
+            setFiliale((current) => ({ ...current, ...updated }));
+          }
+          reloadFiliale();
+        }}
+      />
+
+      <SubsidiaryQuitusLinkPanel
+        filiale={filiale}
+        holdingWithQuitus={Boolean(holding?.withQuitus)}
+        onSaved={(nextLien) => {
+          setFiliale((current) =>
+            current
+              ? {
+                  ...current,
+                  quitusSocieteId: nextLien?.societeId || "",
+                }
+              : current,
+          );
+          reloadFiliale();
+        }}
+      />
 
       <section className="rh-group-detail-card" aria-label="Listes de la filiale">
         <div

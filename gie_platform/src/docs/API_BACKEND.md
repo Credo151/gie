@@ -44,7 +44,12 @@ En mode JSON mock (`VITE_USE_MOCK_JSON=true`), les identifiants dev du frontend 
     "id": "string",
     "username": "string",
     "email": "string",
-    "role": "string"
+    "role": "string",
+    "companyId": "number|null",
+    "companyType": "holding|subsidiary|standalone",
+    "parentId": "number|null",
+    "withQuitus": "boolean",
+    "quitusSocieteId": "string|null"
   }
 }
 ```
@@ -109,10 +114,38 @@ En mode JSON mock (`VITE_USE_MOCK_JSON=true`), les identifiants dev du frontend 
   "username": "string",
   "email": "string",
   "role": "string",
+  "companyId": "number|null",
+  "companyType": "holding|subsidiary|standalone",
+  "parentId": "number|null",
+  "withQuitus": "boolean",
+  "quitusSocieteId": "string|null",
   "createdAt": "datetime",
   "updatedAt": "datetime"
 }
 ```
+
+## Groupe (holding) & Quitus
+
+Préfixe `/api/group` — réservé admin siège (`requireHoldingAdmin`) :
+
+| Méthode | Route | Description |
+|---------|-------|-------------|
+| GET | `/group/overview` | Siège + filiales (`withQuitus`, `modules`, `quitusSocieteId`) |
+| GET\|POST | `/group/subsidiaries` | Liste / créer (héritage modules + offre Quitus) |
+| PATCH | `/group/subsidiaries/:id/status` | Activer / suspendre |
+| PUT | `/group/subsidiaries/:id/modules` | Modules filiale (plafond = siège) |
+| POST | `/group/sync-subsidiaries` | Propage offre Quitus + modules |
+
+Lien Quitus (scopable filiale via `x-company-id`) :
+
+| Méthode | Route |
+|---------|-------|
+| GET\|PUT\|DELETE | `/settings/entreprise/quitus` |
+| POST | `/settings/entreprise/quitus/sync-modules` |
+
+Un `x-company-id` (ou `?companyId`) non autorisé répond **403** (pas de fallback silencieux).
+
+Référence complète : `FICHE_PROJET.md` §8 + OpenAPI `http://localhost:3002/api/docs`.
 
 ## Stockage Local
 

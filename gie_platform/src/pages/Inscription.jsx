@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Building2, Layers, UserRound } from "lucide-react";
+import { Building2, FileText, Layers, UserRound } from "lucide-react";
 import BrandLogo from "../components/navigation/BrandLogo";
 import {
   ACCUEIL,
@@ -17,7 +17,11 @@ import {
   STANDALONE,
 } from "../constants/companyTypes";
 import { submitCompanyApplication } from "../services/applicationsService";
+import { missingRequiredKycDocuments } from "../constants/companyKycDocuments";
+import { serializeKycDocuments } from "../utils/companyKycFiles";
+import CompanyKycDocumentsField from "../components/features/entreprise/CompanyKycDocumentsField";
 import "../styles/accueil.css";
+import "../styles/company-kyc.css";
 
 const EMPTY = {
   companyName: "",
@@ -36,6 +40,7 @@ const EMPTY = {
   contactEmail: "",
   contactPhone: "",
   message: "",
+  documents: {},
 };
 
 const PUBLIC_TYPES = [STANDALONE, HOLDING];
@@ -65,6 +70,7 @@ const ONGLETS = [
   { id: "entreprise", label: "Info entreprise", Icone: Building2 },
   { id: "offre", label: "Offre", Icone: Layers },
   { id: "contact", label: "Personne à contacter", Icone: UserRound },
+  { id: "documents", label: "Documents KYC", Icone: FileText },
 ];
 const DERNIERE_ETAPE = ONGLETS.length - 1;
 
@@ -284,8 +290,18 @@ export default function Inscription() {
     });
   };
 
-  /** Valide les champs requis de l'étape visible (HTML5). */
+  /** Valide les champs requis de l'étape visible (HTML5 + KYC). */
   const etapeValide = () => {
+    if (ONGLETS[etape]?.id === "documents") {
+      const manquants = missingRequiredKycDocuments(form.documents);
+      if (manquants.length) {
+        setError(
+          "Ajoutez les documents obligatoires (registre de commerce et pièce d’identité du dirigeant).",
+        );
+        return false;
+      }
+      return true;
+    }
     const panneau = panneauRef.current;
     if (!panneau) return true;
     const invalide = panneau.querySelector(":invalid");
@@ -332,6 +348,7 @@ export default function Inscription() {
     try {
       await submitCompanyApplication({
         ...form,
+        documents: serializeKycDocuments(form.documents),
         source: "registration",
       });
       setConfirmation(false);
@@ -786,6 +803,26 @@ export default function Inscription() {
               </div>
             ) : null}
 
+            {etape === 3 ? (
+              <div
+                ref={panneauRef}
+                role="tabpanel"
+                id="inscription-panel-documents"
+                aria-labelledby="inscription-tab-documents"
+                className="contents"
+              >
+                <Rubrique>Documents administratifs (KYC)</Rubrique>
+                <div className="sm:col-span-2">
+                  <CompanyKycDocumentsField
+                    value={form.documents}
+                    onChange={(documents) =>
+                      setForm((current) => ({ ...current, documents }))
+                    }
+                  />
+                </div>
+              </div>
+            ) : null}
+
             {error ? (
               <p className="rounded-[10px] border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 sm:col-span-2">
                 {error}
@@ -878,6 +915,17 @@ export default function Inscription() {
                 ? [["Message", form.message, "col-span-full lg:col-span-3"]]
                 : []),
             ]}
+          />
+          <Resume
+            titre="Documents KYC"
+            lignes={
+              Object.values(form.documents || {}).filter((doc) => doc?.fileName)
+                .length
+                ? Object.values(form.documents || {})
+                    .filter((doc) => doc?.fileName)
+                    .map((doc) => [doc.label || doc.key, doc.fileName])
+                : [["Pièces jointes", "Aucune"]]
+            }
           />
         </div>
 

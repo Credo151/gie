@@ -80,7 +80,9 @@ import {
 import JournalActivite from "./pages/SuperAdmin/JournalActivite";
 import ParametresPlateforme from "./pages/SuperAdmin/ParametresPlateforme";
 import FinancesAdmin from "./pages/SuperAdmin/FinancesAdmin";
-import FinancesTiers from "./pages/SuperAdmin/FinancesTiers";
+import FinancesContrats from "./pages/SuperAdmin/finances/FinancesContrats";
+import FinancesFactures from "./pages/SuperAdmin/finances/FinancesFactures";
+import FinancesRevenus from "./pages/SuperAdmin/finances/FinancesRevenus";
 import ListeDemandes from "./pages/SuperAdmin/ListeDemandes";
 import DetailDemande from "./pages/SuperAdmin/DetailDemande";
 import LegacyRhRedirect from "./components/routing/LegacyRhRedirect";
@@ -247,8 +249,9 @@ export default function Router() {
           />
           <Route path="modules" element={<ModulesAdmin />} />
           <Route path="finances" element={<FinancesAdmin />} />
-          <Route path="finances/clients" element={<FinancesTiers kind="clients" />} />
-          <Route path="finances/fournisseurs" element={<FinancesTiers kind="fournisseurs" />} />
+          <Route path="finances/contrats" element={<FinancesContrats />} />
+          <Route path="finances/factures" element={<FinancesFactures />} />
+          <Route path="finances/revenus" element={<FinancesRevenus />} />
           <Route path="utilisateurs-gie/new" element={<NouvelUtilisateurGie />} />
           <Route
             path="utilisateurs-gie/:userId/modifier"

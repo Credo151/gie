@@ -125,14 +125,18 @@ export function libelleGroupeQuitus(groupeId) {
 }
 
 function lireAppartenanceGroupeQuitus(societeId) {
+  // Appartenances locales Quitus (démo KP) — ne pas injecter en mode API.
   if (!societeId || typeof window === "undefined") return "";
   try {
+    // Import lazy évite le cycle ; flag lu depuis dataConfig via window n’est pas fiable.
+    // On ignore volontairement kp-group / kp-property hors mock explicite.
     const brut = window.localStorage.getItem(CLE_APPARTENANCES_GROUPE);
     if (!brut) return "";
     const lu = JSON.parse(brut);
     if (!lu || typeof lu !== "object") return "";
-    const id = lu[String(societeId)];
-    return id === "kp-group" || id === "kp-property" ? id : "";
+    const id = String(lu[String(societeId)] || "");
+    if (id === "kp-group" || id === "kp-property") return "";
+    return id;
   } catch {
     return "";
   }
@@ -185,14 +189,13 @@ export function normaliserSocieteQuitus(brute, parId = null) {
   let groupeId =
     String(brute?.groupe_id || "").trim() ||
     appartenanceId ||
-    depuisMockNom?.groupeId ||
     "";
   let groupeLibelle =
     String(brute?.groupe_libelle || "").trim() ||
     libelleGroupeQuitus(groupeId) ||
-    depuisMockNom?.groupeLibelle ||
     "";
 
+  // Ne jamais retomber sur le catalogue démo K-POLYGONE / KP PROPERTIES.
   if (!groupeLibelle && parentName) {
     groupeLibelle = parentName;
     groupeId = groupeId || parentId || "holding";
@@ -200,8 +203,8 @@ export function normaliserSocieteQuitus(brute, parId = null) {
     groupeLibelle = legalName;
     groupeId = groupeId || id || "holding";
   } else if (!groupeId) {
-    groupeId = "kp-group";
-    groupeLibelle = groupeLibelle || libelleGroupeQuitus(groupeId) || "Groupe";
+    groupeId = parentId || "autres";
+    groupeLibelle = groupeLibelle || parentName || "Autres";
   }
 
   const filialeCode =
@@ -245,13 +248,13 @@ export function enrichirLienQuitus(lien) {
     String(lien.groupeId || "").trim() ||
     appartenanceId ||
     depuisMockNom?.groupeId ||
-    "kp-group";
+    "";
 
   const groupeLibelle =
     String(lien.groupeLibelle || "").trim() ||
     libelleGroupeQuitus(groupeId) ||
     depuisMockNom?.groupeLibelle ||
-    "";
+    (groupeId ? "" : "");
 
   const filialeCode = countryCode || String(lien.filialeCode || "").toUpperCase();
   const filialeNom =

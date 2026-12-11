@@ -31,10 +31,12 @@ function resolveOrgLabels({ companyType, companyName, parentName, country }) {
   const pays = String(country || "").trim();
 
   if (type === HOLDING) {
-    return { groupe: name, filiale: "" };
+    // Siège : Groupe = nom du siège, Filiale = « Siège » (pas un pays).
+    return { groupe: name, filiale: "Siège" };
   }
   if (type === SUBSIDIARY) {
-    return { groupe: parent || name, filiale: pays };
+    // Filiale : Groupe = siège parent, Filiale = pays.
+    return { groupe: parent || name, filiale: pays || name };
   }
   return { groupe: name, filiale: pays };
 }
@@ -125,7 +127,9 @@ export async function ensureCompanySettings(db = sharedClient, companyId = 1) {
 }
 
 async function resolveCompanyEmail(db, companyId, settingsEmail) {
-  let email = settingsEmail || "";
+  let email = String(settingsEmail || "")
+    .trim()
+    .toLowerCase();
   if (email) return email;
   const admin = await db.one(
     `SELECT email FROM users
@@ -133,7 +137,24 @@ async function resolveCompanyEmail(db, companyId, settingsEmail) {
      ORDER BY id ASC LIMIT 1`,
     [companyId, COMPANY_ADMIN],
   );
-  return admin?.email || "";
+  email = String(admin?.email || "")
+    .trim()
+    .toLowerCase();
+  // Persiste le contact admin si la fiche entreprise n'avait pas d'e-mail.
+  if (email && companyId != null) {
+    try {
+      await db.run(
+        `UPDATE company_settings
+         SET email = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE (company_id = ? OR (company_id IS NULL AND id = ?))
+           AND (email IS NULL OR TRIM(email) = '')`,
+        [email, companyId, companyId],
+      );
+    } catch {
+      /* ignore */
+    }
+  }
+  return email;
 }
 
 function toCoordRow({
@@ -183,13 +204,6 @@ async function listCoordonneesRows(db, companyId, current, viewer = null) {
     address: current.address,
   });
 
-  const viewerCompanyId =
-    viewer?.companyId != null ? Number(viewer.companyId) : null;
-  const viewerIsGroupAdmin =
-    viewer?.companyType === HOLDING &&
-    viewerCompanyId != null &&
-    viewerCompanyId === Number(companyId);
-
   // Filiale : toujours siège + soi (visibilité structure groupe).
   if (current.companyType === SUBSIDIARY) {
     const parentId = Number(current.parentId);
@@ -218,8 +232,8 @@ async function listCoordonneesRows(db, companyId, current, viewer = null) {
     return [parentRow, currentRow];
   }
 
-  // Liste multi-filiales réservée à l'admin du siège sur son propre holding.
-  if (current.companyType !== HOLDING || !viewerIsGroupAdmin) {
+  // Siège : soi + toutes les filiales GIE du groupe.
+  if (current.companyType !== HOLDING) {
     return [currentRow];
   }
 

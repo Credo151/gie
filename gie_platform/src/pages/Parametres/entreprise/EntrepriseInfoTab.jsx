@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, ImagePlus, Trash2, X } from "lucide-react";
+import { ImagePlus, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import LoadingState from "../../../components/ui/LoadingState";
 import SurfaceModal from "../../../components/ui/SurfaceModal";
@@ -7,6 +7,7 @@ import {
   getEntrepriseProfile,
   updateEntrepriseProfile,
 } from "../../../services/entrepriseService";
+import { notifyCompanyLogoChanged } from "../../../services/companyBrand";
 import { getLienQuitus } from "../../../services/quitusLinkService";
 import EntrepriseMatriculeFields from "./EntrepriseMatriculeFields";
 
@@ -138,18 +139,17 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
     e.preventDefault();
     setSaving(true);
     try {
-      const actuel = getLienQuitus();
-      // Pays / ville ne se saisissent plus ici : héritage Quitus si lié.
       const payload = {
         ...draft,
         // Le nom n'est pas modifiable ici (super-admin uniquement).
         companyName: profile.companyName,
-        country: actuel?.filialeNom || draft.country || "",
+        country: draft.country || profile.country || "",
         city: draft.city || "",
       };
       const updated = await updateEntrepriseProfile(payload);
       setProfile(updated);
-      setLien(actuel);
+      notifyCompanyLogoChanged(updated?.logoUrl, updated?.companyName);
+      setLien(getLienQuitus());
       setEditOpen(false);
     } catch (err) {
       window.alert(err.message || "Erreur lors de l'enregistrement.");
@@ -163,26 +163,60 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
   }
 
   const draftLogoUrl = draft.logoUrl || null;
-  const groupe = affichage(lien?.groupeLibelle);
-  const filiale = affichage(lien?.filialeNom);
+  // Structure org = GIE (source locale) ; Quitus = pont optionnel factu / compta.
+  const groupeGie = affichage(profile.groupe) || affichage(profile.companyName);
+  const filialeGie =
+    affichage(profile.filiale) ||
+    (profile.companyType === "holding"
+      ? "Siège"
+      : profile.companyType === "subsidiary"
+        ? affichage(profile.country) || affichage(profile.companyName)
+        : null);
   const societeQuitus = affichage(lien?.legalName);
-  const metaLieu = lien
-    ? [groupe, filiale, societeQuitus].filter(Boolean).join(" · ")
-    : null;
+  const metaLieu = [groupeGie, filialeGie].filter(Boolean).join(" · ");
 
-  const colonnes = [
-    { cle: "nom", label: "Nom", valeur: profile.companyName },
-    { cle: "groupe", label: "Groupe", valeur: groupe },
-    { cle: "filiale", label: "Filiale", valeur: filiale },
-    { cle: "phone", label: "Téléphone", valeur: profile.phone },
-    { cle: "email", label: "E-mail", valeur: profile.email },
-    { cle: "address", label: "Adresse", valeur: profile.address },
+  const colonnesEntete = [
+    { cle: "nom", label: "Nom" },
+    { cle: "groupe", label: "Groupe" },
+    { cle: "filiale", label: "Filiale" },
+    { cle: "phone", label: "Téléphone" },
+    { cle: "email", label: "E-mail" },
+    { cle: "address", label: "Adresse" },
   ];
+
+  const lignesCoordonnees =
+    Array.isArray(profile.coordonnees) && profile.coordonnees.length > 0
+      ? profile.coordonnees.map((row) => {
+          const estSiege = row.companyType === "holding";
+          return {
+            id: row.id,
+            nom: row.nom || row.companyName || "",
+            // Siège : Groupe = nom ; filiale pays : Groupe = siège parent.
+            groupe: row.groupe || (estSiege ? row.nom : "") || "",
+            // Siège → « Siège » ; filiale → pays.
+            filiale:
+              row.filiale ||
+              (estSiege ? "Siège" : row.country || ""),
+            phone: row.phone || "",
+            email: row.email || "",
+            address: row.address || "",
+          };
+        })
+      : [
+          {
+            id: profile.companyId || "self",
+            nom: profile.companyName || "",
+            groupe: groupeGie || "",
+            filiale: filialeGie || "",
+            phone: profile.phone || "",
+            email: profile.email || "",
+            address: profile.address || "",
+          },
+        ];
 
   const manquantsOps = [profile.companyName, profile.phone, profile.email, profile.address].filter(
     (valeur) => !affichage(valeur),
   ).length;
-  const manqueQuitus = !lien;
   const ficheOpsIncomplete = manquantsOps >= 2;
 
   return (
@@ -197,7 +231,7 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
             <p className="pe-identity__eyebrow">Entreprise</p>
             <h2 className="pe-identity__nom">{profile.companyName || "Sans nom"}</h2>
             <p className="pe-identity__meta">
-              {metaLieu || "Groupe / filiale via Quitus — non associé"}
+              {metaLieu || "Fiche GIE"}
               {affichage(profile.email) ? ` · ${profile.email}` : ""}
             </p>
           </div>
@@ -221,31 +255,18 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
           </div>
         </header>
 
-        {lien ? (
-          <div className="flex flex-wrap items-center gap-2" aria-label="Structure Quitus">
-            <QuitusBadge label="Groupe" value={groupe || "—"} tone="groupe" />
-            <QuitusBadge label="Filiale" value={filiale || "—"} tone="filiale" />
-            <QuitusBadge label="Société" value={societeQuitus || "—"} tone="societe" />
-            <QuitusBadge label="Devise" value={affichage(lien.currencyCode)} />
-          </div>
-        ) : manqueQuitus ? (
-          <div className="flex flex-col gap-3 rounded-lg border border-amber-300/80 bg-amber-50 px-3.5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-            <p className="m-0 text-sm font-semibold leading-snug text-amber-950">
-              Associez une société Quitus pour récupérer le groupe et la filiale / pays.
-              Ville et pays ne se saisissent plus ici.
-            </p>
-            {typeof onGoToQuitus === "function" ? (
-              <button
-                type="button"
-                onClick={onGoToQuitus}
-                className="pe-btn pe-btn--primary shrink-0 gap-2 px-4 py-2.5 text-sm font-bold shadow-sm"
-              >
-                Aller à Quitus
-                <ArrowRight className="size-4 shrink-0" aria-hidden />
-              </button>
-            ) : null}
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2" aria-label="Structure GIE">
+          <QuitusBadge label="Groupe" value={groupeGie || "—"} tone="groupe" />
+          {filialeGie ? (
+            <QuitusBadge label="Filiale" value={filialeGie} tone="filiale" />
+          ) : null}
+          {lien ? (
+            <>
+              <QuitusBadge label="Quitus" value={societeQuitus || "—"} tone="societe" />
+              <QuitusBadge label="Devise" value={affichage(lien.currencyCode)} />
+            </>
+          ) : null}
+        </div>
 
         {ficheOpsIncomplete ? (
           <div className="rounded-lg border border-blue-200/70 bg-blue-50/70 px-3 py-2.5 text-sm font-semibold text-[var(--Couleurs-Primaire-950,#1E3A8A)]">
@@ -257,11 +278,11 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
         <div className="pe-info-table-wrap">
           <table className="pe-info-table">
             <caption className="pe-info-table__caption">
-              Coordonnées — groupe et filiale issus de Quitus
+              Coordonnées GIE — siège et filiales du groupe
             </caption>
             <thead>
               <tr>
-                {colonnes.map((col) => (
+                {colonnesEntete.map((col) => (
                   <th key={col.cle} scope="col">
                     {col.label}
                   </th>
@@ -269,16 +290,18 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                {colonnes.map((col) => {
-                  const { texte, vide } = cellule(col.valeur);
-                  return (
-                    <td key={col.cle} className={vide ? "is-empty" : undefined}>
-                      {texte}
-                    </td>
-                  );
-                })}
-              </tr>
+              {lignesCoordonnees.map((ligne) => (
+                <tr key={ligne.id}>
+                  {colonnesEntete.map((col) => {
+                    const { texte, vide } = cellule(ligne[col.cle]);
+                    return (
+                      <td key={col.cle} className={vide ? "is-empty" : undefined}>
+                        {texte}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -311,7 +334,7 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
               Modifier l&apos;entreprise
             </h3>
             <p className="m-0 truncate text-[11px] text-slate-500">
-              Groupe / filiale via Quitus · coordonnées GIE ici
+              Structure GIE · contacts et adresse modifiables ici
             </p>
           </div>
           <button
@@ -329,32 +352,19 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
           onSubmit={handleSave}
         >
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
-            {lien ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                <QuitusBadge tone="groupe" value={groupe || "Groupe"} />
-                <QuitusBadge label="Filiale" value={filiale || "—"} tone="filiale" />
-                <QuitusBadge label="Société" value={societeQuitus || "—"} tone="societe" />
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                <p className="m-0 text-xs font-semibold leading-snug text-amber-950">
-                  Aucun lien Quitus — associez une société pour le groupe / la filiale.
-                </p>
-                {typeof onGoToQuitus === "function" ? (
-                  <button
-                    type="button"
-                    className="pe-btn pe-btn--primary shrink-0 gap-1.5 px-3 py-1.5 text-xs font-bold"
-                    onClick={() => {
-                      setEditOpen(false);
-                      onGoToQuitus();
-                    }}
-                  >
-                    Aller à Quitus
-                    <ArrowRight className="size-3.5 shrink-0" aria-hidden />
-                  </button>
-                ) : null}
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+              <QuitusBadge tone="groupe" value={groupeGie || "Groupe"} />
+              {filialeGie ? (
+                <QuitusBadge label="Filiale" value={filialeGie} tone="filiale" />
+              ) : null}
+              {lien ? (
+                <QuitusBadge
+                  label="Quitus"
+                  value={societeQuitus || "lié"}
+                  tone="societe"
+                />
+              ) : null}
+            </div>
 
             <div className="flex items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2">
               <CompanyLogo

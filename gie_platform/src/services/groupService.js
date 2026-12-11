@@ -1,3 +1,4 @@
+import { ALL_MODULE_KEYS } from "../constants/routes";
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 
 const MOCK_SUBSIDIARIES_KEY = "gie_rh_group_subsidiaries_created";
@@ -9,6 +10,19 @@ function notifyGroupChanged() {
   window.dispatchEvent(new CustomEvent(GROUP_CHANGED_EVENT));
 }
 
+const MOCK_HOLDING_MODULES = ALL_MODULE_KEYS.map((moduleKey) => ({
+  moduleKey,
+  enabled: true,
+}));
+
+function modulesFromKeys(keys) {
+  const set = new Set((keys || []).map(String));
+  return ALL_MODULE_KEYS.map((moduleKey) => ({
+    moduleKey,
+    enabled: set.has(moduleKey),
+  }));
+}
+
 const DEFAULT_MOCK_SUBSIDIARIES = [
   {
     id: 101,
@@ -16,6 +30,9 @@ const DEFAULT_MOCK_SUBSIDIARIES = [
     slug: "k-polygone-ca",
     country: "Canada",
     status: "active",
+    withQuitus: true,
+    quitusSocieteId: "",
+    modules: modulesFromKeys(ALL_MODULE_KEYS),
     employesCount: 0,
     usersCount: 1,
   },
@@ -25,13 +42,59 @@ const DEFAULT_MOCK_SUBSIDIARIES = [
     slug: "k-polygone-bj",
     country: "Bénin",
     status: "active",
+    withQuitus: true,
+    quitusSocieteId: "",
+    modules: modulesFromKeys(ALL_MODULE_KEYS),
     employesCount: 0,
     usersCount: 1,
   },
 ];
 
-function authHeaders() {
-  return {};
+function findMockSubsidiary(subsidiaryId) {
+  const created = readMockCreatedSubsidiaries();
+  const fromCreated = created.find((s) => String(s.id) === String(subsidiaryId));
+  if (fromCreated) return { list: "created", item: fromCreated, created };
+  const fromDefault = DEFAULT_MOCK_SUBSIDIARIES.find(
+    (s) => String(s.id) === String(subsidiaryId),
+  );
+  if (fromDefault) return { list: "default", item: fromDefault, created };
+  return null;
+}
+
+function writeMockSubsidiary(found, patch) {
+  if (!found) throw new Error("Filiale introuvable");
+  const next = { ...found.item, ...patch };
+  if (found.list === "created") {
+    const list = found.created.map((s) =>
+      String(s.id) === String(found.item.id) ? next : s,
+    );
+    writeMockCreatedSubsidiaries(list);
+  } else {
+    const idx = DEFAULT_MOCK_SUBSIDIARIES.findIndex(
+      (s) => String(s.id) === String(found.item.id),
+    );
+    if (idx !== -1) DEFAULT_MOCK_SUBSIDIARIES[idx] = next;
+  }
+  notifyGroupChanged();
+  return next;
+}
+
+function authHeaders(extra = {}) {
+  return {
+    "X-Requested-With": "XMLHttpRequest",
+    ...extra,
+  };
+}
+
+async function apiFetch(url, options = {}) {
+  return fetch(url, {
+    credentials: "include",
+    ...options,
+    headers: {
+      ...authHeaders(),
+      ...(options.headers || {}),
+    },
+  });
 }
 
 async function handleResponse(res) {
@@ -83,6 +146,9 @@ function buildMockOverview() {
       name: "K-POLYGONE Multinational",
       slug: "k-polygone",
       status: "active",
+      withQuitus: true,
+      quitusSocieteId: "",
+      modules: MOCK_HOLDING_MODULES,
       employesCount: 14,
       usersCount: 2,
     },
@@ -104,9 +170,7 @@ export async function getGroupOverview() {
     return buildMockOverview();
   }
 
-  const res = await fetch(`${API_BASE_URL}/group/overview`, {
-    headers: authHeaders(),
-  });
+  const res = await apiFetch(`${API_BASE_URL}/group/overview`);
   return handleResponse(res);
 }
 
@@ -115,9 +179,7 @@ export async function getSubsidiaries() {
     return buildMockOverview().subsidiaries;
   }
 
-  const res = await fetch(`${API_BASE_URL}/group/subsidiaries`, {
-    headers: authHeaders(),
-  });
+  const res = await apiFetch(`${API_BASE_URL}/group/subsidiaries`);
   return handleResponse(res);
 }
 
@@ -131,7 +193,23 @@ export async function createSubsidiary(payload) {
       name,
       slug: slugify(name),
       country: String(payload?.country || "").trim(),
+      city: String(payload?.city || "").trim(),
+      address: String(payload?.address || "").trim(),
+      phone: String(payload?.phone || "").trim(),
+      email: String(payload?.email || "").trim().toLowerCase(),
+      taxId: String(payload?.taxId || "").trim(),
+      documents:
+        payload?.documents && typeof payload.documents === "object"
+          ? payload.documents
+          : {},
       status: "active",
+      withQuitus: true,
+      quitusSocieteId: "",
+      modules: modulesFromKeys(
+        Array.isArray(payload?.modules) && payload.modules.length
+          ? payload.modules
+          : ALL_MODULE_KEYS,
+      ),
       employesCount: 0,
       usersCount: 1,
     };
@@ -154,9 +232,9 @@ export async function createSubsidiary(payload) {
     };
   }
 
-  const res = await fetch(`${API_BASE_URL}/group/subsidiaries`, {
+  const res = await apiFetch(`${API_BASE_URL}/group/subsidiaries`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   const created = await handleResponse(res);
@@ -190,17 +268,80 @@ export async function updateSubsidiaryStatus(subsidiaryId, status) {
     throw new Error("Filiale introuvable");
   }
 
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE_URL}/group/subsidiaries/${subsidiaryId}/status`,
     {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", ...authHeaders() },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     },
   );
   const updated = await handleResponse(res);
   notifyGroupChanged();
   return updated;
+}
+
+/**
+ * Active / suspend les modules d'une filiale (plafond = modules du siège).
+ * @param {string|number} subsidiaryId
+ * @param {string[]} modules — clés activées
+ */
+export async function updateSubsidiaryModules(subsidiaryId, modules) {
+  const keys = Array.isArray(modules) ? modules.map(String) : [];
+
+  if (USE_MOCK_JSON) {
+    const found = findMockSubsidiary(subsidiaryId);
+    return writeMockSubsidiary(found, {
+      modules: modulesFromKeys(keys),
+    });
+  }
+
+  const res = await apiFetch(
+    `${API_BASE_URL}/group/subsidiaries/${subsidiaryId}/modules`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modules: keys }),
+    },
+  );
+  const updated = await handleResponse(res);
+  notifyGroupChanged();
+  return updated;
+}
+
+/**
+ * Propage offre Quitus + modules plafond du siège vers toutes les filiales.
+ */
+export async function syncSubsidiariesFromHolding() {
+  if (USE_MOCK_JSON) {
+    const overview = buildMockOverview();
+    const holdingWithQuitus = Boolean(overview.holding?.withQuitus);
+    const parentKeys = (overview.holding?.modules || [])
+      .filter((m) => m.enabled !== false)
+      .map((m) => m.moduleKey || m.key || m)
+      .filter(Boolean);
+    const synced = [];
+    for (const sub of overview.subsidiaries) {
+      const found = findMockSubsidiary(sub.id);
+      if (!found) continue;
+      synced.push(
+        writeMockSubsidiary(found, {
+          withQuitus: holdingWithQuitus,
+          modules: modulesFromKeys(parentKeys),
+        }),
+      );
+    }
+    return { synced: synced.length, subsidiaries: synced };
+  }
+
+  const res = await apiFetch(`${API_BASE_URL}/group/sync-subsidiaries`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  const result = await handleResponse(res);
+  notifyGroupChanged();
+  return result;
 }
 
 /** Contexte filiale pour les requêtes scopées (header x-company-id). */

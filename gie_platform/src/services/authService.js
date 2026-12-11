@@ -3,6 +3,7 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import { ALL_MODULE_KEYS, DEMO_MODE, LOGIN, LOGIN_DEMO } from "../constants/routes";
 import { resolveUserModules } from "../constants/sidebarModules";
+import { clearCompanyScopedCaches } from "./sessionCleanup";
 
 const LOGIN_SOURCE_KEY = "authLoginSource";
 const LOGIN_SOURCE_DEMO = "demo";
@@ -231,6 +232,8 @@ class AuthService {
   clearLocalSession() {
     localStorage.removeItem(USER_KEY);
     LEGACY_TOKEN_KEYS.forEach((key) => localStorage.removeItem(key));
+    // Évite les fuites de scope Quitus / filiale entre entreprises.
+    clearCompanyScopedCaches();
     notifySessionChange();
   }
 

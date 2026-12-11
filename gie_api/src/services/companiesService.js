@@ -487,6 +487,19 @@ export async function createCompany(payload, audit = {}) {
   const country = String(payload.country || "").trim() || null;
   const parentId =
     companyType === SUBSIDIARY ? Number(payload.parentId) : null;
+  // Contact entreprise : e-mail saisi, sinon e-mail admin (jamais vide à la création).
+  const settingsEmail = String(
+    payload.email || payload.companyEmail || adminEmail || "",
+  )
+    .trim()
+    .toLowerCase();
+  if (!settingsEmail) {
+    const err = new Error(
+      "L'e-mail de l'entreprise (ou de l'administrateur) est requis",
+    );
+    err.status = 400;
+    throw err;
+  }
 
   const result = await tx(async (db) => {
     const slug = await uniqueSlug(db, slugify(payload.slug || name));
@@ -500,11 +513,6 @@ export async function createCompany(payload, audit = {}) {
     const settingsCity = String(payload.city || "").trim();
     const settingsAddress = String(payload.address || "").trim();
     const settingsPhone = String(payload.phone || payload.companyPhone || "").trim();
-    const settingsEmail = String(
-      payload.email || payload.companyEmail || adminEmail || "",
-    )
-      .trim()
-      .toLowerCase();
     const documentsJson =
       payload.documents && typeof payload.documents === "object"
         ? JSON.stringify(payload.documents)

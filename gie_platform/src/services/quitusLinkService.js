@@ -8,7 +8,6 @@
 import authService from "./authService";
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import {
-  SOCIETES_QUITUS_MOCK,
   enrichirLienQuitus,
   normaliserSocieteQuitus,
 } from "./quitusCatalogueMock";
@@ -63,29 +62,59 @@ function ecrireLiens(liens) {
   localStorage.setItem(STORAGE_LINKS, JSON.stringify(liens));
 }
 
-function persistLocal(lien) {
+function sameLien(a, b) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return (
+    String(a.societeId || "") === String(b.societeId || "") &&
+    String(a.groupeId || "") === String(b.groupeId || "") &&
+    String(a.filialeCode || "") === String(b.filialeCode || "") &&
+    String(a.legalName || "") === String(b.legalName || "")
+  );
+}
+
+/**
+ * @param {object} lien
+ * @param {{ silent?: boolean }} [opts] — silent = pas d'événement (évite boucle fetch↔event)
+ */
+function persistLocal(lien, opts = {}) {
   const companyId = String(lien.companyId || getGieCompanyId());
   if (!companyId || !lien?.societeId) return;
   const liens = lireLiens();
-  liens[companyId] = { ...lien, companyId };
+  const prev = liens[companyId];
+  const next = { ...lien, companyId };
+  liens[companyId] = next;
   ecrireLiens(liens);
   localStorage.setItem(STORAGE_COMPAT_SOCIETE, String(lien.societeId));
-  notifierLienQuitus();
+  if (!opts.silent && !sameLien(prev, next)) {
+    notifierLienQuitus();
+  }
 }
 
-function clearLocal(companyId) {
+function clearLocal(companyId, opts = {}) {
   if (!companyId) return;
   const liens = lireLiens();
   const societeId = liens[companyId]?.societeId;
+  if (!societeId && !liens[companyId]) {
+    return;
+  }
   delete liens[companyId];
   ecrireLiens(liens);
   if (societeId && localStorage.getItem(STORAGE_COMPAT_SOCIETE) === String(societeId)) {
     localStorage.removeItem(STORAGE_COMPAT_SOCIETE);
   }
-  notifierLienQuitus();
+  if (!opts.silent) {
+    notifierLienQuitus();
+  }
 }
 
-async function apiQuitusLink(method, body) {
+/**
+ * @param {string} method
+ * @param {object|null} [body]
+ * @param {string} [companyId] — scope filiale via x-company-id (siège)
+ */
+async function apiQuitusLink(method, body = null, companyId = "") {
+  const scopeId = companyId ? String(companyId) : "";
   const res = await fetch(`${API_BASE_URL}/settings/entreprise/quitus`, {
     method,
     credentials: "include",
@@ -93,6 +122,7 @@ async function apiQuitusLink(method, body) {
       Accept: "application/json",
       "X-Requested-With": "XMLHttpRequest",
       ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(scopeId ? { "x-company-id": scopeId } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
@@ -136,23 +166,25 @@ export function getGieCompanyId() {
 
 /**
  * Liste des sociétés Quitus proposées pour le rattachement.
+ * Liste vide = état légitime (pas de dossier pour ce tenant) — jamais de
+ * fallback vers le mock K-POLYGONE (autre groupe).
  * @returns {Promise<SocieteQuitusVue[]>}
  */
 export async function listSocietesQuitusPourLien() {
   if (USE_MOCK_JSON) {
-    return SOCIETES_QUITUS_MOCK.map((s) => ({ ...s }));
+    // Mode mock : pas d'injection cross-tenant (Ezeck ≠ K-POLYGONE).
+    return [];
   }
   try {
     const liste = await listQuitusSocietes();
     if (!Array.isArray(liste) || liste.length === 0) {
-      return SOCIETES_QUITUS_MOCK.map((s) => ({ ...s }));
+      return [];
     }
-    const parId = new Map(
-      liste.map((item) => [String(item.id || ""), item]),
-    );
+    const parId = new Map(liste.map((item) => [String(item.id || ""), item]));
     return liste.map((item) => normaliserSocieteQuitus(item, parId));
   } catch {
-    return SOCIETES_QUITUS_MOCK.map((s) => ({ ...s }));
+    // Erreur réseau / Quitus down → liste vide, pas le catalogue démo KP.
+    return [];
   }
 }
 
@@ -163,15 +195,18 @@ export async function listSocietesQuitusPourLien() {
  */
 export function getLienQuitus(companyId = getGieCompanyId()) {
   if (!companyId) return null;
+  const id = String(companyId);
   const user = authService.getUser();
-  if (user && user.withQuitus === false) return null;
+  const sessionCompanyId = getGieCompanyId();
+  // Ne bloque le cache que pour l'entreprise de session (filiale peut avoir l'offre héritée).
+  if (id === sessionCompanyId && user && user.withQuitus === false) return null;
 
   const liens = lireLiens();
-  const lien = liens[companyId];
+  const lien = liens[id];
   if (!lien || typeof lien !== "object" || !lien.societeId) {
-    if (user?.quitusSocieteId) {
+    if (id === sessionCompanyId && user?.quitusSocieteId) {
       return enrichirLienQuitus({
-        companyId,
+        companyId: id,
         societeId: String(user.quitusSocieteId),
         legalName: "",
         currencyCode: "",
@@ -201,14 +236,16 @@ export function getLienQuitus(companyId = getGieCompanyId()) {
 
 /** Charge le lien depuis l’API et met à jour le cache local. */
 export async function fetchLienQuitus(companyId = getGieCompanyId()) {
-  if (USE_MOCK_JSON) return getLienQuitus(companyId);
-  const data = await apiQuitusLink("GET");
-  const lien = mapApiLink(data, companyId);
+  const id = companyId ? String(companyId) : getGieCompanyId();
+  if (USE_MOCK_JSON) return getLienQuitus(id);
+  const data = await apiQuitusLink("GET", null, id);
+  const lien = mapApiLink(data, id);
   if (!lien) {
-    clearLocal(companyId);
+    // silent : un GET ne doit pas republier QUITUS_LIEN_EVENT (boucle fetch ↔ event).
+    clearLocal(id, { silent: true });
     return null;
   }
-  persistLocal(lien);
+  persistLocal(lien, { silent: true });
   return lien;
 }
 
@@ -218,7 +255,8 @@ export async function fetchLienQuitus(companyId = getGieCompanyId()) {
  * @returns {Promise<LienQuitus>}
  */
 export async function saveLienQuitus(societe, companyId = getGieCompanyId()) {
-  if (!companyId) {
+  const id = companyId ? String(companyId) : getGieCompanyId();
+  if (!id) {
     throw new Error("Aucune entreprise GIE active pour enregistrer le lien Quitus.");
   }
   if (!societe?.id) {
@@ -227,7 +265,7 @@ export async function saveLienQuitus(societe, companyId = getGieCompanyId()) {
 
   /** @type {LienQuitus} */
   const lien = {
-    companyId,
+    companyId: id,
     societeId: String(societe.id),
     legalName: societe.legalName || "",
     currencyCode: societe.currencyCode || "",
@@ -240,8 +278,8 @@ export async function saveLienQuitus(societe, companyId = getGieCompanyId()) {
   };
 
   if (!USE_MOCK_JSON) {
-    const data = await apiQuitusLink("PUT", lien);
-    const fromApi = mapApiLink(data, companyId) || lien;
+    const data = await apiQuitusLink("PUT", lien, id);
+    const fromApi = mapApiLink(data, id) || lien;
     persistLocal(fromApi);
     try {
       await authService.refreshSession();
@@ -255,17 +293,22 @@ export async function saveLienQuitus(societe, companyId = getGieCompanyId()) {
   return enrichirLienQuitus(lien);
 }
 
-/** Ré-aligne les modules GIE sur Quitus GET …/gie. */
-export async function syncModulesQuitus() {
+/**
+ * Ré-aligne les modules GIE sur Quitus GET …/gie.
+ * @param {string} [companyId] — scope filiale (x-company-id)
+ */
+export async function syncModulesQuitus(companyId = "") {
   if (USE_MOCK_JSON) {
     return { synced: false, reason: "mock" };
   }
+  const scopeId = companyId ? String(companyId) : "";
   const res = await fetch(`${API_BASE_URL}/settings/entreprise/quitus/sync-modules`, {
     method: "POST",
     credentials: "include",
     headers: {
       Accept: "application/json",
       "X-Requested-With": "XMLHttpRequest",
+      ...(scopeId ? { "x-company-id": scopeId } : {}),
     },
   });
   const data = await res.json().catch(() => ({}));
@@ -284,11 +327,12 @@ export async function syncModulesQuitus() {
  * @param {string} [companyId]
  */
 export async function clearLienQuitus(companyId = getGieCompanyId()) {
-  if (!companyId) return;
+  const id = companyId ? String(companyId) : getGieCompanyId();
+  if (!id) return;
   if (!USE_MOCK_JSON) {
-    await apiQuitusLink("DELETE");
+    await apiQuitusLink("DELETE", null, id);
   }
-  clearLocal(companyId);
+  clearLocal(id);
 }
 
 /** Ids des sociétés Quitus déjà associées à une entreprise GIE (toutes entreprises). */

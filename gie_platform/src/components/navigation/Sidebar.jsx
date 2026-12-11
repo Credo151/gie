@@ -196,7 +196,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
       >
         <div className="sidebar-scroll-area">
           <div className="sidebar-header">
-            <BrandLogo />
+            <BrandLogo preferCompanyLogo />
             <button
               type="button"
               className="sidebar-mobile-close"

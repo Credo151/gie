@@ -76,11 +76,14 @@ export default function Topbar({
   }, [brand]);
 
   useEffect(() => {
-    return subscribeNotifications((list) => {
+    const sync = (list) => {
       setNotifications(list);
       setUnread(list.filter((n) => !n.read).length);
-    });
-  }, []);
+    };
+    // Recharge au montage (clé par companyId) + abonnement.
+    sync(listNotifications());
+    return subscribeNotifications(sync);
+  }, [user?.companyId]);
 
   const handleAvatarChange = (newAvatarUrl) => {
     setAvatarUrl(newAvatarUrl);

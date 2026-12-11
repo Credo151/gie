@@ -6,7 +6,12 @@ import { formatMoneyParts } from "./formatters";
 const COULEURS = ["#263746", "#557C91", "#8fb0c0", "#c3d4dc", "#dfe7ec"];
 
 /** Anneau interactif : survoler une part ou une ligne affiche son montant au centre. */
-export default function RepartitionChart({ repartition, total, devise }) {
+export default function RepartitionChart({
+  repartition,
+  total,
+  devise,
+  totalLabel = "Total des dépenses",
+}) {
   const [actif, setActif] = useState(null);
 
   const courant = actif === null ? null : repartition[actif];
@@ -44,7 +49,7 @@ export default function RepartitionChart({ repartition, total, devise }) {
 
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
           <span className="max-w-full truncate text-[11px] font-semibold text-slate-500">
-            {courant ? courant.nom : "Total des dépenses"}
+            {courant ? courant.nom : totalLabel}
           </span>
           <span className="text-[14px] font-extrabold leading-tight tabular-nums text-[var(--Couleurs-Primaire-950,#263746)]">
             {centre.nombre}

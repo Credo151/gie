@@ -4,6 +4,7 @@ import {
   ChevronRight,
   FolderKanban,
   Handshake,
+  Landmark,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -42,9 +43,15 @@ const TONES = {
     halo: "bg-slate-500",
     barre: "bg-linear-to-r from-slate-500 to-slate-700",
   },
+  meres: {
+    Icone: Landmark,
+    pastille: "bg-linear-to-br from-slate-500 to-slate-700 shadow-slate-500/40",
+    halo: "bg-slate-500",
+    barre: "bg-linear-to-r from-slate-500 to-slate-700",
+  },
 };
 
-/** Style d'une carte : son `id` (ca, clients, employees, projets, filiales). */
+/** Style d'une carte : son `id` (ca, clients, employees, projets, filiales, meres). */
 function cleDeStat(stat) {
   return TONES[stat.id] ? stat.id : "ca";
 }

@@ -115,6 +115,7 @@ export async function syncQuitusFiliales(holding) {
     const city = String(enfant.city || "").trim();
     const address = String(enfant.address_line || enfant.address || "").trim();
     const phone = String(enfant.phone || "").trim();
+    // E-mail société Quitus ; si absent, la fiche GIE le complétera via l'admin à la 1ʳᵉ lecture.
     const email = String(enfant.email || "").trim().toLowerCase();
 
     await tx(async (db) => {
@@ -213,6 +214,7 @@ export async function getGroupOverview(holdingId) {
       slug: holding.slug,
       status: holding.status,
       withQuitus: Boolean(holding.withQuitus),
+      quitusSocieteId: holding.quitusSocieteId || null,
       modules: holding.modules || [],
       employesCount: holding.employesCount,
       usersCount: holding.usersCount,

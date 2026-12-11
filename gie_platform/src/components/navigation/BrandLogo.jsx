@@ -1,18 +1,69 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import {
+  COMPANY_LOGO_EVENT,
+  getCompanyBrand,
+} from "../../services/companyBrand";
 
 /**
- * Marque GIE — cercle bleu royal + G blanc, texte blanc (maquette).
+ * Marque GIE (cercle + G) ou logo entreprise si `preferCompanyLogo`
+ * et qu'un logo est enregistré dans les paramètres.
  */
 export default function BrandLogo({
   className = "",
   titleClassName = "",
   compact = false,
+  preferCompanyLogo = false,
 }) {
+  const [brand, setBrand] = useState({ logoUrl: null, companyName: "" });
+
+  useEffect(() => {
+    if (!preferCompanyLogo) return undefined;
+
+    let cancelled = false;
+    getCompanyBrand().then((next) => {
+      if (!cancelled) setBrand(next);
+    });
+
+    const sync = (event) => {
+      const detail = event?.detail;
+      if (detail && typeof detail === "object") {
+        setBrand({
+          logoUrl: detail.logoUrl || null,
+          companyName: detail.companyName || "",
+        });
+        return;
+      }
+      getCompanyBrand({ force: true }).then((next) => {
+        if (!cancelled) setBrand(next);
+      });
+    };
+
+    window.addEventListener(COMPANY_LOGO_EVENT, sync);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(COMPANY_LOGO_EVENT, sync);
+    };
+  }, [preferCompanyLogo]);
+
+  const logoUrl = preferCompanyLogo ? brand.logoUrl : null;
+  const alt = brand.companyName
+    ? `Logo ${brand.companyName}`
+    : "Logo entreprise";
+
   return (
     <div className={`brand-logo ${className}`.trim()}>
-      <span className="brand-logo__mark logo-circle" aria-hidden="true">
-        G
-      </span>
+      {logoUrl ? (
+        <span
+          className="brand-logo__mark logo-circle brand-logo__mark--image"
+          aria-hidden={!brand.companyName}
+        >
+          <img className="brand-logo__img" src={logoUrl} alt={alt} />
+        </span>
+      ) : (
+        <span className="brand-logo__mark logo-circle" aria-hidden="true">
+          G
+        </span>
+      )}
       {!compact ? (
         <div className={`brand-logo__text ${titleClassName}`.trim()}>
           <span className="brand-logo__line">Gestion intégrée</span>

@@ -156,7 +156,7 @@ export default function AdminSidebar() {
       >
         <div className="sidebar-scroll-area">
           <div className="sidebar-header">
-            <BrandLogo />
+            <BrandLogo preferCompanyLogo />
           </div>
 
           <hr className="sidebar-separator" />

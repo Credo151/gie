@@ -36,7 +36,7 @@ export default function EmployeeSidebar({ mobileOpen = false }) {
       aria-label="Menu collaborateur"
     >
       <div className="sidebar-brand">
-        <BrandLogo className="sidebar-brand__logo" />
+        <BrandLogo className="sidebar-brand__logo" preferCompanyLogo />
       </div>
 
       <div className="sidebar-scroll-area">

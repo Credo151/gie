@@ -48,9 +48,25 @@ function writeMockSettings(settings) {
 
 function toPublicSettings(settings) {
   const prefix = normalizeMatriculePrefix(settings.matriculePrefix);
-  return {
-    companyName: settings.companyName,
-    country: settings.country || "",
+  const companyName = settings.companyName;
+  const companyType = settings.companyType || "holding";
+  const country = settings.country || "";
+  const groupe =
+    settings.groupe ||
+    (companyType === "subsidiary"
+      ? settings.parentCompanyName || companyName
+      : companyName);
+  const filiale =
+    settings.filiale ||
+    (companyType === "subsidiary" ? country || companyName : "");
+  const base = {
+    companyId: settings.companyId || 1,
+    companyName,
+    companyType,
+    parentCompanyName: settings.parentCompanyName || "",
+    groupe,
+    filiale,
+    country,
     city: settings.city || "",
     address: settings.address || "",
     phone: settings.phone || "",
@@ -59,6 +75,20 @@ function toPublicSettings(settings) {
     matriculePrefix: prefix,
     nextMatriculePreview: formatMatricule(prefix, settings.matriculeNextSeq || 1),
   };
+  base.coordonnees = Array.isArray(settings.coordonnees)
+    ? settings.coordonnees
+    : [
+        {
+          id: base.companyId,
+          nom: companyName,
+          groupe,
+          filiale,
+          phone: base.phone,
+          email: base.email,
+          address: base.address,
+        },
+      ];
+  return base;
 }
 
 /** @returns {Promise<object>} Profil entreprise complet */

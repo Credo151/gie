@@ -60,7 +60,13 @@ router.get("/stats", async (req, res) => {
 router.get("/resume", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
-  return res.json(await getCompanyDashboardResume(companyId));
+  const countryCodes = String(req.headers["x-scope-countries"] || "")
+    .split(",")
+    .map((c) => c.trim().toUpperCase())
+    .filter(Boolean);
+  return res.json(
+    await getCompanyDashboardResume(companyId, new Date(), { countryCodes }),
+  );
 });
 
 export default router;

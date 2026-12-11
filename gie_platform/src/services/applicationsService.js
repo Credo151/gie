@@ -85,6 +85,10 @@ export async function submitCompanyApplication(payload) {
       contactEmail: email,
       contactPhone: payload.contactPhone || "",
       message: payload.message || "",
+      documents:
+        payload.documents && typeof payload.documents === "object"
+          ? payload.documents
+          : {},
       status: "pending",
       reviewNote: "",
       reviewedAt: null,

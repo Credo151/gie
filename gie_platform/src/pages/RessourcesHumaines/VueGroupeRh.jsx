@@ -18,6 +18,7 @@ import {
 } from "../../components/features/ressources-humaines/RhDashboardIcons";
 import {
   getGroupOverview,
+  syncSubsidiariesFromHolding,
   updateSubsidiaryStatus,
 } from "../../services/groupService";
 import { formatMontantFcfa } from "../../services/paieService";
@@ -41,6 +42,7 @@ export default function VueGroupeRh() {
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [syncing, setSyncing] = useState(false);
 
   const reload = useCallback(() => {
     setLoading(true);
@@ -142,6 +144,28 @@ export default function VueGroupeRh() {
     [navigate, overview?.subsidiaries],
   );
 
+  const handleSyncFiliales = useCallback(async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      const result = await syncSubsidiariesFromHolding();
+      const n = Number(result?.synced) || 0;
+      setSuccessMessage(
+        n > 0
+          ? `Offre Quitus et modules synchronisés vers ${n} filiale${n > 1 ? "s" : ""}.`
+          : "Aucune filiale à synchroniser.",
+      );
+      setSuccessOpen(true);
+      reload();
+    } catch (err) {
+      window.alert(
+        err.message || "Impossible de synchroniser les filiales depuis le siège.",
+      );
+    } finally {
+      setSyncing(false);
+    }
+  }, [syncing, reload]);
+
   const columns = useMemo(
     () =>
       buildGroupSubsidiariesTableColumns({
@@ -212,8 +236,8 @@ export default function VueGroupeRh() {
       <SuccessFeedbackModal
         open={successOpen}
         onClose={() => setSuccessOpen(false)}
-        ariaLabel="Statut mis à jour"
-        title={successMessage || "Statut mis à jour"}
+        ariaLabel="Opération réussie"
+        title={successMessage || "Opération réussie"}
       />
 
       <ListPageHeader
@@ -230,12 +254,32 @@ export default function VueGroupeRh() {
         }
         title={`Vue groupe — ${holding.name}`}
         actions={
-          <Link to={`${RH_BASE}/vue-groupe/new`} className="btn-primary">
-            <PlusIcon />
-            Nouvelle filiale
-          </Link>
+          <div className="rh-group-detail__header-actions">
+            <button
+              type="button"
+              className="btn-outline"
+              disabled={syncing || subsidiaries.length === 0}
+              onClick={handleSyncFiliales}
+            >
+              {syncing ? "Synchronisation…" : "Synchroniser les filiales"}
+            </button>
+            <Link to={`${RH_BASE}/vue-groupe/new`} className="btn-primary">
+              <PlusIcon />
+              Nouvelle filiale
+            </Link>
+          </div>
         }
       />
+
+      <p className="rh-group-intro">
+        Offre siège :{" "}
+        <strong>
+          {holding.withQuitus ? "GIE + Quitus" : "GIE uniquement"}
+        </strong>
+        . Les modules Factures / Produits / Finance et l&apos;offre Quitus sont
+        pilotés ici puis hérités par les filiales. Le dossier société Quitus
+        reste à associer filiale par filiale.
+      </p>
 
       {summary ? (
         <div className="rh-dashboard__stats rh-group-summary rh-group-summary--interactive">

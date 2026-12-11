@@ -12,10 +12,21 @@ function normalizedLogin(req) {
     .toLowerCase();
 }
 
+/** En local / hors prod : limites beaucoup plus souples (HMR, retries, démo). */
+const isDev = !config.isProduction;
+
+const loginMax = isDev
+  ? Number(process.env.LOGIN_RATE_LIMIT_MAX) || 50
+  : Number(process.env.LOGIN_RATE_LIMIT_MAX) || config.loginRateLimit.max || 3;
+
+const apiMax = isDev
+  ? Number(process.env.API_RATE_LIMIT_MAX) || 10000
+  : Number(process.env.API_RATE_LIMIT_MAX) || 2000;
+
 /** Échecs par couple IP + identifiant (brute-force ciblé sur un compte). */
 export const loginAccountLimiter = rateLimit({
   windowMs: config.loginRateLimit.windowMs,
-  limit: config.loginRateLimit.max,
+  limit: loginMax,
   skipSuccessfulRequests: true,
   standardHeaders: "draft-8",
   legacyHeaders: false,
@@ -26,7 +37,7 @@ export const loginAccountLimiter = rateLimit({
 /** Échecs par IP, tous identifiants confondus (password spraying). */
 export const loginIpLimiter = rateLimit({
   windowMs: config.loginRateLimit.windowMs,
-  limit: config.loginRateLimit.max * 5,
+  limit: loginMax * 5,
   skipSuccessfulRequests: true,
   standardHeaders: "draft-8",
   legacyHeaders: false,
@@ -36,7 +47,7 @@ export const loginIpLimiter = rateLimit({
 /** Échecs de changement de mot de passe (mot de passe actuel erroné), par compte. */
 export const passwordChangeLimiter = rateLimit({
   windowMs: config.loginRateLimit.windowMs,
-  limit: 5,
+  limit: isDev ? 30 : 5,
   skipSuccessfulRequests: true,
   requestWasSuccessful: (_req, res) => !res.locals.wrongCurrentPassword,
   standardHeaders: "draft-8",
@@ -50,7 +61,7 @@ export const passwordChangeLimiter = rateLimit({
 /** Formulaires publics (inscription / demande de démo). */
 export const publicFormLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 10,
+  limit: isDev ? 100 : 10,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: {
@@ -58,11 +69,23 @@ export const publicFormLimiter = rateLimit({
   },
 });
 
-/** Plafond global par IP sur toute l'API. */
+function skipGlobalApiLimit(req) {
+  const path = String(req.originalUrl || req.url || "").split("?")[0];
+  // Santé + auth : ne doivent pas être bloqués par le plafond global (sinon
+  // la page de connexion affiche « Trop de requêtes » après du trafic HMR).
+  if (path === "/api/health" || path === "/api/auth/login" || path === "/api/auth/login-email") {
+    return true;
+  }
+  if (path.startsWith("/api/auth/")) return isDev;
+  return false;
+}
+
+/** Plafond global par IP sur toute l'API (désactivé hors production). */
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 300,
+  limit: apiMax,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+  skip: (req) => isDev || skipGlobalApiLimit(req),
   message: { message: "Trop de requêtes. Réessayez dans un instant." },
 });
