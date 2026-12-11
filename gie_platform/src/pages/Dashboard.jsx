@@ -12,6 +12,7 @@ import AvancementTaches from "../components/features/dashboard/AvancementTaches"
 import ListeATraiter from "../components/features/dashboard/ListeATraiter";
 import Panel from "./SuperAdmin/dashboard/Panel";
 import { getDashboardResume } from "../services/dashboardService";
+import authService from "../services/authService";
 import {
   getSubsidiaryContext,
   SCOPE_LEVEL_GROUP,
@@ -33,13 +34,12 @@ const CIBLES = {
   meres: `${RH_BASE}/vue-groupe`,
 };
 
-/** Mères Quitus du siège courant — vide si GIE seul (ex. Ezeck). */
+/** Mères du groupe (SAS + PROPERTIES) — vide si GIE seul (ex. Ezeck). */
 function meresQuitusDuSiege() {
   const lien = getLienQuitus();
-  if (!lien?.societeId && !lien?.groupeId) return [];
-  const groupeLie = String(lien.groupeId || "").trim();
-  if (!groupeLie) return [];
-  return GROUPES_QUITUS.filter((g) => String(g.id) === groupeLie);
+  const user = authService.getUser();
+  if (!user?.withQuitus && !lien?.societeId && !lien?.groupeId) return [];
+  return GROUPES_QUITUS;
 }
 
 /**
@@ -72,15 +72,38 @@ const PRIORITE_SANTE = { critique: 3, attention: 2, neutre: 1, ok: 0 };
  * Vue groupe + Quitus : siège + cartes entreprises mères.
  * Siège GIE seul : entités API (siège + filiales pays).
  */
-function entitesSantePourPerimetre(entites, niveau) {
+function entitesSantePourPerimetre(entites, niveau, contexte) {
   if (!Array.isArray(entites) || entites.length === 0) return [];
-  if (niveau !== SCOPE_LEVEL_GROUP) return entites;
 
   const meres = meresQuitusDuSiege();
   if (meres.length === 0) return entites;
 
   const siege = entites.find((e) => e.role === "siege");
   const filiales = entites.filter((e) => e.role !== "siege");
+
+  if (niveau === "mother") {
+    const mere =
+      meres.find((g) => String(g.id) === String(contexte?.motherId || "")) ||
+      null;
+    const codes = mere
+      ? (mere.filiales || [])
+          .map((f) => String(f.code || "").toUpperCase())
+          .filter(Boolean)
+      : Array.isArray(contexte?.countryCodes)
+        ? contexte.countryCodes.map((c) => String(c).toUpperCase())
+        : [];
+    const codeSet = new Set(codes);
+    return filiales.filter((f) => {
+      const iso =
+        countryToIso2(f.pays) ||
+        String(f.pays || "")
+          .trim()
+          .toUpperCase();
+      return iso && codeSet.has(iso);
+    });
+  }
+
+  if (niveau !== SCOPE_LEVEL_GROUP) return entites;
 
   const cartesMeres = meres.map((groupe) => {
     const codes = (groupe.filiales || [])
@@ -200,7 +223,11 @@ export default function Dashboard() {
   const graphiques = resume?.graphiques;
   const niveau = contexte?.level || SCOPE_LEVEL_GROUP;
   const cartes = cartesPourPerimetre(resume?.cartes, niveau);
-  const entitesSante = entitesSantePourPerimetre(resume?.entites, niveau);
+  const entitesSante = entitesSantePourPerimetre(
+    resume?.entites,
+    niveau,
+    contexte,
+  );
   const montrerSante =
     Boolean(resume?.vueGroupe) &&
     entitesSante.length > 0 &&

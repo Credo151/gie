@@ -17,6 +17,7 @@ import {
   IconRhPayroll,
 } from "../../components/features/ressources-humaines/RhDashboardIcons";
 import {
+  deleteSubsidiary,
   getGroupOverview,
   syncSubsidiariesFromHolding,
   updateSubsidiaryStatus,
@@ -26,10 +27,42 @@ import {
   clearSubsidiaryContext,
   getSubsidiaryContext,
   setSubsidiaryContext,
+  SCOPE_LEVEL_GROUP,
+  SUBSIDIARY_CONTEXT_EVENT,
 } from "../../services/subsidiaryContext";
+import { countryToIso2 } from "../../utils/countryFlag";
 import { buildGroupSubsidiariesTableColumns } from "./groupSubsidiariesTableColumns";
 import "../../styles/ressources-humaines.css";
 import "../../styles/rh-group.css";
+
+function filialeDansPerimetre(filiale, contexte) {
+  if (!contexte || !contexte.level || contexte.level === SCOPE_LEVEL_GROUP) {
+    return true;
+  }
+  const iso =
+    countryToIso2(filiale.country || filiale.name) ||
+    String(filiale.country || "")
+      .trim()
+      .toUpperCase();
+
+  if (contexte.level === "country") {
+    if (contexte.companyId && String(filiale.id) === String(contexte.companyId)) {
+      return true;
+    }
+    const code = String(contexte.filialeCode || "").toUpperCase();
+    return Boolean(code && iso && iso === code);
+  }
+
+  if (contexte.level === "mother") {
+    const codes = Array.isArray(contexte.countryCodes)
+      ? contexte.countryCodes.map((c) => String(c).toUpperCase())
+      : [];
+    if (!codes.length) return true;
+    return Boolean(iso && codes.includes(iso));
+  }
+
+  return true;
+}
 
 export default function VueGroupeRh() {
   const navigate = useNavigate();
@@ -40,9 +73,19 @@ export default function VueGroupeRh() {
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [statusTarget, setStatusTarget] = useState(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteUpdating, setDeleteUpdating] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [syncing, setSyncing] = useState(false);
+  const [scopeContexte, setScopeContexte] = useState(() => getSubsidiaryContext());
+
+  useEffect(() => {
+    const sync = () => setScopeContexte(getSubsidiaryContext());
+    window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, sync);
+    return () => window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, sync);
+  }, []);
 
   const reload = useCallback(() => {
     setLoading(true);
@@ -73,6 +116,12 @@ export default function VueGroupeRh() {
     setMenuOpenId(null);
   }, []);
 
+  const openDeleteModal = useCallback((row) => {
+    setDeleteTarget(row);
+    setDeleteModalOpen(true);
+    setMenuOpenId(null);
+  }, []);
+
   const applyStatusChange = useCallback(async () => {
     if (!statusTarget || statusUpdating) return;
     const nextStatus =
@@ -100,6 +149,27 @@ export default function VueGroupeRh() {
     }
   }, [statusTarget, statusUpdating, reload]);
 
+  const applyDelete = useCallback(async () => {
+    if (!deleteTarget || deleteUpdating) return;
+    setDeleteUpdating(true);
+    try {
+      await deleteSubsidiary(deleteTarget.id);
+      const ctx = getSubsidiaryContext();
+      if (ctx?.companyId === deleteTarget.id) {
+        clearSubsidiaryContext();
+      }
+      setDeleteModalOpen(false);
+      setDeleteTarget(null);
+      setSuccessMessage(`${deleteTarget.name} a été supprimée.`);
+      setSuccessOpen(true);
+      reload();
+    } catch (err) {
+      window.alert(err.message || "Impossible de supprimer la filiale");
+    } finally {
+      setDeleteUpdating(false);
+    }
+  }, [deleteTarget, deleteUpdating, reload]);
+
   const handleAction = useCallback(
     (key, row) => {
       if (key === "detail") {
@@ -108,6 +178,10 @@ export default function VueGroupeRh() {
       }
       if (key === "suspend" || key === "reactivate") {
         openStatusModal(row);
+        return;
+      }
+      if (key === "delete") {
+        openDeleteModal(row);
         return;
       }
       if (row.status !== "active") {
@@ -126,14 +200,14 @@ export default function VueGroupeRh() {
         );
       }
     },
-    [navigate, openStatusModal],
+    [navigate, openStatusModal, openDeleteModal],
   );
 
   const openFirstActiveSubsidiary = useCallback(
     (path) => {
-      const firstActive = (overview?.subsidiaries ?? []).find(
-        (s) => s.status === "active",
-      );
+      const firstActive = (overview?.subsidiaries ?? [])
+        .filter((s) => filialeDansPerimetre(s, getSubsidiaryContext()))
+        .find((s) => s.status === "active");
       if (!firstActive) return;
       setSubsidiaryContext(firstActive.id, firstActive.name, {
         country: firstActive.country || "",
@@ -205,12 +279,42 @@ export default function VueGroupeRh() {
   }
 
   const holding = overview?.holding ?? { name: "Siège" };
-  const subsidiaries = overview?.subsidiaries ?? [];
-  const summary = overview?.summary ?? null;
-  const activeCount = summary?.subsidiariesActive ?? 0;
+  const subsidiariesAll = overview?.subsidiaries ?? [];
+  const subsidiaries = subsidiariesAll.filter((s) =>
+    filialeDansPerimetre(s, scopeContexte),
+  );
+  const niveau = scopeContexte?.level || SCOPE_LEVEL_GROUP;
+  const summaryAll = overview?.summary ?? null;
+  const activeCount = subsidiaries.filter((s) => s.status === "active").length;
+  const summary =
+    niveau === SCOPE_LEVEL_GROUP && summaryAll
+      ? summaryAll
+      : {
+          subsidiariesTotal: subsidiaries.length,
+          subsidiariesActive: activeCount,
+          totalEmployes: subsidiaries.reduce(
+            (n, s) => n + (Number(s.employesCount) || 0),
+            0,
+          ),
+          masseSalarialeGroupe: summaryAll?.masseSalarialeGroupe ?? 0,
+          paieMois: summaryAll?.paieMois,
+          paieAnnee: summaryAll?.paieAnnee,
+          pendingConges: subsidiaries.reduce(
+            (n, s) => n + (Number(s.pendingConges) || 0),
+            0,
+          ),
+        };
   const activeLabel = `${activeCount} filiale${activeCount > 1 ? "s" : ""} active${
     activeCount > 1 ? "s" : ""
   }`;
+  const titrePerimetre =
+    niveau === "country"
+      ? scopeContexte?.companyName ||
+        scopeContexte?.country ||
+        "Filiale"
+      : niveau === "mother"
+        ? scopeContexte?.motherName || "Entreprise mère"
+        : holding.name;
 
   return (
     <div className="rh-group-page">
@@ -231,7 +335,25 @@ export default function VueGroupeRh() {
         confirmLabel={
           statusTarget?.status === "active" ? "Suspendre" : "Réactiver"
         }
+        confirmDanger={statusTarget?.status === "active"}
         message={statusModalMessage}
+      />
+      <ConfirmDangerModal
+        open={deleteModalOpen}
+        onCancel={() => {
+          if (deleteUpdating) return;
+          setDeleteModalOpen(false);
+          setDeleteTarget(null);
+        }}
+        onConfirm={applyDelete}
+        ariaLabel="Supprimer la filiale"
+        title="Supprimer cette filiale ?"
+        confirmLabel={deleteUpdating ? "Suppression…" : "Supprimer"}
+        message={
+          deleteTarget
+            ? `Supprimer définitivement ${deleteTarget.name} ? Elle disparaîtra de la vue groupe. Cette action est irréversible.`
+            : ""
+        }
       />
       <SuccessFeedbackModal
         open={successOpen}
@@ -252,13 +374,13 @@ export default function VueGroupeRh() {
             ]}
           />
         }
-        title={`Vue groupe — ${holding.name}`}
+        title={`Vue groupe — ${titrePerimetre}`}
         actions={
           <div className="rh-group-detail__header-actions">
             <button
               type="button"
               className="btn-outline"
-              disabled={syncing || subsidiaries.length === 0}
+              disabled={syncing || subsidiariesAll.length === 0}
               onClick={handleSyncFiliales}
             >
               {syncing ? "Synchronisation…" : "Synchroniser les filiales"}
@@ -276,9 +398,15 @@ export default function VueGroupeRh() {
         <strong>
           {holding.withQuitus ? "GIE + Quitus" : "GIE uniquement"}
         </strong>
-        . Les modules Factures / Produits / Finance et l&apos;offre Quitus sont
-        pilotés ici puis hérités par les filiales. Le dossier société Quitus
-        reste à associer filiale par filiale.
+        {niveau === "mother"
+          ? ` · périmètre « ${scopeContexte?.motherName || "entreprise mère"} ».`
+          : niveau === "country"
+            ? ` · filiale « ${
+                scopeContexte?.companyName ||
+                scopeContexte?.country ||
+                "sélectionnée"
+              } ».`
+            : ". Les modules Factures / Produits / Finance et l'offre Quitus sont pilotés ici puis hérités par les filiales. Le dossier société Quitus reste à associer filiale par filiale."}
       </p>
 
       {summary ? (

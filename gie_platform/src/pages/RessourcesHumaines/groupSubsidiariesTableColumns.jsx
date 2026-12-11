@@ -76,14 +76,20 @@ export function buildGroupSubsidiariesTableColumns({
                   ? {
                       key: "suspend",
                       label: "Suspendre",
-                      icon: "trash",
+                      icon: "ban",
                       danger: true,
                     }
                   : {
                       key: "reactivate",
                       label: "Réactiver",
-                      icon: "edit",
+                      icon: "refresh",
                     },
+                {
+                  key: "delete",
+                  label: "Supprimer",
+                  icon: "trash",
+                  danger: true,
+                },
               ]}
               onAction={(key) => onAction(key, row)}
             />

@@ -68,11 +68,13 @@ function mapFilialesGie(filialesGie) {
 }
 
 /**
- * Entreprises mères Quitus — uniquement si un lien Quitus existe pour ce siège.
- * Sans lien : le sélecteur reste 100 % GIE (siège + filiales pays).
+ * Entreprises mères du groupe (ex. K-POLYGONE SAS, KP PROPERTIES).
+ * Uniquement si le siège a l'offre Quitus / un lien — sinon périmètre GIE pur.
  */
-function buildMeresFromCatalogue(filialesGie, lienQuitus) {
-  if (!lienQuitus?.societeId && !lienQuitus?.groupeId) return [];
+function buildMeresFromCatalogue(filialesGie, lienQuitus, withQuitus) {
+  if (!withQuitus && !lienQuitus?.societeId && !lienQuitus?.groupeId) {
+    return [];
+  }
 
   const gieParPays = new Map();
   for (const f of Array.isArray(filialesGie) ? filialesGie : []) {
@@ -85,17 +87,11 @@ function buildMeresFromCatalogue(filialesGie, lienQuitus) {
     if (!gieParPays.has(iso)) gieParPays.set(iso, f);
   }
 
-  const groupeLie = String(lienQuitus.groupeId || "").trim();
-  const catalogue = groupeLie
-    ? GROUPES_QUITUS.filter((g) => String(g.id) === groupeLie)
-    : GROUPES_QUITUS;
-  // Si le lien pointe un groupe inconnu du mock, pas de mères catalogue.
-  const source = catalogue.length > 0 ? catalogue : [];
-
-  return source.map((groupe) => ({
+  // Toutes les mères du catalogue groupe (pas seulement le groupeId du lien).
+  return GROUPES_QUITUS.map((groupe) => ({
     id: String(groupe.id),
     name: String(groupe.libelle),
-    societeId: String(lienQuitus.societeId || ""),
+    societeId: String(lienQuitus?.societeId || ""),
     filiales: (groupe.filiales || []).map((pays) => {
       const code = String(pays.code || "").toUpperCase();
       const gie = gieParPays.get(code) || null;
@@ -112,8 +108,8 @@ function buildMeresFromCatalogue(filialesGie, lienQuitus) {
 
 /**
  * Barre de périmètre GIE :
- * - gauche : siège GIE (+ entreprises mères Quitus seulement si liées)
- * - droite : pays des filiales GIE, ou mères Quitus si le siège est lié
+ * - gauche : groupe (+ entreprises mères si offre Quitus : SAS, PROPERTIES…)
+ * - droite : pays des filiales de la mère choisie (ou filiales GIE sans Quitus)
  */
 export function CompanyScopeProvider({ children }) {
   const [user, setUser] = useState(() => authService.getUser());
@@ -236,8 +232,11 @@ export function CompanyScopeProvider({ children }) {
   }, [estSiege, estFiliale, user?.companyId, user?.companyName, user?.parentCompanyName, user?.country]);
 
   const meres = useMemo(
-    () => (estSiege ? buildMeresFromCatalogue(filialesGie, lienQuitus) : []),
-    [estSiege, filialesGie, lienQuitus],
+    () =>
+      estSiege
+        ? buildMeresFromCatalogue(filialesGie, lienQuitus, Boolean(user?.withQuitus))
+        : [],
+    [estSiege, filialesGie, lienQuitus, user?.withQuitus],
   );
 
   // Purge un motherId orphelin (catalogue KP résiduel).
@@ -278,7 +277,7 @@ export function CompanyScopeProvider({ children }) {
 
   const optionsDroite = useMemo(() => {
     if (!estSiege) return [];
-    // Vue groupe : mères Quitus si liées, sinon directement les filiales GIE.
+    // Vue groupe : entreprises mères du groupe (SAS, PROPERTIES…).
     if (niveauGauche === LEFT_GROUP) {
       if (meres.length > 0) {
         return meres.map((m) => ({
@@ -289,6 +288,7 @@ export function CompanyScopeProvider({ children }) {
       }
       return filialesOptions;
     }
+    // Vue mère : pays des filiales de cette mère.
     const mere = meres.find((m) => m.id === niveauGauche);
     return (mere?.filiales || []).map((f) => ({
       kind: "country",
@@ -306,12 +306,8 @@ export function CompanyScopeProvider({ children }) {
     if (contexte?.level === "country" && contexte.filialeCode) {
       return String(contexte.filialeCode).toUpperCase();
     }
-    // Vue groupe + mères Quitus : pas de sélection figée à droite.
-    if (niveauGauche === LEFT_GROUP && meres.length > 0) {
-      return "";
-    }
     return "";
-  }, [estSiege, niveauGauche, contexte, meres.length]);
+  }, [estSiege, contexte]);
 
   const ownerCompanyId = user?.companyId ?? null;
 
@@ -374,7 +370,7 @@ export function CompanyScopeProvider({ children }) {
         setGroupScope({ ownerCompanyId });
         return;
       }
-      // Avec mères Quitus : drill-down mère.
+      // Vue groupe : choisir une entreprise mère → passe à gauche + pays à droite.
       const mere = meres.find((m) => m.id === valeur);
       if (mere) {
         setScopeContext({
@@ -448,7 +444,7 @@ export function CompanyScopeProvider({ children }) {
   );
 }
 
-/** Gauche : groupe GIE + entreprises mères Quitus liées. */
+/** Gauche : groupe GIE + entreprises mères (ex. K-POLYGONE SAS, KP-PROPERTIES). */
 export function CompanyGroupSlot() {
   const {
     estSiege,
@@ -493,7 +489,7 @@ export function CompanyGroupSlot() {
 /**
  * Droite :
  * - siège GIE sans Quitus → pays des filiales GIE
- * - siège lié Quitus (vue groupe) → entreprises mères
+ * - siège + Quitus, vue groupe → entreprises mères du groupe
  * - vue mère → pays des filiales de cette mère
  */
 export function CompanyFilialeSlot() {
@@ -511,7 +507,9 @@ export function CompanyFilialeSlot() {
 
   const surGroupe = niveauGauche === LEFT_GROUP;
   const listeMeres = surGroupe && meres.length > 0;
-  const placeholder = listeMeres ? "Entreprises mères" : "Choisir une filiale";
+  const placeholder = listeMeres
+    ? "Choisir une entreprise mère"
+    : "Choisir une filiale";
   const vide = chargement
     ? "Chargement…"
     : listeMeres

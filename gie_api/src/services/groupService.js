@@ -2,6 +2,7 @@ import { one, tx } from "../db/client.js";
 import {
   companyHasQuitus,
   createCompany,
+  deleteCompany,
   getCompanyById,
   getEnabledModuleKeys,
   isHoldingCompany,
@@ -399,6 +400,40 @@ export async function updateSubsidiaryStatus(holdingId, subsidiaryId, status) {
   }
 
   return updateCompanyStatus(subsidiaryId, status);
+}
+
+/**
+ * Soft-delete d'une filiale du siège (hors liste groupe, comptes inaccessibles).
+ */
+export async function deleteSubsidiaryForHolding(
+  holdingId,
+  subsidiaryId,
+  audit = {},
+) {
+  if (!(await isHoldingCompany(holdingId))) {
+    const err = new Error("Seul un siège (holding) peut supprimer ses filiales");
+    err.status = 403;
+    throw err;
+  }
+  if (!(await isSubsidiaryOf(holdingId, subsidiaryId))) {
+    const err = new Error("Filiale introuvable pour ce siège");
+    err.status = 404;
+    throw err;
+  }
+
+  const company = await getCompanyById(subsidiaryId);
+  const result = await deleteCompany(subsidiaryId);
+
+  await logActivity({
+    type: "subsidiary_deleted",
+    label: "Filiale supprimée",
+    detail: company?.name || `#${subsidiaryId}`,
+    actorId: audit.actorId,
+    actorName: audit.actorName,
+    ipAddress: audit.ipAddress,
+  });
+
+  return result;
 }
 
 /**

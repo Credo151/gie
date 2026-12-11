@@ -25,6 +25,15 @@ import { countPendingApplications } from "./applicationsService.js";
 import { logActivity } from "./activityService.js";
 import { getPlatformSettings } from "./adminPlatformService.js";
 import { getQuitusGieStatus } from "./quitusClient.js";
+import { sendCompanyAdminCredentialsEmail } from "./mailService.js";
+
+function mailOutcome(mail) {
+  return {
+    emailSent: Boolean(mail?.sent),
+    emailSimulated: Boolean(mail?.simulated),
+    emailError: mail?.error || null,
+  };
+}
 
 /*
  * Les fonctions qui acceptent `db` peuvent s'exécuter dans la transaction de
@@ -456,7 +465,14 @@ async function createAdminUser(db, { adminEmail, adminFullName, companyId }) {
   return { email: adminEmail, username, temporaryPassword, fullName: adminFullName };
 }
 
-export async function createCompany(payload, audit = {}) {
+/**
+ * @param {object} payload
+ * @param {object} [audit]
+ * @param {{ sendCredentialsEmail?: boolean }} [options]
+ *   `sendCredentialsEmail: false` quand l'appelant envoie déjà un e-mail
+ *   plus riche (ex. approbation d'inscription).
+ */
+export async function createCompany(payload, audit = {}, options = {}) {
   const companyType = resolveCompanyType(payload);
   const adminFullName =
     String(payload.adminFullName || "").trim() || "Administrateur";
@@ -580,6 +596,24 @@ export async function createCompany(payload, audit = {}) {
       actorName: audit.actorName,
       ipAddress: audit.ipAddress,
     });
+  }
+
+  if (result.adminAccount && options.sendCredentialsEmail !== false) {
+    const mail = await sendCompanyAdminCredentialsEmail({
+      to: result.adminAccount.email,
+      fullName: result.adminAccount.fullName,
+      username: result.adminAccount.username,
+      temporaryPassword: result.adminAccount.temporaryPassword,
+      companyName: result.company?.name || name,
+      companyType,
+    });
+    result.adminAccount = {
+      ...result.adminAccount,
+      temporaryPassword: mail.sent
+        ? undefined
+        : result.adminAccount.temporaryPassword,
+      ...mailOutcome(mail),
+    };
   }
 
   return result;

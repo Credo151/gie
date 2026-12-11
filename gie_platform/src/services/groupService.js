@@ -227,7 +227,8 @@ export async function createSubsidiary(payload) {
         username,
         fullName: String(payload?.adminFullName || "").trim() || "Administrateur filiale",
         temporaryPassword: "Filiale2026!",
-        simulated: true,
+        emailSent: false,
+        emailSimulated: true,
       },
     };
   }
@@ -331,6 +332,35 @@ export async function updateSubsidiaryStatus(subsidiaryId, status) {
   const updated = await handleResponse(res);
   notifyGroupChanged();
   return updated;
+}
+
+export async function deleteSubsidiary(subsidiaryId) {
+  if (USE_MOCK_JSON) {
+    const list = readMockCreatedSubsidiaries();
+    const next = list.filter((s) => String(s.id) !== String(subsidiaryId));
+    if (next.length !== list.length) {
+      writeMockCreatedSubsidiaries(next);
+      notifyGroupChanged();
+      return { id: String(subsidiaryId), deleted: true };
+    }
+    const defaultIdx = DEFAULT_MOCK_SUBSIDIARIES.findIndex(
+      (s) => String(s.id) === String(subsidiaryId),
+    );
+    if (defaultIdx !== -1) {
+      DEFAULT_MOCK_SUBSIDIARIES.splice(defaultIdx, 1);
+      notifyGroupChanged();
+      return { id: String(subsidiaryId), deleted: true };
+    }
+    throw new Error("Filiale introuvable");
+  }
+
+  const res = await apiFetch(
+    `${API_BASE_URL}/group/subsidiaries/${subsidiaryId}`,
+    { method: "DELETE" },
+  );
+  const deleted = await handleResponse(res);
+  notifyGroupChanged();
+  return deleted;
 }
 
 /**

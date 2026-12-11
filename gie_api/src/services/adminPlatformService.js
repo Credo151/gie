@@ -15,6 +15,7 @@ import {
 } from "../constants/roles.js";
 import { generateTemporaryPassword } from "../utils/password.js";
 import { listActivityLogs, logActivity } from "./activityService.js";
+import { sendStaffCredentialsEmail } from "./mailService.js";
 
 const COMPANY_STAFF_ROLES = ["company_admin", "admin", "rh_manager", "company_user"];
 const sharedClient = { many, one, run };
@@ -271,15 +272,28 @@ export async function createGieUser(payload, audit = {}) {
     ipAddress: audit.ipAddress,
   });
 
+  const roleLabel = GIE_ROLE_LABELS[role] || role;
+  const mail = await sendStaffCredentialsEmail({
+    to: email,
+    fullName,
+    username,
+    temporaryPassword,
+    companyName: "GIE Platform",
+    roleName: roleLabel,
+  });
+
   return {
     user: mapGieUser(user, permissions),
     account: {
       email,
       username,
-      temporaryPassword,
+      temporaryPassword: mail.sent ? undefined : temporaryPassword,
       fullName,
       role,
-      roleLabel: GIE_ROLE_LABELS[role] || role,
+      roleLabel,
+      emailSent: Boolean(mail.sent),
+      emailSimulated: Boolean(mail.simulated),
+      emailError: mail.error || null,
     },
   };
 }

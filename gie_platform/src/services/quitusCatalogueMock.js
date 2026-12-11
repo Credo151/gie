@@ -52,7 +52,7 @@ export const GROUPES_QUITUS = [
   },
   {
     id: "kp-property",
-    libelle: "KP PROPERTIES",
+    libelle: "KP-PROPERTIES",
     description: "Entreprise mère — périmètre immobilier et filiales associées.",
     filiales: filialesQuitusParCodes([
       "FR", "TG", "BJ", "BF", "CI", "GH", "NE", "SN", "ML", "NG",
@@ -63,7 +63,7 @@ export const GROUPES_QUITUS = [
 /** @type {Record<string, string>} */
 export const GROUPES_QUITUS_LIBELLES = {
   "kp-group": "K-POLYGONE SAS",
-  "kp-property": "KP PROPERTIES",
+  "kp-property": "KP-PROPERTIES",
 };
 
 /** Même clé que Quitus (front d’abord) — utile si le même navigateur a créé la société. */
@@ -97,7 +97,7 @@ export const SOCIETES_QUITUS_MOCK = [
     currencyCode: "XOF",
     countryCode: "TG",
     groupeId: "kp-property",
-    groupeLibelle: "KP PROPERTIES",
+    groupeLibelle: "KP-PROPERTIES",
     filialeCode: "TG",
     filialeNom: "Togo",
   },
@@ -107,7 +107,7 @@ export const SOCIETES_QUITUS_MOCK = [
     currencyCode: "XOF",
     countryCode: "BJ",
     groupeId: "kp-property",
-    groupeLibelle: "KP PROPERTIES",
+    groupeLibelle: "KP-PROPERTIES",
     filialeCode: "BJ",
     filialeNom: "Bénin",
   },

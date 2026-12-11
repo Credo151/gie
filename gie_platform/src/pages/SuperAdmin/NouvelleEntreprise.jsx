@@ -109,6 +109,9 @@ export default function NouvelleEntreprise() {
         username: result.adminAccount.username,
         temporaryPassword: result.adminAccount.temporaryPassword,
         fullName: result.adminAccount.fullName,
+        emailSent: result.adminAccount.emailSent,
+        emailSimulated: result.adminAccount.emailSimulated,
+        emailError: result.adminAccount.emailError,
       });
     } catch (err) {
       setError(err.message || "Impossible de créer l'entreprise");
@@ -123,6 +126,8 @@ export default function NouvelleEntreprise() {
         open={Boolean(createdAccount)}
         account={createdAccount}
         employeName={createdAccount?.fullName}
+        title="Entreprise et compte créés"
+        introPrefix="Le compte administrateur de"
         onClose={() => {
           const id = createdAccount?.companyId;
           setCreatedAccount(null);

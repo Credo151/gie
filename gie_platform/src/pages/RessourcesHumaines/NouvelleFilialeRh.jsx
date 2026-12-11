@@ -110,6 +110,9 @@ export default function NouvelleFilialeRh() {
         username: result.adminAccount.username,
         temporaryPassword: result.adminAccount.temporaryPassword,
         fullName: result.adminAccount.fullName,
+        emailSent: result.adminAccount.emailSent,
+        emailSimulated: result.adminAccount.emailSimulated,
+        emailError: result.adminAccount.emailError,
       });
     } catch (err) {
       setError(err.message || "Impossible de créer la filiale");
@@ -124,6 +127,8 @@ export default function NouvelleFilialeRh() {
         open={Boolean(createdAccount)}
         account={createdAccount}
         employeName={createdAccount?.fullName}
+        title="Filiale et compte créés"
+        introPrefix="Le compte administrateur de"
         onClose={() => {
           setCreatedAccount(null);
           navigate(`${RH_BASE}/vue-groupe`);

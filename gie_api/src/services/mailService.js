@@ -149,6 +149,48 @@ GIE Platform`;
 }
 
 /**
+ * Identifiants de l'administrateur d'une entreprise ou filiale nouvellement créée.
+ * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}
+ */
+export async function sendCompanyAdminCredentialsEmail({
+  to,
+  fullName,
+  username,
+  temporaryPassword,
+  companyName,
+  companyType,
+}) {
+  const loginUrl = `${config.appPublicUrl.replace(/\/$/, "")}/login`;
+  const isSubsidiary = companyType === "subsidiary";
+  const entityLabel = isSubsidiary ? "filiale" : "entreprise";
+  const subject = `Vos accès administrateur GIE — ${companyName || `votre ${entityLabel}`}`;
+  const text = `Bonjour ${fullName || ""},
+
+Un compte administrateur vous a été créé sur GIE pour la ${entityLabel} ${companyName || ""}.
+
+Identifiants de connexion :
+- Email : ${to}
+- Identifiant : ${username}
+- Mot de passe temporaire : ${temporaryPassword}
+
+Connectez-vous sur : ${loginUrl}
+
+Vous devrez choisir un nouveau mot de passe lors de votre première connexion.
+
+Cordialement,
+L'équipe GIE`;
+
+  return deliverMail({
+    to,
+    subject,
+    text,
+    label: isSubsidiary
+      ? "Identifiants admin filiale"
+      : "Identifiants admin entreprise",
+  });
+}
+
+/**
  * Demande d'inscription approuvée : accès du futur administrateur de l'entreprise.
  * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}
  */

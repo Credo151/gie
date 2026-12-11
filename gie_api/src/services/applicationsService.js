@@ -601,6 +601,8 @@ export async function approveApplication(
       withQuitus,
     },
     audit,
+    // L'e-mail d'approbation (ci-dessous) contient déjà les identifiants.
+    { sendCredentialsEmail: false },
   );
 
   if (withQuitus && existing.quitusSocieteId) {

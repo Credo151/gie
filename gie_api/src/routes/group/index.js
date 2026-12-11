@@ -4,6 +4,7 @@ import { requireHoldingAdmin } from "../../middleware/groupAuth.js";
 import {
   createSubsidiaryForHolding,
   getGroupOverview,
+  deleteSubsidiaryForHolding,
   getSubsidiaryDetail,
   syncSubsidiariesFromHolding,
   updateSubsidiaryModules,
@@ -133,6 +134,19 @@ router.patch("/subsidiaries/:id/status", async (req, res) => {
       status,
     );
     return res.json(updated);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.delete("/subsidiaries/:id", async (req, res) => {
+  try {
+    const result = await deleteSubsidiaryForHolding(
+      req.user.companyId,
+      req.params.id,
+      await auditFromRequest(req),
+    );
+    return res.json(result);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
