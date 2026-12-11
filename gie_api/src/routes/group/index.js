@@ -4,8 +4,10 @@ import { requireHoldingAdmin } from "../../middleware/groupAuth.js";
 import {
   createSubsidiaryForHolding,
   getGroupOverview,
+  getSubsidiaryDetail,
   syncSubsidiariesFromHolding,
   updateSubsidiaryModules,
+  updateSubsidiaryProfile,
   updateSubsidiaryStatus,
 } from "../../services/groupService.js";
 import { auditFromRequest } from "../../utils/requestMeta.js";
@@ -89,6 +91,30 @@ router.post("/subsidiaries", async (req, res) => {
       await auditFromRequest(req),
     );
     return res.status(201).json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.get("/subsidiaries/:id", async (req, res) => {
+  try {
+    return res.json(
+      await getSubsidiaryDetail(req.user.companyId, req.params.id),
+    );
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.patch("/subsidiaries/:id", async (req, res) => {
+  try {
+    const updated = await updateSubsidiaryProfile(
+      req.user.companyId,
+      req.params.id,
+      req.body || {},
+      await auditFromRequest(req),
+    );
+    return res.json(updated);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

@@ -20,6 +20,10 @@ import { listQuitusSocietes } from "./quitusClient.js";
 import { suggestMatriculePrefix } from "../utils/matricule.js";
 import { nomPays } from "../utils/countryNames.js";
 import { logActivity } from "./activityService.js";
+import {
+  ensureCompanySettings,
+  getCompanySettings,
+} from "./companySettingsService.js";
 
 function slugify(name) {
   return (
@@ -395,6 +399,100 @@ export async function updateSubsidiaryStatus(holdingId, subsidiaryId, status) {
   }
 
   return updateCompanyStatus(subsidiaryId, status);
+}
+
+/**
+ * Détail filiale pour le siège : fiche company + coordonnées company_settings.
+ */
+export async function getSubsidiaryDetail(holdingId, subsidiaryId) {
+  if (!(await isHoldingCompany(holdingId))) {
+    const err = new Error("Seul un siège (holding) peut consulter ses filiales");
+    err.status = 403;
+    throw err;
+  }
+  if (!(await isSubsidiaryOf(holdingId, subsidiaryId))) {
+    const err = new Error("Filiale introuvable pour ce siège");
+    err.status = 404;
+    throw err;
+  }
+
+  const company = await getCompanyById(subsidiaryId);
+  const settings = await getCompanySettings(subsidiaryId);
+  return {
+    ...company,
+    city: settings?.city || "",
+    address: settings?.address || "",
+    phone: settings?.phone || "",
+    email: settings?.email || "",
+  };
+}
+
+/**
+ * Met à jour les infos d'une filiale (nom, pays, coordonnées).
+ */
+export async function updateSubsidiaryProfile(
+  holdingId,
+  subsidiaryId,
+  payload = {},
+  audit = {},
+) {
+  if (!(await isHoldingCompany(holdingId))) {
+    const err = new Error("Seul un siège (holding) peut modifier ses filiales");
+    err.status = 403;
+    throw err;
+  }
+  if (!(await isSubsidiaryOf(holdingId, subsidiaryId))) {
+    const err = new Error("Filiale introuvable pour ce siège");
+    err.status = 404;
+    throw err;
+  }
+
+  const id = Number(subsidiaryId);
+  const name = String(payload.name || "").trim().slice(0, 160);
+  if (!name) {
+    const err = new Error("Le nom de la filiale est requis");
+    err.status = 400;
+    throw err;
+  }
+  const country = String(payload.country || "").trim().slice(0, 120);
+  const city = String(payload.city || "").trim().slice(0, 120);
+  const address = String(payload.address || "").trim().slice(0, 255);
+  const phone = String(payload.phone || "").trim().slice(0, 60);
+  const email = String(payload.email || "").trim().toLowerCase().slice(0, 160);
+
+  const previous = await one("SELECT name, country FROM companies WHERE id = ?", [
+    id,
+  ]);
+
+  await tx(async (db) => {
+    await db.run(
+      `UPDATE companies
+       SET name = ?, country = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [name, country || null, id],
+    );
+    await ensureCompanySettings(db, id);
+    await db.run(
+      `UPDATE company_settings
+       SET company_name = ?, country = ?, city = ?, address = ?, phone = ?, email = ?,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE company_id = ? OR (company_id IS NULL AND id = ?)`,
+      [name, country, city, address, phone, email, id, id],
+    );
+  });
+
+  await logActivity({
+    type: "subsidiary_updated",
+    label: "Filiale mise à jour",
+    detail: `${previous?.name || `#${id}`} → ${name}${
+      country ? ` · ${country}` : ""
+    }`,
+    actorId: audit.actorId,
+    actorName: audit.actorName,
+    ipAddress: audit.ipAddress,
+  });
+
+  return getSubsidiaryDetail(holdingId, id);
 }
 
 export function listHoldings() {

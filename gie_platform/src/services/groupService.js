@@ -242,6 +242,58 @@ export async function createSubsidiary(payload) {
   return created;
 }
 
+export async function getSubsidiaryDetail(subsidiaryId) {
+  if (USE_MOCK_JSON) {
+    const overview = buildMockOverview();
+    const found = overview.subsidiaries.find(
+      (s) => String(s.id) === String(subsidiaryId),
+    );
+    if (!found) throw new Error("Filiale introuvable");
+    return {
+      ...found,
+      city: found.city || "",
+      address: found.address || "",
+      phone: found.phone || "",
+      email: found.email || "",
+    };
+  }
+  const res = await apiFetch(
+    `${API_BASE_URL}/group/subsidiaries/${subsidiaryId}`,
+  );
+  return handleResponse(res);
+}
+
+export async function updateSubsidiaryProfile(subsidiaryId, payload) {
+  if (USE_MOCK_JSON) {
+    const found = findMockSubsidiary(subsidiaryId);
+    if (!found) throw new Error("Filiale introuvable");
+    const next = {
+      name: String(payload?.name || found.name || "").trim(),
+      country: String(payload?.country || "").trim(),
+      city: String(payload?.city || "").trim(),
+      address: String(payload?.address || "").trim(),
+      phone: String(payload?.phone || "").trim(),
+      email: String(payload?.email || "").trim().toLowerCase(),
+    };
+    if (!next.name) throw new Error("Le nom de la filiale est requis");
+    const updated = writeMockSubsidiary(found, next);
+    notifyGroupChanged();
+    return updated;
+  }
+
+  const res = await apiFetch(
+    `${API_BASE_URL}/group/subsidiaries/${subsidiaryId}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload || {}),
+    },
+  );
+  const updated = await handleResponse(res);
+  notifyGroupChanged();
+  return updated;
+}
+
 export async function updateSubsidiaryStatus(subsidiaryId, status) {
   if (USE_MOCK_JSON) {
     const list = readMockCreatedSubsidiaries();

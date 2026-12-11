@@ -65,7 +65,7 @@ export function buildGroupSubsidiariesTableColumns({
               open={menuOpenId === row.id}
               onOpenChange={(open) => setMenuOpenId(open ? row.id : null)}
               items={[
-                { key: "detail", label: "Voir le détail", icon: "eye" },
+                { key: "detail", label: "Voir détails", icon: "eye" },
                 ...(isActive
                   ? [
                       { key: "employees", label: "Employés de la filiale" },

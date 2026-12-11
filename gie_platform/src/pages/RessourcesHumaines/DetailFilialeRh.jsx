@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { Building2, MapPin, Phone, Save, UserRound } from "lucide-react";
 import { RH_BASE } from "../../constants/routes";
 import authService from "../../services/authService";
 import { canShowGroupView } from "../../constants/companyTypes";
+import { COUNTRY_CURRENCY_OPTIONS } from "../../constants/countriesCurrencies";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ListPageHeader from "../../components/ui/ListPageHeader";
 import StatusPill from "../../components/ui/StatusPill";
@@ -14,6 +16,8 @@ import SubsidiaryModulesPanel from "../../components/features/ressources-humaine
 import SubsidiaryQuitusLinkPanel from "../../components/features/ressources-humaines/SubsidiaryQuitusLinkPanel";
 import {
   getGroupOverview,
+  getSubsidiaryDetail,
+  updateSubsidiaryProfile,
   updateSubsidiaryStatus,
 } from "../../services/groupService";
 import { getEmployes } from "../../services/employesService";
@@ -33,13 +37,33 @@ const ONGLETS = [
   { id: "conges", label: "Congés" },
 ];
 
+function formFromFiliale(filiale) {
+  return {
+    name: filiale?.name || "",
+    country: filiale?.country || "",
+    city: filiale?.city || "",
+    address: filiale?.address || "",
+    phone: filiale?.phone || "",
+    email: filiale?.email || "",
+  };
+}
+
 export default function DetailFilialeRh() {
   const { companyId } = useParams();
   const navigate = useNavigate();
-  const [holding, setHolding] = useState(null);
+  const [holdingName, setHoldingName] = useState(
+    () => authService.getUser()?.companyName || "Siège",
+  );
+  const [holdingWithQuitus, setHoldingWithQuitus] = useState(
+    () => Boolean(authService.getUser()?.withQuitus),
+  );
+  const [holdingModules, setHoldingModules] = useState([]);
   const [filiale, setFiliale] = useState(null);
+  const [form, setForm] = useState(formFromFiliale(null));
   const [loading, setLoading] = useState(true);
+  const [savingInfo, setSavingInfo] = useState(false);
   const [error, setError] = useState("");
+  const [infoError, setInfoError] = useState("");
   const [onglet, setOnglet] = useState("employes");
   const [employes, setEmployes] = useState([]);
   const [conges, setConges] = useState([]);
@@ -55,23 +79,23 @@ export default function DetailFilialeRh() {
   const reloadFiliale = useCallback(() => {
     setLoading(true);
     setError("");
-    getGroupOverview()
-      .then((data) => {
-        const user = authService.getUser();
-        if (!canShowGroupView(user)) {
-          navigate(`${RH_BASE}/tableau-de-bord`, { replace: true });
-          return;
-        }
-        setHolding(data?.holding || null);
-        const found = (data?.subsidiaries || []).find(
-          (s) => String(s.id) === String(companyId),
-        );
-        if (!found) {
-          setFiliale(null);
-          setError("Filiale introuvable");
-          return;
-        }
+    const user = authService.getUser();
+    if (!canShowGroupView(user)) {
+      navigate(`${RH_BASE}/tableau-de-bord`, { replace: true });
+      return;
+    }
+    Promise.all([getSubsidiaryDetail(companyId), getGroupOverview().catch(() => null)])
+      .then(([found, overview]) => {
         setFiliale(found);
+        setForm(formFromFiliale(found));
+        if (overview?.holding) {
+          setHoldingName(overview.holding.name || user?.companyName || "Siège");
+          setHoldingWithQuitus(Boolean(overview.holding.withQuitus));
+          setHoldingModules(overview.holding.modules || []);
+        } else {
+          setHoldingName(user?.companyName || "Siège");
+          setHoldingWithQuitus(Boolean(user?.withQuitus));
+        }
       })
       .catch((err) => {
         setFiliale(null);
@@ -84,10 +108,7 @@ export default function DetailFilialeRh() {
     if (!companyId) return;
     setListesLoading(true);
     setListesError("");
-    Promise.all([
-      getEmployes({ companyId }),
-      getConges({ companyId }),
-    ])
+    Promise.all([getEmployes({ companyId }), getConges({ companyId })])
       .then(([emps, cgs]) => {
         setEmployes(Array.isArray(emps) ? emps : []);
         setConges(Array.isArray(cgs) ? cgs : []);
@@ -112,7 +133,19 @@ export default function DetailFilialeRh() {
 
   const isActive = filiale?.status === "active";
 
-  /** Pose le contexte filiale puis navigue (détail employé / congé). */
+  const dirty = useMemo(() => {
+    if (!filiale) return false;
+    const initial = formFromFiliale(filiale);
+    return Object.keys(initial).some(
+      (key) => String(form[key] || "") !== String(initial[key] || ""),
+    );
+  }, [filiale, form]);
+
+  const setField = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setInfoError("");
+  };
+
   const naviguerDansFiliale = useCallback(
     (path) => {
       if (!filiale) return;
@@ -124,6 +157,35 @@ export default function DetailFilialeRh() {
     },
     [filiale, navigate],
   );
+
+  const saveInfos = async (e) => {
+    e.preventDefault();
+    if (!filiale || savingInfo) return;
+    if (!form.name.trim()) {
+      setInfoError("Le nom de la filiale est requis.");
+      return;
+    }
+    setSavingInfo(true);
+    setInfoError("");
+    try {
+      const updated = await updateSubsidiaryProfile(filiale.id, {
+        name: form.name.trim(),
+        country: form.country.trim(),
+        city: form.city.trim(),
+        address: form.address.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+      });
+      setFiliale(updated);
+      setForm(formFromFiliale(updated));
+      setSuccessMessage("Informations de la filiale enregistrées.");
+      setSuccessOpen(true);
+    } catch (err) {
+      setInfoError(err.message || "Impossible d’enregistrer les informations.");
+    } finally {
+      setSavingInfo(false);
+    }
+  };
 
   const applyStatusChange = async () => {
     if (!filiale || statusUpdating) return;
@@ -232,6 +294,8 @@ export default function DetailFilialeRh() {
     : `Réactiver ${filiale.name} ? L'accès sera rétabli pour les utilisateurs de la filiale.`;
 
   const congesEnAttente = conges.filter((c) => c.statut === "En attente").length;
+  const offreLabel =
+    holdingWithQuitus || filiale.withQuitus ? "GIE + Quitus" : "GIE uniquement";
 
   return (
     <div className="rh-group-page">
@@ -269,7 +333,7 @@ export default function DetailFilialeRh() {
                 to: `${RH_BASE}/tableau-de-bord`,
               },
               { label: "Vue groupe", to: `${RH_BASE}/vue-groupe` },
-              { label: filiale.name, current: true },
+              { label: "Voir détails", current: true },
             ]}
           />
         }
@@ -296,32 +360,150 @@ export default function DetailFilialeRh() {
         }
       />
 
-      <p className="rh-group-detail__lead">
-        Filiale de <strong>{holding?.name || "Siège"}</strong>
-        {filiale.country ? ` · ${filiale.country}` : ""}
-        {" · "}
-        {employes.length} employé{employes.length > 1 ? "s" : ""}
-        {" · "}
-        {congesEnAttente} congé{congesEnAttente > 1 ? "s" : ""} en attente
-        {" · "}
-        Offre{" "}
-        {holding?.withQuitus || filiale.withQuitus
-          ? "GIE + Quitus"
-          : "GIE uniquement"}
-      </p>
+      <header className="rh-group-detail-hero">
+        <div className="rh-group-detail-hero__main">
+          <span className="rh-group-detail-hero__avatar" aria-hidden>
+            {String(filiale.name || "?").charAt(0).toUpperCase()}
+          </span>
+          <div className="rh-group-detail-hero__body">
+            <div className="rh-group-detail-hero__title-row">
+              <p className="rh-group-detail-hero__eyebrow">Voir détails</p>
+              {filiale.slug ? (
+                <code className="rh-group-detail-hero__slug">{filiale.slug}</code>
+              ) : null}
+            </div>
+            <ul className="rh-group-detail-hero__chips">
+              <li>Filiale de {holdingName}</li>
+              {filiale.country ? <li>{filiale.country}</li> : null}
+              <li>{offreLabel}</li>
+            </ul>
+          </div>
+        </div>
+        <dl className="rh-group-detail-hero__stats">
+          <div>
+            <dt>Employés</dt>
+            <dd>{employes.length}</dd>
+          </div>
+          <div>
+            <dt>Congés en attente</dt>
+            <dd>{congesEnAttente}</dd>
+          </div>
+          <div>
+            <dt>Comptes</dt>
+            <dd>{filiale.usersCount ?? 0}</dd>
+          </div>
+        </dl>
+      </header>
 
-      <section className="rh-group-detail-card" aria-labelledby="filiale-infos">
-        <h2 id="filiale-infos" className="rh-group-detail-card__title">
-          Informations
-        </h2>
-        <dl className="rh-group-detail-dl rh-group-detail-dl--page">
+      <form
+        className="rh-group-detail-card rh-group-detail-card--form"
+        onSubmit={saveInfos}
+        aria-labelledby="filiale-infos"
+      >
+        <div className="rh-group-detail-card__head">
+          <div>
+            <h2 id="filiale-infos" className="rh-group-detail-card__title">
+              Informations
+            </h2>
+            <p className="rh-group-detail-card__hint">
+              Modifiez l’identité et les coordonnées de cette filiale.
+            </p>
+          </div>
+          <button
+            type="submit"
+            className="btn-primary rh-group-detail__save"
+            disabled={savingInfo || !dirty}
+          >
+            <Save size={15} aria-hidden />
+            {savingInfo ? "Enregistrement…" : "Enregistrer"}
+          </button>
+        </div>
+
+        {infoError ? <p className="rh-group-error">{infoError}</p> : null}
+
+        <div className="rh-group-form__grid rh-group-detail-form-grid">
+          <label className="rh-group-form__field">
+            <span>
+              <Building2 size={14} aria-hidden /> Nom de la filiale
+            </span>
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => setField("name", e.target.value)}
+              required
+              disabled={!isActive && false}
+            />
+          </label>
+          <label className="rh-group-form__field">
+            <span>
+              <MapPin size={14} aria-hidden /> Pays
+            </span>
+            <select
+              value={form.country}
+              onChange={(e) => setField("country", e.target.value)}
+            >
+              <option value="">— Choisir —</option>
+              {form.country &&
+              !COUNTRY_CURRENCY_OPTIONS.some((o) => o.pays === form.country) ? (
+                <option value={form.country}>{form.country}</option>
+              ) : null}
+              {COUNTRY_CURRENCY_OPTIONS.map((opt) => (
+                <option key={opt.pays} value={opt.pays}>
+                  {opt.pays}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="rh-group-form__field">
+            <span>
+              <MapPin size={14} aria-hidden /> Ville
+            </span>
+            <input
+              type="text"
+              value={form.city}
+              onChange={(e) => setField("city", e.target.value)}
+              placeholder="Abidjan, Cotonou…"
+            />
+          </label>
+          <label className="rh-group-form__field">
+            <span>
+              <Phone size={14} aria-hidden /> Téléphone
+            </span>
+            <input
+              type="tel"
+              value={form.phone}
+              onChange={(e) => setField("phone", e.target.value)}
+              placeholder="+229 …"
+            />
+          </label>
+          <label className="rh-group-form__field">
+            <span>
+              <MapPin size={14} aria-hidden /> Adresse
+            </span>
+            <input
+              type="text"
+              value={form.address}
+              onChange={(e) => setField("address", e.target.value)}
+              placeholder="Adresse postale"
+            />
+          </label>
+          <label className="rh-group-form__field">
+            <span>
+              <UserRound size={14} aria-hidden /> E-mail
+            </span>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => setField("email", e.target.value)}
+              placeholder="contact@filiale.com"
+            />
+          </label>
+        </div>
+
+        <dl className="rh-group-detail-meta-row">
           <div>
             <dt>Identifiant</dt>
             <dd>{filiale.slug || "—"}</dd>
-          </div>
-          <div>
-            <dt>Pays</dt>
-            <dd>{filiale.country || "—"}</dd>
           </div>
           <div>
             <dt>Statut</dt>
@@ -337,35 +519,37 @@ export default function DetailFilialeRh() {
             <dd>{filiale.usersCount ?? 0}</dd>
           </div>
         </dl>
-      </section>
+      </form>
 
-      <SubsidiaryModulesPanel
-        filiale={filiale}
-        holdingModules={holding?.modules || []}
-        holdingWithQuitus={Boolean(holding?.withQuitus)}
-        onSaved={(updated) => {
-          if (updated) {
-            setFiliale((current) => ({ ...current, ...updated }));
-          }
-          reloadFiliale();
-        }}
-      />
+      <div className="rh-group-detail-split">
+        <SubsidiaryModulesPanel
+          filiale={filiale}
+          holdingModules={holdingModules}
+          holdingWithQuitus={holdingWithQuitus}
+          onSaved={(updated) => {
+            if (updated) {
+              setFiliale((current) => ({ ...current, ...updated }));
+            }
+            reloadFiliale();
+          }}
+        />
 
-      <SubsidiaryQuitusLinkPanel
-        filiale={filiale}
-        holdingWithQuitus={Boolean(holding?.withQuitus)}
-        onSaved={(nextLien) => {
-          setFiliale((current) =>
-            current
-              ? {
-                  ...current,
-                  quitusSocieteId: nextLien?.societeId || "",
-                }
-              : current,
-          );
-          reloadFiliale();
-        }}
-      />
+        <SubsidiaryQuitusLinkPanel
+          filiale={filiale}
+          holdingWithQuitus={holdingWithQuitus}
+          onSaved={(nextLien) => {
+            setFiliale((current) =>
+              current
+                ? {
+                    ...current,
+                    quitusSocieteId: nextLien?.societeId || "",
+                  }
+                : current,
+            );
+            reloadFiliale();
+          }}
+        />
+      </div>
 
       <section className="rh-group-detail-card" aria-label="Listes de la filiale">
         <div
@@ -412,9 +596,7 @@ export default function DetailFilialeRh() {
           </p>
         ) : null}
 
-        {listesError ? (
-          <p className="rh-group-error">{listesError}</p>
-        ) : null}
+        {listesError ? <p className="rh-group-error">{listesError}</p> : null}
 
         {listesLoading ? (
           <p className="rh-group-loading">Chargement des listes…</p>
