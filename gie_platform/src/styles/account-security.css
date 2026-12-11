@@ -156,6 +156,14 @@
   color: rgba(30, 58, 138, 0.7);
 }
 
+.pwd-form__readonly,
+.login-page input.pwd-form__readonly {
+  background: #f1f5f9;
+  color: #0f172a;
+  cursor: default;
+  font-weight: 600;
+}
+
 .pwd-page .pwd-form__actions .btn-primary {
   width: 100%;
 }

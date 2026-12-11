@@ -359,6 +359,8 @@ export async function createEmploye(companyId, payload) {
     fullName: payload.fullName,
     username: accountCredentials.username,
     temporaryPassword: accountCredentials.temporaryPassword,
+    userId: accountCredentials.id,
+    tokenVersion: accountCredentials.tokenVersion ?? 0,
   });
 
   return {

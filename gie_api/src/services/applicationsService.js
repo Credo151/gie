@@ -14,9 +14,12 @@ import {
 import { logActivity } from "./activityService.js";
 import {
   sendApplicationApprovedEmail,
+  sendApplicationReceivedApplicantEmail,
+  sendApplicationReceivedStaffEmail,
   sendApplicationRejectedEmail,
 } from "./mailService.js";
 import { getQuitusGieStatus, listQuitusSocietes } from "./quitusClient.js";
+import { SUPER_ADMIN } from "../constants/roles.js";
 
 export const APPLICATION_STATUSES = ["pending", "approved", "rejected"];
 export const APPLICATION_SOURCES = ["registration", "demo", "quitus"];
@@ -196,6 +199,103 @@ export async function countPendingApplications() {
   return row?.n ?? 0;
 }
 
+function splitEmails(raw) {
+  return String(raw || "")
+    .split(/[,;\s]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+}
+
+/**
+ * Destinataires staff pour l'accusé / alerte nouvelle demande :
+ * notifyEmail (paramètres), supportEmail, e-mails des super-admins.
+ */
+async function resolveApplicationStaffNotifyEmails(settings) {
+  const set = new Set();
+  for (const email of splitEmails(settings?.extras?.notifyEmail)) {
+    set.add(email);
+  }
+  for (const email of splitEmails(settings?.supportEmail)) {
+    set.add(email);
+  }
+  try {
+    const rows = await many(
+      `SELECT email FROM users
+       WHERE role = ? AND coalesce(email, '') != ''`,
+      [SUPER_ADMIN],
+    );
+    for (const row of rows || []) {
+      for (const email of splitEmails(row.email)) {
+        set.add(email);
+      }
+    }
+  } catch {
+    // Best-effort : notifyEmail / support suffisent.
+  }
+  return [...set];
+}
+
+async function notifyApplicationReceived(application, audit = {}) {
+  if (!application?.contactEmail) return;
+
+  try {
+    await sendApplicationReceivedApplicantEmail({
+      to: application.contactEmail,
+      contactName: application.contactName,
+      companyName: application.companyName,
+      source: application.source,
+    });
+  } catch (err) {
+    console.error("[mail] accusé candidat:", err?.message || err);
+  }
+
+  try {
+    const { getPlatformSettings } = await import("./adminPlatformService.js");
+    const settings = await getPlatformSettings();
+    if (settings?.extras?.notifyNewApplications === false) {
+      return;
+    }
+
+    const staffEmails = await resolveApplicationStaffNotifyEmails(settings);
+    const staffPayload = {
+      companyName: application.companyName,
+      contactName: application.contactName,
+      contactEmail: application.contactEmail,
+      source: application.source,
+      applicationId: application.id,
+      country: application.country,
+    };
+
+    const results = [];
+    for (const to of staffEmails) {
+      // Ne pas renvoyer le même mail au candidat s'il est aussi dans la liste staff.
+      if (to === String(application.contactEmail || "").toLowerCase()) continue;
+      results.push(await sendApplicationReceivedStaffEmail({ ...staffPayload, to }));
+    }
+
+    const delivered = results.filter((r) => r?.sent || r?.simulated);
+    await logActivity({
+      type: "application_notify",
+      label: "Accusé nouvelle demande",
+      detail: staffEmails.length
+        ? `Accusé staff → ${staffEmails.join(", ")} — ${application.companyName}`
+        : `Aucun destinataire staff configuré — ${application.companyName}`,
+      actorId: audit.actorId,
+      actorName: "Système",
+      ipAddress: audit.ipAddress,
+    });
+
+    if (!delivered.length && !staffEmails.length) {
+      console.warn(
+        "[mail] aucune adresse staff pour notifier la demande",
+        application.id,
+      );
+    }
+  } catch (err) {
+    console.error("[mail] accusé staff:", err?.message || err);
+  }
+}
+
 export async function createApplication(payload, source = "registration", audit = {}) {
   const fields = normalizePayload(payload, source);
 
@@ -265,24 +365,8 @@ export async function createApplication(payload, source = "registration", audit 
     ipAddress: audit.ipAddress,
   });
 
-  try {
-    const { getPlatformSettings } = await import("./adminPlatformService.js");
-    const settings = await getPlatformSettings();
-    if (settings?.extras?.notifyNewApplications !== false) {
-      await logActivity({
-        type: "application_notify",
-        label: "Alerte nouvelle demande",
-        detail: settings.extras?.notifyEmail
-          ? `Notification prévue vers ${settings.extras.notifyEmail} — ${fields.companyName}`
-          : `Notification équipe — ${fields.companyName} (${settings.supportEmail || "support"})`,
-        actorId: audit.actorId,
-        actorName: "Système",
-        ipAddress: audit.ipAddress,
-      });
-    }
-  } catch {
-    // La notification journalisée ne doit pas bloquer le dépôt.
-  }
+  // Accusé candidat + alerte super-admin (best-effort, ne bloque pas le dépôt).
+  await notifyApplicationReceived(created, audit);
 
   return created;
 }
@@ -503,6 +587,8 @@ export async function createApplicationFromQuitus(payload = {}, audit = {}) {
     ipAddress: audit.ipAddress,
   });
 
+  await notifyApplicationReceived(created, audit);
+
   return { application: created, created: true };
 }
 
@@ -671,6 +757,8 @@ export async function approveApplication(
     temporaryPassword: adminAccount.temporaryPassword,
     modules: grantedModules.map((key) => COMPANY_MODULE_LABELS[key] || key),
     message: candidateMessage,
+    userId: adminAccount.id,
+    tokenVersion: adminAccount.tokenVersion ?? 0,
   });
 
   return {

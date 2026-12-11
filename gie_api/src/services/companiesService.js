@@ -26,7 +26,12 @@ import { countPendingApplications } from "./applicationsService.js";
 import { logActivity } from "./activityService.js";
 import { getPlatformSettings } from "./adminPlatformService.js";
 import { getQuitusGieStatus } from "./quitusClient.js";
-import { sendCompanyAdminCredentialsEmail } from "./mailService.js";
+import {
+  sendApplicationReceivedApplicantEmail,
+  sendCompanyAdminCredentialsEmail,
+  scheduleDelayedTask,
+} from "./mailService.js";
+import { config } from "../config.js";
 
 function mailOutcome(mail) {
   return {
@@ -457,7 +462,8 @@ async function createAdminUser(db, { adminEmail, adminFullName, companyId }) {
   const passwordHash = bcrypt.hashSync(temporaryPassword, 10);
 
   const existing = await db.one(
-    `SELECT id, username, company_id, status, role
+    `SELECT id, username, company_id, status, role,
+            COALESCE(token_version, 0) AS token_version
      FROM users WHERE lower(email) = ?`,
     [adminEmail],
   );
@@ -505,10 +511,12 @@ async function createAdminUser(db, { adminEmail, adminFullName, companyId }) {
     );
 
     return {
+      id: existing.id,
       email: adminEmail,
       username: existing.username,
       temporaryPassword,
       fullName: adminFullName,
+      tokenVersion: Number(existing.token_version || 0) + 1,
       reused: true,
     };
   }
@@ -526,7 +534,7 @@ async function createAdminUser(db, { adminEmail, adminFullName, companyId }) {
     suffix += 1;
   }
 
-  await db.run(
+  const inserted = await db.run(
     `
     INSERT INTO users (username, email, password_hash, role, company_id, full_name, must_change_password)
     VALUES (?, ?, ?, ?, ?, ?, 1)
@@ -534,7 +542,14 @@ async function createAdminUser(db, { adminEmail, adminFullName, companyId }) {
     [username, adminEmail, passwordHash, COMPANY_ADMIN, companyId, adminFullName],
   );
 
-  return { email: adminEmail, username, temporaryPassword, fullName: adminFullName };
+  return {
+    id: inserted.id,
+    email: adminEmail,
+    username,
+    temporaryPassword,
+    fullName: adminFullName,
+    tokenVersion: 0,
+  };
 }
 
 /**
@@ -673,20 +688,44 @@ export async function createCompany(payload, audit = {}, options = {}) {
   }
 
   if (result.adminAccount && options.sendCredentialsEmail !== false) {
-    const mail = await sendCompanyAdminCredentialsEmail({
+    const companyName = result.company?.name || name;
+    const credentialsPayload = {
       to: result.adminAccount.email,
       fullName: result.adminAccount.fullName,
       username: result.adminAccount.username,
       temporaryPassword: result.adminAccount.temporaryPassword,
-      companyName: result.company?.name || name,
+      companyName,
       companyType,
+      userId: result.adminAccount.id,
+      tokenVersion: result.adminAccount.tokenVersion ?? 0,
+    };
+
+    // 1) Accusé de réception / étude du dossier (immédiat).
+    const ack = await sendApplicationReceivedApplicantEmail({
+      to: result.adminAccount.email,
+      contactName: result.adminAccount.fullName,
+      companyName,
+      source: "registration",
     });
+
+    // 2) Accès quelques minutes plus tard (ne bloque pas la réponse SA).
+    const delayMs = config.mail.credentialsDelayMs;
+    scheduleDelayedTask(async () => {
+      const mail = await sendCompanyAdminCredentialsEmail(credentialsPayload);
+      console.log(
+        `[mail] accès admin après accusé (${delayMs}ms) → ${credentialsPayload.to}`,
+        mail.sent ? "envoyé" : mail.simulated ? "simulé" : mail.error || "échec",
+      );
+      return mail;
+    }, delayMs);
+
     result.adminAccount = {
       ...result.adminAccount,
-      temporaryPassword: mail.sent
-        ? undefined
-        : result.adminAccount.temporaryPassword,
-      ...mailOutcome(mail),
+      // Mot de passe encore utile à l'écran SA (l'e-mail d'accès part plus tard).
+      acknowledgmentEmailSent: Boolean(ack?.sent || ack?.simulated),
+      credentialsEmailScheduled: true,
+      credentialsEmailDelayMs: delayMs,
+      ...mailOutcome(ack),
     };
   }
 

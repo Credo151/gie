@@ -172,6 +172,9 @@ export default function NouvelleFilialeRh() {
         emailSent: result.adminAccount.emailSent,
         emailSimulated: result.adminAccount.emailSimulated,
         emailError: result.adminAccount.emailError,
+        credentialsEmailScheduled:
+          result.adminAccount.credentialsEmailScheduled,
+        credentialsEmailDelayMs: result.adminAccount.credentialsEmailDelayMs,
       });
     } catch (err) {
       setError(err.message || `Impossible de créer la ${entityLabel}`);

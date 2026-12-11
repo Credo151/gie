@@ -1,20 +1,28 @@
 /**
  * Notifications in-app (par entreprise) + localStorage.
  * Liste vide = état légitime — pas de seed démo cross-tenant.
- * Prêt à brancher une API plus tard.
+ * Portail super-admin : clé « platform » + sync des demandes en attente.
  */
 
 import authService from "./authService";
+import { ADMIN_BASE } from "../constants/routes";
+import { PLATFORM_STAFF_ROLES } from "../constants/platformRoles";
 
 const STORAGE_PREFIX = "gie_notifications_v1_";
 /** Ancienne clé globale (seed démo K-POLYGONE) — ne plus l’utiliser. */
 const LEGACY_STORAGE_KEY = "gie_notifications_v1";
 const EVENT = "gie:notifications-changed";
+const PLATFORM_SCOPE = "platform";
+const PENDING_DEMANDES_NOTIF_ID = "platform-pending-demandes";
 
 /** @typedef {{ id: string, title: string, body: string, createdAt: string, read: boolean, href?: string }} AppNotification */
 
 function emit() {
   window.dispatchEvent(new CustomEvent(EVENT));
+}
+
+function isPlatformStaffUser(user = authService.getUser()) {
+  return Boolean(user?.role && PLATFORM_STAFF_ROLES.includes(user.role));
 }
 
 function currentCompanyId() {
@@ -23,6 +31,9 @@ function currentCompanyId() {
 }
 
 function storageKey(companyId = currentCompanyId()) {
+  if (isPlatformStaffUser()) {
+    return `${STORAGE_PREFIX}${PLATFORM_SCOPE}`;
+  }
   return `${STORAGE_PREFIX}${companyId || "anon"}`;
 }
 
@@ -73,6 +84,45 @@ export function subscribeNotifications(callback) {
     window.removeEventListener(EVENT, handler);
     window.removeEventListener("storage", handler);
   };
+}
+
+/**
+ * Met à jour la cloche topbar super-admin selon le nombre de demandes pending.
+ * @param {number} pendingCount
+ */
+export function syncPlatformApplicationNotifications(pendingCount) {
+  if (!isPlatformStaffUser()) return listNotifications();
+
+  const count = Math.max(0, Number(pendingCount) || 0);
+  const current = listNotifications().filter(
+    (n) => n.id !== PENDING_DEMANDES_NOTIF_ID,
+  );
+
+  if (count <= 0) {
+    save(current);
+    return current;
+  }
+
+  const existing = listNotifications().find(
+    (n) => n.id === PENDING_DEMANDES_NOTIF_ID,
+  );
+  const nextItem = {
+    id: PENDING_DEMANDES_NOTIF_ID,
+    title:
+      count === 1
+        ? "1 demande en attente"
+        : `${count} demandes en attente`,
+    body:
+      count === 1
+        ? "Un nouveau dossier d’inscription attend votre examen."
+        : "Des dossiers d’inscription attendent votre examen.",
+    createdAt: existing?.createdAt || new Date().toISOString(),
+    read: false,
+    href: `${ADMIN_BASE}/demandes`,
+  };
+
+  save([nextItem, ...current]);
+  return [nextItem, ...current];
 }
 
 export { EVENT as NOTIFICATIONS_EVENT };

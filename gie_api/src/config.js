@@ -96,6 +96,11 @@ export const config = {
     from:
       String(process.env.MAIL_FROM || process.env.SMTP_FROM || "").trim() ||
       "GIE <noreply@gie-platform.com>",
+    /** Délai entre l'accusé de réception et l'e-mail d'accès (création SA). */
+    credentialsDelayMs: Math.max(
+      0,
+      Number(process.env.MAIL_CREDENTIALS_DELAY_MS) || 2 * 60 * 1000,
+    ),
   },
   smtp: {
     host: process.env.SMTP_HOST || "",

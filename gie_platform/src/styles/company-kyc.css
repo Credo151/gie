@@ -19,7 +19,8 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* S’adapte à la largeur réelle du conteneur (carte inscription ~650px). */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 12px;
 }
 
@@ -150,13 +151,7 @@
   padding: 12px;
 }
 
-@media (max-width: 960px) {
-  .kyc-docs__list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
+@media (max-width: 480px) {
   .kyc-docs__list {
     grid-template-columns: 1fr;
   }

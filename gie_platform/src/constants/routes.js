@@ -52,6 +52,9 @@ export const LOGIN_ENTRY = DEMO_MODE ? LOGIN_DEMO : LOGIN;
 /** Changement de mot de passe imposé à la première connexion. */
 export const CHANGE_PASSWORD = "/changer-mot-de-passe";
 
+/** Définition du mot de passe depuis le lien e-mail (invitation). */
+export const SET_PASSWORD = "/definir-mot-de-passe";
+
 /** Page commerciale publique */
 export const ACCUEIL = "/accueil";
 

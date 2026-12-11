@@ -70,30 +70,25 @@ async function readError(response, fallback) {
   return new Error(error.message || fallback);
 }
 
-function matchEmployeeLogin(username, password) {
-  const login = String(username || "").trim().toLowerCase();
+function matchEmployeeLogin(email, password) {
+  const login = String(email || "").trim().toLowerCase();
   const pwd = String(password || "");
-  const byUsername =
-    login === EMPLOYEE_CREDENTIALS.username &&
-    pwd === EMPLOYEE_CREDENTIALS.password;
-  const byEmail =
-    login === EMPLOYEE_CREDENTIALS.email &&
-    pwd === EMPLOYEE_CREDENTIALS.password;
-  return byUsername || byEmail ? EMPLOYEE_CREDENTIALS.user : null;
+  return login === EMPLOYEE_CREDENTIALS.email &&
+    pwd === EMPLOYEE_CREDENTIALS.password
+    ? EMPLOYEE_CREDENTIALS.user
+    : null;
 }
 
-function matchSuperAdminLogin(username, password) {
+function matchSuperAdminLogin(email, password) {
   // Jamais de mot de passe super-admin en dur : uniquement variable locale non commitée.
   const expected = String(import.meta.env.VITE_MOCK_SUPER_ADMIN_PASSWORD || "");
   if (!expected) return null;
 
-  const login = String(username || "").trim().toLowerCase();
+  const login = String(email || "").trim().toLowerCase();
   const pwd = String(password || "");
-  const byUsername =
-    login === SUPER_ADMIN_CREDENTIALS.username && pwd === expected;
-  const byEmail =
-    login === SUPER_ADMIN_CREDENTIALS.email && pwd === expected;
-  return byUsername || byEmail ? SUPER_ADMIN_CREDENTIALS.user : null;
+  return login === SUPER_ADMIN_CREDENTIALS.email && pwd === expected
+    ? SUPER_ADMIN_CREDENTIALS.user
+    : null;
 }
 
 function mockCompanyAdminLogin() {
@@ -110,14 +105,17 @@ function mockCompanyAdminLogin() {
 }
 
 class AuthService {
-  async login(username, password) {
+  async login(emailOrUsername, password) {
+    const email = String(emailOrUsername || "")
+      .trim()
+      .toLowerCase();
     if (!USE_MOCK_JSON) {
       let response;
       try {
         response = await fetch(`${API_BASE_URL}/auth/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify({ email, password }),
         });
       } catch {
         throw new Error(
@@ -133,24 +131,24 @@ class AuthService {
       return storeSession(data.user);
     }
 
-    const superAdmin = matchSuperAdminLogin(username, password);
+    const superAdmin = matchSuperAdminLogin(email, password);
     if (superAdmin) {
       return storeSession(superAdmin);
     }
 
-    const employeeUser = matchEmployeeLogin(username, password);
+    const employeeUser = matchEmployeeLogin(email, password);
     if (employeeUser) {
       return storeSession(employeeUser);
     }
 
     if (
-      username === DEFAULT_CREDENTIALS.username &&
+      email === DEFAULT_CREDENTIALS.email &&
       password === DEFAULT_CREDENTIALS.password
     ) {
       return mockCompanyAdminLogin();
     }
 
-    throw new Error("Nom d'utilisateur ou mot de passe incorrect");
+    throw new Error("E-mail ou mot de passe incorrect");
   }
 
   /**
@@ -196,6 +194,33 @@ class AuthService {
     });
     if (!response.ok) {
       throw await readError(response, "Impossible de changer le mot de passe");
+    }
+    const data = await response.json();
+    storeSession(data.user);
+    return data;
+  }
+
+  /** Définir le mot de passe via le jeton du lien e-mail, puis ouvrir la session. */
+  async setPasswordFromInvite({ token, newPassword, confirmPassword }) {
+    if (USE_MOCK_JSON) {
+      if (newPassword !== confirmPassword) {
+        throw new Error("La confirmation ne correspond pas au nouveau mot de passe");
+      }
+      const user = {
+        ...(this.getUser() || { id: "mock", role: "company_admin" }),
+        mustChangePassword: false,
+      };
+      storeSession(user);
+      return { user, message: "Mot de passe défini avec succès" };
+    }
+
+    const response = await fetch(`${API_BASE_URL}/auth/set-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, newPassword, confirmPassword }),
+    });
+    if (!response.ok) {
+      throw await readError(response, "Impossible de définir le mot de passe");
     }
     const data = await response.json();
     storeSession(data.user);

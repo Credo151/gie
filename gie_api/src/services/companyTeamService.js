@@ -254,6 +254,8 @@ async function deliverCredentials(companyId, row, temporaryPassword) {
     temporaryPassword,
     companyName: company?.name,
     roleName: row.role_name,
+    userId: row.id,
+    tokenVersion: Number(row.token_version || 0),
   });
   return {
     email: row.email,
@@ -350,9 +352,10 @@ export async function resetCompanyUserPassword(companyId, userId, audit) {
     [bcrypt.hashSync(temporaryPassword, 10), existing.id],
   );
   await audited(audit, "password_reset", "Mot de passe gestionnaire réinitialisé", existing.full_name);
+  const refreshed = await getMemberRow(companyId, existing.id);
   return {
-    user: mapUser(await getMemberRow(companyId, existing.id)),
-    account: await deliverCredentials(companyId, existing, temporaryPassword),
+    user: mapUser(refreshed),
+    account: await deliverCredentials(companyId, refreshed, temporaryPassword),
   };
 }
 

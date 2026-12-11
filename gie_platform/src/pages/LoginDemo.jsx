@@ -15,13 +15,23 @@ import "../styles/styles.css";
 import "../styles/sidebar.css";
 
 const QUICK_ACCOUNTS = [
-  { id: "entreprise", label: "Entreprise", username: "admin", password: "admin123" },
-  { id: "employe", label: "Employé", username: "employe", password: "employe123" },
+  {
+    id: "entreprise",
+    label: "Entreprise",
+    email: "admin@gie-platform.com",
+    password: "admin123",
+  },
+  {
+    id: "employe",
+    label: "Employé",
+    email: "jeanne@gmail.com",
+    password: "employe123",
+  },
 ];
 
 export default function LoginDemo() {
   const navigate = useNavigate();
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -36,8 +46,9 @@ export default function LoginDemo() {
     e.preventDefault();
     setError("");
 
-    if (!username.trim()) {
-      setError("Veuillez entrer votre nom d'utilisateur");
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed) {
+      setError("Veuillez entrer votre adresse e-mail");
       return;
     }
 
@@ -49,18 +60,18 @@ export default function LoginDemo() {
     setLoading(true);
 
     try {
-      const response = await authService.login(username.trim(), password);
+      const response = await authService.login(trimmed, password);
       authService.setLoginSource("demo");
       navigate(getHomeRouteForUser(response.user));
     } catch (err) {
-      setError(err.message || "Nom d'utilisateur ou mot de passe incorrect");
+      setError(err.message || "E-mail ou mot de passe incorrect");
     } finally {
       setLoading(false);
     }
   };
 
   const fillAccount = (account) => {
-    setUsername(account.username);
+    setEmail(account.email);
     setPassword(account.password);
     setError("");
     if (!account.password) {
@@ -81,19 +92,32 @@ export default function LoginDemo() {
           </p>
 
           <div className="form-field">
-            <label>Nom d&apos;utilisateur</label>
+            <label htmlFor="demo-login-email">E-mail</label>
             <div className="input-container">
-              <span className="input-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>
-                  <path d="M21.6488 19.8751C20.2209 17.4067 18.0206 15.6367 15.4528 14.7976C16.723 14.0415 17.7098 12.8893 18.2618 11.518C18.8137 10.1468 18.9003 8.63224 18.5082 7.20701C18.1161 5.78178 17.267 4.52467 16.0912 3.62873C14.9155 2.73279 13.4782 2.24756 12 2.24756C10.5218 2.24756 9.08451 2.73279 7.90878 3.62873C6.73306 4.52467 5.88394 5.78178 5.49183 7.20701C5.09971 8.63224 5.18629 10.1468 5.73825 11.518C6.29021 12.8893 7.27704 14.0415 8.5472 14.7976C5.97938 15.6357 3.77907 17.4057 2.35126 19.8751C2.2989 19.9605 2.26417 20.0555 2.24912 20.1545C2.23407 20.2535 2.239 20.3545 2.26363 20.4516C2.28825 20.5487 2.33207 20.6399 2.3925 20.7197C2.45293 20.7996 2.52874 20.8666 2.61547 20.9167C2.7022 20.9667 2.79808 20.999 2.89745 21.0114C2.99683 21.0238 3.0977 21.0163 3.19409 20.9891C3.29049 20.9619 3.38047 20.9157 3.45872 20.8532C3.53697 20.7907 3.6019 20.7131 3.6497 20.6251C5.41595 17.5726 8.53782 15.7501 12 15.7501C15.4622 15.7501 18.5841 17.5726 20.3503 20.6251C20.3981 20.7131 20.4631 20.7907 20.5413 20.8532C20.6196 20.9157 20.7095 20.9619 20.8059 20.9891C20.9023 21.0163 21.0032 21.0238 21.1026 21.0114C21.2019 20.999 21.2978 20.9667 21.3845 20.9167C21.4713 20.8666 21.5471 20.7996 21.6075 20.7197C21.6679 20.6399 21.7118 20.5487 21.7364 20.4516C21.761 20.3545 21.766 20.2535 21.7509 20.1545C21.7358 20.0555 21.7011 19.9605 21.6488 19.8751ZM6.75001 9.00011C6.75001 7.96176 7.05792 6.94672 7.63479 6.08337C8.21167 5.22001 9.03161 4.5471 9.99092 4.14974C10.9502 3.75238 12.0058 3.64841 13.0242 3.85099C14.0426 4.05356 14.9781 4.55357 15.7123 5.2878C16.4465 6.02202 16.9466 6.95748 17.1491 7.97589C17.3517 8.99429 17.2477 10.0499 16.8504 11.0092C16.453 11.9685 15.7801 12.7884 14.9168 13.3653C14.0534 13.9422 13.0384 14.2501 12 14.2501C10.6081 14.2486 9.27359 13.695 8.28934 12.7108C7.3051 11.7265 6.7515 10.392 6.75001 9.00011Z" fill="#C6C6C6"/>
+              <span className="input-icon" aria-hidden>
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="16" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"
+                    stroke="#C6C6C6"
+                    strokeWidth="1.75"
+                  />
+                  <path
+                    d="m3.5 7.5 8.5 6 8.5-6"
+                    stroke="#C6C6C6"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
                 </svg>
               </span>
               <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Nom"
+                id="demo-login-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="vous@entreprise.com"
                 disabled={loading}
+                autoComplete="email"
                 required
               />
             </div>
@@ -139,7 +163,7 @@ export default function LoginDemo() {
             <button
               key={account.id}
               type="button"
-              className={`login-quick-btn${username === account.username ? " is-active" : ""}`}
+              className={`login-quick-btn${email === account.email ? " is-active" : ""}`}
               onClick={() => fillAccount(account)}
               disabled={loading}
             >

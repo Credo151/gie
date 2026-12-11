@@ -36,6 +36,7 @@ import {
 } from "../utils/password.js";
 import { clearSessionCookie, setSessionCookie } from "../utils/session.js";
 import { logActivity } from "../services/activityService.js";
+import { verifyPasswordSetupToken } from "../utils/passwordSetupToken.js";
 
 const router = Router();
 
@@ -126,13 +127,15 @@ function findUserById(id) {
   return one("SELECT * FROM users WHERE id = ?", [Number(id)]);
 }
 
+function findUserByEmail(email) {
+  const normalized = String(email || "").trim().toLowerCase();
+  if (!normalized) return null;
+  return one(`SELECT * FROM users WHERE lower(email) = ?`, [normalized]);
+}
+
+/** @deprecated alias — la connexion se fait uniquement par e-mail. */
 function findUserByLogin(login) {
-  const normalized = String(login || "").trim().toLowerCase();
-  return one(
-    `SELECT * FROM users
-     WHERE lower(username) = ? OR lower(email) = ?`,
-    [normalized, normalized],
-  );
+  return findUserByEmail(login);
 }
 
 /**
@@ -140,41 +143,46 @@ function findUserByLogin(login) {
  * /api/auth/login:
  *   post:
  *     tags: [Authentification]
- *     summary: Connexion (identifiant + mot de passe)
+ *     summary: Connexion (e-mail + mot de passe)
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
  *             type: object
- *             required: [username, password]
+ *             required: [password]
  *             properties:
- *               username: { type: string, example: admin }
+ *               email: { type: string, example: admin@gie-platform.com }
+ *               username: { type: string, description: "Alias historique — traité comme e-mail" }
  *               password: { type: string, example: admin123 }
  *     responses:
  *       200:
  *         description: JWT et profil utilisateur
  *       401:
- *         description: Identifiants incorrects
+ *         description: E-mail ou mot de passe incorrect
  *       429:
  *         description: Trop de tentatives échouées
  */
 router.post("/login", loginIpLimiter, loginAccountLimiter, async (req, res) => {
-  const { username, password } = req.body || {};
+  const { email, username, password } = req.body || {};
+  const loginEmail = String(email || username || "")
+    .trim()
+    .toLowerCase();
 
-  if (!username || !password) {
-    return res.status(400).json({ message: "Identifiants requis" });
+  if (!loginEmail || !password) {
+    return res.status(400).json({ message: "E-mail et mot de passe requis" });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail)) {
+    return res.status(400).json({ message: "Adresse e-mail invalide" });
   }
 
-  const userRow = await findUserByLogin(username);
+  const userRow = await findUserByEmail(loginEmail);
   const passwordOk = bcrypt.compareSync(
     String(password),
     userRow?.password_hash || DUMMY_PASSWORD_HASH,
   );
   if (!userRow || !passwordOk) {
-    return res
-      .status(401)
-      .json({ message: "Nom d'utilisateur ou mot de passe incorrect" });
+    return res.status(401).json({ message: "E-mail ou mot de passe incorrect" });
   }
 
   if ((userRow.status || "active") === "disabled") {
@@ -307,6 +315,125 @@ router.post("/logout", (_req, res) => {
  *       429:
  *         description: Trop de tentatives
  */
+/**
+ * @openapi
+ * /api/auth/set-password:
+ *   post:
+ *     tags: [Authentification]
+ *     summary: Définir le mot de passe via le lien e-mail (sans connexion préalable)
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [token, newPassword, confirmPassword]
+ *             properties:
+ *               token: { type: string }
+ *               newPassword: { type: string }
+ *               confirmPassword: { type: string }
+ *     responses:
+ *       200:
+ *         description: Mot de passe défini, session ouverte
+ *       400:
+ *         description: Lien invalide ou mot de passe refusé
+ */
+router.post("/set-password", passwordChangeLimiter, async (req, res) => {
+  const { token, newPassword, confirmPassword } = req.body || {};
+  if (!token || !newPassword || !confirmPassword) {
+    return res.status(400).json({ message: "Tous les champs sont requis" });
+  }
+
+  let payload;
+  try {
+    payload = verifyPasswordSetupToken(token);
+  } catch (err) {
+    return res.status(err.status || 400).json({
+      code: err.code || "INVALID_SETUP_TOKEN",
+      message: err.message || "Lien invalide",
+    });
+  }
+
+  const userRow = await findUserById(payload.sub);
+  if (!userRow || (userRow.status || "active") === "disabled") {
+    return res.status(400).json({ message: "Compte introuvable ou désactivé" });
+  }
+
+  const email = String(userRow.email || "")
+    .trim()
+    .toLowerCase();
+  if (payload.email && email && payload.email !== email) {
+    return res.status(400).json({ message: "Lien invalide pour ce compte" });
+  }
+  if (Number(userRow.token_version || 0) !== Number(payload.tv || 0)) {
+    return res.status(400).json({
+      code: "SETUP_TOKEN_USED",
+      message:
+        "Ce lien a déjà été utilisé ou n'est plus valide. Connectez-vous ou demandez un nouvel e-mail d'accès.",
+    });
+  }
+  if (!userRow.must_change_password) {
+    return res.status(400).json({
+      message: "Le mot de passe est déjà défini. Connectez-vous avec vos identifiants.",
+    });
+  }
+  if (String(newPassword) !== String(confirmPassword)) {
+    return res
+      .status(400)
+      .json({ message: "La confirmation ne correspond pas au nouveau mot de passe" });
+  }
+  if (bcrypt.compareSync(String(newPassword), userRow.password_hash)) {
+    return res.status(400).json({
+      message: "Le nouveau mot de passe doit être différent du mot de passe temporaire",
+    });
+  }
+
+  let requireStrong = true;
+  try {
+    const settings = await getPlatformSettings();
+    requireStrong = settings?.extras?.requireStrongPasswords !== false;
+  } catch {
+    requireStrong = true;
+  }
+  if (requireStrong) {
+    const weakness = checkPasswordStrength(newPassword, {
+      username: userRow.username,
+      email: userRow.email,
+    });
+    if (weakness) {
+      return res.status(400).json({ message: weakness });
+    }
+  } else if (String(newPassword).length < PASSWORD_MIN_LENGTH) {
+    return res.status(400).json({
+      message: `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères`,
+    });
+  }
+
+  await run(
+    `UPDATE users SET
+       password_hash = ?,
+       must_change_password = 0,
+       token_version = COALESCE(token_version, 0) + 1,
+       password_changed_at = CURRENT_TIMESTAMP,
+       updated_at = CURRENT_TIMESTAMP
+     WHERE id = ?`,
+    [bcrypt.hashSync(String(newPassword), 10), userRow.id],
+  );
+
+  await logActivity({
+    type: "password_set_from_invite",
+    label: "Mot de passe défini (lien e-mail)",
+    detail: userRow.email || userRow.username,
+    actorId: userRow.id,
+    actorName: userRow.full_name || userRow.username,
+    ipAddress: req.ip,
+  });
+
+  return sendSession(res, await findUserById(userRow.id), {
+    message: "Mot de passe défini avec succès",
+  });
+});
+
 router.post("/change-password", authenticate, passwordChangeLimiter, async (req, res) => {
   const { currentPassword, newPassword, confirmPassword } = req.body || {};
   const userRow = await findUserById(req.user.sub);

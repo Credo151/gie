@@ -69,7 +69,7 @@ export async function createEmployeeUserAccount(db, { employeId, email, fullName
   const passwordHash = bcrypt.hashSync(temporaryPassword, 10);
   const username = await buildUniqueUsername(db, normalizedEmail, employeId, companyId);
 
-  await db.run(
+  const inserted = await db.run(
     `
     INSERT INTO users (username, email, password_hash, role, employee_id, company_id, full_name, must_change_password)
     VALUES (?, ?, ?, 'employee', ?, ?, ?, 1)
@@ -78,9 +78,11 @@ export async function createEmployeeUserAccount(db, { employeId, email, fullName
   );
 
   return {
+    id: inserted.id,
     email: normalizedEmail,
     username,
     temporaryPassword,
+    tokenVersion: 0,
   };
 }
 

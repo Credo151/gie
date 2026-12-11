@@ -132,6 +132,21 @@ export async function syncApplicationsFromQuitus() {
   return handleResponse(res, "Import depuis Quitus impossible");
 }
 
+/** Nombre de dossiers encore en attente (badge menu Demandes). */
+export async function getPendingApplicationsCount() {
+  if (USE_MOCK_JSON) {
+    return readMock().filter((row) => row.status === "pending").length;
+  }
+  try {
+    const { getPlatformStats } = await import("./companiesService.js");
+    const stats = await getPlatformStats();
+    return Number(stats?.pendingApplications) || 0;
+  } catch {
+    const list = await getApplications({ status: "pending" });
+    return Array.isArray(list) ? list.length : 0;
+  }
+}
+
 export async function getApplications(filters = {}) {
   if (USE_MOCK_JSON) {
     let list = sortApplications(readMock());

@@ -8,11 +8,22 @@ import {
   canAccessAdminModule,
 } from "../../constants/platformRoles";
 import authService from "../../services/authService";
+import { getPendingApplicationsCount } from "../../services/applicationsService";
+import {
+  syncPlatformApplicationNotifications,
+} from "../../services/notificationsService";
 import BrandLogo from "./BrandLogo";
 import SidebarItem from "./SidebarItem";
 import Submenu from "./Submenu";
 
 const SUBMENU_GAP = 12;
+const BADGE_POLL_MS = 60_000;
+
+function formatBadgeCount(n) {
+  const count = Number(n) || 0;
+  if (count <= 0) return null;
+  return count > 99 ? "99+" : String(count);
+}
 
 export default function AdminSidebar() {
   const navigate = useNavigate();
@@ -23,6 +34,7 @@ export default function AdminSidebar() {
 
   const [openSubmenu, setOpenSubmenu] = useState(null);
   const [panelPos, setPanelPos] = useState({ top: 0, left: 0 });
+  const [pendingDemandes, setPendingDemandes] = useState(0);
   const sidebarRef = useRef(null);
   const submenuRef = useRef(null);
   const itemRefs = useRef({});
@@ -34,6 +46,29 @@ export default function AdminSidebar() {
     }
     return ADMIN_MENU_ITEMS.filter((item) => canAccessAdminModule(user, item.id));
   }, [user]);
+
+  const menuBadges = useMemo(
+    () => ({
+      demandes: formatBadgeCount(pendingDemandes),
+    }),
+    [pendingDemandes],
+  );
+
+  const refreshBadges = useCallback(async () => {
+    try {
+      const count = await getPendingApplicationsCount();
+      setPendingDemandes(count);
+      syncPlatformApplicationNotifications(count);
+    } catch {
+      // Badge best-effort : ne bloque pas la navigation.
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshBadges();
+    const timer = window.setInterval(refreshBadges, BADGE_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [refreshBadges, location.pathname]);
 
   const updatePanelPosition = useCallback((menuId) => {
     const itemNode = itemRefs.current[menuId]?.current;
@@ -174,6 +209,7 @@ export default function AdminSidebar() {
                   itemRef={itemRefs.current[item.id]}
                   icon={item.icon}
                   label={item.label}
+                  badge={menuBadges[item.id] || null}
                   isActive={menuOuvert ? openSubmenu === item.id : item.match(path)}
                   hasSubmenu={hasSubmenu}
                   isOpen={openSubmenu === item.id}

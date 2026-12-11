@@ -82,18 +82,28 @@ export default function EmployeAccountCreatedModal({
 
   const mailOk = Boolean(account.emailSent);
   const mailDev = Boolean(account.emailSimulated || account.simulated);
-  const mailStatus = mailOk
-    ? "E-mail envoyé avec les identifiants."
-    : mailDev
-      ? "SMTP non configuré : communiquez les identifiants manuellement."
+  const credentialsScheduled = Boolean(account.credentialsEmailScheduled);
+  const delayMin = Math.max(
+    1,
+    Math.round(Number(account.credentialsEmailDelayMs || 120000) / 60000),
+  );
+  const mailStatus = credentialsScheduled
+    ? mailOk || mailDev
+      ? `Accusé de réception envoyé. Les accès suivront par e-mail dans environ ${delayMin} min.`
       : account.emailError
-        ? `E-mail non envoyé (${account.emailError}). Communiquez les identifiants manuellement.`
-        : "Communiquez ces identifiants à l'utilisateur.";
+        ? `Accusé non envoyé (${account.emailError}). Les accès sont quand même planifiés ; communiquez aussi les identifiants manuellement.`
+        : `Accusé planifié. Les accès suivront par e-mail dans environ ${delayMin} min.`
+    : mailOk
+      ? "E-mail envoyé avec les identifiants."
+      : mailDev
+        ? "SMTP non configuré : communiquez les identifiants manuellement."
+        : account.emailError
+          ? `E-mail non envoyé (${account.emailError}). Communiquez les identifiants manuellement.`
+          : "Communiquez ces identifiants à l'utilisateur.";
 
   const handleCopyAll = async () => {
     const lines = [
       account.email ? `Email : ${account.email}` : null,
-      account.username ? `Identifiant : ${account.username}` : null,
       account.temporaryPassword
         ? `Mot de passe temporaire : ${account.temporaryPassword}`
         : null,
@@ -145,17 +155,14 @@ export default function EmployeAccountCreatedModal({
           </p>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <CopyField label="Email" value={account.email} />
-          <CopyField label="Identifiant" value={account.username} />
+        <div className="grid grid-cols-1 gap-2">
+          <CopyField label="E-mail" value={account.email} />
           {account.temporaryPassword ? (
-            <div className="sm:col-span-2">
-              <CopyField
-                label="Mot de passe temporaire"
-                value={account.temporaryPassword}
-                emphasize
-              />
-            </div>
+            <CopyField
+              label="Mot de passe temporaire"
+              value={account.temporaryPassword}
+              emphasize
+            />
           ) : null}
         </div>
 

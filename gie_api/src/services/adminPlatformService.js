@@ -146,6 +146,7 @@ function selectGieUserRow(id, db = sharedClient) {
     `
       SELECT id, username, email, role, full_name AS "fullName",
              COALESCE(status, 'active') AS status,
+             COALESCE(token_version, 0) AS token_version,
              created_at AS "createdAt", updated_at AS "updatedAt"
       FROM users WHERE id = ?
     `,
@@ -280,6 +281,8 @@ export async function createGieUser(payload, audit = {}) {
     temporaryPassword,
     companyName: "GIE Platform",
     roleName: roleLabel,
+    userId: user.id,
+    tokenVersion: Number(user.token_version || 0),
   });
 
   return {

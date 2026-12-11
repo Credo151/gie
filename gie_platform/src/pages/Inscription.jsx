@@ -91,8 +91,10 @@ const CARTE_CHOIX =
 const CARTE_ACTIVE = "border-[#557C91] bg-[#EEF4F7]";
 const CARTE_INACTIVE = "border-slate-300 bg-white hover:border-slate-400";
 
-const BOUTON_SECONDAIRE = "accueil-btn accueil-btn--outline w-full sm:w-auto";
-const BOUTON_PRINCIPAL = "accueil-btn accueil-btn--primary w-full sm:w-auto";
+const BOUTON_SECONDAIRE =
+  "accueil-btn accueil-btn--outline w-auto shrink-0 whitespace-nowrap";
+const BOUTON_PRINCIPAL =
+  "accueil-btn accueil-btn--primary w-auto shrink-0 whitespace-nowrap";
 
 function Champ({ label, pleine = false, requis = false, children }) {
   return (
@@ -132,7 +134,7 @@ function SwitchEtapes({ etape, onChange }) {
     <div
       role="tablist"
       aria-label="Étapes du dossier"
-      className="flex w-full gap-1 rounded-full bg-[#EEF1F2] p-1 sm:col-span-2"
+      className="flex w-full min-w-0 gap-1 overflow-x-auto rounded-full bg-[#EEF1F2] p-1 sm:col-span-2"
     >
       {ONGLETS.map((onglet, index) => {
         const actif = etape === index;
@@ -146,7 +148,7 @@ function SwitchEtapes({ etape, onChange }) {
             aria-selected={actif}
             aria-controls={`inscription-panel-${onglet.id}`}
             tabIndex={actif ? 0 : -1}
-            className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 py-2 text-[12px] font-semibold transition sm:gap-2 sm:px-3 sm:text-[13px] ${
+            className={`flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-2 py-2 text-[12px] font-semibold transition sm:gap-2 sm:px-3 sm:text-[13px] ${
               actif
                 ? "border-[#557C91]! bg-[#557C91]! text-white! shadow-[0_1px_3px_rgba(85,124,145,0.35)]"
                 : "border-transparent! bg-transparent! text-[#5B6B75]! hover:bg-white/70! hover:text-black!"
@@ -165,7 +167,7 @@ function SwitchEtapes({ etape, onChange }) {
               strokeWidth={2.25}
               color={actif ? "#ffffff" : "#5B6B75"}
             />
-            <span className="truncate">{onglet.label}</span>
+            <span className="whitespace-nowrap">{onglet.label}</span>
           </button>
         );
       })}
@@ -397,8 +399,8 @@ export default function Inscription() {
       </header>
 
       <main id="contenu" className="py-8 pb-20 sm:py-12">
-        <div className="mx-auto grid w-full max-w-[1120px] items-start gap-8 px-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-14">
-          <aside className="lg:sticky lg:top-28">
+        <div className="mx-auto grid w-full max-w-[1360px] items-start gap-8 px-5 lg:grid-cols-[minmax(220px,300px)_minmax(0,1fr)] lg:gap-10 xl:gap-12">
+          <aside className="min-w-0 lg:sticky lg:top-28">
             <p className={`mb-2.5 text-xs font-bold uppercase tracking-[0.08em] ${TEXTE}`}>
               Ouverture de compte
             </p>
@@ -437,7 +439,7 @@ export default function Inscription() {
           </aside>
 
           <form
-            className="grid w-full grid-cols-1 gap-4 rounded-2xl border border-[#E5EAE9] bg-white p-5 shadow-sm sm:grid-cols-2 sm:p-7"
+            className="grid w-full min-w-0 max-w-full grid-cols-1 gap-4 rounded-2xl border border-[#E5EAE9] bg-white p-5 shadow-sm sm:grid-cols-2 sm:p-7"
             onSubmit={handleSubmit}
             noValidate={etape !== DERNIERE_ETAPE}
           >
@@ -812,7 +814,7 @@ export default function Inscription() {
                 className="contents"
               >
                 <Rubrique>Documents administratifs (KYC)</Rubrique>
-                <div className="sm:col-span-2">
+                <div className="min-w-0 sm:col-span-2">
                   <CompanyKycDocumentsField
                     value={form.documents}
                     onChange={(documents) =>
@@ -829,7 +831,7 @@ export default function Inscription() {
               </p>
             ) : null}
 
-            <div className="flex flex-col-reverse gap-2.5 border-t border-[#E5EAE9] pt-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex w-full min-w-0 flex-row flex-wrap items-center justify-between gap-2.5 border-t border-[#E5EAE9] pt-4 sm:col-span-2">
               <button
                 type="button"
                 className={BOUTON_SECONDAIRE}
@@ -837,7 +839,7 @@ export default function Inscription() {
               >
                 Annuler
               </button>
-              <div className="flex flex-col-reverse gap-2.5 sm:flex-row">
+              <div className="flex flex-row flex-wrap items-center justify-end gap-2.5">
                 {etape > 0 ? (
                   <button
                     type="button"

@@ -29,7 +29,7 @@ export default function SidebarItem({
       onKeyDown={handleKeyDown}
       role="button"
       tabIndex={0}
-      aria-label={label}
+      aria-label={badge ? `${label}, ${badge} notification${badge === "1" ? "" : "s"}` : label}
       aria-expanded={hasSubmenu ? Boolean(isOpen) : undefined}
       aria-haspopup={hasSubmenu ? "menu" : undefined}
       aria-current={isActive && !hasSubmenu ? "page" : undefined}
@@ -43,7 +43,11 @@ export default function SidebarItem({
           )}
         </div>
         <span className="sidebar-item-label">{label}</span>
-        {badge ? <span className="sidebar-item-badge">{badge}</span> : null}
+        {badge ? (
+          <span className="sidebar-item-badge" aria-hidden>
+            {badge}
+          </span>
+        ) : null}
 
         {hasSubmenu ? (
           <ChevronRight

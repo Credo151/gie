@@ -83,7 +83,7 @@ export default function Topbar({
     // Recharge au montage (clé par companyId) + abonnement.
     sync(listNotifications());
     return subscribeNotifications(sync);
-  }, [user?.companyId]);
+  }, [user?.companyId, user?.role]);
 
   const handleAvatarChange = (newAvatarUrl) => {
     setAvatarUrl(newAvatarUrl);

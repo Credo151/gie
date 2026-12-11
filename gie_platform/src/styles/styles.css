@@ -192,6 +192,17 @@ html[data-brand] .login-brand .brand-logo__line,
   border: 1px solid rgba(239, 68, 68, 0.12);
 }
 
+.login-info-message {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #334155;
+  background: rgba(85, 124, 145, 0.1);
+  border: 1px solid rgba(85, 124, 145, 0.22);
+}
+
 /* Boutons */
 .btn-primary,
 .btn-secondary {

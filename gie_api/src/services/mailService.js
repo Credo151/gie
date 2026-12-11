@@ -1,27 +1,224 @@
 import nodemailer from "nodemailer";
 import { config } from "../config.js";
+import {
+  buildSetPasswordUrl,
+  createPasswordSetupToken,
+} from "../utils/passwordSetupToken.js";
 
-function buildCredentialsEmail({ fullName, email, username, temporaryPassword }) {
-  const loginUrl = `${config.appPublicUrl.replace(/\/$/, "")}/login`;
+/** Couleurs alignées sur la plateforme GIE (brand blue). */
+const BRAND = {
+  primary: "#1e3a8a",
+  accent: "#557C91",
+  accentDark: "#3f6377",
+  ink: "#263746",
+  muted: "#64748b",
+  border: "#e2e8f0",
+  surface: "#f3f5f5",
+  white: "#ffffff",
+  warnBg: "#fffbeb",
+  warnBorder: "#fde68a",
+  warnText: "#92400e",
+};
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function loginUrl() {
+  return `${config.appPublicUrl.replace(/\/$/, "")}/login`;
+}
+
+/**
+ * Lien « Définir mon mot de passe » (e-mail + jeton).
+ * Sans userId : repli vers la page de connexion.
+ */
+function setPasswordUrl({ email, userId, tokenVersion = 0 } = {}) {
+  if (userId != null && email) {
+    const token = createPasswordSetupToken({
+      id: userId,
+      email,
+      tokenVersion,
+    });
+    return buildSetPasswordUrl({ email, token });
+  }
+  return `${loginUrl()}?action=definir-mot-de-passe`;
+}
+
+function registerUrl() {
+  return `${config.appPublicUrl.replace(/\/$/, "")}/inscription`;
+}
+
+function adminApplicationUrl(applicationId) {
+  const base = config.appPublicUrl.replace(/\/$/, "");
+  if (applicationId == null || applicationId === "") {
+    return `${base}/super-admin/demandes`;
+  }
+  return `${base}/super-admin/demandes/${applicationId}`;
+}
+
+/**
+ * Enveloppe HTML transactionnelle — présentation entreprise.
+ */
+function buildBrandedHtml({
+  title,
+  greeting,
+  introHtml,
+  credentials,
+  ctaLabel = "Se connecter",
+  ctaUrl,
+  showCta = true,
+  note,
+  footerNote,
+}) {
+  const url = ctaUrl || loginUrl();
+  const credRows = Array.isArray(credentials)
+    ? credentials
+        .filter((c) => c?.value)
+        .map(
+          (c) => `
+            <tr>
+              <td style="padding:10px 14px;font-size:12px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:${BRAND.muted};border-bottom:1px solid ${BRAND.border};width:38%;vertical-align:top;">
+                ${escapeHtml(c.label)}
+              </td>
+              <td style="padding:10px 14px;font-size:14px;font-weight:650;color:${BRAND.ink};border-bottom:1px solid ${BRAND.border};font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;word-break:break-all;">
+                ${escapeHtml(c.value)}
+              </td>
+            </tr>`,
+        )
+        .join("")
+    : "";
+
+  const credentialsBlock = credRows
+    ? `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;border:1px solid ${BRAND.border};border-radius:6px;overflow:hidden;background:${BRAND.white};">
+        <tr>
+          <td colspan="2" style="padding:12px 14px;background:${BRAND.surface};border-bottom:1px solid ${BRAND.border};font-size:13px;font-weight:800;color:${BRAND.primary};">
+            Identifiants de connexion
+          </td>
+        </tr>
+        ${credRows}
+      </table>`
+    : "";
+
+  const noteBlock = note
+    ? `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;">
+        <tr>
+          <td style="padding:12px 14px;background:${BRAND.warnBg};border:1px solid ${BRAND.warnBorder};border-radius:6px;font-size:13px;line-height:1.5;color:${BRAND.warnText};">
+            ${note}
+          </td>
+        </tr>
+      </table>`
+    : "";
+
+  const ctaBlock = showCta
+    ? `
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0;">
+                <tr>
+                  <td style="border-radius:6px;background:${BRAND.accent};">
+                    <a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:700;color:${BRAND.white};text-decoration:none;">
+                      ${escapeHtml(ctaLabel)}
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:${BRAND.muted};word-break:break-all;">
+                Ou ouvrez : <a href="${escapeHtml(url)}" style="color:${BRAND.accent};">${escapeHtml(url)}</a>
+              </p>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${escapeHtml(title)}</title>
+</head>
+<body style="margin:0;padding:0;background:${BRAND.surface};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${BRAND.ink};">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.surface};padding:28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${BRAND.white};border:1px solid ${BRAND.border};border-radius:8px;overflow:hidden;">
+          <tr>
+            <td style="background:${BRAND.primary};padding:22px 28px;">
+              <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:rgba(255,255,255,0.72);">
+                GIE Platform
+              </div>
+              <div style="margin-top:6px;font-size:20px;font-weight:800;line-height:1.25;color:${BRAND.white};">
+                ${escapeHtml(title)}
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <p style="margin:0 0 12px;font-size:15px;line-height:1.5;color:${BRAND.ink};">
+                ${escapeHtml(greeting)}
+              </p>
+              <div style="font-size:14px;line-height:1.6;color:${BRAND.muted};">
+                ${introHtml}
+              </div>
+              ${credentialsBlock}
+              ${ctaBlock}
+              ${noteBlock}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 28px;background:${BRAND.surface};border-top:1px solid ${BRAND.border};">
+              <p style="margin:0;font-size:12px;line-height:1.5;color:${BRAND.muted};">
+                ${footerNote || "Cordialement,<br/><strong style=\"color:" + BRAND.ink + "\">L’équipe GIE</strong>"}
+              </p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:16px 0 0;font-size:11px;color:#94a3b8;max-width:560px;">
+          Cet e-mail a été envoyé automatiquement. Merci de ne pas y répondre.
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+function buildCredentialsEmail({
+  fullName,
+  email,
+  username,
+  temporaryPassword,
+  userId,
+  tokenVersion = 0,
+}) {
+  const url = setPasswordUrl({ email, userId, tokenVersion });
   const subject = "Vos accès au portail collaborateur GIE";
   const text = `Bonjour ${fullName},
 
 Votre compte sur le portail collaborateur GIE a été créé par le service RH.
 
-Identifiants de connexion :
+Identifiants :
 - Email : ${email}
-- Identifiant : ${username}
-- Mot de passe temporaire : ${temporaryPassword}
 
-Connectez-vous sur : ${loginUrl}
-
-Nous vous recommandons de changer votre mot de passe après votre première connexion.
+Définissez votre mot de passe définitif : ${url}
 
 Cordialement,
 L'équipe RH — GIE`;
 
-  return { subject, text };
+  const html = buildBrandedHtml({
+    title: "Accès collaborateur",
+    greeting: `Bonjour ${fullName || ""},`,
+    introHtml:
+      "<p style=\"margin:0;\">Votre compte sur le portail collaborateur GIE a été créé par le service RH. Cliquez sur le bouton ci-dessous pour choisir votre mot de passe définitif.</p>",
+    credentials: [{ label: "E-mail", value: email }],
+    ctaLabel: "Définir mon mot de passe",
+    ctaUrl: url,
+    note: "Le lien est valable 7 jours. Votre adresse e-mail sera préremplie et non modifiable.",
+    footerNote: `Cordialement,<br/><strong style="color:${BRAND.ink}">L’équipe RH — GIE</strong>`,
+  });
+
+  return { subject, text, html };
 }
 
 function mailConfigured() {
@@ -97,6 +294,52 @@ export async function deliverMail({ to, subject, text, html, label }) {
 }
 
 /**
+ * Exécute une tâche après un délai (ex. e-mail d'accès après l'accusé).
+ * Sur Vercel, prolonge l'exécution via waitUntil pour survivre à la réponse HTTP.
+ * @param {() => Promise<unknown>} fn
+ * @param {number} [delayMs]
+ * @returns {Promise<unknown>}
+ */
+export function scheduleDelayedTask(fn, delayMs = config.mail.credentialsDelayMs) {
+  const ms = Math.max(0, Number(delayMs) || 0);
+  const task = (async () => {
+    if (ms > 0) {
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, ms);
+        // N'empêche pas la sortie des tests Node ; waitUntil garde l'isolate Vercel.
+        if (typeof timer.unref === "function") timer.unref();
+      });
+    }
+    return fn();
+  })();
+
+  task.catch((err) => {
+    console.error("[mail:delayed]", err?.message || err);
+  });
+
+  try {
+    const waitUntil =
+      globalThis.waitUntil ||
+      globalThis[Symbol.for("vercel.waitUntil")];
+    if (typeof waitUntil === "function") {
+      waitUntil(task);
+    }
+  } catch {
+    // ignore
+  }
+
+  import("@vercel/functions")
+    .then((mod) => {
+      if (typeof mod.waitUntil === "function") mod.waitUntil(task);
+    })
+    .catch(() => {
+      // Process Node classique (dev local) : le timer reste actif tant que le serveur tourne.
+    });
+
+  return task;
+}
+
+/**
  * Envoie les identifiants par email. Sans mail configuré, simule l'envoi (log console).
  * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}
  */
@@ -105,14 +348,18 @@ export async function sendEmployeeCredentialsEmail({
   fullName,
   username,
   temporaryPassword,
+  userId,
+  tokenVersion = 0,
 }) {
-  const { subject, text } = buildCredentialsEmail({
+  const { subject, text, html } = buildCredentialsEmail({
     fullName,
     email: to,
     username,
     temporaryPassword,
+    userId,
+    tokenVersion,
   });
-  return deliverMail({ to, subject, text, label: "Identifiants employé" });
+  return deliverMail({ to, subject, text, html, label: "Identifiants employé" });
 }
 
 /**
@@ -126,26 +373,45 @@ export async function sendStaffCredentialsEmail({
   temporaryPassword,
   companyName,
   roleName,
+  userId,
+  tokenVersion = 0,
 }) {
-  const loginUrl = `${config.appPublicUrl.replace(/\/$/, "")}/login`;
-  const subject = `Vos accès GIE — ${companyName || "votre entreprise"}`;
+  const url = setPasswordUrl({ email: to, userId, tokenVersion });
+  const company = companyName || "votre entreprise";
+  const subject = `Vos accès GIE — ${company}`;
   const text = `Bonjour ${fullName},
 
-Un compte gestionnaire vous a été créé sur GIE pour ${companyName || "votre entreprise"}${roleName ? ` (rôle : ${roleName})` : ""}.
+Un compte gestionnaire vous a été créé sur GIE pour ${company}${roleName ? ` (rôle : ${roleName})` : ""}.
 
-Identifiants de connexion :
+Identifiants :
 - Email : ${to}
-- Identifiant : ${username}
-- Mot de passe temporaire : ${temporaryPassword}
 
-Connectez-vous sur : ${loginUrl}
-
-Vous devrez choisir un nouveau mot de passe lors de votre première connexion.
+Définissez votre mot de passe définitif : ${url}
 
 Cordialement,
 GIE Platform`;
 
-  return deliverMail({ to, subject, text, label: "Identifiants gestionnaire" });
+  const html = buildBrandedHtml({
+    title: "Accès gestionnaire",
+    greeting: `Bonjour ${fullName || ""},`,
+    introHtml: `<p style="margin:0;">Un compte gestionnaire vous a été créé sur GIE pour <strong style="color:${BRAND.ink}">${escapeHtml(company)}</strong>${
+      roleName
+        ? ` <span style="color:${BRAND.muted}">(rôle : ${escapeHtml(roleName)})</span>`
+        : ""
+    }. Cliquez sur le bouton pour choisir votre mot de passe.</p>`,
+    credentials: [{ label: "E-mail", value: to }],
+    ctaLabel: "Définir mon mot de passe",
+    ctaUrl: url,
+    note: "Le lien est valable 7 jours. Votre adresse e-mail sera préremplie et non modifiable.",
+  });
+
+  return deliverMail({
+    to,
+    subject,
+    text,
+    html,
+    label: "Identifiants gestionnaire",
+  });
 }
 
 /**
@@ -159,8 +425,10 @@ export async function sendCompanyAdminCredentialsEmail({
   temporaryPassword,
   companyName,
   companyType,
+  userId,
+  tokenVersion = 0,
 }) {
-  const loginUrl = `${config.appPublicUrl.replace(/\/$/, "")}/login`;
+  const url = setPasswordUrl({ email: to, userId, tokenVersion });
   const isSubsidiary = companyType === "subsidiary";
   const isMother = companyType === "mother";
   const entityLabel = isSubsidiary
@@ -168,30 +436,41 @@ export async function sendCompanyAdminCredentialsEmail({
     : isMother
       ? "entreprise mère"
       : "entreprise";
-  const subject = `Vos accès administrateur GIE — ${companyName || `votre ${entityLabel}`}`;
+  const article = isMother || isSubsidiary ? "la" : "l'";
+  const company = companyName || `votre ${entityLabel}`;
+  const subject = `Vos accès administrateur GIE — ${company}`;
   const text = `Bonjour ${fullName || ""},
 
-Un compte administrateur vous a été créé sur GIE pour ${isMother || isSubsidiary ? `la ${entityLabel}` : `l'${entityLabel}`} ${companyName || ""}.
+Un compte administrateur vous a été créé sur GIE pour ${article}${entityLabel} ${company}.
 
-Identifiants de connexion :
+Identifiants :
 - Email : ${to}
-- Identifiant : ${username}
-- Mot de passe temporaire : ${temporaryPassword}
 
-Connectez-vous sur : ${loginUrl}
-
-Vous devrez choisir un nouveau mot de passe lors de votre première connexion.
+Définissez votre mot de passe définitif : ${url}
 
 Cordialement,
 L'équipe GIE`;
+
+  const html = buildBrandedHtml({
+    title: "Accès administrateur",
+    greeting: `Bonjour ${fullName || ""},`,
+    introHtml: `<p style="margin:0;">Un compte administrateur vous a été créé sur GIE pour ${article}<strong style="color:${BRAND.ink}">${escapeHtml(entityLabel)} ${escapeHtml(company)}</strong>. Cliquez sur le bouton pour choisir votre mot de passe.</p>`,
+    credentials: [{ label: "E-mail", value: to }],
+    ctaLabel: "Définir mon mot de passe",
+    ctaUrl: url,
+    note: "Le lien est valable 7 jours. Votre adresse e-mail sera préremplie et non modifiable.",
+  });
 
   return deliverMail({
     to,
     subject,
     text,
+    html,
     label: isSubsidiary
       ? "Identifiants admin filiale"
-      : "Identifiants admin entreprise",
+      : isMother
+        ? "Identifiants admin mère"
+        : "Identifiants admin entreprise",
   });
 }
 
@@ -207,8 +486,10 @@ export async function sendApplicationApprovedEmail({
   temporaryPassword,
   modules = [],
   message,
+  userId,
+  tokenVersion = 0,
 }) {
-  const loginUrl = `${config.appPublicUrl.replace(/\/$/, "")}/login`;
+  const url = setPasswordUrl({ email: to, userId, tokenVersion });
   const lines = [
     `Bonjour ${contactName || ""},`,
     "",
@@ -223,23 +504,129 @@ export async function sendApplicationApprovedEmail({
   }
   lines.push(
     "",
-    "Identifiants de connexion (compte administrateur) :",
+    "Identifiants (compte administrateur) :",
     `- Email : ${to}`,
-    `- Identifiant : ${username}`,
-    `- Mot de passe temporaire : ${temporaryPassword}`,
     "",
-    `Connectez-vous sur : ${loginUrl}`,
-    "Vous devrez choisir un nouveau mot de passe lors de votre première connexion.",
+    `Définissez votre mot de passe définitif : ${url}`,
     "",
     "Cordialement,",
     "L'équipe GIE",
   );
 
+  const modulesHtml = modules.length
+    ? `<p style="margin:12px 0 0;">Modules activés : <strong style="color:${BRAND.ink}">${escapeHtml(modules.join(", "))}</strong></p>`
+    : "";
+  const messageHtml = message
+    ? `<p style="margin:12px 0 0;padding:12px 14px;background:${BRAND.surface};border-radius:6px;border:1px solid ${BRAND.border};"><strong style="color:${BRAND.ink}">Message de l’équipe GIE</strong><br/>${escapeHtml(message)}</p>`
+    : "";
+
+  const html = buildBrandedHtml({
+    title: "Inscription approuvée",
+    greeting: `Bonjour ${contactName || ""},`,
+    introHtml: `<p style="margin:0;">Bonne nouvelle : la demande d’inscription de <strong style="color:${BRAND.ink}">${escapeHtml(companyName || "")}</strong> sur GIE a été approuvée. Votre espace entreprise est prêt. Cliquez sur le bouton pour choisir votre mot de passe.</p>${modulesHtml}${messageHtml}`,
+    credentials: [{ label: "E-mail", value: to }],
+    ctaLabel: "Définir mon mot de passe",
+    ctaUrl: url,
+    note: "Le lien est valable 7 jours. Votre adresse e-mail sera préremplie et non modifiable.",
+  });
+
   return deliverMail({
     to,
     subject: `Votre demande d'inscription GIE est approuvée — ${companyName}`,
     text: lines.join("\n"),
+    html,
     label: "Demande approuvée",
+  });
+}
+
+/**
+ * Accusé de réception envoyé au candidat après dépôt d'une demande.
+ */
+export async function sendApplicationReceivedApplicantEmail({
+  to,
+  contactName,
+  companyName,
+  source,
+}) {
+  const isDemo = source === "demo";
+  const kind = isDemo ? "demande de démonstration" : "demande d'inscription";
+  const subject = `Accusé de réception — ${companyName || "votre demande GIE"}`;
+  const text = `Bonjour ${contactName || ""},
+
+Nous avons bien reçu votre ${kind} pour ${companyName || "votre entreprise"} sur GIE Platform.
+
+Notre équipe examine votre dossier. Vous recevrez un nouvel e-mail dès qu'une décision aura été prise (approbation avec vos accès, ou précisions si des éléments manquent).
+
+Cordialement,
+L'équipe GIE`;
+
+  const html = buildBrandedHtml({
+    title: "Accusé de réception",
+    greeting: `Bonjour ${contactName || ""},`,
+    introHtml: `<p style="margin:0;">Nous avons bien reçu votre <strong style="color:${BRAND.ink}">${escapeHtml(kind)}</strong> pour <strong style="color:${BRAND.ink}">${escapeHtml(companyName || "votre entreprise")}</strong>.</p><p style="margin:12px 0 0;">Notre équipe examine votre dossier. Vous recevrez un nouvel e-mail dès qu’une décision aura été prise.</p>`,
+    credentials: [],
+    showCta: false,
+    note: "Conservez cet e-mail comme preuve de dépôt. Aucune action n’est requise de votre part pour le moment.",
+  });
+
+  return deliverMail({
+    to,
+    subject,
+    text,
+    html,
+    label: "Accusé réception candidat",
+  });
+}
+
+/**
+ * Accusé / alerte envoyé au super-admin (ou destinataires plateforme) à la réception d'une demande.
+ */
+export async function sendApplicationReceivedStaffEmail({
+  to,
+  companyName,
+  contactName,
+  contactEmail,
+  source,
+  applicationId,
+  country,
+}) {
+  const isDemo = source === "demo";
+  const kind = isDemo ? "demande de démonstration" : "demande d'inscription";
+  const url = adminApplicationUrl(applicationId);
+  const subject = `Nouvelle ${kind} — ${companyName || "entreprise"}`;
+  const text = `Bonjour,
+
+Une nouvelle ${kind} vient d'être déposée sur GIE Platform.
+
+Entreprise : ${companyName || "—"}
+Contact : ${contactName || "—"} (${contactEmail || "—"})
+Pays : ${country || "—"}
+
+Examiner la demande : ${url}
+
+Cordialement,
+GIE Platform`;
+
+  const html = buildBrandedHtml({
+    title: "Nouvelle demande reçue",
+    greeting: "Bonjour,",
+    introHtml: `<p style="margin:0;">Une nouvelle <strong style="color:${BRAND.ink}">${escapeHtml(kind)}</strong> vient d’être déposée.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 0;border:1px solid ${BRAND.border};border-radius:6px;overflow:hidden;">
+        <tr><td style="padding:10px 14px;font-size:12px;font-weight:700;text-transform:uppercase;color:${BRAND.muted};border-bottom:1px solid ${BRAND.border};width:38%;">Entreprise</td><td style="padding:10px 14px;font-size:14px;font-weight:650;color:${BRAND.ink};border-bottom:1px solid ${BRAND.border};">${escapeHtml(companyName || "—")}</td></tr>
+        <tr><td style="padding:10px 14px;font-size:12px;font-weight:700;text-transform:uppercase;color:${BRAND.muted};border-bottom:1px solid ${BRAND.border};">Contact</td><td style="padding:10px 14px;font-size:14px;color:${BRAND.ink};border-bottom:1px solid ${BRAND.border};">${escapeHtml(contactName || "—")}<br/><span style="color:${BRAND.muted};">${escapeHtml(contactEmail || "")}</span></td></tr>
+        <tr><td style="padding:10px 14px;font-size:12px;font-weight:700;text-transform:uppercase;color:${BRAND.muted};">Pays</td><td style="padding:10px 14px;font-size:14px;color:${BRAND.ink};">${escapeHtml(country || "—")}</td></tr>
+      </table>`,
+    credentials: [],
+    ctaLabel: "Examiner la demande",
+    ctaUrl: url,
+  });
+
+  return deliverMail({
+    to,
+    subject,
+    text,
+    html,
+    label: "Accusé réception staff",
   });
 }
 
@@ -254,7 +641,7 @@ export async function sendApplicationRejectedEmail({
   reasons = [],
   message,
 }) {
-  const registerUrl = `${config.appPublicUrl.replace(/\/$/, "")}/inscription`;
+  const url = registerUrl();
   const lines = [
     `Bonjour ${contactName || ""},`,
     "",
@@ -269,16 +656,35 @@ export async function sendApplicationRejectedEmail({
   lines.push(
     "",
     "Une fois les éléments corrigés ou complétés, vous pouvez déposer une nouvelle demande :",
-    registerUrl,
+    url,
     "",
     "Cordialement,",
     "L'équipe GIE",
   );
 
+  const reasonsHtml = reasons.length
+    ? `<ul style="margin:12px 0 0;padding-left:18px;color:${BRAND.ink};">${reasons
+        .map((r) => `<li style="margin:0 0 6px;">${escapeHtml(r)}</li>`)
+        .join("")}</ul>`
+    : "";
+  const messageHtml = message
+    ? `<p style="margin:12px 0 0;padding:12px 14px;background:${BRAND.surface};border-radius:6px;border:1px solid ${BRAND.border};"><strong style="color:${BRAND.ink}">Précisions</strong><br/>${escapeHtml(message)}</p>`
+    : "";
+
+  const html = buildBrandedHtml({
+    title: "Demande non validée",
+    greeting: `Bonjour ${contactName || ""},`,
+    introHtml: `<p style="margin:0;">Nous avons examiné la demande d’inscription de <strong style="color:${BRAND.ink}">${escapeHtml(companyName || "")}</strong> sur GIE. Nous ne pouvons pas la valider en l’état.</p>${reasonsHtml}${messageHtml}<p style="margin:12px 0 0;">Une fois les éléments corrigés, vous pourrez déposer une nouvelle demande.</p>`,
+    credentials: [],
+    ctaLabel: "Nouvelle demande",
+    ctaUrl: url,
+  });
+
   return deliverMail({
     to,
     subject: `Votre demande d'inscription GIE — ${companyName}`,
     text: lines.join("\n"),
+    html,
     label: "Demande refusée",
   });
 }
@@ -338,10 +744,35 @@ export async function sendInvoicePaymentEmail({
     return { sent: false, simulated: true, skipped: true };
   }
 
+  const details = [];
+  if (modeNom) details.push(`<p style="margin:0 0 8px;"><strong>Mode :</strong> ${escapeHtml(modeNom)}</p>`);
+  if (modeCategorie === "Mobile Money" && modeNumero) {
+    details.push(
+      `<p style="margin:0 0 8px;"><strong>${escapeHtml(modeOperateur || "Mobile Money")} :</strong> ${escapeHtml(modeNumero)}</p>`,
+    );
+  }
+  if (compteBanque && compteNumero) {
+    details.push(
+      `<p style="margin:0 0 8px;"><strong>Virement :</strong> ${escapeHtml(compteBanque)} — ${escapeHtml(compteNumero)}</p>`,
+    );
+  }
+
+  const html = buildBrandedHtml({
+    title: `Facture ${factureNumero || ""}`.trim() || "Paiement facture",
+    greeting: `Bonjour ${clientName || ""},`,
+    introHtml: `<p style="margin:0;">Voici les informations pour régler la facture <strong style="color:${BRAND.ink}">${escapeHtml(factureNumero || "")}</strong>${
+      total ? ` (${escapeHtml(total)})` : ""
+    }.</p>${details.join("")}`,
+    credentials: [],
+    ctaLabel: lienPaiement ? "Payer en ligne" : "Ouvrir GIE",
+    ctaUrl: lienPaiement || loginUrl(),
+  });
+
   const result = await deliverMail({
     to,
     subject,
     text,
+    html,
     label: "Lien de paiement facture",
   });
   return { ...result, lienPaiement };

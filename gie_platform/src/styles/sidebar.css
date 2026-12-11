@@ -299,6 +299,31 @@ html[data-brand="violet"] .submenu-link.active {
   min-width: 0;
 }
 
+.sidebar-item-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.sidebar-item.active .sidebar-item-badge,
+.sidebar-item.sidebar-item--open .sidebar-item-badge {
+  background: #dc2626;
+  color: #fff;
+}
+
 /* Typographie des éléments du sidebar — contraste fort sur navy */
 .sidebar-item .sidebar-item-label {
   color: #ffffff;
@@ -360,6 +385,10 @@ html[data-brand="violet"] .submenu-link.active {
 
 .sidebar-item-arrow.open {
   transform: rotate(90deg);
+}
+
+.sidebar-item-badge + .sidebar-item-arrow {
+  margin-left: 6px;
 }
 
 /* —— Panneaux flyout (sous-menus niveau 1 et 2) — propriétés communes —— */

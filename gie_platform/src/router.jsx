@@ -15,6 +15,7 @@ import {
 import Login from "./pages/Login";
 import LoginDemo from "./pages/LoginDemo";
 import ChangerMotDePasse from "./pages/ChangerMotDePasse";
+import DefinirMotDePasse from "./pages/DefinirMotDePasse";
 import Accueil from "./pages/Accueil";
 import Inscription from "./pages/Inscription";
 import PresentationQuitus from "./pages/PresentationQuitus";
@@ -203,6 +204,7 @@ export default function Router() {
       <Route path="/login" element={<Login />} />
       <Route path="/connexxionn" element={<LoginDemo />} />
       <Route path="/changer-mot-de-passe" element={<ChangerMotDePasse />} />
+      <Route path="/definir-mot-de-passe" element={<DefinirMotDePasse />} />
       <Route path="/paiement/:token" element={<PaiementFacture />} />
 
       {/* Portail collaborateur (employé) */}
