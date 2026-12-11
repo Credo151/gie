@@ -1,7 +1,8 @@
 import { SUPER_ADMIN_ROLES, COMPANY_ADMIN_ROLES } from "../constants/roles.js";
-import { HOLDING } from "../constants/companyTypes.js";
+import { HOLDING, MOTHER } from "../constants/companyTypes.js";
 import {
   getCompanyRecord,
+  isGroupOperatorCompany,
   isHoldingCompany,
   isSubsidiaryOf,
 } from "../services/companiesService.js";
@@ -14,11 +15,14 @@ export function isCompanyAdmin(user) {
   return user?.role && COMPANY_ADMIN_ROLES.includes(user.role);
 }
 
-/** L'utilisateur appartient à un holding (siège groupe). */
+/**
+ * Admin de siège ou d'entreprise mère (vue groupe / création d'entités).
+ */
 export async function isHoldingAdmin(user) {
   if (!user?.companyId) return false;
   if (!isCompanyAdmin(user)) return false;
-  return user.companyType === HOLDING || (await isHoldingCompany(user.companyId));
+  if (user.companyType === HOLDING || user.companyType === MOTHER) return true;
+  return isGroupOperatorCompany(user.companyId);
 }
 
 /** Vérifie si l'utilisateur peut accéder aux données d'une entreprise cible. */

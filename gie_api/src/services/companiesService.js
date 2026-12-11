@@ -11,6 +11,7 @@ import {
 import {
   STANDALONE,
   HOLDING,
+  MOTHER,
   SUBSIDIARY,
   COMPANY_TYPES,
 } from "../constants/companyTypes.js";
@@ -164,12 +165,47 @@ export async function isHoldingCompany(companyId) {
   return row?.company_type === HOLDING;
 }
 
+export async function isMotherCompany(companyId) {
+  const row = await getCompanyRecord(companyId);
+  return row?.company_type === MOTHER;
+}
+
+/** Siège ou entreprise mère : peut opérer la vue groupe / créer des filiales. */
+export async function isGroupOperatorCompany(companyId) {
+  const row = await getCompanyRecord(companyId);
+  return row?.company_type === HOLDING || row?.company_type === MOTHER;
+}
+
+/**
+ * Filiale (ou mère) appartenant au périmètre d'un siège / d'une mère.
+ * - mère : enfant direct du siège
+ * - filiale : enfant du siège OU d'une mère elle-même enfant du siège
+ */
 export async function isSubsidiaryOf(holdingId, subsidiaryId) {
+  const targetId = Number(subsidiaryId);
+  const rootId = Number(holdingId);
   const row = await one(
-    `SELECT id FROM companies WHERE id = ? AND parent_id = ? AND company_type = 'subsidiary'`,
-    [Number(subsidiaryId), Number(holdingId)],
+    `SELECT id, parent_id, company_type FROM companies
+     WHERE id = ? AND deleted_at IS NULL`,
+    [targetId],
   );
-  return Boolean(row);
+  if (!row) return false;
+  if (Number(row.parent_id) === rootId) return true;
+
+  if (row.company_type === SUBSIDIARY && row.parent_id) {
+    const parent = await one(
+      `SELECT id, parent_id, company_type FROM companies
+       WHERE id = ? AND deleted_at IS NULL`,
+      [Number(row.parent_id)],
+    );
+    if (
+      parent?.company_type === MOTHER &&
+      Number(parent.parent_id) === rootId
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export async function countSubsidiaries(holdingId) {
@@ -180,10 +216,12 @@ export async function countSubsidiaries(holdingId) {
   return row?.n ?? 0;
 }
 
-/** Vue groupe : siège (holding), avec ou sans filiale enregistrée. */
+/** Vue groupe : siège (holding) ou entreprise mère. */
 export async function hasGroupView(companyId) {
   const record = await getCompanyRecord(companyId);
-  return record?.company_type === HOLDING;
+  return (
+    record?.company_type === HOLDING || record?.company_type === MOTHER
+  );
 }
 
 export async function listCompanies(filters = {}) {
@@ -206,10 +244,10 @@ export async function listCompanies(filters = {}) {
     sql += " AND c.company_type = ?";
     params.push(companyType);
   }
-  // Liste principale : entreprises autonomes et sièges ; les filiales s'affichent dans leur siège.
+  // Liste principale : autonomes et sièges ; mères / filiales restent dans la vue groupe.
   if (topLevel) {
-    sql += " AND COALESCE(c.company_type, '') <> ?";
-    params.push(SUBSIDIARY);
+    sql += " AND COALESCE(c.company_type, '') NOT IN (?, ?)";
+    params.push(SUBSIDIARY, MOTHER);
   }
 
   sql += " ORDER BY c.created_at DESC, c.id DESC";
@@ -340,10 +378,12 @@ async function validateCreatePayload(payload, companyType) {
     throw err;
   }
 
-  if (companyType === SUBSIDIARY) {
+  if (companyType === MOTHER) {
     const parentId = Number(payload.parentId);
     if (!parentId || Number.isNaN(parentId)) {
-      const err = new Error("Une filiale doit être rattachée à un siège (holding)");
+      const err = new Error(
+        "Une entreprise mère doit être rattachée au siège du groupe",
+      );
       err.status = 400;
       throw err;
     }
@@ -358,13 +398,45 @@ async function validateCreatePayload(payload, companyType) {
     }
     if (parent.company_type !== HOLDING) {
       const err = new Error(
-        "Le siège parent doit être une entreprise de type groupe (holding)",
+        "Le parent d'une entreprise mère doit être le siège du groupe",
       );
       err.status = 400;
       throw err;
     }
     if (parent.status !== "active") {
       const err = new Error("Le siège parent est suspendu");
+      err.status = 403;
+      throw err;
+    }
+  }
+
+  if (companyType === SUBSIDIARY) {
+    const parentId = Number(payload.parentId);
+    if (!parentId || Number.isNaN(parentId)) {
+      const err = new Error(
+        "Une filiale doit être rattachée à une entreprise mère ou au siège",
+      );
+      err.status = 400;
+      throw err;
+    }
+    const parent = await one(
+      "SELECT id, company_type, status FROM companies WHERE id = ?",
+      [parentId],
+    );
+    if (!parent) {
+      const err = new Error("Entreprise parente introuvable");
+      err.status = 404;
+      throw err;
+    }
+    if (parent.company_type !== HOLDING && parent.company_type !== MOTHER) {
+      const err = new Error(
+        "Le parent d'une filiale doit être une entreprise mère ou le siège",
+      );
+      err.status = 400;
+      throw err;
+    }
+    if (parent.status !== "active") {
+      const err = new Error("L'entreprise parente est suspendue");
       err.status = 403;
       throw err;
     }
@@ -502,7 +574,9 @@ export async function createCompany(payload, audit = {}, options = {}) {
   const matriculePrefix = suggestMatriculePrefix(name);
   const country = String(payload.country || "").trim() || null;
   const parentId =
-    companyType === SUBSIDIARY ? Number(payload.parentId) : null;
+    companyType === SUBSIDIARY || companyType === MOTHER
+      ? Number(payload.parentId)
+      : null;
   // Contact entreprise : e-mail saisi, sinon e-mail admin (jamais vide à la création).
   const settingsEmail = String(
     payload.email || payload.companyEmail || adminEmail || "",

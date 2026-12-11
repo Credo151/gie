@@ -332,6 +332,73 @@
   align-items: start;
 }
 
+.rh-group-kind {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid rgba(30, 58, 138, 0.08);
+  border-radius: 4px;
+}
+
+.rh-group-kind__label {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: rgba(30, 58, 138, 0.55);
+}
+
+.rh-group-kind__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.rh-group-kind__card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(30, 58, 138, 0.12);
+  border-radius: 4px;
+  background: #f8fafc;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.rh-group-kind__card input {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--Couleurs-bouton-defaut, #557c91);
+}
+
+.rh-group-kind__card span {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+  color: #334155;
+  white-space: normal;
+}
+
+.rh-group-kind__card.is-active {
+  border-color: color-mix(in srgb, var(--Couleurs-bouton-defaut, #557c91) 50%, #fff);
+  background: color-mix(in srgb, var(--Couleurs-bouton-defaut, #557c91) 10%, #fff);
+}
+
+.rh-group-kind__card.is-active span {
+  color: var(--Couleurs-Primaire-950, #1e3a8a);
+}
+
+@media (max-width: 560px) {
+  .rh-group-kind__row {
+    grid-template-columns: 1fr;
+  }
+}
+
 .rh-group-form__field {
   display: grid;
   grid-template-rows: 20px 44px;

@@ -162,11 +162,16 @@ export async function sendCompanyAdminCredentialsEmail({
 }) {
   const loginUrl = `${config.appPublicUrl.replace(/\/$/, "")}/login`;
   const isSubsidiary = companyType === "subsidiary";
-  const entityLabel = isSubsidiary ? "filiale" : "entreprise";
+  const isMother = companyType === "mother";
+  const entityLabel = isSubsidiary
+    ? "filiale"
+    : isMother
+      ? "entreprise mère"
+      : "entreprise";
   const subject = `Vos accès administrateur GIE — ${companyName || `votre ${entityLabel}`}`;
   const text = `Bonjour ${fullName || ""},
 
-Un compte administrateur vous a été créé sur GIE pour la ${entityLabel} ${companyName || ""}.
+Un compte administrateur vous a été créé sur GIE pour ${isMother || isSubsidiary ? `la ${entityLabel}` : `l'${entityLabel}`} ${companyName || ""}.
 
 Identifiants de connexion :
 - Email : ${to}

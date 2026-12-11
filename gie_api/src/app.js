@@ -58,6 +58,9 @@ const UPLOAD_ROUTES = [
   "/api/admin/companies/:id/factures-recues/import",
   // Logo entreprise en data URL (base64) — au-delà de la limite JSON standard.
   "/api/settings/entreprise/profile",
+  // KYC filiale / mère (PDF/images en data URL).
+  "/api/group/subsidiaries",
+  "/api/admin/companies",
 ];
 const UPLOAD_BODY_LIMIT = "40mb";
 const DEFAULT_BODY_LIMIT = "3mb";

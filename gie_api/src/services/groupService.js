@@ -1,10 +1,11 @@
-import { one, tx } from "../db/client.js";
+import { one, run, tx } from "../db/client.js";
 import {
   companyHasQuitus,
   createCompany,
   deleteCompany,
   getCompanyById,
   getEnabledModuleKeys,
+  isGroupOperatorCompany,
   isHoldingCompany,
   isSubsidiaryOf,
   listCompanies,
@@ -12,7 +13,7 @@ import {
   updateCompanyQuitusOffer,
   updateCompanyStatus,
 } from "./companiesService.js";
-import { HOLDING, SUBSIDIARY } from "../constants/companyTypes.js";
+import { HOLDING, MOTHER, SUBSIDIARY } from "../constants/companyTypes.js";
 import {
   DEFAULT_COMPANY_MODULES,
   sanitizeModulesForOffer,
@@ -25,6 +26,134 @@ import {
   ensureCompanySettings,
   getCompanySettings,
 } from "./companySettingsService.js";
+
+/** Entreprises mères catalogue (alignées sur le topbar Quitus). */
+const CATALOGUE_MERES = [
+  { id: "kp-group", name: "K-POLYGONE SAS" },
+  { id: "kp-property", name: "KP-PROPERTIES" },
+];
+
+function normalizeMereName(name) {
+  return String(name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Liste de sélection : mères GIE + mères catalogue encore absentes en base.
+ */
+function mergeMothersForPicker(mothersGie, withQuitus) {
+  const list = (Array.isArray(mothersGie) ? mothersGie : []).map((m) => ({
+    id: m.id,
+    name: m.name,
+    status: m.status,
+    country: m.country || "",
+    source: "gie",
+  }));
+  if (!withQuitus) return list;
+
+  const names = new Set(list.map((m) => normalizeMereName(m.name)));
+  for (const cat of CATALOGUE_MERES) {
+    if (names.has(normalizeMereName(cat.name))) continue;
+    list.push({
+      id: cat.id,
+      name: cat.name,
+      status: "active",
+      country: "",
+      source: "catalogue",
+    });
+    names.add(normalizeMereName(cat.name));
+  }
+  return list;
+}
+
+/**
+ * Résout une mère GIE depuis un id numérique, un id catalogue ou un nom.
+ * Matérialise / promeut si besoin.
+ */
+async function ensureMotherUnderHolding(holdingId, motherRef, withQuitus) {
+  const ref = String(motherRef || "").trim();
+  if (!ref) return null;
+
+  const asNum = Number(ref);
+  if (Number.isFinite(asNum) && asNum > 0 && String(asNum) === ref) {
+    const mere = await getCompanyById(asNum);
+    if (
+      mere &&
+      mere.companyType === MOTHER &&
+      Number(mere.parentId) === Number(holdingId)
+    ) {
+      return mere;
+    }
+  }
+
+  const catalogue = CATALOGUE_MERES.find((c) => c.id === ref);
+  const targetName = catalogue?.name || ref;
+  const targetNorm = normalizeMereName(targetName);
+
+  const mothers = await listCompanies({
+    parentId: holdingId,
+    companyType: MOTHER,
+  });
+  const existingMother = mothers.find(
+    (m) => normalizeMereName(m.name) === targetNorm,
+  );
+  if (existingMother) return existingMother;
+
+  // Ancienne filiale du même nom → promeut en entreprise mère.
+  const subsidiaries = await listCompanies({
+    parentId: holdingId,
+    companyType: SUBSIDIARY,
+  });
+  const existingSub = subsidiaries.find(
+    (s) => normalizeMereName(s.name) === targetNorm,
+  );
+  if (existingSub) {
+    await run(
+      `UPDATE companies
+       SET company_type = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [MOTHER, existingSub.id],
+    );
+    return getCompanyById(existingSub.id);
+  }
+
+  // Matérialise une coquille mère (sans compte admin) pour rattacher la filiale.
+  const slugBase = slugify(targetName);
+  let slug = slugBase;
+  let n = 1;
+  while (await one("SELECT id FROM companies WHERE slug = ?", [slug])) {
+    slug = `${slugBase}-${n}`;
+    n += 1;
+  }
+
+  const created = await tx(async (db) => {
+    const { id } = await db.run(
+      `INSERT INTO companies (name, slug, status, company_type, parent_id, country, with_quitus)
+       VALUES (?, ?, 'active', ?, ?, NULL, ?)`,
+      [targetName, slug, MOTHER, holdingId, withQuitus ? 1 : 0],
+    );
+    const prefix = suggestMatriculePrefix(targetName);
+    await db.run(
+      `INSERT INTO company_settings (
+         company_id, company_name, country, city, address, phone, email,
+         matricule_prefix, matricule_next_seq
+       ) VALUES (?, ?, '', '', '', '', '', ?, 1)`,
+      [id, targetName, prefix],
+    );
+    for (const key of DEFAULT_COMPANY_MODULES) {
+      await db.run(
+        `INSERT INTO company_modules (company_id, module_key, enabled) VALUES (?, ?, 1)`,
+        [id, key],
+      );
+    }
+    await ensureCompanySettings(db, id);
+    return id;
+  });
+
+  return getCompanyById(created);
+}
 
 function slugify(name) {
   return (
@@ -166,24 +295,10 @@ export async function syncQuitusFiliales(holding) {
   }
 }
 
-export async function getGroupOverview(holdingId) {
-  const holding = await getCompanyById(holdingId);
-  if (!holding || holding.companyType !== HOLDING) {
-    const err = new Error("Siège (holding) introuvable");
-    err.status = 404;
-    throw err;
-  }
-
-  await syncQuitusFiliales(holding);
-
-  const subsidiaries = await listCompanies({ parentId: holdingId, companyType: SUBSIDIARY });
-  const subsidiaryIds = subsidiaries.map((s) => s.id);
-  const activeSubsidiaries = subsidiaries.filter((s) => s.status === "active");
-
+async function aggregateSubsidiaryStats(subsidiaryIds) {
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
   const currentYear = now.getFullYear();
-
   let totalEmployes = 0;
   let pendingConges = 0;
   let masseSalarialeGroupe = 0;
@@ -213,42 +328,141 @@ export async function getGroupOverview(holdingId) {
   }
 
   return {
+    totalEmployes,
+    pendingConges,
+    masseSalarialeGroupe,
+    paieMois: currentMonth,
+    paieAnnee: currentYear,
+  };
+}
+
+export async function getGroupOverview(holdingId) {
+  const root = await getCompanyById(holdingId);
+  if (!root || (root.companyType !== HOLDING && root.companyType !== MOTHER)) {
+    const err = new Error("Siège ou entreprise mère introuvable");
+    err.status = 404;
+    throw err;
+  }
+
+  // Entreprise mère : uniquement ses filiales.
+  if (root.companyType === MOTHER) {
+    const subsidiaries = await listCompanies({
+      parentId: holdingId,
+      companyType: SUBSIDIARY,
+    });
+    const stats = await aggregateSubsidiaryStats(subsidiaries.map((s) => s.id));
+    const activeSubsidiaries = subsidiaries.filter((s) => s.status === "active");
+    return {
+      holding: {
+        id: root.id,
+        name: root.name,
+        slug: root.slug,
+        status: root.status,
+        companyType: MOTHER,
+        withQuitus: Boolean(root.withQuitus),
+        quitusSocieteId: root.quitusSocieteId || null,
+        modules: root.modules || [],
+        employesCount: root.employesCount,
+        usersCount: root.usersCount,
+        parentId: root.parentId ?? null,
+      },
+      mothers: [],
+      summary: {
+        subsidiariesTotal: subsidiaries.length,
+        subsidiariesActive: activeSubsidiaries.length,
+        mothersTotal: 0,
+        ...stats,
+      },
+      subsidiaries: subsidiaries.map((s) => ({
+        ...s,
+        motherId: root.id,
+        motherName: root.name,
+      })),
+    };
+  }
+
+  await syncQuitusFiliales(root);
+
+  const mothersGie = await listCompanies({
+    parentId: holdingId,
+    companyType: MOTHER,
+  });
+  const mothers = mergeMothersForPicker(mothersGie, Boolean(root.withQuitus));
+  const directSubs = await listCompanies({
+    parentId: holdingId,
+    companyType: SUBSIDIARY,
+  });
+
+  const nestedSubs = [];
+  for (const mere of mothersGie) {
+    const kids = await listCompanies({
+      parentId: mere.id,
+      companyType: SUBSIDIARY,
+    });
+    for (const kid of kids) {
+      nestedSubs.push({
+        ...kid,
+        motherId: mere.id,
+        motherName: mere.name,
+      });
+    }
+  }
+
+  const subsidiaries = [
+    ...directSubs.map((s) => ({ ...s, motherId: null, motherName: "" })),
+    ...nestedSubs,
+  ];
+  const stats = await aggregateSubsidiaryStats(subsidiaries.map((s) => s.id));
+  const activeSubsidiaries = subsidiaries.filter((s) => s.status === "active");
+
+  return {
     holding: {
-      id: holding.id,
-      name: holding.name,
-      slug: holding.slug,
-      status: holding.status,
-      withQuitus: Boolean(holding.withQuitus),
-      quitusSocieteId: holding.quitusSocieteId || null,
-      modules: holding.modules || [],
-      employesCount: holding.employesCount,
-      usersCount: holding.usersCount,
+      id: root.id,
+      name: root.name,
+      slug: root.slug,
+      status: root.status,
+      companyType: HOLDING,
+      withQuitus: Boolean(root.withQuitus),
+      quitusSocieteId: root.quitusSocieteId || null,
+      modules: root.modules || [],
+      employesCount: root.employesCount,
+      usersCount: root.usersCount,
     },
+    mothers,
     summary: {
       subsidiariesTotal: subsidiaries.length,
       subsidiariesActive: activeSubsidiaries.length,
-      totalEmployes,
-      pendingConges,
-      masseSalarialeGroupe,
-      paieMois: currentMonth,
-      paieAnnee: currentYear,
+      mothersTotal: mothers.length,
+      ...stats,
     },
     subsidiaries,
   };
 }
 
+/**
+ * Création depuis le siège ou une entreprise mère.
+ * - siège + kind=mother → crée une entreprise mère
+ * - siège + kind=subsidiary → filiale d'une mère (motherId requis)
+ * - mère → filiale rattachée à elle-même
+ */
 export async function createSubsidiaryForHolding(holdingId, payload, audit = {}) {
-  if (!(await isHoldingCompany(holdingId))) {
-    const err = new Error("Seul un siège (holding) peut créer des filiales");
-    err.status = 403;
+  const root = await getCompanyById(holdingId);
+  if (!root) {
+    const err = new Error("Entreprise introuvable");
+    err.status = 404;
     throw err;
   }
 
-  const holding = await getCompanyById(holdingId);
-  const parentHasQuitus = Boolean(holding?.withQuitus);
-  const parentModules = await getEnabledModuleKeys(holdingId);
+  const kind = String(payload?.kind || payload?.entityKind || "")
+    .trim()
+    .toLowerCase();
+  const wantsMother =
+    kind === "mother" ||
+    payload?.companyType === MOTHER ||
+    payload?.isMother === true;
 
-  // Modules : intersection avec le plafond du siège (ou héritage complet).
+  const parentHasQuitus = Boolean(root?.withQuitus);
+  const parentModules = await getEnabledModuleKeys(holdingId);
   let modules = payload.modules;
   if (!Array.isArray(modules) || modules.length === 0) {
     modules = parentModules;
@@ -258,14 +472,85 @@ export async function createSubsidiaryForHolding(holdingId, payload, audit = {})
     if (modules.length === 0) modules = parentModules;
   }
 
+  const basePayload = {
+    ...payload,
+    modules,
+    withQuitus: parentHasQuitus,
+  };
+
+  // Admin entreprise mère : uniquement des filiales sous elle.
+  if (root.companyType === MOTHER) {
+    if (wantsMother) {
+      const err = new Error(
+        "Une entreprise mère ne peut créer que des filiales",
+      );
+      err.status = 403;
+      throw err;
+    }
+    return createCompany(
+      {
+        ...basePayload,
+        companyType: SUBSIDIARY,
+        parentId: holdingId,
+      },
+      audit,
+    );
+  }
+
+  if (root.companyType !== HOLDING) {
+    const err = new Error(
+      "Seul le siège du groupe ou une entreprise mère peut créer des entités",
+    );
+    err.status = 403;
+    throw err;
+  }
+
+  // Siège : créer une entreprise mère.
+  if (wantsMother) {
+    return createCompany(
+      {
+        ...basePayload,
+        companyType: MOTHER,
+        parentId: holdingId,
+      },
+      audit,
+    );
+  }
+
+  // Siège : filiale rattachée à une mère (GIE ou catalogue SAS / PROPERTIES).
+  if (!payload?.motherId && payload?.motherId !== 0) {
+    const err = new Error(
+      "Choisissez l'entreprise mère à laquelle rattacher cette filiale",
+    );
+    err.status = 400;
+    throw err;
+  }
+  const mere = await ensureMotherUnderHolding(
+    holdingId,
+    payload.motherId,
+    parentHasQuitus,
+  );
+  if (!mere || mere.companyType !== MOTHER) {
+    const err = new Error("Entreprise mère introuvable pour ce siège");
+    err.status = 404;
+    throw err;
+  }
+
+  const motherModules = await getEnabledModuleKeys(mere.id);
+  let filialeModules = modules;
+  if (motherModules.length) {
+    const allowed = new Set(motherModules);
+    filialeModules = modules.filter((key) => allowed.has(key));
+    if (filialeModules.length === 0) filialeModules = motherModules;
+  }
+
   return createCompany(
     {
-      ...payload,
-      modules,
-      // Offre Quitus héritée du siège (lien société Quitus reste à associer par filiale).
-      withQuitus: parentHasQuitus,
+      ...basePayload,
+      modules: filialeModules,
+      withQuitus: Boolean(mere.withQuitus) || parentHasQuitus,
       companyType: SUBSIDIARY,
-      parentId: holdingId,
+      parentId: mere.id,
     },
     audit,
   );
@@ -281,8 +566,10 @@ export async function updateSubsidiaryModules(
   modules,
   audit = {},
 ) {
-  if (!(await isHoldingCompany(holdingId))) {
-    const err = new Error("Seul un siège (holding) peut gérer les modules des filiales");
+  if (!(await isGroupOperatorCompany(holdingId))) {
+    const err = new Error(
+      "Seul le siège ou une entreprise mère peut gérer les modules des filiales",
+    );
     err.status = 403;
     throw err;
   }
@@ -387,8 +674,10 @@ export async function syncSubsidiariesFromHolding(holdingId, audit = {}) {
 }
 
 export async function updateSubsidiaryStatus(holdingId, subsidiaryId, status) {
-  if (!(await isHoldingCompany(holdingId))) {
-    const err = new Error("Seul un siège (holding) peut gérer ses filiales");
+  if (!(await isGroupOperatorCompany(holdingId))) {
+    const err = new Error(
+      "Seul le siège ou une entreprise mère peut gérer ses filiales",
+    );
     err.status = 403;
     throw err;
   }
@@ -410,8 +699,10 @@ export async function deleteSubsidiaryForHolding(
   subsidiaryId,
   audit = {},
 ) {
-  if (!(await isHoldingCompany(holdingId))) {
-    const err = new Error("Seul un siège (holding) peut supprimer ses filiales");
+  if (!(await isGroupOperatorCompany(holdingId))) {
+    const err = new Error(
+      "Seul le siège ou une entreprise mère peut supprimer ses filiales",
+    );
     err.status = 403;
     throw err;
   }
@@ -440,8 +731,10 @@ export async function deleteSubsidiaryForHolding(
  * Détail filiale pour le siège : fiche company + coordonnées company_settings.
  */
 export async function getSubsidiaryDetail(holdingId, subsidiaryId) {
-  if (!(await isHoldingCompany(holdingId))) {
-    const err = new Error("Seul un siège (holding) peut consulter ses filiales");
+  if (!(await isGroupOperatorCompany(holdingId))) {
+    const err = new Error(
+      "Seul le siège ou une entreprise mère peut consulter ses filiales",
+    );
     err.status = 403;
     throw err;
   }
@@ -471,8 +764,10 @@ export async function updateSubsidiaryProfile(
   payload = {},
   audit = {},
 ) {
-  if (!(await isHoldingCompany(holdingId))) {
-    const err = new Error("Seul un siège (holding) peut modifier ses filiales");
+  if (!(await isGroupOperatorCompany(holdingId))) {
+    const err = new Error(
+      "Seul le siège ou une entreprise mère peut modifier ses filiales",
+    );
     err.status = 403;
     throw err;
   }

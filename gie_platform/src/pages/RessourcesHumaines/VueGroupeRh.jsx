@@ -387,7 +387,7 @@ export default function VueGroupeRh() {
             </button>
             <Link to={`${RH_BASE}/vue-groupe/new`} className="btn-primary">
               <PlusIcon />
-              Nouvelle filiale
+              Nouvelle entité
             </Link>
           </div>
         }
@@ -455,7 +455,7 @@ export default function VueGroupeRh() {
           <div className="rh-group-empty-state">
             <p>Aucune filiale pour le moment.</p>
             <Link to={`${RH_BASE}/vue-groupe/new`} className="btn-primary">
-              Créer la première filiale
+              Créer la première entité
             </Link>
           </div>
         ) : (

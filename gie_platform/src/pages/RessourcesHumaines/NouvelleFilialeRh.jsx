@@ -1,11 +1,16 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Building2, FileText, MapPin, Phone, UserRound } from "lucide-react";
 import { RH_BASE } from "../../constants/routes";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ListPageHeader from "../../components/ui/ListPageHeader";
 import authService from "../../services/authService";
-import { createSubsidiary } from "../../services/groupService";
+import { createSubsidiary, getGroupOverview } from "../../services/groupService";
+import {
+  isMotherAdmin,
+  isTopGroupAdmin,
+} from "../../constants/companyTypes";
+import { GROUPES_QUITUS } from "../../services/quitusCatalogueMock";
 import {
   COUNTRY_CURRENCY_OPTIONS,
   getDeviseForPays,
@@ -32,17 +37,64 @@ const EMPTY_FORM = {
   adminEmail: "",
   adminFullName: "",
   documents: {},
+  motherId: "",
 };
+
+/** @typedef {'mother' | 'subsidiary'} EntityKind */
 
 export default function NouvelleFilialeRh() {
   const navigate = useNavigate();
   const user = authService.getUser();
   const groupeNom = user?.companyName || "Groupe";
+  const estSiegeGroupe = isTopGroupAdmin(user);
+  const estMere = isMotherAdmin(user);
 
+  const [kind, setKind] = useState(/** @type {EntityKind} */ ("subsidiary"));
+  const [meres, setMeres] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [createdAccount, setCreatedAccount] = useState(null);
+
+  useEffect(() => {
+    if (!estSiegeGroupe) return;
+    getGroupOverview()
+      .then((data) => {
+        const fromApi = Array.isArray(data?.mothers) ? data.mothers : [];
+        if (fromApi.length > 0) {
+          setMeres(fromApi);
+          return;
+        }
+        // Fallback : mêmes mères que le topbar (catalogue Quitus).
+        if (data?.holding?.withQuitus || user?.withQuitus) {
+          setMeres(
+            GROUPES_QUITUS.map((g) => ({
+              id: g.id,
+              name: g.libelle,
+              source: "catalogue",
+            })),
+          );
+          return;
+        }
+        setMeres([]);
+      })
+      .catch(() => {
+        if (user?.withQuitus) {
+          setMeres(
+            GROUPES_QUITUS.map((g) => ({
+              id: g.id,
+              name: g.libelle,
+              source: "catalogue",
+            })),
+          );
+        } else {
+          setMeres([]);
+        }
+      });
+  }, [estSiegeGroupe, user?.withQuitus]);
+
+  const creerMere = estSiegeGroupe && kind === "mother";
+  const entityLabel = creerMere ? "entreprise mère" : "filiale";
 
   const devise = useMemo(
     () => getDeviseForPays(form.country) || "",
@@ -63,18 +115,24 @@ export default function NouvelleFilialeRh() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) {
-      setError("Le nom de la filiale est requis.");
+      setError(`Le nom de la ${entityLabel} est requis.`);
       return;
     }
-    if (!form.country.trim()) {
+    if (!creerMere && !form.country.trim()) {
       setError("Sélectionnez le pays de la filiale.");
+      return;
+    }
+    if (estSiegeGroupe && !creerMere && !form.motherId) {
+      setError("Choisissez l’entreprise mère de rattachement.");
       return;
     }
     const contactEmail = (
       form.email.trim() || form.adminEmail.trim()
     ).toLowerCase();
     if (!contactEmail) {
-      setError("L’e-mail de la filiale (ou de l’administrateur) est requis.");
+      setError(
+        `L’e-mail de la ${entityLabel} (ou de l’administrateur) est requis.`,
+      );
       return;
     }
     if (!form.adminEmail.trim()) {
@@ -93,6 +151,8 @@ export default function NouvelleFilialeRh() {
     setError("");
     try {
       const result = await createSubsidiary({
+        kind: creerMere ? "mother" : "subsidiary",
+        motherId: creerMere ? undefined : form.motherId || undefined,
         name: form.name.trim(),
         country: form.country.trim(),
         city: form.city.trim(),
@@ -103,7 +163,6 @@ export default function NouvelleFilialeRh() {
         adminEmail: form.adminEmail.trim(),
         adminFullName: form.adminFullName.trim(),
         documents: serializeKycDocuments(form.documents),
-        // Modules hérités du siège côté API.
       });
       setCreatedAccount({
         email: result.adminAccount.email,
@@ -115,7 +174,7 @@ export default function NouvelleFilialeRh() {
         emailError: result.adminAccount.emailError,
       });
     } catch (err) {
-      setError(err.message || "Impossible de créer la filiale");
+      setError(err.message || `Impossible de créer la ${entityLabel}`);
     } finally {
       setSaving(false);
     }
@@ -127,7 +186,7 @@ export default function NouvelleFilialeRh() {
         open={Boolean(createdAccount)}
         account={createdAccount}
         employeName={createdAccount?.fullName}
-        title="Filiale et compte créés"
+        title={creerMere ? "Entreprise mère créée" : "Filiale et compte créés"}
         introPrefix="Le compte administrateur de"
         onClose={() => {
           setCreatedAccount(null);
@@ -141,23 +200,78 @@ export default function NouvelleFilialeRh() {
             items={[
               { label: "Ressources Humaines", to: `${RH_BASE}/tableau-de-bord` },
               { label: "Vue groupe", to: `${RH_BASE}/vue-groupe` },
-              { label: "Nouvelle filiale", current: true },
+              {
+                label: creerMere ? "Nouvelle entreprise mère" : "Nouvelle filiale",
+                current: true,
+              },
             ]}
           />
         }
-        title="Créer une filiale"
+        title={creerMere ? "Créer une entreprise mère" : "Créer une filiale"}
       />
 
       <p className="rh-group-intro">
-        Ajoutez une entreprise rattachée à <strong>{groupeNom}</strong>. Elle
-        démarre sans données métier (employés, congés, paie) ; le pays fixe la
-        devise et le modèle de fiche de paie.
+        {estMere ? (
+          <>
+            Ajoutez une filiale rattachée à <strong>{groupeNom}</strong>.
+          </>
+        ) : creerMere ? (
+          <>
+            Créez une entreprise mère du groupe <strong>{groupeNom}</strong>{" "}
+            (ex. K-POLYGONE SAS, KP-PROPERTIES). Son admin pourra ensuite créer
+            des filiales.
+          </>
+        ) : (
+          <>
+            Ajoutez une filiale rattachée à une entreprise mère de{" "}
+            <strong>{groupeNom}</strong>. Le pays fixe la devise et le modèle de
+            fiche de paie.
+          </>
+        )}
       </p>
 
       <form
         className="rh-group-form rh-group-form--sections"
         onSubmit={handleSubmit}
       >
+        {estSiegeGroupe ? (
+          <div className="rh-group-kind" role="group" aria-labelledby="filiale-kind">
+            <p id="filiale-kind" className="rh-group-kind__label">
+              Type d’entité
+            </p>
+            <div className="rh-group-kind__row">
+              <label
+                className={`rh-group-kind__card${kind === "mother" ? " is-active" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="entity-kind"
+                  checked={kind === "mother"}
+                  onChange={() => {
+                    setKind("mother");
+                    setError("");
+                  }}
+                />
+                <span>Entreprise mère</span>
+              </label>
+              <label
+                className={`rh-group-kind__card${kind === "subsidiary" ? " is-active" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="entity-kind"
+                  checked={kind === "subsidiary"}
+                  onChange={() => {
+                    setKind("subsidiary");
+                    setError("");
+                  }}
+                />
+                <span>Filiale d’une mère</span>
+              </label>
+            </div>
+          </div>
+        ) : null}
+
         <section
           className="rh-group-form__section"
           aria-labelledby="filiale-identite"
@@ -167,21 +281,53 @@ export default function NouvelleFilialeRh() {
               <Building2 size={18} strokeWidth={1.85} />
             </span>
             <div>
-              <h2 id="filiale-identite">Identité de la filiale</h2>
+              <h2 id="filiale-identite">
+                Identité de {creerMere ? "l’entreprise mère" : "la filiale"}
+              </h2>
               <p>Informations légales et de contact de l’entité.</p>
             </div>
           </header>
 
           <div className="rh-group-form__grid">
+            {estSiegeGroupe && !creerMere ? (
+              <label className="rh-group-form__field rh-group-form__field--full">
+                <span>
+                  Entreprise mère <em aria-hidden>*</em>
+                </span>
+                <select
+                  className="crm-select"
+                  value={form.motherId}
+                  onChange={(e) => setField("motherId", e.target.value)}
+                  required
+                >
+                  <option value="" disabled>
+                    {meres.length
+                      ? "Sélectionner une entreprise mère"
+                      : "Aucune entreprise mère — créez-en une d’abord"}
+                  </option>
+                  {meres.map((m) => (
+                    <option key={String(m.id)} value={String(m.id)}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+
             <label className="rh-group-form__field">
               <span>
-                Nom de la filiale <em aria-hidden>*</em>
+                Nom {creerMere ? "de l’entreprise mère" : "de la filiale"}{" "}
+                <em aria-hidden>*</em>
               </span>
               <input
                 className="crm-input"
                 value={form.name}
                 onChange={(e) => setField("name", e.target.value)}
-                placeholder="Ex. Ezeck France, Ezeck Bénin…"
+                placeholder={
+                  creerMere
+                    ? "Ex. K-POLYGONE SAS, KP-PROPERTIES…"
+                    : "Ex. Filiale Bénin, Filiale France…"
+                }
                 required
                 autoComplete="organization"
               />
@@ -189,7 +335,7 @@ export default function NouvelleFilialeRh() {
 
             <label className="rh-group-form__field">
               <span>
-                Pays <em aria-hidden>*</em>
+                Pays {!creerMere ? <em aria-hidden>*</em> : null}
               </span>
               <span className="rh-group-form__select-row">
                 <span className="rh-group-form__select-addon" aria-hidden>
@@ -199,10 +345,10 @@ export default function NouvelleFilialeRh() {
                   className="crm-select"
                   value={form.country}
                   onChange={(e) => setField("country", e.target.value)}
-                  required
+                  required={!creerMere}
                 >
-                  <option value="" disabled>
-                    Sélectionner un pays
+                  <option value="" disabled={!creerMere}>
+                    {creerMere ? "Optionnel" : "Sélectionner un pays"}
                   </option>
                   {COUNTRY_CURRENCY_OPTIONS.map((c) => (
                     <option key={c.pays} value={c.pays}>
@@ -254,14 +400,15 @@ export default function NouvelleFilialeRh() {
 
             <label className="rh-group-form__field">
               <span>
-                E-mail de la filiale <em aria-hidden>*</em>
+                E-mail {creerMere ? "de l’entreprise mère" : "de la filiale"}{" "}
+                <em aria-hidden>*</em>
               </span>
               <input
                 type="email"
                 className="crm-input"
                 value={form.email}
                 onChange={(e) => setField("email", e.target.value)}
-                placeholder="contact.filiale@entreprise.com"
+                placeholder="contact@entreprise.com"
                 required
                 autoComplete="email"
               />
@@ -277,29 +424,31 @@ export default function NouvelleFilialeRh() {
               />
             </label>
 
-            <div
-              className="rh-group-form__field rh-group-form__meta"
-              aria-live="polite"
-            >
-              <span>Paramètres dérivés du pays</span>
-              <div className="rh-group-form__meta-card rh-group-form__meta-card--row">
-                <p>
-                  <strong>Devise</strong>
-                  <span>{devise || "—"}</span>
-                </p>
-                <span className="rh-group-form__meta-sep" aria-hidden>
-                  ·
-                </span>
-                <p>
-                  <strong>Modèle</strong>
-                  <span>
-                    {templatePaie
-                      ? templatePaie.label
-                      : "Sélectionnez un pays"}
+            {!creerMere ? (
+              <div
+                className="rh-group-form__field rh-group-form__meta"
+                aria-live="polite"
+              >
+                <span>Paramètres dérivés du pays</span>
+                <div className="rh-group-form__meta-card rh-group-form__meta-card--row">
+                  <p>
+                    <strong>Devise</strong>
+                    <span>{devise || "—"}</span>
+                  </p>
+                  <span className="rh-group-form__meta-sep" aria-hidden>
+                    ·
                   </span>
-                </p>
+                  <p>
+                    <strong>Modèle</strong>
+                    <span>
+                      {templatePaie
+                        ? templatePaie.label
+                        : "Sélectionnez un pays"}
+                    </span>
+                  </p>
+                </div>
               </div>
-            </div>
+            ) : null}
           </div>
         </section>
 
@@ -312,9 +461,11 @@ export default function NouvelleFilialeRh() {
               <UserRound size={18} strokeWidth={1.85} />
             </span>
             <div>
-              <h2 id="filiale-admin">Administrateur de la filiale</h2>
+              <h2 id="filiale-admin">
+                Administrateur {creerMere ? "de l’entreprise mère" : "de la filiale"}
+              </h2>
               <p>
-                Compte qui gérera cette filiale. Un mot de passe temporaire sera
+                Compte qui gérera cette entité. Un mot de passe temporaire sera
                 généré à la création.
               </p>
             </div>
@@ -340,7 +491,7 @@ export default function NouvelleFilialeRh() {
                 className="crm-input"
                 value={form.adminEmail}
                 onChange={(e) => setField("adminEmail", e.target.value)}
-                placeholder="admin.filiale@entreprise.com"
+                placeholder="admin@entreprise.com"
                 required
                 autoComplete="email"
               />
@@ -355,9 +506,7 @@ export default function NouvelleFilialeRh() {
             </span>
             <div>
               <h2 id="filiale-kyc">Documents administratifs (KYC)</h2>
-              <p>
-                Pièces pour vérifier que la filiale est en règle dans son pays.
-              </p>
+              <p>Pièces pour vérifier que l’entité est en règle.</p>
             </div>
           </header>
           <CompanyKycDocumentsField
@@ -373,7 +522,11 @@ export default function NouvelleFilialeRh() {
             Annuler
           </Link>
           <button type="submit" className="btn-primary" disabled={saving}>
-            {saving ? "Création…" : "Créer la filiale"}
+            {saving
+              ? "Création…"
+              : creerMere
+                ? "Créer l’entreprise mère"
+                : "Créer la filiale"}
           </button>
         </div>
       </form>

@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from "
 import { API_BASE_URL, USE_MOCK_JSON } from "../../services/dataConfig";
 import authService from "../../services/authService";
 import { isCompanyAdmin } from "../../utils/authRedirect";
-import { HOLDING, SUBSIDIARY } from "../../constants/companyTypes";
+import { HOLDING, MOTHER, SUBSIDIARY } from "../../constants/companyTypes";
 import { getGroupOverview, GROUP_CHANGED_EVENT } from "../../services/groupService";
 import {
   clearSubsidiaryContext,
@@ -114,12 +114,16 @@ function buildMeresFromCatalogue(filialesGie, lienQuitus, withQuitus) {
 export function CompanyScopeProvider({ children }) {
   const [user, setUser] = useState(() => authService.getUser());
   useEffect(() => authService.subscribe(() => setUser(authService.getUser())), []);
-  const estSiege = user?.companyType === HOLDING && isCompanyAdmin(user);
+  const estSiege =
+    (user?.companyType === HOLDING || user?.companyType === MOTHER) &&
+    isCompanyAdmin(user);
+  const estMere = user?.companyType === MOTHER;
   const estFiliale = user?.companyType === SUBSIDIARY;
   const [groupe, setGroupe] = useState(
     () => (estFiliale ? user?.parentCompanyName : user?.companyName) || "",
   );
   const [filialesGie, setFilialesGie] = useState([]);
+  const [meresGie, setMeresGie] = useState([]);
   const [lienQuitus, setLienQuitus] = useState(() => getLienQuitus());
   const [chargement, setChargement] = useState(estSiege || !user?.companyName);
   const [contexte, setContexte] = useState(() => getSubsidiaryContext());
@@ -178,8 +182,12 @@ export function CompanyScopeProvider({ children }) {
           setFilialesGie(
             Array.isArray(overview?.subsidiaries) ? overview.subsidiaries : [],
           );
+          setMeresGie(Array.isArray(overview?.mothers) ? overview.mothers : []);
         } catch {
-          if (!annule) setFilialesGie([]);
+          if (!annule) {
+            setFilialesGie([]);
+            setMeresGie([]);
+          }
         } finally {
           if (!annule) setChargement(false);
         }
@@ -231,13 +239,65 @@ export function CompanyScopeProvider({ children }) {
     };
   }, [estSiege, estFiliale, user?.companyId, user?.companyName, user?.parentCompanyName, user?.country]);
 
-  const meres = useMemo(
-    () =>
-      estSiege
-        ? buildMeresFromCatalogue(filialesGie, lienQuitus, Boolean(user?.withQuitus))
-        : [],
-    [estSiege, filialesGie, lienQuitus, user?.withQuitus],
-  );
+  const meres = useMemo(() => {
+    if (!estSiege || estMere) return [];
+    // overview.mothers = mères GIE + catalogue (même source que le formulaire).
+    if (meresGie.length > 0) {
+      return meresGie.map((m) => {
+        const kids = filialesGie.filter(
+          (f) =>
+            String(f.motherId) === String(m.id) ||
+            String(f.motherName || "")
+              .trim()
+              .toLowerCase() === String(m.name || "").trim().toLowerCase(),
+        );
+        const catalogue = GROUPES_QUITUS.find(
+          (g) =>
+            String(g.id) === String(m.id) ||
+            String(g.libelle).trim().toLowerCase() ===
+              String(m.name || "").trim().toLowerCase(),
+        );
+        const paysCatalogue = (catalogue?.filiales || []).map((p) => ({
+          code: String(p.code || "").toUpperCase(),
+          name: String(p.nom || p.code || ""),
+          companyId: null,
+          companyName: "",
+          quitusSocieteId: "",
+        }));
+        const fromKids = kids.map((f) => {
+          const code =
+            countryToIso2(f.country || f.name) ||
+            String(f.country || "")
+              .trim()
+              .toUpperCase() ||
+            `C${f.id}`;
+          return {
+            code,
+            name: String(f.country || f.name || code),
+            companyId: f.id,
+            companyName: f.name,
+            quitusSocieteId: f.quitusSocieteId || "",
+          };
+        });
+        const codes = new Set(fromKids.map((f) => f.code));
+        const mergedPays = [
+          ...fromKids,
+          ...paysCatalogue.filter((p) => p.code && !codes.has(p.code)),
+        ];
+        return {
+          id: String(m.id),
+          name: String(m.name),
+          societeId: "",
+          filiales: mergedPays,
+        };
+      });
+    }
+    return buildMeresFromCatalogue(
+      filialesGie,
+      lienQuitus,
+      Boolean(user?.withQuitus),
+    );
+  }, [estSiege, estMere, meresGie, filialesGie, lienQuitus, user?.withQuitus]);
 
   // Purge un motherId orphelin (catalogue KP résiduel).
   useEffect(() => {
