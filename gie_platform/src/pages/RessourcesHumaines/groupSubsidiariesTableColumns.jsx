@@ -78,7 +78,7 @@ export function buildGroupSubsidiariesTableColumns({
         ]),
     {
       key: "employesCount",
-      header: mothersMode ? "Employés (filiales)" : "Employés",
+      header: mothersMode ? "Employés" : "Employés",
       align: "center",
       render: (row) => row.employesCount ?? 0,
     },

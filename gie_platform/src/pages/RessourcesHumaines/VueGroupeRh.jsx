@@ -83,10 +83,10 @@ function enrichirMere(mere, subsidiariesAll) {
   const kids = (subsidiariesAll || []).filter(
     (s) => String(s.motherId) === String(mere.id),
   );
-  const employesCount = kids.reduce(
-    (n, s) => n + (Number(s.employesCount) || 0),
-    0,
-  );
+  // Effectif du périmètre mère = employés de la mère + ceux de ses filiales.
+  const employesCount =
+    (Number(mere.employesCount) || 0) +
+    kids.reduce((n, s) => n + (Number(s.employesCount) || 0), 0);
   const usersCount = kids.reduce(
     (n, s) => n + (Number(s.usersCount) || 0),
     Number(mere.usersCount) || 0,
@@ -413,10 +413,12 @@ export default function VueGroupeRh() {
         subsidiariesActive: subsidiariesAll.filter((s) => s.status === "active")
           .length,
         entitiesTotal: mothersAll.length,
-        totalEmployes: subsidiariesAll.reduce(
-          (n, s) => n + (Number(s.employesCount) || 0),
-          0,
-        ),
+        totalEmployes:
+          mothersAll.reduce((n, m) => n + (Number(m.employesCount) || 0), 0) +
+          subsidiariesAll.reduce(
+            (n, s) => n + (Number(s.employesCount) || 0),
+            0,
+          ),
         pendingConges: subsidiariesAll.reduce(
           (n, s) => n + (Number(s.pendingConges) || 0),
           0,
@@ -584,12 +586,12 @@ export default function VueGroupeRh() {
             }
           />
           <RhStatCard
-            title="Employés (filiales)"
+            title="Employés"
             value={String(summary.totalEmployes ?? 0)}
             subtitle={
               vueMeresSeules
-                ? "Toutes les filiales du groupe"
-                : "Filiales du périmètre"
+                ? "Mères + filiales du groupe"
+                : "Périmètre sélectionné"
             }
             Icon={IconRhEmployees}
             showArrow
