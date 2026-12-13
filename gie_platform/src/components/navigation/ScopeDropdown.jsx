@@ -3,9 +3,26 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/** Libellé « pays · filiale » : ellipsis sur le pays, filiale prioritaire. */
+function ScopeLabel({ option, fallback = "" }) {
+  if (option?.leading && option?.trailing) {
+    const full = `${option.leading} · ${option.trailing}`;
+    return (
+      <span className="scope-dropdown__label-split" title={full}>
+        <span className="scope-dropdown__label-leading">{option.leading}</span>
+        <span className="scope-dropdown__label-sep" aria-hidden>
+          ·
+        </span>
+        <span className="scope-dropdown__label-trailing">{option.trailing}</span>
+      </span>
+    );
+  }
+  return option?.label || fallback;
+}
+
 /**
  * Liste déroulante compacte (topbar / périmètre) — remplace le <select> natif.
- * @param {{ value: string, label: string }[]} options
+ * @param {{ value: string, label: string, leading?: string, trailing?: string }[]} options
  */
 export default function ScopeDropdown({
   value = "",
@@ -26,13 +43,13 @@ export default function ScopeDropdown({
   const [pos, setPos] = useState({ top: 0, left: 0, width: 0 });
 
   const selected = options.find((o) => String(o.value) === String(value));
-  const display = selected?.label || placeholder;
+  const displayTitle = selected?.label || placeholder;
 
   const reposition = () => {
     const el = triggerRef.current;
     if (!el) return;
     const br = el.getBoundingClientRect();
-    const menuW = Math.max(br.width, 200);
+    const menuW = Math.max(br.width, tone === "filiale" ? 260 : 200);
     let left = br.left;
     if (left + menuW > window.innerWidth - 8) {
       left = Math.max(8, window.innerWidth - menuW - 8);
@@ -92,7 +109,7 @@ export default function ScopeDropdown({
             top: pos.top,
             left: pos.left,
             minWidth: pos.width,
-            maxWidth: Math.min(320, window.innerWidth - 16),
+            maxWidth: Math.min(tone === "filiale" ? 380 : 320, window.innerWidth - 16),
           }}
         >
           {options.length === 0 ? (
@@ -114,6 +131,7 @@ export default function ScopeDropdown({
                     )}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pick(opt.value)}
+                    title={opt.label}
                   >
                     <span
                       className={cn(
@@ -124,7 +142,9 @@ export default function ScopeDropdown({
                     >
                       {isSelected ? <Check className="size-3.5" strokeWidth={2.5} /> : null}
                     </span>
-                    <span className="scope-dropdown__option-label">{opt.label}</span>
+                    <span className="scope-dropdown__option-label">
+                      <ScopeLabel option={opt} />
+                    </span>
                   </button>
                 </li>
               );
@@ -157,7 +177,7 @@ export default function ScopeDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? `${id}-listbox` : undefined}
-        title={display}
+        title={displayTitle}
         onClick={() => !disabled && setOpen((v) => !v)}
       >
         <span
@@ -166,7 +186,7 @@ export default function ScopeDropdown({
             !selected && "scope-dropdown__value--placeholder",
           )}
         >
-          {display}
+          <ScopeLabel option={selected} fallback={placeholder} />
         </span>
         <ChevronDown
           className={cn(

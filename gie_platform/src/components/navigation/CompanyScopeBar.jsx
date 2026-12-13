@@ -516,6 +516,10 @@ export function CompanyFilialeSlot() {
     ...optionsDroite.map((o) => ({
       value: o.id,
       label: o.label,
+      // Pays tronqué · nom filiale toujours lisible.
+      ...(o.country && o.companyName
+        ? { leading: o.country, trailing: o.companyName }
+        : {}),
     })),
   ];
 

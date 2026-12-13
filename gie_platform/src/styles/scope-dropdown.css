@@ -141,8 +141,40 @@
 }
 
 .scope-dropdown__option-label {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.scope-dropdown__label-split {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.scope-dropdown__label-leading {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.scope-dropdown__label-sep {
+  flex-shrink: 0;
+  color: #64748b;
+}
+
+.scope-dropdown__label-trailing {
+  flex-shrink: 0;
+  max-width: 58%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-dropdown__value .scope-dropdown__label-split {
+  width: 100%;
 }
