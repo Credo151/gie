@@ -87,10 +87,8 @@ function enrichirMere(mere, subsidiariesAll) {
   const employesCount =
     (Number(mere.employesCount) || 0) +
     kids.reduce((n, s) => n + (Number(s.employesCount) || 0), 0);
-  const usersCount = kids.reduce(
-    (n, s) => n + (Number(s.usersCount) || 0),
-    Number(mere.usersCount) || 0,
-  );
+  // Comptes = uniquement ceux de la mère (les filiales ont leur propre colonne en détail).
+  const usersCount = Number(mere.usersCount) || 0;
   const pays = [
     ...new Set(
       kids.map((k) => String(k.country || "").trim()).filter(Boolean),
