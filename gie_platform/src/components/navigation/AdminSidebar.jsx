@@ -12,14 +12,14 @@ import { getPendingApplicationsCount } from "../../services/applicationsService"
 import {
   syncPlatformApplicationNotifications,
 } from "../../services/notificationsService";
-import useMediaQuery from "../../hooks/useMediaQuery";
 import BrandLogo from "./BrandLogo";
 import SidebarItem from "./SidebarItem";
 import Submenu from "./Submenu";
 
-const SUBMENU_GAP = 12;
+const SUBMENU_GAP = 10;
+const PANEL_EDGE = 12;
+const FLYOUT_WIDTH = 264;
 const BADGE_POLL_MS = 60_000;
-const COMPACT_NAV_QUERY = "(max-width: 900px)";
 
 function formatBadgeCount(n) {
   const count = Number(n) || 0;
@@ -33,10 +33,9 @@ export default function AdminSidebar() {
   const path = location.pathname;
   const user = authService.getUser();
   const roleLabel = GIE_ROLE_LABELS[user?.role] || "Staff GIE";
-  const isCompactNav = useMediaQuery(COMPACT_NAV_QUERY);
 
   const [openSubmenu, setOpenSubmenu] = useState(null);
-  const [panelPos, setPanelPos] = useState({ top: 0, left: 0 });
+  const [panelPos, setPanelPos] = useState({ top: 0, left: 0, backdropLeft: 272 });
   const [pendingDemandes, setPendingDemandes] = useState(0);
   const sidebarRef = useRef(null);
   const submenuRef = useRef(null);
@@ -81,13 +80,16 @@ export default function AdminSidebar() {
     const itemRect = itemNode.getBoundingClientRect();
     const sidebarRect = sidebarNode.getBoundingClientRect();
     const panelHeight = submenuRef.current?.offsetHeight ?? 0;
+    const panelWidth = submenuRef.current?.offsetWidth || FLYOUT_WIDTH;
     const preferredTop = itemRect.top + itemRect.height / 2 - panelHeight / 2;
-    const left = sidebarRect.right + SUBMENU_GAP;
-    const maxTop = Math.max(16, window.innerHeight - panelHeight - 16);
+    const maxTop = Math.max(PANEL_EDGE, window.innerHeight - panelHeight - PANEL_EDGE);
+    const preferredLeft = sidebarRect.right + SUBMENU_GAP;
+    const maxLeft = Math.max(PANEL_EDGE, window.innerWidth - panelWidth - PANEL_EDGE);
 
     setPanelPos({
-      top: Math.min(Math.max(16, preferredTop), maxTop),
-      left,
+      top: Math.min(Math.max(PANEL_EDGE, preferredTop), maxTop),
+      left: Math.min(preferredLeft, maxLeft),
+      backdropLeft: Math.max(0, Math.round(sidebarRect.right)),
     });
   }, []);
 
@@ -101,7 +103,7 @@ export default function AdminSidebar() {
       lastFocusedItemRef.current = itemRefs.current[item.id]?.current;
       setOpenSubmenu((prev) => {
         const next = prev === item.id ? null : item.id;
-        if (next && !isCompactNav) {
+        if (next) {
           requestAnimationFrame(() => {
             updatePanelPosition(next);
             requestAnimationFrame(() => updatePanelPosition(next));
@@ -120,7 +122,7 @@ export default function AdminSidebar() {
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!openSubmenu || isCompactNav) return undefined;
+    if (!openSubmenu) return undefined;
     const onReposition = () => updatePanelPosition(openSubmenu);
     window.addEventListener("resize", onReposition);
     const scrollEl = sidebarRef.current?.querySelector(".sidebar-scroll-area");
@@ -129,7 +131,7 @@ export default function AdminSidebar() {
       window.removeEventListener("resize", onReposition);
       scrollEl?.removeEventListener("scroll", onReposition);
     };
-  }, [openSubmenu, updatePanelPosition, isCompactNav]);
+  }, [openSubmenu, updatePanelPosition]);
 
   useEffect(() => {
     function onDocClick(event) {
@@ -155,11 +157,12 @@ export default function AdminSidebar() {
   const itemOuvert = menuItems.find((item) => item.id === openSubmenu);
 
   const submenuPortal =
-    !isCompactNav && itemOuvert?.children?.length
+    itemOuvert?.children?.length
       ? createPortal(
           <>
             <div
               className="submenu-backdrop"
+              style={{ left: panelPos.backdropLeft }}
               onMouseDown={(event) => {
                 event.preventDefault();
                 closeSubmenu();
@@ -177,7 +180,6 @@ export default function AdminSidebar() {
               <Submenu
                 items={itemOuvert.children}
                 basePath={itemOuvert.to}
-                variant="flyout"
                 onNavigate={closeSubmenu}
                 onRequestClose={closeSubmenu}
               />
@@ -191,7 +193,7 @@ export default function AdminSidebar() {
     <>
       <aside
         ref={sidebarRef}
-        className={`sidebar${isCompactNav ? " sidebar--compact-nav" : ""}`}
+        className="sidebar"
         role="navigation"
         aria-label="Navigation super-admin"
       >
@@ -209,35 +211,18 @@ export default function AdminSidebar() {
               }
               const hasSubmenu = Boolean(item.children?.length);
               const menuOuvert = Boolean(openSubmenu);
-              const isOpen = openSubmenu === item.id;
               return (
-                <div key={item.id} className="sidebar-nav-group">
-                  <SidebarItem
-                    itemRef={itemRefs.current[item.id]}
-                    icon={item.icon}
-                    label={item.label}
-                    badge={menuBadges[item.id] || null}
-                    isActive={menuOuvert ? isOpen : item.match(path)}
-                    hasSubmenu={hasSubmenu}
-                    isOpen={isOpen}
-                    onClick={() => handleMenuClick(item)}
-                  />
-                  {isCompactNav && isOpen && item.children?.length ? (
-                    <div
-                      className="submenu-panel submenu-panel--inline"
-                      role="region"
-                      aria-label={`Sous-menu ${item.label}`}
-                    >
-                      <Submenu
-                        items={item.children}
-                        basePath={item.to}
-                        variant="inline"
-                        onNavigate={closeSubmenu}
-                        onRequestClose={closeSubmenu}
-                      />
-                    </div>
-                  ) : null}
-                </div>
+                <SidebarItem
+                  key={item.id}
+                  itemRef={itemRefs.current[item.id]}
+                  icon={item.icon}
+                  label={item.label}
+                  badge={menuBadges[item.id] || null}
+                  isActive={menuOuvert ? openSubmenu === item.id : item.match(path)}
+                  hasSubmenu={hasSubmenu}
+                  isOpen={openSubmenu === item.id}
+                  onClick={() => handleMenuClick(item)}
+                />
               );
             })}
           </nav>

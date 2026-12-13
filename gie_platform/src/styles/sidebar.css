@@ -391,131 +391,38 @@ html[data-brand="violet"] .submenu-link.active {
   margin-left: 6px;
 }
 
-.sidebar-nav-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-}
-
-/* Accordéon inline (tablette / téléphone) */
-.submenu-panel--inline {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 4px 0 8px 8px;
-  margin: 0 0 4px;
-  border-left: 2px solid rgba(255, 255, 255, 0.22);
-}
-
-.submenu--inline {
-  width: 100%;
-}
-
-.submenu--inline .submenu__list {
-  gap: 4px;
-}
-
-.submenu--inline .submenu-link {
-  color: #ffffff;
-  padding: 10px 12px;
-  min-height: 44px;
-  border-radius: 4px;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.submenu--inline .submenu-label {
-  color: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.submenu--inline .submenu-icon {
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.submenu--inline .submenu-link:hover,
-.submenu--inline .submenu-link:focus-visible {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  outline: none;
-}
-
-.submenu--inline .submenu-link.active {
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
-  font-weight: 700;
-}
-
-.submenu--inline .submenu-link__chevron {
-  color: rgba(255, 255, 255, 0.85);
-  transition: transform 0.18s ease;
-}
-
-.submenu--inline .submenu-link__chevron.is-open {
-  transform: rotate(90deg);
-}
-
-.submenu__list--nested-inline {
-  margin: 2px 0 6px 12px;
-  padding-left: 8px;
-  border-left: 2px solid rgba(255, 255, 255, 0.16);
-  gap: 2px;
-}
-
-.submenu__list--nested-inline .submenu-link {
-  min-height: 40px;
-  padding: 8px 10px;
-  font-weight: 500;
-}
-
-html[data-brand="violet"] .submenu--inline .submenu-link {
-  color: var(--brand-sidebar-text, #abb9d2);
-}
-
-html[data-brand="violet"] .submenu--inline .submenu-link.active,
-html[data-brand="violet"] .submenu--inline .submenu-link:hover,
-html[data-brand="violet"] .submenu--inline .submenu-link:focus-visible {
-  background: rgba(171, 185, 210, 0.14);
-  color: #ffffff;
-  border-left: 0;
-}
-
-/* —— Panneaux flyout (sous-menus niveau 1 et 2) — propriétés communes —— */
+/* —— Panneaux flyout latéraux (sous-menus niveau 1 et 2) —— */
 .submenu-panel--floating,
 .nested-submenu-panel--floating {
   position: fixed;
   display: flex;
   width: var(--submenu-flyout-width, 264px);
-  max-width: min(var(--submenu-flyout-width, 264px), calc(100vw - 300px));
-  padding: var(--submenu-flyout-padding, 24px);
+  max-width: min(var(--submenu-flyout-width, 264px), calc(100vw - 24px));
+  padding: var(--submenu-flyout-padding, 16px);
   flex-direction: column;
   align-items: flex-start;
   gap: var(--submenu-flyout-gap, 8px);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--fond-stastique, #ffffff);
   border: 1px solid var(--brand-border, #e5eae9);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-  border: none;
-  box-shadow: none;
+  box-shadow:
+    0 10px 28px rgba(15, 23, 42, 0.14),
+    0 2px 8px rgba(15, 23, 42, 0.08);
   box-sizing: border-box;
   max-height: min(calc(100vh - 32px), 720px);
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--brand-primary, #2563EB) 20%, transparent) transparent;
 }
 
-/* Backdrop : uniquement sur le contenu (pas sur la sidebar) */
+/* Backdrop : uniquement à droite de la sidebar (left via style JS) */
 .submenu-backdrop {
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
   left: 272px;
-  background: rgba(15, 23, 42, 0.08);
-  z-index: 120;
+  background: rgba(15, 23, 42, 0.18);
+  z-index: 230;
 }
 
 .submenu-panel {
@@ -525,9 +432,25 @@ html[data-brand="violet"] .submenu--inline .submenu-link:focus-visible {
 }
 
 .submenu-panel--floating {
-  z-index: 130;
+  z-index: 240;
   justify-content: center;
   overflow: visible;
+}
+
+/* Pointeur vers l’item parent (flyout décalé sur le côté) */
+.submenu-panel--floating:not(.nested-submenu-panel--floating)::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 28px;
+  width: 14px;
+  height: 14px;
+  background: var(--fond-stastique, #ffffff);
+  border-left: 1px solid var(--brand-border, #e5eae9);
+  border-bottom: 1px solid var(--brand-border, #e5eae9);
+  transform: rotate(45deg);
+  box-shadow: -2px 2px 4px rgba(15, 23, 42, 0.04);
+  pointer-events: none;
 }
 
 .submenu-panel--floating .submenu {
@@ -705,8 +628,10 @@ html[data-brand="violet"] .submenu--inline .submenu-link:focus-visible {
 }
 
 @media (max-width: 900px) {
+  /* Laisse de la place à droite pour le flyout latéral */
   .sidebar-wrapper {
-    width: min(288px, 86vw);
+    width: min(272px, calc(100vw - 200px));
+    min-width: 200px;
     transform: translateX(-105%);
     transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     z-index: 220;
@@ -721,7 +646,6 @@ html[data-brand="violet"] .submenu--inline .submenu-link:focus-visible {
     width: 100%;
   }
 
-  /* Liste scrollable : les sous-menus accordéon doivent rester accessibles */
   .sidebar-scroll-area {
     overflow-x: hidden;
     overflow-y: auto;
@@ -756,16 +680,22 @@ html[data-brand="violet"] .submenu--inline .submenu-link:focus-visible {
     background: rgba(15, 23, 42, 0.42);
   }
 
-  /* Filet de sécurité si un flyout est encore affiché : au-dessus du fond sombre */
   .submenu-backdrop {
-    left: 0;
+    background: rgba(15, 23, 42, 0.28);
     z-index: 230;
   }
 
   .submenu-panel--floating,
   .nested-submenu-panel--floating {
     z-index: 240;
-    max-width: min(var(--submenu-flyout-width, 264px), calc(100vw - 24px));
+    width: min(var(--submenu-flyout-width, 264px), calc(100vw - 212px));
+    max-width: min(260px, calc(100vw - 24px));
+    padding: 12px;
+  }
+
+  .submenu-panel--floating .submenu-link {
+    min-height: 44px;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .main-content {
@@ -791,7 +721,7 @@ html[data-brand="violet"] .submenu--inline .submenu-link:focus-visible {
 
 /* 2e panneau flyout (ex. Factures → Nouvelle / Gérer) */
 .nested-submenu-panel--floating {
-  z-index: 140;
+  z-index: 250;
   overflow-y: auto;
   animation: nested-submenu-fade-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
