@@ -22,6 +22,8 @@ import {
 const SUBMENU_GAP = 10;
 const PANEL_EDGE = 12;
 const FLYOUT_WIDTH = 264;
+/** Offset vertical du bec par rapport au haut du panneau (aligné sur l’item). */
+const CARET_ANCHOR = 22;
 
 export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   const navigate = useNavigate();
@@ -34,7 +36,12 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   );
 
   const [openSubmenu, setOpenSubmenu] = useState(null);
-  const [panelPos, setPanelPos] = useState({ top: 0, left: 0, backdropLeft: 272 });
+  const [panelPos, setPanelPos] = useState({
+    top: 0,
+    left: 0,
+    backdropLeft: 272,
+    caretTop: CARET_ANCHOR,
+  });
   const sidebarRef = useRef(null);
   const submenuRef = useRef(null);
   const itemRefs = useRef({});
@@ -51,19 +58,25 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
     const panelHeight = panelEl?.offsetHeight ?? 0;
     const panelWidth = panelEl?.offsetWidth || FLYOUT_WIDTH;
 
-    const preferredTop = itemRect.top + itemRect.height / 2 - panelHeight / 2;
+    // Ancre le panneau pour que le bec vise le centre de l’item choisi.
+    const itemCenterY = itemRect.top + itemRect.height / 2;
+    const preferredTop = itemCenterY - CARET_ANCHOR;
     const maxTop = Math.max(PANEL_EDGE, window.innerHeight - panelHeight - PANEL_EDGE);
     const top = Math.min(Math.max(PANEL_EDGE, preferredTop), maxTop);
 
-    // Toujours à droite de la sidebar ; clamp pour rester dans le viewport.
     const preferredLeft = sidebarRect.right + SUBMENU_GAP;
     const maxLeft = Math.max(PANEL_EDGE, window.innerWidth - panelWidth - PANEL_EDGE);
     const left = Math.min(preferredLeft, maxLeft);
+
+    const caretMin = 14;
+    const caretMax = panelHeight > 0 ? Math.max(caretMin, panelHeight - 14) : CARET_ANCHOR;
+    const caretTop = Math.min(caretMax, Math.max(caretMin, itemCenterY - top));
 
     setPanelPos({
       top,
       left,
       backdropLeft: Math.max(0, Math.round(sidebarRect.right)),
+      caretTop,
     });
   }, []);
 
@@ -177,7 +190,11 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
             <div
               ref={submenuRef}
               className="submenu-panel submenu-panel--floating"
-              style={{ top: panelPos.top, left: panelPos.left }}
+              style={{
+                top: panelPos.top,
+                left: panelPos.left,
+                "--submenu-caret-top": `${panelPos.caretTop}px`,
+              }}
               tabIndex={-1}
               role="dialog"
               aria-label={`Sous-menu ${activeConfig.basePath}`}

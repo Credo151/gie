@@ -19,6 +19,7 @@ import Submenu from "./Submenu";
 const SUBMENU_GAP = 10;
 const PANEL_EDGE = 12;
 const FLYOUT_WIDTH = 264;
+const CARET_ANCHOR = 22;
 const BADGE_POLL_MS = 60_000;
 
 function formatBadgeCount(n) {
@@ -35,7 +36,12 @@ export default function AdminSidebar() {
   const roleLabel = GIE_ROLE_LABELS[user?.role] || "Staff GIE";
 
   const [openSubmenu, setOpenSubmenu] = useState(null);
-  const [panelPos, setPanelPos] = useState({ top: 0, left: 0, backdropLeft: 272 });
+  const [panelPos, setPanelPos] = useState({
+    top: 0,
+    left: 0,
+    backdropLeft: 272,
+    caretTop: CARET_ANCHOR,
+  });
   const [pendingDemandes, setPendingDemandes] = useState(0);
   const sidebarRef = useRef(null);
   const submenuRef = useRef(null);
@@ -81,15 +87,21 @@ export default function AdminSidebar() {
     const sidebarRect = sidebarNode.getBoundingClientRect();
     const panelHeight = submenuRef.current?.offsetHeight ?? 0;
     const panelWidth = submenuRef.current?.offsetWidth || FLYOUT_WIDTH;
-    const preferredTop = itemRect.top + itemRect.height / 2 - panelHeight / 2;
+    const itemCenterY = itemRect.top + itemRect.height / 2;
+    const preferredTop = itemCenterY - CARET_ANCHOR;
     const maxTop = Math.max(PANEL_EDGE, window.innerHeight - panelHeight - PANEL_EDGE);
+    const top = Math.min(Math.max(PANEL_EDGE, preferredTop), maxTop);
     const preferredLeft = sidebarRect.right + SUBMENU_GAP;
     const maxLeft = Math.max(PANEL_EDGE, window.innerWidth - panelWidth - PANEL_EDGE);
+    const caretMin = 14;
+    const caretMax = panelHeight > 0 ? Math.max(caretMin, panelHeight - 14) : CARET_ANCHOR;
+    const caretTop = Math.min(caretMax, Math.max(caretMin, itemCenterY - top));
 
     setPanelPos({
-      top: Math.min(Math.max(PANEL_EDGE, preferredTop), maxTop),
+      top,
       left: Math.min(preferredLeft, maxLeft),
       backdropLeft: Math.max(0, Math.round(sidebarRect.right)),
+      caretTop,
     });
   }, []);
 
@@ -172,7 +184,11 @@ export default function AdminSidebar() {
             <div
               ref={submenuRef}
               className="submenu-panel submenu-panel--floating admin-menu-pop"
-              style={{ top: panelPos.top, left: panelPos.left }}
+              style={{
+                top: panelPos.top,
+                left: panelPos.left,
+                "--submenu-caret-top": `${panelPos.caretTop}px`,
+              }}
               tabIndex={-1}
               role="dialog"
               aria-label={`Sous-menu ${itemOuvert.label}`}

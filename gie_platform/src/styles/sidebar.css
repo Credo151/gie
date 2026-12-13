@@ -437,14 +437,15 @@ html[data-brand="violet"] .submenu-link.active {
   overflow: visible;
 }
 
-/* Pointeur vers l’item parent (flyout décalé sur le côté) */
+/* Pointeur vers l’item parent — top dynamique (--submenu-caret-top) */
 .submenu-panel--floating:not(.nested-submenu-panel--floating)::before {
   content: "";
   position: absolute;
   left: -7px;
-  top: 28px;
+  top: var(--submenu-caret-top, 22px);
   width: 14px;
   height: 14px;
+  margin-top: -7px;
   background: var(--fond-stastique, #ffffff);
   border-left: 1px solid var(--brand-border, #e5eae9);
   border-bottom: 1px solid var(--brand-border, #e5eae9);
