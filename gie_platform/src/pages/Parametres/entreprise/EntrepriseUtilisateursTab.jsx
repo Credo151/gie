@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import PlusIcon from "../../../components/icons/PlusIcon";
-import { KeyIcon } from "../../../components/icons/KeyIcon";
 import ZebraDataTable from "../../../components/ui/ZebraDataTable";
 import RowActionsMenu from "../../../components/ui/RowActionsMenu";
 import SurfaceModal from "../../../components/ui/SurfaceModal";
@@ -37,19 +36,30 @@ function SystemAccountBadge() {
   return (
     <span
       className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600"
-      title="Compte créé par la plateforme — non modifiable ici"
+      title="Compte administrateur de l'entreprise — modification du profil uniquement"
     >
       Compte système
     </span>
   );
 }
 
+function isSystemAccount(user) {
+  return Boolean(user?.isSystemAccount) || user?.editable === false;
+}
+
+/** Compte système : Modifier. Gestionnaires : Modifier · Suspendre · Supprimer. */
 function actionItemsFor(user) {
+  if (isSystemAccount(user)) {
+    return [{ key: "edit", label: "Modifier", icon: "edit" }];
+  }
   const active = user.status !== "disabled";
   return [
     { key: "edit", label: "Modifier", icon: "edit" },
-    { key: "reset", label: "Réinitialiser le mot de passe", icon: <KeyIcon />, disabled: !active },
-    { key: "status", label: active ? "Désactiver" : "Réactiver", icon: active ? "ban" : "refresh" },
+    {
+      key: "status",
+      label: active ? "Suspendre" : "Réactiver",
+      icon: active ? "ban" : "refresh",
+    },
     { key: "delete", label: "Supprimer", icon: "trash", danger: true },
   ];
 }
@@ -59,6 +69,7 @@ function UserFormModal({ open, initial, roles, onClose, onSaved }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const isEdit = Boolean(initial?.id);
+  const systemEdit = isEdit && isSystemAccount(initial);
 
   useEffect(() => {
     if (!open) return;
@@ -73,17 +84,22 @@ function UserFormModal({ open, initial, roles, onClose, onSaved }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!draft.roleId) {
+    if (!systemEdit && !draft.roleId) {
       setError("Choisissez un rôle.");
       return;
     }
     setSaving(true);
     try {
-      const payload = {
-        fullName: draft.fullName.trim(),
-        email: draft.email.trim(),
-        roleId: Number(draft.roleId),
-      };
+      const payload = systemEdit
+        ? {
+            fullName: draft.fullName.trim(),
+            email: draft.email.trim(),
+          }
+        : {
+            fullName: draft.fullName.trim(),
+            email: draft.email.trim(),
+            roleId: Number(draft.roleId),
+          };
       const result = isEdit
         ? await updateCompanyUser(initial.id, payload)
         : await createCompanyUser(payload);
@@ -102,7 +118,11 @@ function UserFormModal({ open, initial, roles, onClose, onSaved }) {
       ariaLabel={isEdit ? "Modifier l'utilisateur" : "Nouvel utilisateur"}
     >
       <h3 className="pe-edit-modal__title">
-        {isEdit ? "Modifier l'utilisateur" : "Nouvel utilisateur gestionnaire"}
+        {systemEdit
+          ? "Modifier le compte administrateur"
+          : isEdit
+            ? "Modifier l'utilisateur"
+            : "Nouvel utilisateur gestionnaire"}
       </h3>
       <form className="pe-edit-form" onSubmit={handleSubmit}>
         <label className="pe-edit-form__field">
@@ -116,7 +136,7 @@ function UserFormModal({ open, initial, roles, onClose, onSaved }) {
           />
         </label>
         <label className="pe-edit-form__field">
-          <span>E-mail</span>
+          <span>{systemEdit ? "E-mail de connexion" : "E-mail"}</span>
           <input
             type="email"
             value={draft.email}
@@ -124,22 +144,28 @@ function UserFormModal({ open, initial, roles, onClose, onSaved }) {
             required
           />
         </label>
-        <label className="pe-edit-form__field">
-          <span>Rôle</span>
-          <select
-            className="crm-select"
-            value={draft.roleId}
-            onChange={(e) => setDraft((d) => ({ ...d, roleId: e.target.value }))}
-            required
-          >
-            <option value="">— Choisir un rôle —</option>
-            {roles.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {systemEdit ? (
+          <p className="pe-perm-hint">
+            Cet e-mail sert à la connexion. Le rôle Administrateur ne peut pas être modifié ici.
+          </p>
+        ) : (
+          <label className="pe-edit-form__field">
+            <span>Rôle</span>
+            <select
+              className="crm-select"
+              value={draft.roleId}
+              onChange={(e) => setDraft((d) => ({ ...d, roleId: e.target.value }))}
+              required
+            >
+              <option value="">— Choisir un rôle —</option>
+              {roles.map((role) => (
+                <option key={role.id} value={role.id}>
+                  {role.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {!isEdit ? (
           <p className="pe-perm-hint">
             Un mot de passe temporaire est généré ; il devra être changé à la première connexion.
@@ -245,7 +271,7 @@ export default function EntrepriseUtilisateursTab() {
         if (!haystack.includes(q)) return false;
       }
       if (filtreRole === "__system__") {
-        if (user.editable) return false;
+        if (!isSystemAccount(user)) return false;
       } else if (filtreRole && String(user.companyRoleId || "") !== String(filtreRole)) {
         return false;
       }
@@ -268,7 +294,7 @@ export default function EntrepriseUtilisateursTab() {
         render: (row) => (
           <div className="flex flex-col items-start gap-1">
             <strong>{row.fullName}</strong>
-            {!row.editable ? <SystemAccountBadge /> : null}
+            {isSystemAccount(row) ? <SystemAccountBadge /> : null}
           </div>
         ),
       },
@@ -278,7 +304,9 @@ export default function EntrepriseUtilisateursTab() {
         key: "role",
         header: "Rôle",
         render: (row) => (
-          <span className={row.editable ? "" : "pe-role-builtin"}>{row.roleLabel}</span>
+          <span className={isSystemAccount(row) ? "pe-role-builtin" : ""}>
+            {row.roleLabel}
+          </span>
         ),
       },
       { key: "status", header: "Statut", render: (row) => <StatusBadge user={row} /> },
@@ -286,23 +314,15 @@ export default function EntrepriseUtilisateursTab() {
         key: "actions",
         header: "Actions",
         align: "center",
-        render: (row) =>
-          row.editable ? (
-            <RowActionsMenu
-              open={menuOpenId === row.id}
-              onOpenChange={(open) => setMenuOpenId(open ? row.id : null)}
-              items={actionItemsFor(row)}
-              onAction={(key) => handleAction(key, row)}
-              variant="crm"
-            />
-          ) : (
-            <span
-              className="text-xs font-medium text-slate-400"
-              title="Compte système — non modifiable ici"
-            >
-              —
-            </span>
-          ),
+        render: (row) => (
+          <RowActionsMenu
+            open={menuOpenId === row.id}
+            onOpenChange={(open) => setMenuOpenId(open ? row.id : null)}
+            items={actionItemsFor(row)}
+            onAction={(key) => handleAction(key, row)}
+            variant="crm"
+          />
+        ),
       },
     ],
     [menuOpenId, handleAction],
@@ -315,14 +335,9 @@ export default function EntrepriseUtilisateursTab() {
       label: "Supprimer",
     },
     disable: {
-      title: "Désactiver ce compte ?",
+      title: "Suspendre ce compte ?",
       message: `${confirm?.user.fullName} sera déconnecté et ne pourra plus se connecter jusqu'à réactivation.`,
-      label: "Désactiver",
-    },
-    reset: {
-      title: "Réinitialiser le mot de passe ?",
-      message: `Un nouveau mot de passe temporaire sera généré pour ${confirm?.user.fullName}. Ses sessions ouvertes seront fermées.`,
-      label: "Réinitialiser",
+      label: "Suspendre",
     },
   }[confirm?.type];
 

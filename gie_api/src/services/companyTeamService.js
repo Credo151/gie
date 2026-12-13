@@ -183,7 +183,10 @@ function mapUser(row) {
     status: row.status || "active",
     mustChangePassword: Boolean(row.must_change_password),
     createdAt: row.created_at,
+    /** Gestionnaire créé via « Ajouter un utilisateur » — suspendre / supprimer OK. */
     editable: isMember,
+    /** Admin / compte plateforme de l'entreprise — Modifier (profil) seulement. */
+    isSystemAccount: !isMember,
   };
 }
 
@@ -204,13 +207,25 @@ export async function listCompanyUsers(companyId) {
   return rows.map(mapUser);
 }
 
-/** Seuls les gestionnaires créés par l'administrateur sont modifiables. */
+/** Gestionnaire créé par l'admin (suspendre / supprimer / reset). */
 async function getMemberRow(companyId, userId) {
   const row = await one(`${USER_SELECT} WHERE u.id = ? AND u.company_id = ? AND u.role = ?`, [
     Number(userId),
     companyId,
     COMPANY_USER,
   ]);
+  if (!row) throw httpError(404, "Utilisateur introuvable");
+  return row;
+}
+
+/** Tout compte d'équipe de l'entreprise (admin système inclus) — pour Modifier. */
+async function getTeamUserRow(companyId, userId) {
+  const placeholders = TEAM_ROLES.map(() => "?").join(", ");
+  const row = await one(
+    `${USER_SELECT}
+     WHERE u.id = ? AND u.company_id = ? AND u.role IN (${placeholders})`,
+    [Number(userId), companyId, ...TEAM_ROLES],
+  );
   if (!row) throw httpError(404, "Utilisateur introuvable");
   return row;
 }
@@ -301,11 +316,23 @@ export async function createCompanyUser(companyId, payload, audit) {
 }
 
 export async function updateCompanyUser(companyId, userId, payload, audit) {
-  const existing = await getMemberRow(companyId, userId);
+  const existing = await getTeamUserRow(companyId, userId);
+  const isMember = existing.role === COMPANY_USER;
   const fullName =
     payload?.fullName != null ? cleanFullName(payload.fullName) : existing.full_name;
   const email =
     payload?.email != null ? await cleanEmail(payload.email, existing.id) : existing.email;
+
+  // Compte système : nom + e-mail de connexion uniquement (pas de changement de rôle).
+  if (!isMember) {
+    await run(
+      `UPDATE users SET full_name = ?, email = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      [fullName, email, existing.id],
+    );
+    await audited(audit, "account_updated", "Compte administrateur modifié", fullName);
+    return mapUser(await getTeamUserRow(companyId, existing.id));
+  }
+
   const roleId =
     payload?.roleId != null
       ? (await getRoleRow(companyId, payload.roleId)).id
