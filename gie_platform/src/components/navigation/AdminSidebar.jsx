@@ -12,12 +12,14 @@ import { getPendingApplicationsCount } from "../../services/applicationsService"
 import {
   syncPlatformApplicationNotifications,
 } from "../../services/notificationsService";
+import useMediaQuery from "../../hooks/useMediaQuery";
 import BrandLogo from "./BrandLogo";
 import SidebarItem from "./SidebarItem";
 import Submenu from "./Submenu";
 
 const SUBMENU_GAP = 12;
 const BADGE_POLL_MS = 60_000;
+const COMPACT_NAV_QUERY = "(max-width: 900px)";
 
 function formatBadgeCount(n) {
   const count = Number(n) || 0;
@@ -31,6 +33,7 @@ export default function AdminSidebar() {
   const path = location.pathname;
   const user = authService.getUser();
   const roleLabel = GIE_ROLE_LABELS[user?.role] || "Staff GIE";
+  const isCompactNav = useMediaQuery(COMPACT_NAV_QUERY);
 
   const [openSubmenu, setOpenSubmenu] = useState(null);
   const [panelPos, setPanelPos] = useState({ top: 0, left: 0 });
@@ -97,12 +100,14 @@ export default function AdminSidebar() {
     if (item.children?.length) {
       lastFocusedItemRef.current = itemRefs.current[item.id]?.current;
       setOpenSubmenu((prev) => {
-        if (prev === item.id) return prev;
-        requestAnimationFrame(() => {
-          updatePanelPosition(item.id);
-          requestAnimationFrame(() => updatePanelPosition(item.id));
-        });
-        return item.id;
+        const next = prev === item.id ? null : item.id;
+        if (next && !isCompactNav) {
+          requestAnimationFrame(() => {
+            updatePanelPosition(next);
+            requestAnimationFrame(() => updatePanelPosition(next));
+          });
+        }
+        return next;
       });
       return;
     }
@@ -115,7 +120,7 @@ export default function AdminSidebar() {
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!openSubmenu) return undefined;
+    if (!openSubmenu || isCompactNav) return undefined;
     const onReposition = () => updatePanelPosition(openSubmenu);
     window.addEventListener("resize", onReposition);
     const scrollEl = sidebarRef.current?.querySelector(".sidebar-scroll-area");
@@ -124,7 +129,7 @@ export default function AdminSidebar() {
       window.removeEventListener("resize", onReposition);
       scrollEl?.removeEventListener("scroll", onReposition);
     };
-  }, [openSubmenu, updatePanelPosition]);
+  }, [openSubmenu, updatePanelPosition, isCompactNav]);
 
   useEffect(() => {
     function onDocClick(event) {
@@ -150,7 +155,7 @@ export default function AdminSidebar() {
   const itemOuvert = menuItems.find((item) => item.id === openSubmenu);
 
   const submenuPortal =
-    itemOuvert?.children?.length
+    !isCompactNav && itemOuvert?.children?.length
       ? createPortal(
           <>
             <div
@@ -172,6 +177,7 @@ export default function AdminSidebar() {
               <Submenu
                 items={itemOuvert.children}
                 basePath={itemOuvert.to}
+                variant="flyout"
                 onNavigate={closeSubmenu}
                 onRequestClose={closeSubmenu}
               />
@@ -185,7 +191,7 @@ export default function AdminSidebar() {
     <>
       <aside
         ref={sidebarRef}
-        className="sidebar"
+        className={`sidebar${isCompactNav ? " sidebar--compact-nav" : ""}`}
         role="navigation"
         aria-label="Navigation super-admin"
       >
@@ -203,18 +209,35 @@ export default function AdminSidebar() {
               }
               const hasSubmenu = Boolean(item.children?.length);
               const menuOuvert = Boolean(openSubmenu);
+              const isOpen = openSubmenu === item.id;
               return (
-                <SidebarItem
-                  key={item.id}
-                  itemRef={itemRefs.current[item.id]}
-                  icon={item.icon}
-                  label={item.label}
-                  badge={menuBadges[item.id] || null}
-                  isActive={menuOuvert ? openSubmenu === item.id : item.match(path)}
-                  hasSubmenu={hasSubmenu}
-                  isOpen={openSubmenu === item.id}
-                  onClick={() => handleMenuClick(item)}
-                />
+                <div key={item.id} className="sidebar-nav-group">
+                  <SidebarItem
+                    itemRef={itemRefs.current[item.id]}
+                    icon={item.icon}
+                    label={item.label}
+                    badge={menuBadges[item.id] || null}
+                    isActive={menuOuvert ? isOpen : item.match(path)}
+                    hasSubmenu={hasSubmenu}
+                    isOpen={isOpen}
+                    onClick={() => handleMenuClick(item)}
+                  />
+                  {isCompactNav && isOpen && item.children?.length ? (
+                    <div
+                      className="submenu-panel submenu-panel--inline"
+                      role="region"
+                      aria-label={`Sous-menu ${item.label}`}
+                    >
+                      <Submenu
+                        items={item.children}
+                        basePath={item.to}
+                        variant="inline"
+                        onNavigate={closeSubmenu}
+                        onRequestClose={closeSubmenu}
+                      />
+                    </div>
+                  ) : null}
+                </div>
               );
             })}
           </nav>

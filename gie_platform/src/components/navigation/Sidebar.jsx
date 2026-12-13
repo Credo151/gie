@@ -1,6 +1,6 @@
 /**
  * Sidebar — rendu + ouverture du panneau.
- * La structure du menu vient de navigationConfig (source unique).
+ * Desktop : flyout à droite. Tablette / téléphone : accordéon inline (tactile).
  */
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -18,13 +18,16 @@ import {
   getSubmenuConfig,
   resolveNavModule,
 } from "../../constants/navigationConfig";
+import useMediaQuery from "../../hooks/useMediaQuery";
 
 const SUBMENU_GAP = 12;
+const COMPACT_NAV_QUERY = "(max-width: 900px)";
 
 export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   const navigate = useNavigate();
   const location = useLocation();
   const user = authService.getUser();
+  const isCompactNav = useMediaQuery(COMPACT_NAV_QUERY);
 
   const menuItems = getNavigationMenuItems(
     user,
@@ -65,12 +68,14 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
     if (hasSubmenu) {
       lastFocusedItemRef.current = itemRefs.current[menuId]?.current;
       setOpenSubmenu((prev) => {
-        if (prev === menuId) return prev;
-        requestAnimationFrame(() => {
-          updatePanelPosition(menuId);
-          requestAnimationFrame(() => updatePanelPosition(menuId));
-        });
-        return menuId;
+        const next = prev === menuId ? null : menuId;
+        if (next && !isCompactNav) {
+          requestAnimationFrame(() => {
+            updatePanelPosition(next);
+            requestAnimationFrame(() => updatePanelPosition(next));
+          });
+        }
+        return next;
       });
       return;
     }
@@ -93,7 +98,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!openSubmenu) return undefined;
+    if (!openSubmenu || isCompactNav) return undefined;
 
     const onReposition = () => updatePanelPosition(openSubmenu);
     window.addEventListener("resize", onReposition);
@@ -104,15 +109,15 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
       window.removeEventListener("resize", onReposition);
       scrollEl?.removeEventListener("scroll", onReposition);
     };
-  }, [openSubmenu, updatePanelPosition]);
+  }, [openSubmenu, updatePanelPosition, isCompactNav]);
 
   useEffect(() => {
-    if (!openSubmenu) return;
+    if (!openSubmenu || isCompactNav) return;
     const firstLink = submenuRef.current?.querySelector(
       "a.submenu-link, [role='menuitem']",
     );
     firstLink?.focus?.();
-  }, [openSubmenu]);
+  }, [openSubmenu, isCompactNav]);
 
   useEffect(() => {
     function onDocClick(e) {
@@ -151,7 +156,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
     : null;
 
   const submenuPortal =
-    openSubmenu && activeConfig
+    !isCompactNav && openSubmenu && activeConfig
       ? createPortal(
           <>
             <div
@@ -173,6 +178,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
               <Submenu
                 items={activeConfig.items}
                 basePath={activeConfig.basePath}
+                variant="flyout"
                 onNavigate={() => {
                   closeSubmenu();
                   onMobileClose?.();
@@ -189,7 +195,9 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
     <>
       <aside
         ref={sidebarRef}
-        className={`sidebar${mobileOpen ? " sidebar--mobile-open" : ""}`}
+        className={`sidebar${mobileOpen ? " sidebar--mobile-open" : ""}${
+          isCompactNav ? " sidebar--compact-nav" : ""
+        }`}
         role="navigation"
         aria-label="Sidebar"
         id="app-sidebar"
@@ -215,17 +223,42 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
                 itemRefs.current[item.id] = React.createRef();
               }
               const isModuleActive = highlightModuleId === item.id;
+              const isOpen = openSubmenu === item.id;
+              const inlineConfig =
+                isCompactNav && isOpen
+                  ? getSubmenuConfig(item.id, { user })
+                  : null;
+
               return (
-                <SidebarItem
-                  key={item.id}
-                  itemRef={itemRefs.current[item.id]}
-                  icon={item.icon}
-                  label={item.label}
-                  isActive={isModuleActive}
-                  hasSubmenu={item.hasSubmenu}
-                  isOpen={openSubmenu === item.id}
-                  onClick={() => handleMenuClick(item.id, item.hasSubmenu)}
-                />
+                <div key={item.id} className="sidebar-nav-group">
+                  <SidebarItem
+                    itemRef={itemRefs.current[item.id]}
+                    icon={item.icon}
+                    label={item.label}
+                    isActive={isModuleActive}
+                    hasSubmenu={item.hasSubmenu}
+                    isOpen={isOpen}
+                    onClick={() => handleMenuClick(item.id, item.hasSubmenu)}
+                  />
+                  {inlineConfig ? (
+                    <div
+                      className="submenu-panel submenu-panel--inline"
+                      role="region"
+                      aria-label={`Sous-menu ${item.label}`}
+                    >
+                      <Submenu
+                        items={inlineConfig.items}
+                        basePath={inlineConfig.basePath}
+                        variant="inline"
+                        onNavigate={() => {
+                          closeSubmenu();
+                          onMobileClose?.();
+                        }}
+                        onRequestClose={closeSubmenu}
+                      />
+                    </div>
+                  ) : null}
+                </div>
               );
             })}
           </nav>
