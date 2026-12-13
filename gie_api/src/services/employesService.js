@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import { mapEmployeRow } from "../db.js";
 import { many, one, run, tx } from "../db/client.js";
 import { sendEmployeeCredentialsEmail } from "./mailService.js";
@@ -8,6 +9,8 @@ import {
 } from "./usersService.js";
 import { reserveNextMatricule } from "./companySettingsService.js";
 import { sanitizeFileName, validateDocumentSource } from "../utils/fileUpload.js";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const EMPLOYE_DOCUMENT_KEYS = ["contrat", "identite", "diplomes", "certificatMedical"];
 
@@ -377,4 +380,112 @@ export async function createEmploye(companyId, payload) {
       emailError: mailResult.error || null,
     },
   };
+}
+
+/**
+ * Portail employé : change l'e-mail de la fiche + du compte de connexion.
+ * Exige le mot de passe actuel. Invalide les autres sessions (token_version).
+ */
+export async function changeOwnEmail(
+  companyId,
+  employeId,
+  { currentPassword, newEmail, confirmEmail },
+) {
+  const empId = Number(employeId);
+  const existing = await getEmployeById(empId, companyId);
+  if (!existing) {
+    const err = new Error("Fiche employé introuvable");
+    err.status = 404;
+    throw err;
+  }
+
+  const nextEmail = String(newEmail || "").trim().toLowerCase();
+  const confirm = String(confirmEmail || "").trim().toLowerCase();
+  if (!nextEmail || !confirm || !currentPassword) {
+    const err = new Error("Tous les champs sont requis");
+    err.status = 400;
+    throw err;
+  }
+  if (!EMAIL_PATTERN.test(nextEmail)) {
+    const err = new Error("L'adresse e-mail est invalide");
+    err.status = 400;
+    throw err;
+  }
+  if (nextEmail !== confirm) {
+    const err = new Error("La confirmation ne correspond pas au nouvel e-mail");
+    err.status = 400;
+    throw err;
+  }
+
+  const user = await one(
+    `SELECT id, email, password_hash AS "passwordHash", full_name AS "fullName"
+     FROM users
+     WHERE employee_id = ? AND company_id = ? AND role = 'employee'`,
+    [empId, companyId],
+  );
+  if (!user) {
+    const err = new Error("Compte de connexion introuvable");
+    err.status = 404;
+    throw err;
+  }
+
+  if (!bcrypt.compareSync(String(currentPassword), user.passwordHash)) {
+    const err = new Error("Le mot de passe actuel est incorrect");
+    err.status = 400;
+    err.code = "INVALID_CURRENT_PASSWORD";
+    throw err;
+  }
+
+  if (nextEmail === String(user.email || "").trim().toLowerCase()) {
+    const err = new Error("Le nouvel e-mail doit être différent de l'actuel");
+    err.status = 400;
+    throw err;
+  }
+
+  const taken = await one(
+    `SELECT id FROM users WHERE lower(email) = ? AND id <> ?`,
+    [nextEmail, user.id],
+  );
+  if (taken) {
+    const err = new Error("Un compte existe déjà avec cet e-mail");
+    err.status = 409;
+    throw err;
+  }
+
+  const formData = {
+    ...(existing.formData && typeof existing.formData === "object"
+      ? existing.formData
+      : {}),
+  };
+  formData.personnel = {
+    ...(formData.personnel || {}),
+    email: nextEmail,
+  };
+
+  await tx(async (db) => {
+    await db.run(
+      `UPDATE employes
+       SET form_data = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
+      [JSON.stringify(formData), empId, companyId],
+    );
+
+    await syncEmployeeUserAccount(db, {
+      employeId: empId,
+      email: nextEmail,
+      fullName: existing.fullName,
+      companyId,
+    });
+
+    // Autres sessions invalidées ; la session courante devra être renouvelée côté client.
+    await db.run(
+      `UPDATE users
+       SET token_version = COALESCE(token_version, 0) + 1,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [user.id],
+    );
+  });
+
+  return getEmployeById(empId, companyId);
 }

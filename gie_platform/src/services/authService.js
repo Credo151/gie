@@ -200,6 +200,30 @@ class AuthService {
     return data;
   }
 
+  /** Portail employé : change l'e-mail de connexion + fiche RH. */
+  async changeEmail({ currentPassword, newEmail, confirmEmail }) {
+    if (USE_MOCK_JSON) {
+      if (newEmail !== confirmEmail) {
+        throw new Error("La confirmation ne correspond pas au nouvel e-mail");
+      }
+      const user = { ...this.getUser(), email: String(newEmail).trim().toLowerCase() };
+      storeSession(user);
+      return { user, message: "E-mail modifié avec succès" };
+    }
+
+    const response = await fetch(`${API_BASE_URL}/auth/change-email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword, newEmail, confirmEmail }),
+    });
+    if (!response.ok) {
+      throw await readError(response, "Impossible de changer l'e-mail");
+    }
+    const data = await response.json();
+    storeSession(data.user);
+    return data;
+  }
+
   /** Définir le mot de passe via le jeton du lien e-mail, puis ouvrir la session. */
   async setPasswordFromInvite({ token, newPassword, confirmPassword }) {
     if (USE_MOCK_JSON) {

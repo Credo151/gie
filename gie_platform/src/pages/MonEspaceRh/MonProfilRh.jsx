@@ -5,6 +5,7 @@ import { getEmployeRhDataPortal } from "../../services/rhSharedService";
 import ImagePreviewStub from "../../components/ui/ImagePreviewStub";
 import SalaryEvolutionChart from "../../components/features/ressources-humaines/SalaryEvolutionChart";
 import ChangePasswordModal from "../../components/features/account/ChangePasswordModal";
+import ChangeEmailModal from "../../components/features/account/ChangeEmailModal";
 import {
   buildSalaryEvolutionPoints,
   getDernierSalaireDisplay,
@@ -101,6 +102,12 @@ export default function MonProfilRh() {
   const [loading, setLoading] = useState(true);
   const [chartPeriod, setChartPeriod] = useState("mois");
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
+
+  const reloadProfile = () => {
+    if (!user?.employeeId) return;
+    getEmployeRhDataPortal(user.employeeId).then(setRhData);
+  };
 
   useEffect(() => {
     if (!user?.employeeId) {
@@ -364,20 +371,38 @@ export default function MonProfilRh() {
       <section className="rh-employe-doc-card" aria-label="Sécurité du compte">
         <div className="rh-employe-doc-card__body">
           <h3>Sécurité du compte</h3>
-          <p>Modifiez votre mot de passe de connexion à tout moment.</p>
+          <p>
+            Modifiez votre e-mail de connexion (également mis à jour sur votre
+            fiche RH) ou votre mot de passe.
+          </p>
         </div>
-        <button
-          type="button"
-          className="rh-employe-btn rh-employe-btn--outline"
-          onClick={() => setPasswordOpen(true)}
-        >
-          Changer mon mot de passe
-        </button>
+        <div className="rh-employe-profile-actions">
+          <button
+            type="button"
+            className="rh-employe-btn rh-employe-btn--outline"
+            onClick={() => setEmailOpen(true)}
+          >
+            Changer mon e-mail
+          </button>
+          <button
+            type="button"
+            className="rh-employe-btn rh-employe-btn--outline"
+            onClick={() => setPasswordOpen(true)}
+          >
+            Changer mon mot de passe
+          </button>
+        </div>
       </section>
 
       <ChangePasswordModal
         isOpen={passwordOpen}
         onClose={() => setPasswordOpen(false)}
+      />
+      <ChangeEmailModal
+        isOpen={emailOpen}
+        onClose={() => setEmailOpen(false)}
+        currentEmail={user?.email || p.email || ""}
+        onUpdated={reloadProfile}
       />
     </div>
   );

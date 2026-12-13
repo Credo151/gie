@@ -14,10 +14,12 @@ import {
   ACCESS_NONE,
   ACCESS_WRITE,
   COMPANY_USER,
+  EMPLOYEE,
   PLATFORM_ADMIN_MODULE_KEYS,
   PLATFORM_FULL_ACCESS_ROLES,
   PLATFORM_STAFF_ROLES,
 } from "../constants/roles.js";
+import { changeOwnEmail } from "../services/employesService.js";
 import {
   getPlatformSettings,
   getUserPermissionsMap,
@@ -509,6 +511,59 @@ router.post("/change-password", authenticate, passwordChangeLimiter, async (req,
   return sendSession(res, await findUserById(userRow.id), {
     message: "Mot de passe modifié avec succès",
   });
+});
+
+/**
+ * Portail employé : change l'e-mail de connexion + fiche RH.
+ * Renouvelle la session (token_version) comme le changement de mot de passe.
+ */
+router.post("/change-email", authenticate, passwordChangeLimiter, async (req, res) => {
+  if (req.user?.role !== EMPLOYEE || !req.user?.employeeId) {
+    return res.status(403).json({
+      message: "Changement d'e-mail réservé au portail employé",
+    });
+  }
+
+  const companyId = req.user.companyId;
+  if (companyId == null) {
+    return res.status(400).json({ message: "Entreprise non résolue" });
+  }
+
+  try {
+    await assertCompanyActive(companyId);
+    const employe = await changeOwnEmail(companyId, req.user.employeeId, {
+      currentPassword: req.body?.currentPassword,
+      newEmail: req.body?.newEmail,
+      confirmEmail: req.body?.confirmEmail,
+    });
+
+    const userRow = await findUserById(req.user.sub);
+    if (!userRow) {
+      return res.status(401).json({ message: "Session invalide ou expirée" });
+    }
+
+    await logActivity({
+      type: "email_changed",
+      label: "E-mail modifié",
+      detail: userRow.email,
+      actorId: userRow.id,
+      actorName: userRow.full_name || userRow.username,
+      ipAddress: req.ip,
+    });
+
+    return sendSession(res, userRow, {
+      message: "E-mail modifié avec succès",
+      employe,
+    });
+  } catch (err) {
+    if (err.code === "INVALID_CURRENT_PASSWORD") {
+      res.locals.wrongCurrentPassword = true;
+    }
+    return res.status(err.status || 500).json({
+      ...(err.code ? { code: err.code } : {}),
+      message: err.message || "Impossible de changer l'e-mail",
+    });
+  }
 });
 
 export default router;

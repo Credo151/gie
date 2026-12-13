@@ -105,7 +105,8 @@ export async function syncEmployeeUserAccount(db, { employeId, email, fullName, 
   const nextName = fullName?.trim() || user.fullName;
 
   if (normalizedEmail && normalizedEmail !== user.email.toLowerCase()) {
-    const conflict = await findUserByEmail(db, normalizedEmail, companyId);
+    // Unicité globale : la connexion se fait uniquement par e-mail.
+    const conflict = await findUserByEmail(db, normalizedEmail);
     if (conflict && conflict.id !== user.id) {
       const err = new Error("Un compte existe déjà avec cet email");
       err.status = 409;
