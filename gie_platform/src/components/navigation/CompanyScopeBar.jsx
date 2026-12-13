@@ -18,7 +18,6 @@ import {
   getLienQuitus,
   QUITUS_LIEN_EVENT,
 } from "../../services/quitusLinkService";
-import { GROUPES_QUITUS } from "../../services/quitusCatalogueMock";
 import { countryToIso2 } from "../../utils/countryFlag";
 import ScopeDropdown from "./ScopeDropdown";
 import "../../styles/scope-dropdown.css";
@@ -65,45 +64,6 @@ function mapFilialesGie(filialesGie) {
       };
     })
     .filter((f) => f.code);
-}
-
-/**
- * Entreprises mères du groupe (ex. K-POLYGONE SAS, KP PROPERTIES).
- * Uniquement si le siège a l'offre Quitus / un lien — sinon périmètre GIE pur.
- */
-function buildMeresFromCatalogue(filialesGie, lienQuitus, withQuitus) {
-  if (!withQuitus && !lienQuitus?.societeId && !lienQuitus?.groupeId) {
-    return [];
-  }
-
-  const gieParPays = new Map();
-  for (const f of Array.isArray(filialesGie) ? filialesGie : []) {
-    const iso =
-      countryToIso2(f.country || f.name) ||
-      String(f.country || "")
-        .trim()
-        .toUpperCase();
-    if (!iso) continue;
-    if (!gieParPays.has(iso)) gieParPays.set(iso, f);
-  }
-
-  // Toutes les mères du catalogue groupe (pas seulement le groupeId du lien).
-  return GROUPES_QUITUS.map((groupe) => ({
-    id: String(groupe.id),
-    name: String(groupe.libelle),
-    societeId: String(lienQuitus?.societeId || ""),
-    filiales: (groupe.filiales || []).map((pays) => {
-      const code = String(pays.code || "").toUpperCase();
-      const gie = gieParPays.get(code) || null;
-      return {
-        code,
-        name: String(pays.nom || code),
-        companyId: gie?.id ?? null,
-        companyName: gie?.name || "",
-        quitusSocieteId: gie?.quitusSocieteId || "",
-      };
-    }),
-  }));
 }
 
 /**
@@ -239,32 +199,22 @@ export function CompanyScopeProvider({ children }) {
     };
   }, [estSiege, estFiliale, user?.companyId, user?.companyName, user?.parentCompanyName, user?.country]);
 
+  // Uniquement les mères GIE réelles (API) — jamais le catalogue mock KP.
   const meres = useMemo(() => {
     if (!estSiege || estMere) return [];
-    // overview.mothers = mères GIE + catalogue (même source que le formulaire).
-    if (meresGie.length > 0) {
-      return meresGie.map((m) => {
-        const kids = filialesGie.filter(
-          (f) =>
-            String(f.motherId) === String(m.id) ||
-            String(f.motherName || "")
-              .trim()
-              .toLowerCase() === String(m.name || "").trim().toLowerCase(),
-        );
-        const catalogue = GROUPES_QUITUS.find(
-          (g) =>
-            String(g.id) === String(m.id) ||
-            String(g.libelle).trim().toLowerCase() ===
-              String(m.name || "").trim().toLowerCase(),
-        );
-        const paysCatalogue = (catalogue?.filiales || []).map((p) => ({
-          code: String(p.code || "").toUpperCase(),
-          name: String(p.nom || p.code || ""),
-          companyId: null,
-          companyName: "",
-          quitusSocieteId: "",
-        }));
-        const fromKids = kids.map((f) => {
+    return meresGie.map((m) => {
+      const kids = filialesGie.filter(
+        (f) =>
+          String(f.motherId) === String(m.id) ||
+          String(f.motherName || "")
+            .trim()
+            .toLowerCase() === String(m.name || "").trim().toLowerCase(),
+      );
+      return {
+        id: String(m.id),
+        name: String(m.name),
+        societeId: "",
+        filiales: kids.map((f) => {
           const code =
             countryToIso2(f.country || f.name) ||
             String(f.country || "")
@@ -278,26 +228,10 @@ export function CompanyScopeProvider({ children }) {
             companyName: f.name,
             quitusSocieteId: f.quitusSocieteId || "",
           };
-        });
-        const codes = new Set(fromKids.map((f) => f.code));
-        const mergedPays = [
-          ...fromKids,
-          ...paysCatalogue.filter((p) => p.code && !codes.has(p.code)),
-        ];
-        return {
-          id: String(m.id),
-          name: String(m.name),
-          societeId: "",
-          filiales: mergedPays,
-        };
-      });
-    }
-    return buildMeresFromCatalogue(
-      filialesGie,
-      lienQuitus,
-      Boolean(user?.withQuitus),
-    );
-  }, [estSiege, estMere, meresGie, filialesGie, lienQuitus, user?.withQuitus]);
+        }),
+      };
+    });
+  }, [estSiege, estMere, meresGie, filialesGie]);
 
   // Purge un motherId orphelin (catalogue KP résiduel).
   useEffect(() => {
@@ -504,7 +438,7 @@ export function CompanyScopeProvider({ children }) {
   );
 }
 
-/** Gauche : groupe GIE + entreprises mères (ex. K-POLYGONE SAS, KP-PROPERTIES). */
+/** Gauche : groupe GIE + entreprises mères réelles. */
 export function CompanyGroupSlot() {
   const {
     estSiege,

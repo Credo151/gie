@@ -27,12 +27,6 @@ import {
   getCompanySettings,
 } from "./companySettingsService.js";
 
-/** Entreprises mères catalogue (alignées sur le topbar Quitus). */
-const CATALOGUE_MERES = [
-  { id: "kp-group", name: "K-POLYGONE SAS" },
-  { id: "kp-property", name: "KP-PROPERTIES" },
-];
-
 function normalizeMereName(name) {
   return String(name || "")
     .trim()
@@ -40,32 +34,21 @@ function normalizeMereName(name) {
     .replace(/\s+/g, " ");
 }
 
-/**
- * Liste de sélection : mères GIE + mères catalogue encore absentes en base.
- */
-function mergeMothersForPicker(mothersGie, withQuitus) {
-  const list = (Array.isArray(mothersGie) ? mothersGie : []).map((m) => ({
+/** Mères GIE réelles uniquement — jamais de catalogue mock KP. */
+function mergeMothersForPicker(mothersGie) {
+  return (Array.isArray(mothersGie) ? mothersGie : []).map((m) => ({
     id: m.id,
     name: m.name,
+    slug: m.slug || "",
     status: m.status,
     country: m.country || "",
+    companyType: MOTHER,
+    employesCount: m.employesCount ?? 0,
+    usersCount: m.usersCount ?? 0,
+    withQuitus: Boolean(m.withQuitus),
+    quitusSocieteId: m.quitusSocieteId || null,
     source: "gie",
   }));
-  if (!withQuitus) return list;
-
-  const names = new Set(list.map((m) => normalizeMereName(m.name)));
-  for (const cat of CATALOGUE_MERES) {
-    if (names.has(normalizeMereName(cat.name))) continue;
-    list.push({
-      id: cat.id,
-      name: cat.name,
-      status: "active",
-      country: "",
-      source: "catalogue",
-    });
-    names.add(normalizeMereName(cat.name));
-  }
-  return list;
 }
 
 /**
@@ -75,6 +58,8 @@ function mergeMothersForPicker(mothersGie, withQuitus) {
 async function ensureMotherUnderHolding(holdingId, motherRef, withQuitus) {
   const ref = String(motherRef || "").trim();
   if (!ref) return null;
+  // Anciens ids catalogue mock — ne jamais matérialiser.
+  if (ref === "kp-group" || ref === "kp-property") return null;
 
   const asNum = Number(ref);
   if (Number.isFinite(asNum) && asNum > 0 && String(asNum) === ref) {
@@ -88,8 +73,7 @@ async function ensureMotherUnderHolding(holdingId, motherRef, withQuitus) {
     }
   }
 
-  const catalogue = CATALOGUE_MERES.find((c) => c.id === ref);
-  const targetName = catalogue?.name || ref;
+  const targetName = ref;
   const targetNorm = normalizeMereName(targetName);
 
   const mothers = await listCompanies({
@@ -375,6 +359,7 @@ export async function getGroupOverview(holdingId) {
       },
       subsidiaries: subsidiaries.map((s) => ({
         ...s,
+        companyType: SUBSIDIARY,
         motherId: root.id,
         motherName: root.name,
       })),
@@ -387,7 +372,7 @@ export async function getGroupOverview(holdingId) {
     parentId: holdingId,
     companyType: MOTHER,
   });
-  const mothers = mergeMothersForPicker(mothersGie, Boolean(root.withQuitus));
+  const mothers = mergeMothersForPicker(mothersGie);
   const directSubs = await listCompanies({
     parentId: holdingId,
     companyType: SUBSIDIARY,
@@ -409,8 +394,13 @@ export async function getGroupOverview(holdingId) {
   }
 
   const subsidiaries = [
-    ...directSubs.map((s) => ({ ...s, motherId: null, motherName: "" })),
-    ...nestedSubs,
+    ...directSubs.map((s) => ({
+      ...s,
+      companyType: SUBSIDIARY,
+      motherId: null,
+      motherName: "",
+    })),
+    ...nestedSubs.map((s) => ({ ...s, companyType: SUBSIDIARY })),
   ];
   const stats = await aggregateSubsidiaryStats(subsidiaries.map((s) => s.id));
   const activeSubsidiaries = subsidiaries.filter((s) => s.status === "active");

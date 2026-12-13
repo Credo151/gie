@@ -2,7 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { RH_BASE } from "../../constants/routes";
 import authService from "../../services/authService";
-import { canShowGroupView } from "../../constants/companyTypes";
+import {
+  canShowGroupView,
+  HOLDING,
+  MOTHER,
+  SUBSIDIARY,
+} from "../../constants/companyTypes";
 import PlusIcon from "../../components/icons/PlusIcon";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ListPageHeader from "../../components/ui/ListPageHeader";
@@ -26,6 +31,8 @@ import { formatMontantFcfa } from "../../services/paieService";
 import {
   clearSubsidiaryContext,
   getSubsidiaryContext,
+  setGroupScope,
+  setScopeContext,
   setSubsidiaryContext,
   SCOPE_LEVEL_GROUP,
   SUBSIDIARY_CONTEXT_EVENT,
@@ -54,14 +61,52 @@ function filialeDansPerimetre(filiale, contexte) {
   }
 
   if (contexte.level === "mother") {
-    const codes = Array.isArray(contexte.countryCodes)
-      ? contexte.countryCodes.map((c) => String(c).toUpperCase())
-      : [];
-    if (!codes.length) return true;
-    return Boolean(iso && codes.includes(iso));
+    const motherId = String(contexte.motherId || "");
+    if (motherId && String(filiale.motherId || "") === motherId) {
+      return true;
+    }
+    // Fallback pays uniquement si motherId absent (anciens contextes).
+    if (!motherId) {
+      const codes = Array.isArray(contexte.countryCodes)
+        ? contexte.countryCodes.map((c) => String(c).toUpperCase())
+        : [];
+      if (!codes.length) return true;
+      return Boolean(iso && codes.includes(iso));
+    }
+    return false;
   }
 
   return true;
+}
+
+function enrichirMere(mere, subsidiariesAll) {
+  const kids = (subsidiariesAll || []).filter(
+    (s) => String(s.motherId) === String(mere.id),
+  );
+  const employesCount = kids.reduce(
+    (n, s) => n + (Number(s.employesCount) || 0),
+    0,
+  );
+  const usersCount = kids.reduce(
+    (n, s) => n + (Number(s.usersCount) || 0),
+    Number(mere.usersCount) || 0,
+  );
+  const pays = [
+    ...new Set(
+      kids.map((k) => String(k.country || "").trim()).filter(Boolean),
+    ),
+  ];
+  return {
+    ...mere,
+    companyType: MOTHER,
+    filialesCount: kids.length,
+    employesCount,
+    usersCount,
+    country: pays.length ? pays.join(", ") : mere.country || "",
+    countryCodes: kids
+      .map((k) => countryToIso2(k.country || k.name))
+      .filter(Boolean),
+  };
 }
 
 export default function VueGroupeRh() {
@@ -170,9 +215,34 @@ export default function VueGroupeRh() {
     }
   }, [deleteTarget, deleteUpdating, reload]);
 
+  const ouvrirMere = useCallback(
+    (mere) => {
+      if (!mere) return;
+      const user = authService.getUser();
+      setScopeContext({
+        level: "mother",
+        motherId: String(mere.id),
+        motherName: mere.name || "",
+        countryCodes: Array.isArray(mere.countryCodes) ? mere.countryCodes : [],
+        ownerCompanyId: user?.companyId ?? null,
+      });
+    },
+    [],
+  );
+
   const handleAction = useCallback(
     (key, row) => {
+      const estMere = (row.companyType || row.company_type) === MOTHER;
+
+      if (key === "filiales" || (key === "detail" && estMere)) {
+        ouvrirMere(row);
+        return;
+      }
       if (key === "detail") {
+        navigate(`${RH_BASE}/vue-groupe/${row.id}`);
+        return;
+      }
+      if (key === "fiche" && estMere) {
         navigate(`${RH_BASE}/vue-groupe/${row.id}`);
         return;
       }
@@ -186,7 +256,9 @@ export default function VueGroupeRh() {
       }
       if (row.status !== "active") {
         window.alert(
-          "Cette filiale est suspendue. Réactivez-la pour accéder aux données.",
+          estMere
+            ? "Cette entreprise mère est suspendue. Réactivez-la pour continuer."
+            : "Cette filiale est suspendue. Réactivez-la pour accéder aux données.",
         );
         return;
       }
@@ -194,13 +266,15 @@ export default function VueGroupeRh() {
         setSubsidiaryContext(row.id, row.name, {
           country: row.country || "",
           quitusSocieteId: row.quitusSocieteId || "",
+          motherId: row.motherId || "",
+          motherName: row.motherName || "",
         });
         navigate(
           key === "employees" ? `${RH_BASE}/employes` : `${RH_BASE}/conges`,
         );
       }
     },
-    [navigate, openStatusModal, openDeleteModal],
+    [navigate, openStatusModal, openDeleteModal, ouvrirMere],
   );
 
   const openFirstActiveSubsidiary = useCallback(
@@ -240,21 +314,15 @@ export default function VueGroupeRh() {
     }
   }, [syncing, reload]);
 
-  const columns = useMemo(
-    () =>
-      buildGroupSubsidiariesTableColumns({
-        menuOpenId,
-        setMenuOpenId,
-        onAction: handleAction,
-      }),
-    [menuOpenId, handleAction],
-  );
-
+  const statusEntityLabel =
+    statusTarget?.companyType === MOTHER
+      ? "entreprise mère"
+      : "filiale";
   const statusModalMessage = !statusTarget
     ? ""
     : statusTarget.status === "active"
-      ? `Suspendre ${statusTarget.name} ? Les utilisateurs de cette filiale ne pourront plus se connecter et les données RH ne seront plus accessibles via le contexte filiale.`
-      : `Réactiver ${statusTarget.name} ? L'accès sera rétabli pour les utilisateurs de la filiale.`;
+      ? `Suspendre ${statusTarget.name} ? Les utilisateurs de cette ${statusEntityLabel} ne pourront plus se connecter.`
+      : `Réactiver ${statusTarget.name} ? L'accès sera rétabli pour les utilisateurs de la ${statusEntityLabel}.`;
 
   if (loading) {
     return (
@@ -279,34 +347,95 @@ export default function VueGroupeRh() {
   }
 
   const holding = overview?.holding ?? { name: "Siège" };
+  const estSiege =
+    (holding.companyType || authService.getUser()?.companyType) === HOLDING;
   const subsidiariesAll = overview?.subsidiaries ?? [];
+  const mothersAll = Array.isArray(overview?.mothers) ? overview.mothers : [];
   const subsidiaries = subsidiariesAll.filter((s) =>
     filialeDansPerimetre(s, scopeContexte),
   );
   const niveau = scopeContexte?.level || SCOPE_LEVEL_GROUP;
+  const vueMeresSeules = estSiege && niveau === SCOPE_LEVEL_GROUP;
+
+  // Siège vue groupe : mères uniquement. Clic mère → filiales de cette mère.
+  const tableRows = (() => {
+    if (!estSiege) {
+      return subsidiaries.map((s) => ({
+        ...s,
+        companyType: s.companyType || SUBSIDIARY,
+      }));
+    }
+    if (niveau === "mother") {
+      const motherId = String(scopeContexte?.motherId || "");
+      return subsidiaries
+        .filter((s) => String(s.motherId) === motherId)
+        .map((s) => ({ ...s, companyType: s.companyType || SUBSIDIARY }));
+    }
+    if (niveau === "country") {
+      return subsidiaries.map((s) => ({
+        ...s,
+        companyType: s.companyType || SUBSIDIARY,
+      }));
+    }
+    return mothersAll.map((m) => enrichirMere(m, subsidiariesAll));
+  })();
+
+  const columns = buildGroupSubsidiariesTableColumns({
+    menuOpenId,
+    setMenuOpenId,
+    onAction: handleAction,
+    mode: vueMeresSeules ? "mothers" : "subsidiaries",
+  });
+
   const summaryAll = overview?.summary ?? null;
-  const activeCount = subsidiaries.filter((s) => s.status === "active").length;
-  const summary =
-    niveau === SCOPE_LEVEL_GROUP && summaryAll
-      ? summaryAll
-      : {
-          subsidiariesTotal: subsidiaries.length,
-          subsidiariesActive: activeCount,
-          totalEmployes: subsidiaries.reduce(
-            (n, s) => n + (Number(s.employesCount) || 0),
-            0,
-          ),
-          masseSalarialeGroupe: summaryAll?.masseSalarialeGroupe ?? 0,
-          paieMois: summaryAll?.paieMois,
-          paieAnnee: summaryAll?.paieAnnee,
-          pendingConges: subsidiaries.reduce(
-            (n, s) => n + (Number(s.pendingConges) || 0),
-            0,
-          ),
-        };
-  const activeLabel = `${activeCount} filiale${activeCount > 1 ? "s" : ""} active${
-    activeCount > 1 ? "s" : ""
-  }`;
+  const filialesActives = subsidiaries.filter((s) => s.status === "active").length;
+  const meresActives = mothersAll.filter((m) => m.status === "active").length;
+  const summary = (() => {
+    const baseStats = {
+      masseSalarialeGroupe: summaryAll?.masseSalarialeGroupe ?? 0,
+      paieMois: summaryAll?.paieMois,
+      paieAnnee: summaryAll?.paieAnnee,
+      totalEmployes: subsidiaries.reduce(
+        (n, s) => n + (Number(s.employesCount) || 0),
+        0,
+      ),
+      pendingConges: subsidiaries.reduce(
+        (n, s) => n + (Number(s.pendingConges) || 0),
+        0,
+      ),
+    };
+    if (vueMeresSeules) {
+      return {
+        ...summaryAll,
+        ...baseStats,
+        mothersTotal: mothersAll.length,
+        subsidiariesTotal: subsidiariesAll.length,
+        subsidiariesActive: subsidiariesAll.filter((s) => s.status === "active")
+          .length,
+        entitiesTotal: mothersAll.length,
+        totalEmployes: subsidiariesAll.reduce(
+          (n, s) => n + (Number(s.employesCount) || 0),
+          0,
+        ),
+        pendingConges: subsidiariesAll.reduce(
+          (n, s) => n + (Number(s.pendingConges) || 0),
+          0,
+        ),
+      };
+    }
+    return {
+      ...baseStats,
+      subsidiariesTotal: subsidiaries.length,
+      subsidiariesActive: filialesActives,
+      mothersTotal: estSiege ? mothersAll.length : 0,
+      entitiesTotal: tableRows.length,
+    };
+  })();
+  const activeLabel = vueMeresSeules
+    ? `${meresActives} entreprise${meresActives > 1 ? "s" : ""} mère${meresActives > 1 ? "s" : ""} active${meresActives > 1 ? "s" : ""}`
+    : `${filialesActives} filiale${filialesActives > 1 ? "s" : ""} active${
+        filialesActives > 1 ? "s" : ""
+      }`;
   const titrePerimetre =
     niveau === "country"
       ? scopeContexte?.companyName ||
@@ -328,10 +457,10 @@ export default function VueGroupeRh() {
         onConfirm={applyStatusChange}
         ariaLabel={
           statusTarget?.status === "active"
-            ? "Suspendre la filiale"
-            : "Réactiver la filiale"
+            ? `Suspendre la ${statusEntityLabel}`
+            : `Réactiver la ${statusEntityLabel}`
         }
-        subjectType="filiale"
+        subjectType={statusEntityLabel}
         confirmLabel={
           statusTarget?.status === "active" ? "Suspendre" : "Réactiver"
         }
@@ -346,8 +475,16 @@ export default function VueGroupeRh() {
           setDeleteTarget(null);
         }}
         onConfirm={applyDelete}
-        ariaLabel="Supprimer la filiale"
-        title="Supprimer cette filiale ?"
+        ariaLabel={
+          deleteTarget?.companyType === MOTHER
+            ? "Supprimer l’entreprise mère"
+            : "Supprimer la filiale"
+        }
+        title={
+          deleteTarget?.companyType === MOTHER
+            ? "Supprimer cette entreprise mère ?"
+            : "Supprimer cette filiale ?"
+        }
         confirmLabel={deleteUpdating ? "Suppression…" : "Supprimer"}
         message={
           deleteTarget
@@ -377,6 +514,19 @@ export default function VueGroupeRh() {
         title={`Vue groupe — ${titrePerimetre}`}
         actions={
           <div className="rh-group-detail__header-actions">
+            {niveau === "mother" || niveau === "country" ? (
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={() =>
+                  setGroupScope({
+                    ownerCompanyId: authService.getUser()?.companyId ?? null,
+                  })
+                }
+              >
+                ← Entreprises mères
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn-outline"
@@ -399,22 +549,32 @@ export default function VueGroupeRh() {
           {holding.withQuitus ? "GIE + Quitus" : "GIE uniquement"}
         </strong>
         {niveau === "mother"
-          ? ` · périmètre « ${scopeContexte?.motherName || "entreprise mère"} ».`
+          ? ` · filiales de « ${scopeContexte?.motherName || "cette entreprise mère"} ». Cliquez une filiale pour sa fiche.`
           : niveau === "country"
             ? ` · filiale « ${
                 scopeContexte?.companyName ||
                 scopeContexte?.country ||
                 "sélectionnée"
               } ».`
-            : ". Les modules Factures / Produits / Finance et l'offre Quitus sont pilotés ici puis hérités par les filiales. Le dossier société Quitus reste à associer filiale par filiale."}
+            : estSiege
+              ? ". Liste des entreprises mères créées. Cliquez une ligne pour voir ses filiales, employés et détails."
+              : ". Vous ne voyez que les filiales rattachées à votre entreprise mère."}
       </p>
 
       {summary ? (
         <div className="rh-dashboard__stats rh-group-summary rh-group-summary--interactive">
           <RhStatCard
-            title="Filiales"
-            value={String(summary.subsidiariesTotal ?? 0)}
-            subtitle={activeLabel}
+            title={vueMeresSeules ? "Entreprises mères" : "Filiales"}
+            value={String(
+              vueMeresSeules
+                ? (summary.mothersTotal ?? tableRows.length)
+                : (summary.subsidiariesTotal ?? tableRows.length),
+            )}
+            subtitle={
+              vueMeresSeules
+                ? `${summary.subsidiariesActive ?? 0} filiale${(summary.subsidiariesActive ?? 0) > 1 ? "s" : ""} au total · ${activeLabel}`
+                : activeLabel
+            }
             Icon={IconRhGroup}
             showArrow
             onClick={() =>
@@ -426,7 +586,11 @@ export default function VueGroupeRh() {
           <RhStatCard
             title="Employés (filiales)"
             value={String(summary.totalEmployes ?? 0)}
-            subtitle="Toutes les filiales uniquement"
+            subtitle={
+              vueMeresSeules
+                ? "Toutes les filiales du groupe"
+                : "Filiales du périmètre"
+            }
             Icon={IconRhEmployees}
             showArrow
             onClick={() => openFirstActiveSubsidiary(`${RH_BASE}/employes`)}
@@ -442,7 +606,7 @@ export default function VueGroupeRh() {
           <RhStatCard
             title="Congés en attente"
             value={String(summary.pendingConges ?? 0)}
-            subtitle="Toutes les filiales"
+            subtitle="Filiales du périmètre"
             Icon={IconRhLeave}
             showArrow
             onClick={() => openFirstActiveSubsidiary(`${RH_BASE}/conges`)}
@@ -451,19 +615,38 @@ export default function VueGroupeRh() {
       ) : null}
 
       <div className="rh-group-table-card">
-        {subsidiaries.length === 0 ? (
+        {tableRows.length === 0 ? (
           <div className="rh-group-empty-state">
-            <p>Aucune filiale pour le moment.</p>
+            <p>
+              {vueMeresSeules
+                ? "Aucune entreprise mère pour le moment."
+                : niveau === "mother"
+                  ? "Aucune filiale rattachée à cette entreprise mère."
+                  : "Aucune filiale pour le moment."}
+            </p>
             <Link to={`${RH_BASE}/vue-groupe/new`} className="btn-primary">
-              Créer la première entité
+              {vueMeresSeules
+                ? "Créer la première entreprise mère"
+                : "Créer une filiale"}
             </Link>
           </div>
         ) : (
           <ZebraDataTable
             columns={columns}
-            rows={subsidiaries}
-            getRowKey={(row) => row.id}
-            emptyMessage="Aucune filiale"
+            rows={tableRows}
+            getRowKey={(row) => `${row.companyType || "row"}-${row.id}`}
+            onRowClick={(row) => {
+              if ((row.companyType || row.company_type) === MOTHER) {
+                ouvrirMere(row);
+                return;
+              }
+              if (row.status === "active") {
+                navigate(`${RH_BASE}/vue-groupe/${row.id}`);
+              }
+            }}
+            emptyMessage={
+              vueMeresSeules ? "Aucune entreprise mère" : "Aucune filiale"
+            }
           />
         )}
       </div>

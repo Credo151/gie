@@ -162,11 +162,9 @@ function trouverMockParNom(legalName) {
  */
 export function normaliserSocieteQuitus(brute, parId = null) {
   const id = String(brute?.id || "");
-  const depuisMockId = SOCIETES_QUITUS_MOCK.find((s) => s.id === id);
-  if (depuisMockId) return { ...depuisMockId };
+  // Jamais de SOCIETES_QUITUS_MOCK (KP) — données API uniquement.
 
   const legalName = brute?.legal_name || brute?.nom || brute?.name || "Société";
-  const depuisMockNom = trouverMockParNom(legalName);
   const parentId = String(
     brute?.parent_company_id || brute?.parent_id || "",
   ).trim();
@@ -177,25 +175,26 @@ export function normaliserSocieteQuitus(brute, parId = null) {
     : "";
 
   const countryCode = String(
-    brute?.country_code ||
-      brute?.filiale_code ||
-      depuisMockNom?.countryCode ||
-      "",
+    brute?.country_code || brute?.filiale_code || "",
   ).toUpperCase();
 
   const orgType = String(brute?.organization_type || "").toLowerCase();
   const appartenanceId = lireAppartenanceGroupeQuitus(id);
 
   let groupeId =
-    String(brute?.groupe_id || "").trim() ||
-    appartenanceId ||
-    "";
+    String(brute?.groupe_id || "").trim() || appartenanceId || "";
   let groupeLibelle =
     String(brute?.groupe_libelle || "").trim() ||
-    libelleGroupeQuitus(groupeId) ||
+    (groupeId !== "kp-group" && groupeId !== "kp-property"
+      ? libelleGroupeQuitus(groupeId)
+      : "") ||
     "";
 
-  // Ne jamais retomber sur le catalogue démo K-POLYGONE / KP PROPERTIES.
+  if (groupeId === "kp-group" || groupeId === "kp-property") {
+    groupeId = "";
+    groupeLibelle = "";
+  }
+
   if (!groupeLibelle && parentName) {
     groupeLibelle = parentName;
     groupeId = groupeId || parentId || "holding";
@@ -208,28 +207,20 @@ export function normaliserSocieteQuitus(brute, parId = null) {
   }
 
   const filialeCode =
-    String(brute?.filiale_code || "").toUpperCase() ||
-    countryCode ||
-    depuisMockNom?.filialeCode ||
-    "";
+    String(brute?.filiale_code || "").toUpperCase() || countryCode || "";
 
   return {
     id,
     legalName,
     currencyCode:
       brute?.currency_code ||
-      depuisMockNom?.currencyCode ||
       FILIALES_QUITUS.find((f) => f.code === filialeCode)?.deviseCode ||
       "EUR",
     countryCode: filialeCode || countryCode,
     groupeId,
     groupeLibelle,
     filialeCode,
-    filialeNom:
-      nomFilialeQuitus(filialeCode) ||
-      depuisMockNom?.filialeNom ||
-      filialeCode ||
-      "—",
+    filialeNom: nomFilialeQuitus(filialeCode) || filialeCode || "—",
   };
 }
 
@@ -241,20 +232,16 @@ export function enrichirLienQuitus(lien) {
   if (!lien || typeof lien !== "object" || !lien.societeId) return lien;
 
   const countryCode = String(lien.countryCode || lien.filialeCode || "").toUpperCase();
-  const depuisMockNom = trouverMockParNom(lien.legalName);
   const appartenanceId = lireAppartenanceGroupeQuitus(lien.societeId);
 
-  const groupeId =
-    String(lien.groupeId || "").trim() ||
-    appartenanceId ||
-    depuisMockNom?.groupeId ||
-    "";
+  let groupeId =
+    String(lien.groupeId || "").trim() || appartenanceId || "";
+  if (groupeId === "kp-group" || groupeId === "kp-property") groupeId = "";
 
   const groupeLibelle =
     String(lien.groupeLibelle || "").trim() ||
-    libelleGroupeQuitus(groupeId) ||
-    depuisMockNom?.groupeLibelle ||
-    (groupeId ? "" : "");
+    (groupeId ? libelleGroupeQuitus(groupeId) : "") ||
+    "";
 
   const filialeCode = countryCode || String(lien.filialeCode || "").toUpperCase();
   const filialeNom =
@@ -262,7 +249,6 @@ export function enrichirLienQuitus(lien) {
       ? String(lien.filialeNom)
       : "") ||
     nomFilialeQuitus(filialeCode) ||
-    depuisMockNom?.filialeNom ||
     filialeCode ||
     "";
 
