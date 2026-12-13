@@ -24,6 +24,20 @@ const NOM_VERS_ISO = {
   "royaume-uni": "GB",
   "états-unis": "US",
   "etats-unis": "US",
+  kenya: "KE",
+  zambie: "ZM",
+  zambia: "ZM",
+  // RDC — variantes fréquentes en base / Quitus
+  rdc: "CD",
+  "rd congo": "CD",
+  "r.d. congo": "CD",
+  "rep. dem. congo": "CD",
+  "republique democratique du congo": "CD",
+  "republique démocratique du congo": "CD",
+  "congo-kinshasa": "CD",
+  "congo kinshasa": "CD",
+  "democratic republic of the congo": "CD",
+  "democratic republic of congo": "CD",
 };
 
 const ISO_VERS_NOM = {
@@ -45,7 +59,18 @@ const ISO_VERS_NOM = {
   ES: "Espagne",
   GB: "Royaume-Uni",
   US: "États-Unis",
-  CD: "RD Congo",
+  KE: "Kenya",
+  ZM: "Zambie",
+  CD: "Rep. Dem. Congo",
+};
+
+/** Libellés courts pour sélecteurs compacts (topbar filiale). */
+const ISO_VERS_NOM_COURT = {
+  CD: "Rep. Dem. Congo",
+  CI: "Côte d’Ivoire",
+  BF: "Burkina Faso",
+  GB: "R.-U.",
+  US: "É.-U.",
 };
 
 /**
@@ -72,6 +97,32 @@ export function countryLabel(value) {
   const iso = countryToIso2(value);
   if (iso && ISO_VERS_NOM[iso]) return ISO_VERS_NOM[iso];
   const raw = String(value || "").trim();
+  if (raw && raw.length > 2) return raw;
+  return iso || "Sans pays";
+}
+
+/**
+ * Libellé compact pour topbar / listes étroites (ex. RDC → « Rep. Dem. Congo »).
+ * @param {string | null | undefined} value
+ * @returns {string}
+ */
+export function countryShortLabel(value) {
+  const iso = countryToIso2(value);
+  if (iso && ISO_VERS_NOM_COURT[iso]) return ISO_VERS_NOM_COURT[iso];
+  if (iso && ISO_VERS_NOM[iso]) return ISO_VERS_NOM[iso];
+  const raw = String(value || "").trim();
+  // Filet : abrège la RDC même si l’ISO n’a pas été résolu.
+  const key = raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (
+    key.includes("republique democratique du congo") ||
+    key === "rdc" ||
+    key === "rd congo"
+  ) {
+    return "Rep. Dem. Congo";
+  }
   if (raw && raw.length > 2) return raw;
   return iso || "Sans pays";
 }

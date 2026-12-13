@@ -18,7 +18,7 @@ import {
   getLienQuitus,
   QUITUS_LIEN_EVENT,
 } from "../../services/quitusLinkService";
-import { countryToIso2 } from "../../utils/countryFlag";
+import { countryShortLabel, countryToIso2 } from "../../utils/countryFlag";
 import ScopeDropdown from "./ScopeDropdown";
 import "../../styles/scope-dropdown.css";
 
@@ -54,7 +54,8 @@ function mapFilialesGie(filialesGie) {
           .trim()
           .toUpperCase() ||
         `C${f.id}`;
-      const name = String(f.country || f.name || code || "—").trim();
+      const rawCountry = String(f.country || f.name || code || "—").trim();
+      const name = countryShortLabel(rawCountry);
       return {
         code,
         name,
@@ -221,9 +222,10 @@ export function CompanyScopeProvider({ children }) {
               .trim()
               .toUpperCase() ||
             `C${f.id}`;
+          const rawCountry = String(f.country || f.name || code).trim();
           return {
             code,
-            name: String(f.country || f.name || code),
+            name: countryShortLabel(rawCountry),
             companyId: f.id,
             companyName: f.name,
             quitusSocieteId: f.quitusSocieteId || "",
