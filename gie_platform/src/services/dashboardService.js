@@ -16,7 +16,8 @@ export function resumeVide() {
     cartes: [
       carte("ca", "Chiffre d'affaires", "0 FCFA", "Aucune facture émise", "factures"),
       carte("clients", "Clients", "0", "Aucun client", "clients"),
-      carte("filiales", "Nombre de filiales", "0", "Aucune filiale", "filiales"),
+      carte("meres", "Entreprises mères", "0", "Aucune entreprise mère", "meres"),
+      carte("filiales", "Filiales actives", "0", "Aucune filiale", "filiales"),
       carte("employees", "Employés actifs", "0", "Liste des employés", "employes"),
       carte("projets", "Projets en cours", "0", "Aucun projet", "projets"),
     ],

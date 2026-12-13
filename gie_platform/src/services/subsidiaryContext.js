@@ -174,12 +174,17 @@ export function subsidiaryAwareHeaders(baseHeaders = {}) {
   }
 
   if (ctx.level === "mother") {
+    const headers = { ...baseHeaders };
+    if (ctx.motherId) {
+      headers["x-mother-id"] = String(ctx.motherId);
+    }
     const codes = Array.isArray(ctx.countryCodes)
       ? ctx.countryCodes.filter(Boolean)
       : [];
     if (codes.length) {
-      return { ...baseHeaders, "x-scope-countries": codes.join(",") };
+      headers["x-scope-countries"] = codes.join(",");
     }
+    return headers;
   }
 
   return baseHeaders;

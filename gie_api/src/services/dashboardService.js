@@ -1,5 +1,5 @@
 import { many, one } from "../db/client.js";
-import { HOLDING, SUBSIDIARY } from "../constants/companyTypes.js";
+import { HOLDING, MOTHER, SUBSIDIARY } from "../constants/companyTypes.js";
 import { countryToIso2 } from "../utils/countryNames.js";
 import { getCompanyRecord } from "./companiesService.js";
 import { listClients } from "./clientsService.js";
@@ -29,20 +29,59 @@ const placeholders = (list) => list.map(() => "?").join(", ");
 
 function entityRole(company) {
   if (company?.company_type === HOLDING) return "siege";
+  if (company?.company_type === MOTHER) return "mere";
   if (company?.company_type === SUBSIDIARY) return "filiale";
   return "entreprise";
 }
 
-async function getActiveSubsidiaries(holdingId) {
+async function listActiveChildren(parentId, companyType) {
   return many(
     `SELECT * FROM companies
      WHERE parent_id = ?
-       AND company_type = 'subsidiary'
+       AND company_type = ?
        AND status = 'active'
        AND deleted_at IS NULL
      ORDER BY name ASC`,
-    [holdingId],
+    [parentId, companyType],
   );
+}
+
+/**
+ * Hiérarchie siège → entreprises mères → filiales (directes + nested).
+ * Aligné sur getGroupOverview.
+ */
+async function loadHoldingHierarchy(holdingId) {
+  const mothers = await many(
+    `SELECT * FROM companies
+     WHERE parent_id = ?
+       AND company_type = ?
+       AND deleted_at IS NULL
+     ORDER BY name ASC`,
+    [holdingId, MOTHER],
+  );
+  const directSubs = await listActiveChildren(holdingId, SUBSIDIARY);
+  const nestedSubs = [];
+  for (const mere of mothers) {
+    const kids = await listActiveChildren(mere.id, SUBSIDIARY);
+    for (const kid of kids) {
+      nestedSubs.push({
+        ...kid,
+        _motherId: mere.id,
+        _motherName: mere.name,
+      });
+    }
+  }
+  return {
+    mothers,
+    subsidiaries: [
+      ...directSubs.map((s) => ({
+        ...s,
+        _motherId: null,
+        _motherName: "",
+      })),
+      ...nestedSubs,
+    ],
+  };
 }
 
 function normalizeCountryCode(value) {
@@ -58,47 +97,85 @@ function companyMatchesCountries(company, countryCodes) {
   return countryCodes.includes(iso);
 }
 
+function scopeIds(companies) {
+  return companies.map((c) => c.id);
+}
+
 /**
- * Siège sans filtre → siège + filiales actives (vue consolidée).
- * Entreprise mère (x-scope-countries) → filiales de ces pays.
+ * Siège sans filtre → siège + mères + filiales (vue consolidée).
+ * Entreprise mère (x-mother-id / x-scope-countries) → filiales de cette mère.
  * Filiale (x-company-id) → cette entreprise seule.
  */
-async function resolveDashboardScope(company, { countryCodes = [] } = {}) {
+async function resolveDashboardScope(
+  company,
+  { countryCodes = [], motherId = null } = {},
+) {
   if (!company) {
-    return { root: null, companies: [], ids: [], consolidated: false, isHolding: false };
+    return {
+      root: null,
+      companies: [],
+      ids: [],
+      mothers: [],
+      subsidiaries: [],
+      consolidated: false,
+      isHolding: false,
+      motherScoped: false,
+    };
   }
   if (company.company_type !== HOLDING) {
     return {
       root: company,
       companies: [company],
       ids: [company.id],
+      mothers: [],
+      subsidiaries: [],
       consolidated: false,
       isHolding: false,
+      motherScoped: false,
     };
   }
-  const active = await getActiveSubsidiaries(company.id);
-  const codes = (countryCodes || []).map(normalizeCountryCode).filter(Boolean);
 
-  if (codes.length) {
-    const filtered = active.filter((c) => companyMatchesCountries(c, codes));
-    const companies = filtered.length ? filtered : [];
+  const { mothers, subsidiaries } = await loadHoldingHierarchy(company.id);
+  const codes = (countryCodes || []).map(normalizeCountryCode).filter(Boolean);
+  const motherKey =
+    motherId != null && motherId !== "" ? String(motherId) : null;
+
+  if (motherKey || codes.length) {
+    let scoped = subsidiaries;
+    // motherId prime : évite de perdre des filiales dont le pays n'est pas mappé ISO.
+    if (motherKey) {
+      scoped = scoped.filter((s) => String(s._motherId) === motherKey);
+    } else if (codes.length) {
+      scoped = scoped.filter((c) => companyMatchesCountries(c, codes));
+    }
+    const motherRow = motherKey
+      ? mothers.find((m) => String(m.id) === motherKey)
+      : null;
+    // Stats = filiales de la mère ; si aucune, la mère seule (pas le siège).
+    const companies = scoped.length ? scoped : motherRow ? [motherRow] : [];
     return {
       root: company,
-      companies: companies.length ? companies : [company],
-      ids: (companies.length ? companies : [company]).map((c) => c.id),
-      consolidated: companies.length > 1,
+      companies,
+      ids: scopeIds(companies),
+      mothers: motherRow ? [motherRow] : mothers,
+      subsidiaries: scoped,
+      consolidated: scoped.length > 1,
       isHolding: true,
       motherScoped: true,
+      motherId: motherKey,
     };
   }
 
-  const companies = [company, ...active];
+  const companies = [company, ...mothers, ...subsidiaries];
   return {
     root: company,
     companies,
-    ids: companies.map((c) => c.id),
-    consolidated: active.length > 0,
+    ids: scopeIds(companies),
+    mothers,
+    subsidiaries,
+    consolidated: subsidiaries.length > 0 || mothers.length > 0,
     isHolding: true,
+    motherScoped: false,
   };
 }
 
@@ -170,12 +247,12 @@ async function countActiveEmployes(companyIds) {
   return row?.n ?? 0;
 }
 
-/** Filiales actives d'une holding : nombre, texte d'aide et présence d'une vue groupe. */
-async function getSubsidiariesSummary(company, companyId) {
-  if (company?.company_type !== HOLDING) {
+/** Filiales actives du périmètre (groupe ou mère). */
+function getSubsidiariesSummary(scope) {
+  if (!scope?.isHolding) {
     return { actives: 0, subtitle: "Aucune filiale", route: undefined };
   }
-  const active = await getActiveSubsidiaries(companyId);
+  const active = Array.isArray(scope.subsidiaries) ? scope.subsidiaries : [];
   const countries = [
     ...new Set(
       active.map((s) => String(s.country || "").trim()).filter(Boolean),
@@ -187,6 +264,30 @@ async function getSubsidiariesSummary(company, companyId) {
       ? `${active.length} filiale${active.length > 1 ? "s" : ""} active${active.length > 1 ? "s" : ""}`
       : "Aucune filiale";
   return { actives: active.length, subtitle, route: "/rh/vue-groupe" };
+}
+
+/** Entreprises mères du siège (carte vue groupe uniquement). */
+function getMothersSummary(scope) {
+  if (!scope?.isHolding || scope.motherScoped) {
+    return { actives: 0, subtitle: "Aucune entreprise mère", route: undefined };
+  }
+  const meres = Array.isArray(scope.mothers) ? scope.mothers : [];
+  const names = meres
+    .map((m) => String(m.name || "").trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  const rest = meres.length - names.length;
+  const subtitle = meres.length
+    ? rest > 0
+      ? `${names.join(", ")} · +${rest}`
+      : names.join(", ") ||
+        `${meres.length} entreprise${meres.length > 1 ? "s" : ""} mère${meres.length > 1 ? "s" : ""}`
+    : "Aucune entreprise mère";
+  return {
+    actives: meres.length,
+    subtitle,
+    route: "/rh/vue-groupe",
+  };
 }
 
 /**
@@ -202,7 +303,7 @@ export async function getCompanyDashboardStats(companyId) {
     actives: filialesActives,
     subtitle: filialesSubtitle,
     route: filialesRoute,
-  } = await getSubsidiariesSummary(scope.root, scope.root?.id);
+  } = getSubsidiariesSummary(scope);
 
   const cards = [
     {
@@ -434,15 +535,12 @@ async function getCrmSummary(companyIds, now) {
   };
 }
 
-/**
- * Santé brève par entité (siège + filiales) pour la vue groupe.
- * @returns {Promise<object[]>}
- */
-async function getGroupEntitiesHealth(scope, now = new Date()) {
-  if (!scope?.isHolding || !scope.companies?.length) return [];
-
-  const ids = scope.ids;
-  const year = String(now.getFullYear());
+async function loadHealthMetrics(companies, now = new Date()) {
+  const list = (companies || []).filter(Boolean);
+  if (!list.length) {
+    return { employesById: {}, congesById: {}, caById: {} };
+  }
+  const ids = list.map((c) => c.id);
 
   const [employesRows, congesRows] = await Promise.all([
     many(
@@ -471,10 +569,9 @@ async function getGroupEntitiesHealth(scope, now = new Date()) {
     congesRows.map((r) => [String(r.companyId), Number(r.n) || 0]),
   );
 
-  // CA HT par entité (année) — best-effort, une requête par société via toEntity.
   const caById = {};
   await Promise.all(
-    scope.companies.map(async (c) => {
+    list.map(async (c) => {
       try {
         const finances = await getFinancialSummary([c], now);
         caById[String(c.id)] = {
@@ -487,70 +584,179 @@ async function getGroupEntitiesHealth(scope, now = new Date()) {
     }),
   );
 
-  return scope.companies.map((c) => {
-    const id = String(c.id);
-    const isSiege = c.company_type === HOLDING || Number(c.id) === Number(scope.root?.id);
-    const emp = employesById[id] || {};
-    const actifs = Number(emp.actifs) || 0;
-    const enConge = Number(emp.enConge) || 0;
-    const congesAttente = congesById[id] || 0;
-    const status = c.status || "active";
-    const caInfo = caById[id] || { ca: 0, currency: "XOF" };
+  return { employesById, congesById, caById };
+}
 
-    let sante = "ok";
-    let santeLabel = "Opérationnel";
-    if (status !== "active") {
-      sante = "critique";
-      santeLabel = "Suspendue";
-    } else if (congesAttente > 0) {
-      sante = "attention";
-      santeLabel = `${congesAttente} congé${congesAttente > 1 ? "s" : ""} en attente`;
-    } else if (actifs === 0 && !isSiege) {
-      sante = "neutre";
-      santeLabel = "Sans effectif";
+function buildHealthCard(c, metrics, { role, year, extras = {} } = {}) {
+  const id = String(c.id);
+  const emp = metrics.employesById[id] || {};
+  const actifs = Number(emp.actifs) || 0;
+  const enConge = Number(emp.enConge) || 0;
+  const congesAttente = metrics.congesById[id] || 0;
+  const status = c.status || "active";
+  const caInfo = metrics.caById[id] || { ca: 0, currency: "XOF" };
+  const isSiege = role === "siege";
+  const isMere = role === "mere";
+
+  let sante = "ok";
+  let santeLabel = "Opérationnel";
+  if (status !== "active") {
+    sante = "critique";
+    santeLabel = "Suspendue";
+  } else if (congesAttente > 0) {
+    sante = "attention";
+    santeLabel = `${congesAttente} congé${congesAttente > 1 ? "s" : ""} en attente`;
+  } else if (actifs === 0 && !isSiege && !isMere) {
+    sante = "neutre";
+    santeLabel = "Sans effectif";
+  } else if (isMere && (extras.filialesGie ?? 0) === 0) {
+    sante = "neutre";
+    santeLabel = "Sans filiale";
+  }
+
+  return {
+    id: c.id,
+    nom: c.name,
+    role,
+    pays: isSiege
+      ? "Siège"
+      : isMere
+        ? "Entreprise mère"
+        : String(c.country || "").trim() || "—",
+    status,
+    sante,
+    santeLabel,
+    employesActifs: actifs,
+    enConge,
+    congesEnAttente: congesAttente,
+    chiffreAffaires: Math.round(caInfo.ca || 0),
+    chiffreAffairesLabel: formatMoney(caInfo.ca || 0, caInfo.currency),
+    annee: year,
+    ...extras,
+  };
+}
+
+/**
+ * Santé brève :
+ * - vue groupe → siège + entreprises mères
+ * - vue mère → filiales du périmètre
+ * @returns {Promise<object[]>}
+ */
+async function getGroupEntitiesHealth(scope, now = new Date()) {
+  if (!scope?.isHolding) return [];
+
+  const year = String(now.getFullYear());
+
+  // Vue entreprise mère : cartes filiales du périmètre.
+  if (scope.motherScoped) {
+    const filiales = Array.isArray(scope.subsidiaries) ? scope.subsidiaries : [];
+    if (!filiales.length) return [];
+    const metrics = await loadHealthMetrics(filiales, now);
+    return filiales.map((c) =>
+      buildHealthCard(c, metrics, { role: "filiale", year }),
+    );
+  }
+
+  const root = scope.root;
+  if (!root) return [];
+  const mothers = Array.isArray(scope.mothers) ? scope.mothers : [];
+  const subsidiaries = Array.isArray(scope.subsidiaries) ? scope.subsidiaries : [];
+
+  const metricsPool = await loadHealthMetrics(
+    [root, ...mothers, ...subsidiaries],
+    now,
+  );
+
+  const siegeCard = buildHealthCard(root, metricsPool, {
+    role: "siege",
+    year,
+  });
+
+  const mereCards = mothers.map((mere) => {
+    const kids = subsidiaries.filter(
+      (s) => String(s._motherId) === String(mere.id),
+    );
+    const paysLies = [
+      ...new Set(
+        kids.map((k) => String(k.country || "").trim()).filter(Boolean),
+      ),
+    ];
+    const countryCodes = [
+      ...new Set(
+        kids
+          .map((k) => countryToIso2(k.country))
+          .filter(Boolean)
+          .map(normalizeCountryCode),
+      ),
+    ];
+
+    // Agrégats sur la mère + ses filiales.
+    let actifs = Number(metricsPool.employesById[String(mere.id)]?.actifs) || 0;
+    let enConge = Number(metricsPool.employesById[String(mere.id)]?.enConge) || 0;
+    let congesAttente = metricsPool.congesById[String(mere.id)] || 0;
+    let ca = Number(metricsPool.caById[String(mere.id)]?.ca) || 0;
+    let currency =
+      metricsPool.caById[String(mere.id)]?.currency ||
+      metricsPool.caById[String(root.id)]?.currency ||
+      "XOF";
+
+    for (const kid of kids) {
+      const id = String(kid.id);
+      actifs += Number(metricsPool.employesById[id]?.actifs) || 0;
+      enConge += Number(metricsPool.employesById[id]?.enConge) || 0;
+      congesAttente += metricsPool.congesById[id] || 0;
+      ca += Number(metricsPool.caById[id]?.ca) || 0;
     }
 
-    return {
-      id: c.id,
-      nom: c.name,
-      role: isSiege ? "siege" : "filiale",
-      pays: isSiege ? "Siège" : String(c.country || "").trim() || "—",
-      status,
-      sante,
-      santeLabel,
-      employesActifs: actifs,
-      enConge,
-      congesEnAttente: congesAttente,
-      chiffreAffaires: Math.round(caInfo.ca || 0),
-      chiffreAffairesLabel: formatMoney(caInfo.ca || 0, caInfo.currency),
-      annee: year,
+    const syntheticMetrics = {
+      employesById: {
+        [String(mere.id)]: { actifs, enConge },
+      },
+      congesById: { [String(mere.id)]: congesAttente },
+      caById: { [String(mere.id)]: { ca, currency } },
     };
+
+    return buildHealthCard(mere, syntheticMetrics, {
+      role: "mere",
+      year,
+      extras: {
+        motherId: mere.id,
+        paysCouverts: paysLies.length || countryCodes.length,
+        filialesGie: kids.length,
+        paysLies,
+        countryCodes,
+      },
+    });
   });
+
+  return [siegeCard, ...mereCards];
 }
 
 /**
  * Résumé du tableau de bord entreprise : cartes, graphiques et points à traiter.
- * Holding sans x-company-id → consolidé (siège + filiales).
- * Filiale (pays choisi) → stats de cette filiale uniquement.
+ * Holding sans filtre → consolidé (siège + mères + filiales).
+ * Mère (x-mother-id / x-scope-countries) → filiales de la mère.
+ * Filiale (x-company-id) → stats de cette filiale uniquement.
  */
 export async function getCompanyDashboardResume(
   companyId,
   now = new Date(),
-  { countryCodes = [] } = {},
+  { countryCodes = [], motherId = null } = {},
 ) {
   const company = await getCompanyRecord(companyId);
-  const scope = await resolveDashboardScope(company, { countryCodes });
+  const scope = await resolveDashboardScope(company, { countryCodes, motherId });
 
-  const [finances, mensuel, equipe, projets, crm, filiales, entites] =
-    await Promise.all([
-      getFinancialSummary(scope.companies, now),
-      getMonthlySales(scope.companies, now),
-      getTeamSummary(scope.ids),
-      getProjectsSummary(scope.ids),
-      getCrmSummary(scope.ids, now),
-      getSubsidiariesSummary(scope.root, scope.root?.id),
-      getGroupEntitiesHealth(scope, now),
-    ]);
+  const [finances, mensuel, equipe, projets, crm, entites] = await Promise.all([
+    getFinancialSummary(scope.companies, now),
+    getMonthlySales(scope.companies, now),
+    getTeamSummary(scope.ids),
+    getProjectsSummary(scope.ids),
+    getCrmSummary(scope.ids, now),
+    getGroupEntitiesHealth(scope, now),
+  ]);
+
+  const filiales = getSubsidiariesSummary(scope);
+  const meres = getMothersSummary(scope);
 
   const cartes = [
     {
@@ -570,6 +776,17 @@ export async function getCompanyDashboardResume(
       cible: "clients",
     },
   ];
+
+  // Vue groupe : mères puis filiales. Vue mère : filiales uniquement.
+  if (scope.isHolding && !scope.motherScoped) {
+    cartes.push({
+      id: "meres",
+      title: "Entreprises mères",
+      value: String(meres.actives),
+      subtitle: meres.subtitle,
+      cible: meres.route ? "meres" : undefined,
+    });
+  }
 
   if (scope.isHolding) {
     cartes.push({

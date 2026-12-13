@@ -64,8 +64,13 @@ router.get("/resume", async (req, res) => {
     .split(",")
     .map((c) => c.trim().toUpperCase())
     .filter(Boolean);
+  const motherRaw = String(req.headers["x-mother-id"] || "").trim();
+  const motherId = motherRaw ? motherRaw : null;
   return res.json(
-    await getCompanyDashboardResume(companyId, new Date(), { countryCodes }),
+    await getCompanyDashboardResume(companyId, new Date(), {
+      countryCodes,
+      motherId,
+    }),
   );
 });
 
