@@ -18,14 +18,14 @@ const QUICK_ACCOUNTS = [
   {
     id: "entreprise",
     label: "Entreprise",
-    email: "admin@gie-platform.com",
-    password: "admin123",
+    email: "groupadmin@kpolygone.com",
+    password: "FFTEPYixcBEr0@",
   },
   {
     id: "employe",
     label: "Employé",
-    email: "jeanne@gmail.com",
-    password: "employe123",
+    email: "employe.amelie@kpolygone.com",
+    password: "Employe@123!",
   },
 ];
 
