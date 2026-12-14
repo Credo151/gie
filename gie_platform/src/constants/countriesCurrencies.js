@@ -55,6 +55,8 @@ export const COUNTRY_CURRENCY_OPTIONS = [
   { pays: "Sénégal", devise: "XOF" },
   { pays: "Seychelles", devise: "SCR" },
   { pays: "Sierra Leone", devise: "SLE" },
+  { pays: "Soudan", devise: "SDG" },
+  { pays: "Sud-Soudan", devise: "SSP" },
   { pays: "Suisse", devise: "CHF" },
   { pays: "Tchad", devise: "XAF" },
   { pays: "Togo", devise: "XOF" },

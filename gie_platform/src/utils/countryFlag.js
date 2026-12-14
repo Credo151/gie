@@ -27,6 +27,10 @@ const NOM_VERS_ISO = {
   kenya: "KE",
   zambie: "ZM",
   zambia: "ZM",
+  soudan: "SD",
+  "sud-soudan": "SS",
+  "sud soudan": "SS",
+  "south sudan": "SS",
   // RDC — variantes fréquentes en base / Quitus
   rdc: "CD",
   "rd congo": "CD",
@@ -62,6 +66,8 @@ const ISO_VERS_NOM = {
   KE: "Kenya",
   ZM: "Zambie",
   CD: "Rep. Dem. Congo",
+  SD: "Soudan",
+  SS: "Sud-Soudan",
 };
 
 /** Libellés courts pour sélecteurs compacts (topbar filiale). */
