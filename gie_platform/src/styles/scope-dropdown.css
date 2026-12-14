@@ -9,7 +9,7 @@
 }
 
 .scope-dropdown--filiale {
-  max-width: 14rem;
+  max-width: 18rem;
 }
 
 .scope-dropdown__trigger {
@@ -87,6 +87,10 @@
   border: 1px solid #e2e8f0;
   background: #fff;
   padding: 0.375rem;
+}
+
+.scope-dropdown__menu--filiale .scope-dropdown__label-trailing {
+  flex-shrink: 0;
 }
 
 .scope-dropdown__empty {
@@ -167,14 +171,18 @@
   color: #64748b;
 }
 
+/* Nom de filiale : jamais tronqué (Kenya, Zambie, Togo…). */
 .scope-dropdown__label-trailing {
   flex-shrink: 0;
-  max-width: 58%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .scope-dropdown__value .scope-dropdown__label-split {
   width: 100%;
+}
+
+.scope-dropdown__value .scope-dropdown__label-trailing {
+  /* Sur le bouton fermé seulement : priorité au nom, pays réduit. */
+  min-width: 0;
+  max-width: none;
 }

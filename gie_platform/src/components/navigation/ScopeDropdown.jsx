@@ -49,7 +49,7 @@ export default function ScopeDropdown({
     const el = triggerRef.current;
     if (!el) return;
     const br = el.getBoundingClientRect();
-    const menuW = Math.max(br.width, tone === "filiale" ? 260 : 200);
+    const menuW = Math.max(br.width, tone === "filiale" ? 320 : 200);
     let left = br.left;
     if (left + menuW > window.innerWidth - 8) {
       left = Math.max(8, window.innerWidth - menuW - 8);
@@ -104,12 +104,16 @@ export default function ScopeDropdown({
           id={`${id}-listbox`}
           role="listbox"
           aria-labelledby={id}
-          className="scope-dropdown__menu"
+          className={cn(
+            "scope-dropdown__menu",
+            tone === "filiale" && "scope-dropdown__menu--filiale",
+          )}
           style={{
             top: pos.top,
             left: pos.left,
-            minWidth: pos.width,
-            maxWidth: Math.min(tone === "filiale" ? 380 : 320, window.innerWidth - 16),
+            minWidth: Math.max(pos.width, tone === "filiale" ? 320 : 0),
+            width: "max-content",
+            maxWidth: Math.min(tone === "filiale" ? 440 : 320, window.innerWidth - 16),
           }}
         >
           {options.length === 0 ? (
