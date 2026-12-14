@@ -1,6 +1,7 @@
 import { many, one, run, tx } from "../db/client.js";
 import {
   HOLDING,
+  MOTHER,
   SUBSIDIARY,
 } from "../constants/companyTypes.js";
 import { COMPANY_ADMIN } from "../constants/roles.js";
@@ -34,8 +35,12 @@ function resolveOrgLabels({ companyType, companyName, parentName, country }) {
     // Siège : Groupe = nom du siège, Filiale = « Siège » (pas un pays).
     return { groupe: name, filiale: "Siège" };
   }
+  if (type === MOTHER) {
+    // Entreprise mère : Groupe = son nom ; colonne Filiale = rôle, pas le pays HQ.
+    return { groupe: name, filiale: "Entreprise mère" };
+  }
   if (type === SUBSIDIARY) {
-    // Filiale : Groupe = siège parent, Filiale = pays.
+    // Filiale : Groupe = mère / siège parent, Filiale = pays.
     return { groupe: parent || name, filiale: pays || name };
   }
   return { groupe: name, filiale: pays };
@@ -186,10 +191,43 @@ function toCoordRow({
   };
 }
 
+async function listDirectChildren(db, parentId, companyType) {
+  return db.many(
+    `SELECT c.id, c.name, c.company_type AS "companyType", c.country AS "companyCountry",
+            s.phone, s.email, s.address, s.country AS "settingsCountry",
+            s.company_name AS "settingsName"
+     FROM companies c
+     LEFT JOIN company_settings s ON s.company_id = c.id
+     WHERE c.parent_id = ? AND c.company_type = ? AND c.deleted_at IS NULL
+     ORDER BY c.name ASC`,
+    [parentId, companyType],
+  );
+}
+
+async function appendSubsidiaryRows(db, rows, filiales, parentName) {
+  for (const f of filiales) {
+    const country = String(f.settingsCountry || f.companyCountry || "").trim();
+    const email = await resolveCompanyEmail(db, f.id, f.email || "");
+    rows.push(
+      toCoordRow({
+        id: f.id,
+        companyName: f.settingsName || f.name,
+        companyType: SUBSIDIARY,
+        parentCompanyName: parentName,
+        country,
+        phone: f.phone || "",
+        email,
+        address: f.address || "",
+      }),
+    );
+  }
+}
+
 /**
  * Lignes du tableau Coordonnées.
- * - Admin siège (holding) : siège + toutes les filiales du groupe.
- * - Admin filiale : siège parent + sa propre ligne.
+ * - Holding : siège + mères + filiales du groupe.
+ * - Mère : elle-même + ses filiales pays.
+ * - Filiale : parent (mère/siège) + soi.
  * - Autonome : uniquement sa propre ligne.
  */
 async function listCoordonneesRows(db, companyId, current, viewer = null) {
@@ -204,7 +242,7 @@ async function listCoordonneesRows(db, companyId, current, viewer = null) {
     address: current.address,
   });
 
-  // Filiale : toujours siège + soi (visibilité structure groupe).
+  // Filiale : parent + soi (visibilité structure groupe).
   if (current.companyType === SUBSIDIARY) {
     const parentId = Number(current.parentId);
     if (!Number.isFinite(parentId) || parentId <= 0) return [currentRow];
@@ -216,12 +254,16 @@ async function listCoordonneesRows(db, companyId, current, viewer = null) {
       parentId,
       parentSettings?.email || "",
     );
+    const parentType =
+      parentOrg?.companyType === MOTHER || parentOrg?.companyType === HOLDING
+        ? parentOrg.companyType
+        : MOTHER;
     const parentRow = toCoordRow({
       id: parentId,
       companyName:
         parentSettings?.companyName || parentOrg?.groupe || current.parentCompanyName,
-      companyType: HOLDING,
-      parentCompanyName: "",
+      companyType: parentType,
+      parentCompanyName: parentOrg?.parentCompanyName || "",
       country: String(
         parentSettings?.country || parentOrg?.country || "",
       ).trim(),
@@ -232,39 +274,50 @@ async function listCoordonneesRows(db, companyId, current, viewer = null) {
     return [parentRow, currentRow];
   }
 
-  // Siège : soi + toutes les filiales GIE du groupe.
+  // Entreprise mère : soi + filiales rattachées (parent_id = mère).
+  if (current.companyType === MOTHER) {
+    const filiales = await listDirectChildren(db, companyId, SUBSIDIARY);
+    const rows = [currentRow];
+    await appendSubsidiaryRows(
+      db,
+      rows,
+      filiales,
+      current.companyName || current.groupe || "",
+    );
+    return rows;
+  }
+
+  // Siège : soi + mères + filiales (directes ou sous chaque mère).
   if (current.companyType !== HOLDING) {
     return [currentRow];
   }
 
-  const filiales = await db.many(
-    `SELECT c.id, c.name, c.company_type AS "companyType", c.country AS "companyCountry",
-            s.phone, s.email, s.address, s.country AS "settingsCountry"
-     FROM companies c
-     LEFT JOIN company_settings s ON s.company_id = c.id
-     WHERE c.parent_id = ? AND c.company_type = ? AND c.deleted_at IS NULL
-     ORDER BY c.name ASC`,
-    [companyId, SUBSIDIARY],
-  );
-
   const groupeNom = current.companyName || current.groupe || "";
   const rows = [currentRow];
-  for (const f of filiales) {
-    const country = String(f.settingsCountry || f.companyCountry || "").trim();
-    const email = await resolveCompanyEmail(db, f.id, f.email || "");
+  const meres = await listDirectChildren(db, companyId, MOTHER);
+  const filialesDirectes = await listDirectChildren(db, companyId, SUBSIDIARY);
+
+  for (const m of meres) {
+    const country = String(m.settingsCountry || m.companyCountry || "").trim();
+    const email = await resolveCompanyEmail(db, m.id, m.email || "");
+    const mereName = m.settingsName || m.name;
     rows.push(
       toCoordRow({
-        id: f.id,
-        companyName: f.name,
-        companyType: SUBSIDIARY,
+        id: m.id,
+        companyName: mereName,
+        companyType: MOTHER,
         parentCompanyName: groupeNom,
         country,
-        phone: f.phone || "",
+        phone: m.phone || "",
         email,
-        address: f.address || "",
+        address: m.address || "",
       }),
     );
+    const kids = await listDirectChildren(db, m.id, SUBSIDIARY);
+    await appendSubsidiaryRows(db, rows, kids, mereName);
   }
+
+  await appendSubsidiaryRows(db, rows, filialesDirectes, groupeNom);
   return rows;
 }
 
