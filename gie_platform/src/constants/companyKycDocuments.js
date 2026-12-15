@@ -13,20 +13,20 @@ export const COMPANY_KYC_DOCUMENT_TYPES = [
  {
  key: "registre_commerce",
  label: "Registre de commerce / Kbis / RCCM",
- hint: "Extrait récent justifiant l’existence légale de l’entreprise.",
- required: true,
+ hint: "Extrait récent justifiant l’existence légale (facultatif — peut être ajouté plus tard).",
+ required: false,
  },
  {
  key: "attestation_fiscale",
  label: "Attestation fiscale / IFU / NIF",
- hint: "Document d’identification fiscale de l’entité.",
+ hint: "Document d’identification fiscale de l’entité (facultatif).",
  required: false,
  },
  {
  key: "piece_identite_dirigeant",
  label: "Pièce d’identité du dirigeant",
- hint: "CNI, passeport ou titre équivalent du représentant légal.",
- required: true,
+ hint: "CNI, passeport ou titre équivalent (facultatif — peut être ajouté plus tard).",
+ required: false,
  },
  {
  key: "statuts",
@@ -37,7 +37,7 @@ export const COMPANY_KYC_DOCUMENT_TYPES = [
  {
  key: "autre",
  label: "Autre document",
- hint: "Tout justificatif complémentaire utile au contrôle.",
+ hint: "Tout justificatif complémentaire utile au contrôle (facultatif).",
  required: false,
  },
 ];

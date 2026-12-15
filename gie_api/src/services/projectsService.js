@@ -60,8 +60,10 @@ export function mapProjectRow(row, tasks = null) {
     id: row.id,
     name: row.name || "",
     status: STATUSES.has(row.status) ? row.status : "Actif",
+    startDate: row.start_date || "",
     deadline: row.deadline || "",
     cover: Number(row.cover_index) || 0,
+    coverUrl: row.cover_url || "",
     comments: Number(row.comments_count) || 0,
     extraMembers: Number(row.extra_members) || 0,
     visibleMembers: Number(row.visible_members) || 0,
@@ -114,9 +116,11 @@ function normalizeMembers(raw, existing = []) {
   if (!Array.isArray(raw)) return Array.isArray(existing) ? existing : [];
   return raw
     .map((m, i) => ({
-      id: String(m?.id || `m-${i + 1}`),
+      id: String(m?.id || m?.employeId || `m-${i + 1}`),
+      employeId: m?.employeId != null ? String(m.employeId) : "",
       name: String(m?.name || "").trim(),
       photo: String(m?.photo || "").trim(),
+      role: m?.role === "chef" ? "chef" : "membre",
     }))
     .filter((m) => m.name);
 }
@@ -124,13 +128,21 @@ function normalizeMembers(raw, existing = []) {
 function normalizeProject(payload = {}, existing = {}) {
   const name = String(payload.name ?? existing.name ?? "").trim();
   const statusRaw = String(payload.status ?? existing.status ?? "Actif").trim();
-  const deadline = String(payload.deadline ?? existing.deadline ?? "").trim();
+  const startDate = String(
+    payload.startDate ?? payload.start_date ?? existing.startDate ?? "",
+  ).trim();
+  const deadline = String(
+    payload.deadline ?? payload.endDate ?? existing.deadline ?? "",
+  ).trim();
   const desc = String(
     payload.desc ?? payload.description ?? existing.desc ?? "",
   ).trim();
   const cover = Number(
     payload.cover ?? payload.cover_index ?? existing.cover ?? 0,
   );
+  const coverUrl = String(
+    payload.coverUrl ?? payload.cover_url ?? existing.coverUrl ?? "",
+  ).trim();
   const comments = Number(payload.comments ?? existing.comments ?? 0);
   const members = normalizeMembers(payload.members, existing.members);
   const visibleMembers =
@@ -164,9 +176,11 @@ function normalizeProject(payload = {}, existing = {}) {
   return {
     name,
     status: STATUSES.has(statusRaw) ? statusRaw : "Actif",
+    startDate,
     deadline,
     desc,
     cover: Number.isFinite(cover) ? cover : 0,
+    coverUrl,
     comments: Number.isFinite(comments) ? comments : 0,
     visibleMembers: Number.isFinite(visibleMembers) ? visibleMembers : 0,
     extraMembers: Number.isFinite(extraMembers) ? extraMembers : 0,
@@ -183,9 +197,11 @@ function projectInsertParams(companyId, fields, id = null) {
     companyId,
     fields.name,
     fields.status,
+    fields.startDate || null,
     fields.deadline || null,
     fields.desc || null,
     fields.cover,
+    fields.coverUrl || null,
     fields.comments,
     fields.visibleMembers,
     fields.extraMembers,
@@ -208,10 +224,10 @@ export async function createProject(companyId, payload = {}) {
 
   const { id } = await run(
     `INSERT INTO projects (
-      company_id, name, status, deadline, description, cover_index,
-      comments_count, visible_members, extra_members,
+      company_id, name, status, start_date, deadline, description, cover_index,
+      cover_url, comments_count, visible_members, extra_members,
       members_json, locked, column_titles_json, archived_columns_json, next_session_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     projectInsertParams(companyId, fields),
   );
 
@@ -238,7 +254,8 @@ export async function updateProject(id, companyId, payload = {}) {
 
   await run(
     `UPDATE projects SET
-      name = ?, status = ?, deadline = ?, description = ?, cover_index = ?,
+      name = ?, status = ?, start_date = ?, deadline = ?, description = ?,
+      cover_index = ?, cover_url = ?,
       comments_count = ?, visible_members = ?, extra_members = ?,
       members_json = ?, locked = ?, column_titles_json = ?,
       archived_columns_json = ?, next_session_at = ?,
@@ -247,9 +264,11 @@ export async function updateProject(id, companyId, payload = {}) {
     [
       fields.name,
       fields.status,
+      fields.startDate || null,
       fields.deadline || null,
       fields.desc || null,
       fields.cover,
+      fields.coverUrl || null,
       fields.comments,
       fields.visibleMembers,
       fields.extraMembers,
@@ -471,20 +490,20 @@ export async function replaceCompanyProjects(companyId, projects) {
       if (hasId) {
         await db.run(
           `INSERT INTO projects (
-            id, company_id, name, status, deadline, description, cover_index,
-            comments_count, visible_members, extra_members,
+            id, company_id, name, status, start_date, deadline, description, cover_index,
+            cover_url, comments_count, visible_members, extra_members,
             members_json, locked, column_titles_json, archived_columns_json, next_session_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           projectInsertParams(companyId, fields, Number(item.id)),
         );
         projectId = Number(item.id);
       } else {
         const result = await db.run(
           `INSERT INTO projects (
-            company_id, name, status, deadline, description, cover_index,
-            comments_count, visible_members, extra_members,
+            company_id, name, status, start_date, deadline, description, cover_index,
+            cover_url, comments_count, visible_members, extra_members,
             members_json, locked, column_titles_json, archived_columns_json, next_session_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           projectInsertParams(companyId, fields),
         );
         projectId = result.id;

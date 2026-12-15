@@ -12,7 +12,6 @@ import PlusIcon from "../../components/icons/PlusIcon";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ListPageHeader from "../../components/ui/ListPageHeader";
 import ZebraDataTable from "../../components/ui/ZebraDataTable";
-import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
 import RhStatCard from "../../components/features/ressources-humaines/RhStatCard";
 import {
@@ -22,14 +21,11 @@ import {
   IconRhPayroll,
 } from "../../components/features/ressources-humaines/RhDashboardIcons";
 import {
-  deleteSubsidiary,
   getGroupOverview,
   syncSubsidiariesFromHolding,
-  updateSubsidiaryStatus,
 } from "../../services/groupService";
 import { formatMontantFcfa } from "../../services/paieService";
 import {
-  clearSubsidiaryContext,
   getSubsidiaryContext,
   setGroupScope,
   setScopeContext,
@@ -113,12 +109,6 @@ export default function VueGroupeRh() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [menuOpenId, setMenuOpenId] = useState(null);
-  const [statusModalOpen, setStatusModalOpen] = useState(false);
-  const [statusTarget, setStatusTarget] = useState(null);
-  const [statusUpdating, setStatusUpdating] = useState(false);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [deleteUpdating, setDeleteUpdating] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [syncing, setSyncing] = useState(false);
@@ -153,66 +143,6 @@ export default function VueGroupeRh() {
     reload();
   }, [reload]);
 
-  const openStatusModal = useCallback((row) => {
-    setStatusTarget(row);
-    setStatusModalOpen(true);
-    setMenuOpenId(null);
-  }, []);
-
-  const openDeleteModal = useCallback((row) => {
-    setDeleteTarget(row);
-    setDeleteModalOpen(true);
-    setMenuOpenId(null);
-  }, []);
-
-  const applyStatusChange = useCallback(async () => {
-    if (!statusTarget || statusUpdating) return;
-    const nextStatus =
-      statusTarget.status === "active" ? "suspended" : "active";
-    setStatusUpdating(true);
-    try {
-      await updateSubsidiaryStatus(statusTarget.id, nextStatus);
-      const ctx = getSubsidiaryContext();
-      if (ctx?.companyId === statusTarget.id && nextStatus === "suspended") {
-        clearSubsidiaryContext();
-      }
-      setStatusModalOpen(false);
-      setStatusTarget(null);
-      setSuccessMessage(
-        nextStatus === "suspended"
-          ? `${statusTarget.name} a été suspendue.`
-          : `${statusTarget.name} a été réactivée.`,
-      );
-      setSuccessOpen(true);
-      reload();
-    } catch (err) {
-      window.alert(err.message || "Impossible de modifier le statut");
-    } finally {
-      setStatusUpdating(false);
-    }
-  }, [statusTarget, statusUpdating, reload]);
-
-  const applyDelete = useCallback(async () => {
-    if (!deleteTarget || deleteUpdating) return;
-    setDeleteUpdating(true);
-    try {
-      await deleteSubsidiary(deleteTarget.id);
-      const ctx = getSubsidiaryContext();
-      if (ctx?.companyId === deleteTarget.id) {
-        clearSubsidiaryContext();
-      }
-      setDeleteModalOpen(false);
-      setDeleteTarget(null);
-      setSuccessMessage(`${deleteTarget.name} a été supprimée.`);
-      setSuccessOpen(true);
-      reload();
-    } catch (err) {
-      window.alert(err.message || "Impossible de supprimer la filiale");
-    } finally {
-      setDeleteUpdating(false);
-    }
-  }, [deleteTarget, deleteUpdating, reload]);
-
   const ouvrirMere = useCallback(
     (mere) => {
       if (!mere) return;
@@ -236,27 +166,15 @@ export default function VueGroupeRh() {
         ouvrirMere(row);
         return;
       }
-      if (key === "detail") {
-        navigate(`${RH_BASE}/vue-groupe/${row.id}`);
-        return;
-      }
-      if (key === "fiche" && estMere) {
-        navigate(`${RH_BASE}/vue-groupe/${row.id}`);
-        return;
-      }
-      if (key === "suspend" || key === "reactivate") {
-        openStatusModal(row);
-        return;
-      }
-      if (key === "delete") {
-        openDeleteModal(row);
+      if (key === "detail" || key === "fiche") {
+        navigate(`/admin/parametres/entreprise/${row.id}`);
         return;
       }
       if (row.status !== "active") {
         window.alert(
           estMere
-            ? "Cette entreprise mère est suspendue. Réactivez-la pour continuer."
-            : "Cette filiale est suspendue. Réactivez-la pour accéder aux données.",
+            ? "Cette entreprise mère est suspendue. Réactivez-la dans Paramètres pour continuer."
+            : "Cette filiale est suspendue. Réactivez-la dans Paramètres pour accéder aux données.",
         );
         return;
       }
@@ -272,7 +190,7 @@ export default function VueGroupeRh() {
         );
       }
     },
-    [navigate, openStatusModal, openDeleteModal, ouvrirMere],
+    [navigate, ouvrirMere],
   );
 
   const openFirstActiveSubsidiary = useCallback(
@@ -311,16 +229,6 @@ export default function VueGroupeRh() {
       setSyncing(false);
     }
   }, [syncing, reload]);
-
-  const statusEntityLabel =
-    statusTarget?.companyType === MOTHER
-      ? "entreprise mère"
-      : "filiale";
-  const statusModalMessage = !statusTarget
-    ? ""
-    : statusTarget.status === "active"
-      ? `Suspendre ${statusTarget.name} ? Les utilisateurs de cette ${statusEntityLabel} ne pourront plus se connecter.`
-      : `Réactiver ${statusTarget.name} ? L'accès sera rétabli pour les utilisateurs de la ${statusEntityLabel}.`;
 
   if (loading) {
     return (
@@ -447,51 +355,6 @@ export default function VueGroupeRh() {
 
   return (
     <div className="rh-group-page">
-      <ConfirmDangerModal
-        open={statusModalOpen}
-        onCancel={() => {
-          if (statusUpdating) return;
-          setStatusModalOpen(false);
-          setStatusTarget(null);
-        }}
-        onConfirm={applyStatusChange}
-        ariaLabel={
-          statusTarget?.status === "active"
-            ? `Suspendre la ${statusEntityLabel}`
-            : `Réactiver la ${statusEntityLabel}`
-        }
-        subjectType={statusEntityLabel}
-        confirmLabel={
-          statusTarget?.status === "active" ? "Suspendre" : "Réactiver"
-        }
-        confirmDanger={statusTarget?.status === "active"}
-        message={statusModalMessage}
-      />
-      <ConfirmDangerModal
-        open={deleteModalOpen}
-        onCancel={() => {
-          if (deleteUpdating) return;
-          setDeleteModalOpen(false);
-          setDeleteTarget(null);
-        }}
-        onConfirm={applyDelete}
-        ariaLabel={
-          deleteTarget?.companyType === MOTHER
-            ? "Supprimer l’entreprise mère"
-            : "Supprimer la filiale"
-        }
-        title={
-          deleteTarget?.companyType === MOTHER
-            ? "Supprimer cette entreprise mère ?"
-            : "Supprimer cette filiale ?"
-        }
-        confirmLabel={deleteUpdating ? "Suppression…" : "Supprimer"}
-        message={
-          deleteTarget
-            ? `Supprimer définitivement ${deleteTarget.name} ? Elle disparaîtra de la vue groupe. Cette action est irréversible.`
-            : ""
-        }
-      />
       <SuccessFeedbackModal
         open={successOpen}
         onClose={() => setSuccessOpen(false)}
@@ -641,7 +504,7 @@ export default function VueGroupeRh() {
                 return;
               }
               if (row.status === "active") {
-                navigate(`${RH_BASE}/vue-groupe/${row.id}`);
+                navigate(`/admin/parametres/entreprise/${row.id}`);
               }
             }}
             emptyMessage={

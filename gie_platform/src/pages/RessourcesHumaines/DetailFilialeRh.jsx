@@ -1,17 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Building2, MapPin, Phone, Save, UserRound } from "lucide-react";
-import { RH_BASE } from "../../constants/routes";
 import authService from "../../services/authService";
 import { canShowGroupView } from "../../constants/companyTypes";
 import { COUNTRY_CURRENCY_OPTIONS } from "../../constants/countriesCurrencies";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ListPageHeader from "../../components/ui/ListPageHeader";
 import StatusPill from "../../components/ui/StatusPill";
-import ZebraDataTable from "../../components/ui/ZebraDataTable";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
-import CongeValidationModal from "../../components/features/ressources-humaines/CongeValidationModal";
 import SubsidiaryModulesPanel from "../../components/features/ressources-humaines/SubsidiaryModulesPanel";
 import SubsidiaryQuitusLinkPanel from "../../components/features/ressources-humaines/SubsidiaryQuitusLinkPanel";
 import {
@@ -20,22 +17,14 @@ import {
   updateSubsidiaryProfile,
   updateSubsidiaryStatus,
 } from "../../services/groupService";
-import { getEmployes } from "../../services/employesService";
-import { getConges, updateCongeStatut } from "../../services/congesService";
 import {
   clearSubsidiaryContext,
   getSubsidiaryContext,
-  setSubsidiaryContext,
 } from "../../services/subsidiaryContext";
-import { buildEmployesListTableColumns } from "./employesListTableColumns";
-import { buildCongesListTableColumns } from "./congesListTableColumns";
 import "../../styles/ressources-humaines.css";
 import "../../styles/rh-group.css";
 
-const ONGLETS = [
-  { id: "employes", label: "Employés" },
-  { id: "conges", label: "Congés" },
-];
+const PARAM_ENTREPRISE = "/admin/parametres/entreprise";
 
 function formFromFiliale(filiale) {
   return {
@@ -64,24 +53,17 @@ export default function DetailFilialeRh() {
   const [savingInfo, setSavingInfo] = useState(false);
   const [error, setError] = useState("");
   const [infoError, setInfoError] = useState("");
-  const [onglet, setOnglet] = useState("employes");
-  const [employes, setEmployes] = useState([]);
-  const [conges, setConges] = useState([]);
-  const [listesLoading, setListesLoading] = useState(false);
-  const [listesError, setListesError] = useState("");
-  const [menuOpenId, setMenuOpenId] = useState(null);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
-  const [validationTarget, setValidationTarget] = useState(null);
 
   const reloadFiliale = useCallback(() => {
     setLoading(true);
     setError("");
     const user = authService.getUser();
     if (!canShowGroupView(user)) {
-      navigate(`${RH_BASE}/tableau-de-bord`, { replace: true });
+      navigate(PARAM_ENTREPRISE, { replace: true });
       return;
     }
     Promise.all([getSubsidiaryDetail(companyId), getGroupOverview().catch(() => null)])
@@ -104,32 +86,9 @@ export default function DetailFilialeRh() {
       .finally(() => setLoading(false));
   }, [companyId, navigate]);
 
-  const reloadListes = useCallback(() => {
-    if (!companyId) return;
-    setListesLoading(true);
-    setListesError("");
-    Promise.all([getEmployes({ companyId }), getConges({ companyId })])
-      .then(([emps, cgs]) => {
-        setEmployes(Array.isArray(emps) ? emps : []);
-        setConges(Array.isArray(cgs) ? cgs : []);
-      })
-      .catch((err) => {
-        setEmployes([]);
-        setConges([]);
-        setListesError(
-          err.message || "Impossible de charger les listes de la filiale",
-        );
-      })
-      .finally(() => setListesLoading(false));
-  }, [companyId]);
-
   useEffect(() => {
     reloadFiliale();
   }, [reloadFiliale]);
-
-  useEffect(() => {
-    if (filiale) reloadListes();
-  }, [filiale, reloadListes]);
 
   const isActive = filiale?.status === "active";
 
@@ -145,18 +104,6 @@ export default function DetailFilialeRh() {
     setForm((prev) => ({ ...prev, [key]: value }));
     setInfoError("");
   };
-
-  const naviguerDansFiliale = useCallback(
-    (path) => {
-      if (!filiale) return;
-      setSubsidiaryContext(filiale.id, filiale.name, {
-        country: filiale.country || "",
-        quitusSocieteId: filiale.quitusSocieteId || "",
-      });
-      navigate(path);
-    },
-    [filiale, navigate],
-  );
 
   const saveInfos = async (e) => {
     e.preventDefault();
@@ -206,63 +153,12 @@ export default function DetailFilialeRh() {
       );
       setSuccessOpen(true);
       reloadFiliale();
-      reloadListes();
     } catch (err) {
       window.alert(err.message || "Impossible de modifier le statut");
     } finally {
       setStatusUpdating(false);
     }
   };
-
-  const handleValidation = async (payload) => {
-    if (!validationTarget || !filiale) return;
-    try {
-      setSubsidiaryContext(filiale.id, filiale.name, {
-        country: filiale.country || "",
-        quitusSocieteId: filiale.quitusSocieteId || "",
-      });
-      const updated = await updateCongeStatut(validationTarget.id, payload);
-      if (!updated) {
-        window.alert("Impossible de mettre à jour cette demande.");
-        return;
-      }
-      setConges((prev) =>
-        prev.map((c) => (c.id === validationTarget.id ? updated : c)),
-      );
-      setSuccessMessage(
-        payload.statut === "Validé"
-          ? "Demande validée avec succès"
-          : "Demande refusée",
-      );
-      setSuccessOpen(true);
-      setValidationTarget(null);
-    } catch (err) {
-      window.alert(err.message || "Impossible de traiter la demande.");
-    }
-  };
-
-  const employesColumns = useMemo(
-    () =>
-      buildEmployesListTableColumns({
-        menuOpenId,
-        setMenuOpenId,
-        navigate: (path) => naviguerDansFiliale(path),
-        onDeleteRow: undefined,
-        onToggleStatus: undefined,
-      }),
-    [menuOpenId, naviguerDansFiliale],
-  );
-
-  const congesColumns = useMemo(
-    () =>
-      buildCongesListTableColumns({
-        menuOpenId,
-        setMenuOpenId,
-        navigate: (path) => naviguerDansFiliale(path),
-        onValidate: (row) => setValidationTarget(row),
-      }),
-    [menuOpenId, naviguerDansFiliale],
-  );
 
   if (loading) {
     return (
@@ -280,8 +176,8 @@ export default function DetailFilialeRh() {
           <button type="button" className="btn-outline" onClick={reloadFiliale}>
             Réessayer
           </button>
-          <Link to={`${RH_BASE}/vue-groupe`} className="btn-outline">
-            Retour à la vue groupe
+          <Link to={PARAM_ENTREPRISE} className="btn-outline">
+            Retour aux paramètres
           </Link>
         </div>
       </div>
@@ -293,7 +189,6 @@ export default function DetailFilialeRh() {
     ? `Suspendre ${filiale.name} ? Les utilisateurs de cette filiale ne pourront plus se connecter et les données RH ne seront plus accessibles via le contexte filiale.`
     : `Réactiver ${filiale.name} ? L'accès sera rétabli pour les utilisateurs de la filiale.`;
 
-  const congesEnAttente = conges.filter((c) => c.statut === "En attente").length;
   const offreLabel =
     holdingWithQuitus || filiale.withQuitus ? "GIE + Quitus" : "GIE uniquement";
 
@@ -317,23 +212,18 @@ export default function DetailFilialeRh() {
         ariaLabel="Opération réussie"
         title={successMessage || "Opération réussie"}
       />
-      <CongeValidationModal
-        open={Boolean(validationTarget)}
-        conge={validationTarget}
-        onClose={() => setValidationTarget(null)}
-        onConfirm={handleValidation}
-      />
 
       <ListPageHeader
         breadcrumb={
           <BreadcrumbTrail
             items={[
+              { label: "Paramètres", to: PARAM_ENTREPRISE },
+              { label: "Entreprise", to: PARAM_ENTREPRISE },
               {
-                label: "Ressources Humaines",
-                to: `${RH_BASE}/tableau-de-bord`,
+                label: filiale.name || "Fiche",
+                to: `${PARAM_ENTREPRISE}/${companyId}`,
               },
-              { label: "Vue groupe", to: `${RH_BASE}/vue-groupe` },
-              { label: "Voir détails", current: true },
+              { label: "Modifier", current: true },
             ]}
           />
         }
@@ -353,7 +243,10 @@ export default function DetailFilialeRh() {
             >
               {isActive ? "Suspendre" : "Réactiver"}
             </button>
-            <Link to={`${RH_BASE}/vue-groupe`} className="btn-outline">
+            <Link
+              to={`${PARAM_ENTREPRISE}/${companyId}`}
+              className="btn-outline"
+            >
               Retour
             </Link>
           </div>
@@ -367,7 +260,7 @@ export default function DetailFilialeRh() {
           </span>
           <div className="rh-group-detail-hero__body">
             <div className="rh-group-detail-hero__title-row">
-              <p className="rh-group-detail-hero__eyebrow">Voir détails</p>
+              <p className="rh-group-detail-hero__eyebrow">Modifier</p>
               {filiale.slug ? (
                 <code className="rh-group-detail-hero__slug">{filiale.slug}</code>
               ) : null}
@@ -382,11 +275,7 @@ export default function DetailFilialeRh() {
         <dl className="rh-group-detail-hero__stats">
           <div>
             <dt>Employés</dt>
-            <dd>{employes.length}</dd>
-          </div>
-          <div>
-            <dt>Congés en attente</dt>
-            <dd>{congesEnAttente}</dd>
+            <dd>{filiale.employesCount ?? 0}</dd>
           </div>
           <div>
             <dt>Comptes</dt>
@@ -550,78 +439,6 @@ export default function DetailFilialeRh() {
           }}
         />
       </div>
-
-      <section className="rh-group-detail-card" aria-label="Listes de la filiale">
-        <div
-          role="tablist"
-          aria-label="Listes RH de la filiale"
-          className="rh-group-detail__tabs"
-        >
-          {ONGLETS.map((item) => {
-            const actif = onglet === item.id;
-            const count =
-              item.id === "employes" ? employes.length : conges.length;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={actif}
-                className={`rh-group-detail__tab${actif ? " is-active" : ""}`}
-                style={
-                  actif
-                    ? {
-                        backgroundColor: "#557C91",
-                        color: "#fff",
-                        borderColor: "#557C91",
-                      }
-                    : undefined
-                }
-                onClick={() => {
-                  setOnglet(item.id);
-                  setMenuOpenId(null);
-                }}
-              >
-                {item.label}
-                <span className="rh-group-detail__tab-count">{count}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {!isActive ? (
-          <p className="rh-group-detail__hint">
-            Filiale suspendue — les listes restent en lecture. Réactivez-la pour
-            piloter les données.
-          </p>
-        ) : null}
-
-        {listesError ? <p className="rh-group-error">{listesError}</p> : null}
-
-        {listesLoading ? (
-          <p className="rh-group-loading">Chargement des listes…</p>
-        ) : onglet === "employes" ? (
-          <ZebraDataTable
-            columns={employesColumns}
-            rows={employes}
-            getRowKey={(row) => row.id}
-            emptyMessage="Aucun employé pour cette filiale"
-            onRowClick={(row) =>
-              naviguerDansFiliale(`${RH_BASE}/employes/${row.id}`)
-            }
-          />
-        ) : (
-          <ZebraDataTable
-            columns={congesColumns}
-            rows={conges}
-            getRowKey={(row) => row.id}
-            emptyMessage="Aucune demande de congé pour cette filiale"
-            onRowClick={(row) =>
-              naviguerDansFiliale(`${RH_BASE}/conges/${row.id}`)
-            }
-          />
-        )}
-      </section>
     </div>
   );
 }

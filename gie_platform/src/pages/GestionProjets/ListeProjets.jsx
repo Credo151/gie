@@ -10,6 +10,8 @@ import {
   updateProject,
   deleteProject,
   PROJECTS_UPDATED_EVENT,
+  computeProjectStatusFromDates,
+  resolveProjectCoverUrl,
 } from "../../services/projetService";
 import "../../styles/gestion-projets.css";
 import NouveauProjetModal from "./NouveauProjetModal";
@@ -233,11 +235,23 @@ export default function ListeProjets() {
     const members = draft.members || [];
     const visibleMembers = Math.min(members.length, 4);
     const extraMembers = Math.max(0, members.length - visibleMembers);
+    const startDate = String(draft.startDate || "").trim();
+    const deadline = draft.deadline
+      ? parseDeadlineToIso(draft.deadline)
+      : "";
+    const status = normalizeProjectStatus(
+      draft.status ||
+        draft.userStatus ||
+        computeProjectStatusFromDates(startDate, deadline),
+    );
+    const coverUrl = String(draft.coverUrl || existing?.coverUrl || "").trim();
     return {
       name: draft.name,
-      status: normalizeProjectStatus(draft.status || draft.userStatus),
-      deadline: parseDeadlineToIso(draft.deadline),
+      status,
+      startDate,
+      deadline,
       cover: existing?.cover ?? Math.floor(Math.random() * COVER_URLS.length),
+      coverUrl,
       comments: existing?.comments ?? 0,
       members,
       visibleMembers,
@@ -303,7 +317,7 @@ export default function ListeProjets() {
           <p className="crm-detail-empty">Aucun projet pour le moment.</p>
         ) : null}
         {paginated.map((project) => {
-          const coverUrl = COVER_URLS[project.cover % COVER_URLS.length];
+          const coverUrl = resolveProjectCoverUrl(project);
           const realMembers = Array.isArray(project.members) ? project.members : [];
           const members =
             realMembers.length > 0
@@ -316,6 +330,7 @@ export default function ListeProjets() {
                     .toUpperCase(),
                   bg: AVATAR_PALETTE[i % AVATAR_PALETTE.length],
                   photo: m.photo,
+                  role: m.role,
                 }))
               : makeMembers(project.name.length, project.visibleMembers);
           return (
@@ -384,8 +399,18 @@ export default function ListeProjets() {
                 <p className="project-card__desc">{project.desc}</p>
                 <div className="project-card__deadline">
                   <IconCalendarRow />
-                  <span className="project-card__deadline-label">Date limite</span>
-                  <span className="project-card__deadline-date">{formatDeadlineUpper(project.deadline)}</span>
+                  <span className="project-card__deadline-label">
+                    {project.startDate ? "Période" : "Date fin"}
+                  </span>
+                  <span className="project-card__deadline-date">
+                    {project.startDate
+                      ? `${formatDeadlineUpper(project.startDate)} → ${
+                          project.deadline
+                            ? formatDeadlineUpper(project.deadline)
+                            : "—"
+                        }`
+                      : formatDeadlineUpper(project.deadline)}
+                  </span>
                 </div>
               </div>
 

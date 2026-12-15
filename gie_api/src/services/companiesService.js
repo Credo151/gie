@@ -708,7 +708,7 @@ export async function createCompany(payload, audit = {}, options = {}) {
       source: "registration",
     });
 
-    // 2) Accès quelques minutes plus tard (ne bloque pas la réponse SA).
+    // 2) Accès ~1 min plus tard (ne bloque pas la réponse SA).
     const delayMs = config.mail.credentialsDelayMs;
     scheduleDelayedTask(async () => {
       const mail = await sendCompanyAdminCredentialsEmail(credentialsPayload);

@@ -2,7 +2,6 @@ import authService from "./authService";
 import { modeCategorie, modeOperateur } from "../utils/invoicePayment";
 
 const STORAGE_PREFIX = "gie_paiement_config_";
-const DEMO_COMPANY_ID = 1;
 
 export const EMPTY_PAIEMENT_CONFIG = {
   modes: [],
@@ -144,10 +143,6 @@ function currentCompanyId() {
   return authService.getUser()?.companyId || "default";
 }
 
-function isDemoCompany(companyId) {
-  return Number(companyId) === DEMO_COMPANY_ID;
-}
-
 function emptyConfig() {
   return structuredClone(EMPTY_PAIEMENT_CONFIG);
 }
@@ -164,27 +159,17 @@ function normalizeMode(item) {
   };
 }
 
-function resolveModes(parsedModes, fallbackModes, companyId) {
+function resolveModes(parsedModes, fallbackModes) {
   const list = Array.isArray(parsedModes) ? parsedModes : fallbackModes;
-  const hasLegacyMomo = list.some((item) => item?.id === "mode-momo");
-  const hasSplitMomo = list.some((item) =>
-    String(item?.id || "").startsWith("mode-momo-"),
-  );
-  if (isDemoCompany(companyId) && hasLegacyMomo && !hasSplitMomo) {
-    return fallbackModes.map(normalizeMode);
-  }
   return list.map(normalizeMode);
 }
 
-function defaultConfig(companyId) {
-  if (isDemoCompany(companyId)) {
-    return structuredClone(DEMO_PAIEMENT_CONFIG);
-  }
+function defaultConfig() {
   return emptyConfig();
 }
 
 export function getPaiementConfig(companyId = currentCompanyId()) {
-  const fallback = defaultConfig(companyId);
+  const fallback = defaultConfig();
   try {
     const raw = localStorage.getItem(storageKey(companyId));
     if (!raw) return fallback;
@@ -192,7 +177,7 @@ export function getPaiementConfig(companyId = currentCompanyId()) {
     return {
       ...fallback,
       ...parsed,
-      modes: resolveModes(parsed.modes, fallback.modes, companyId),
+      modes: resolveModes(parsed.modes, fallback.modes),
       passerelles: [],
       comptes: Array.isArray(parsed.comptes) ? parsed.comptes : fallback.comptes,
       conditions: Array.isArray(parsed.conditions)
@@ -206,7 +191,7 @@ export function getPaiementConfig(companyId = currentCompanyId()) {
 }
 
 export function savePaiementConfig(config, companyId = currentCompanyId()) {
-  const fallback = defaultConfig(companyId);
+  const fallback = defaultConfig();
   const next = {
     ...fallback,
     ...config,

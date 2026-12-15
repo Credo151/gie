@@ -10,7 +10,6 @@ import {
   isMotherAdmin,
   isTopGroupAdmin,
 } from "../../constants/companyTypes";
-import { GROUPES_QUITUS } from "../../services/quitusCatalogueMock";
 import {
   COUNTRY_CURRENCY_OPTIONS,
   getDeviseForPays,
@@ -19,7 +18,6 @@ import {
   getBulletinTemplateById,
   getDefaultBulletinTemplateIdForPays,
 } from "../../payroll/bulletinTemplates";
-import { missingRequiredKycDocuments } from "../../constants/companyKycDocuments";
 import { serializeKycDocuments } from "../../utils/companyKycFiles";
 import CompanyKycDocumentsField from "../../components/features/entreprise/CompanyKycDocumentsField";
 import EmployeAccountCreatedModal from "../../components/features/ressources-humaines/EmployeAccountCreatedModal";
@@ -60,38 +58,12 @@ export default function NouvelleFilialeRh() {
     if (!estSiegeGroupe) return;
     getGroupOverview()
       .then((data) => {
-        const fromApi = Array.isArray(data?.mothers) ? data.mothers : [];
-        if (fromApi.length > 0) {
-          setMeres(fromApi);
-          return;
-        }
-        // Fallback : mêmes mères que le topbar (catalogue Quitus).
-        if (data?.holding?.withQuitus || user?.withQuitus) {
-          setMeres(
-            GROUPES_QUITUS.map((g) => ({
-              id: g.id,
-              name: g.libelle,
-              source: "catalogue",
-            })),
-          );
-          return;
-        }
-        setMeres([]);
+        setMeres(Array.isArray(data?.mothers) ? data.mothers : []);
       })
       .catch(() => {
-        if (user?.withQuitus) {
-          setMeres(
-            GROUPES_QUITUS.map((g) => ({
-              id: g.id,
-              name: g.libelle,
-              source: "catalogue",
-            })),
-          );
-        } else {
-          setMeres([]);
-        }
+        setMeres([]);
       });
-  }, [estSiegeGroupe, user?.withQuitus]);
+  }, [estSiegeGroupe]);
 
   const creerMere = estSiegeGroupe && kind === "mother";
   const entityLabel = creerMere ? "entreprise mère" : "filiale";
@@ -139,14 +111,6 @@ export default function NouvelleFilialeRh() {
       setError("L’email de l’administrateur est requis.");
       return;
     }
-    const manquants = missingRequiredKycDocuments(form.documents);
-    if (manquants.length) {
-      setError(
-        "Ajoutez les documents KYC obligatoires (registre de commerce et pièce d’identité).",
-      );
-      return;
-    }
-
     setSaving(true);
     setError("");
     try {
@@ -220,8 +184,8 @@ export default function NouvelleFilialeRh() {
           </>
         ) : creerMere ? (
           <>
-            Créez une entreprise mère du groupe <strong>{groupeNom}</strong>{" "}
-            (ex. K-POLYGONE SAS, KP-PROPERTIES). Son admin pourra ensuite créer
+            Créez une entreprise mère du groupe <strong>{groupeNom}</strong>.
+            Son admin pourra ensuite créer
             des filiales.
           </>
         ) : (
@@ -328,7 +292,7 @@ export default function NouvelleFilialeRh() {
                 onChange={(e) => setField("name", e.target.value)}
                 placeholder={
                   creerMere
-                    ? "Ex. K-POLYGONE SAS, KP-PROPERTIES…"
+                    ? "Ex. Holding Services, Holding Immobilier…"
                     : "Ex. Filiale Bénin, Filiale France…"
                 }
                 required

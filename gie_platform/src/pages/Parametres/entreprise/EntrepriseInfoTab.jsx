@@ -1,15 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ImagePlus, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import LoadingState from "../../../components/ui/LoadingState";
 import SurfaceModal from "../../../components/ui/SurfaceModal";
+import RowActionsMenu from "../../../components/ui/RowActionsMenu";
+import ConfirmDangerModal from "../../../components/ui/ConfirmDangerModal";
 import {
   getEntrepriseProfile,
   updateEntrepriseProfile,
 } from "../../../services/entrepriseService";
+import {
+  deleteSubsidiary,
+  updateSubsidiaryStatus,
+} from "../../../services/groupService";
 import { notifyCompanyLogoChanged } from "../../../services/companyBrand";
 import { getLienQuitus } from "../../../services/quitusLinkService";
 import EntrepriseMatriculeFields from "./EntrepriseMatriculeFields";
+import "../../../styles/produits.css";
 
 const fieldLabelClass =
   "mb-1 block text-left text-xs font-semibold text-[var(--Couleurs-Primaire-950,#1E3A8A)]";
@@ -86,11 +94,17 @@ function CompanyLogo({
 }
 
 export default function EntrepriseInfoTab({ onGoToQuitus }) {
+  const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [lien, setLien] = useState(() => getLienQuitus());
   const [editOpen, setEditOpen] = useState(false);
   const [draft, setDraft] = useState({});
   const [saving, setSaving] = useState(false);
+  const [menuOpenId, setMenuOpenId] = useState(null);
+  const [statusTarget, setStatusTarget] = useState(null);
+  const [statusUpdating, setStatusUpdating] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteUpdating, setDeleteUpdating] = useState(false);
   const logoInputRef = useRef(null);
 
   const loadProfile = useCallback(() => {
@@ -181,8 +195,10 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
     { cle: "filiale", label: "Filiale" },
     { cle: "phone", label: "Téléphone" },
     { cle: "email", label: "E-mail" },
-    { cle: "address", label: "Adresse" },
+    { cle: "actions", label: "Actions" },
   ];
+
+  const selfId = String(profile.companyId ?? "");
 
   const lignesCoordonnees =
     Array.isArray(profile.coordonnees) && profile.coordonnees.length > 0
@@ -191,15 +207,14 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
           return {
             id: row.id,
             nom: row.nom || row.companyName || "",
-            // Siège : Groupe = nom ; filiale pays : Groupe = siège parent.
             groupe: row.groupe || (estSiege ? row.nom : "") || "",
-            // Siège → « Siège » ; filiale → pays.
             filiale:
               row.filiale ||
               (estSiege ? "Siège" : row.country || ""),
             phone: row.phone || "",
             email: row.email || "",
-            address: row.address || "",
+            companyType: row.companyType || "",
+            status: row.status || "active",
           };
         })
       : [
@@ -210,9 +225,57 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
             filiale: filialeGie || "",
             phone: profile.phone || "",
             email: profile.email || "",
-            address: profile.address || "",
+            companyType: profile.companyType || "",
+            status: "active",
           },
         ];
+
+  const handleRowAction = (key, ligne) => {
+    if (key === "detail") {
+      navigate(`/admin/parametres/entreprise/${ligne.id}`);
+      return;
+    }
+    if (key === "edit") {
+      navigate(`/admin/parametres/entreprise/${ligne.id}/modify`);
+      return;
+    }
+    if (key === "suspend" || key === "reactivate") {
+      setStatusTarget(ligne);
+      return;
+    }
+    if (key === "delete") {
+      setDeleteTarget(ligne);
+    }
+  };
+
+  const applyStatusChange = async () => {
+    if (!statusTarget || statusUpdating) return;
+    const next = statusTarget.status === "active" ? "suspended" : "active";
+    setStatusUpdating(true);
+    try {
+      await updateSubsidiaryStatus(statusTarget.id, next);
+      setStatusTarget(null);
+      await loadProfile();
+    } catch (err) {
+      window.alert(err.message || "Impossible de modifier le statut.");
+    } finally {
+      setStatusUpdating(false);
+    }
+  };
+
+  const applyDelete = async () => {
+    if (!deleteTarget || deleteUpdating) return;
+    setDeleteUpdating(true);
+    try {
+      await deleteSubsidiary(deleteTarget.id);
+      setDeleteTarget(null);
+      await loadProfile();
+    } catch (err) {
+      window.alert(err.message || "Impossible de supprimer l’entreprise.");
+    } finally {
+      setDeleteUpdating(false);
+    }
+  };
 
   const manquantsOps = [profile.companyName, profile.phone, profile.email, profile.address].filter(
     (valeur) => !affichage(valeur),
@@ -290,18 +353,73 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
               </tr>
             </thead>
             <tbody>
-              {lignesCoordonnees.map((ligne) => (
-                <tr key={ligne.id}>
-                  {colonnesEntete.map((col) => {
-                    const { texte, vide } = cellule(ligne[col.cle]);
-                    return (
-                      <td key={col.cle} className={vide ? "is-empty" : undefined}>
-                        {texte}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+              {lignesCoordonnees.map((ligne) => {
+                const isActive = ligne.status !== "suspended";
+                const isSelf = String(ligne.id) === selfId;
+                return (
+                  <tr key={ligne.id}>
+                    {colonnesEntete.map((col) => {
+                      if (col.cle === "actions") {
+                        return (
+                          <td
+                            key={col.cle}
+                            className="pe-info-table__actions"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <RowActionsMenu
+                              open={menuOpenId === ligne.id}
+                              onOpenChange={(open) =>
+                                setMenuOpenId(open ? ligne.id : null)
+                              }
+                              items={[
+                                {
+                                  key: "detail",
+                                  label: "Voir détails",
+                                  icon: "eye",
+                                },
+                                {
+                                  key: "edit",
+                                  label: "Modifier",
+                                  icon: "edit",
+                                },
+                                ...(isSelf
+                                  ? []
+                                  : [
+                                      isActive
+                                        ? {
+                                            key: "suspend",
+                                            label: "Suspendre",
+                                            icon: "ban",
+                                            danger: true,
+                                          }
+                                        : {
+                                            key: "reactivate",
+                                            label: "Activer",
+                                            icon: "refresh",
+                                          },
+                                      {
+                                        key: "delete",
+                                        label: "Supprimer",
+                                        icon: "trash",
+                                        danger: true,
+                                      },
+                                    ]),
+                              ]}
+                              onAction={(key) => handleRowAction(key, ligne)}
+                            />
+                          </td>
+                        );
+                      }
+                      const { texte, vide } = cellule(ligne[col.cle]);
+                      return (
+                        <td key={col.cle} className={vide ? "is-empty" : undefined}>
+                          {texte}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -321,6 +439,44 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
           />
         </section>
       </article>
+
+      <ConfirmDangerModal
+        open={Boolean(statusTarget)}
+        onCancel={() => {
+          if (statusUpdating) return;
+          setStatusTarget(null);
+        }}
+        onConfirm={applyStatusChange}
+        subjectType="filiale"
+        title={
+          statusTarget?.status === "active"
+            ? `Suspendre ${statusTarget?.nom || "cette entreprise"} ?`
+            : `Activer ${statusTarget?.nom || "cette entreprise"} ?`
+        }
+        message={
+          statusTarget?.status === "active"
+            ? "Les utilisateurs de cette entreprise ne pourront plus se connecter tant qu’elle est suspendue."
+            : "L’entreprise et ses utilisateurs pourront à nouveau se connecter."
+        }
+        confirmLabel={statusTarget?.status === "active" ? "Suspendre" : "Activer"}
+        confirmDanger={statusTarget?.status === "active"}
+        ariaLabel="Confirmer le changement de statut"
+      />
+
+      <ConfirmDangerModal
+        open={Boolean(deleteTarget)}
+        onCancel={() => {
+          if (deleteUpdating) return;
+          setDeleteTarget(null);
+        }}
+        onConfirm={applyDelete}
+        subjectType="filiale"
+        title={`Supprimer ${deleteTarget?.nom || "cette entreprise"} ?`}
+        message="Elle disparaîtra du groupe. Cette action est irréversible."
+        confirmLabel={deleteUpdating ? "Suppression…" : "Supprimer"}
+        confirmDanger
+        ariaLabel="Confirmer la suppression"
+      />
 
       <SurfaceModal
         open={editOpen}

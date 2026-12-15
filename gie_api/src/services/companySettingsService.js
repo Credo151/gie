@@ -49,7 +49,7 @@ function resolveOrgLabels({ companyType, companyName, parentName, country }) {
 async function getCompanyOrg(db, companyId) {
   const row = await db.one(
     `SELECT c.id, c.name, c.company_type AS "companyType", c.parent_id AS "parentId",
-            c.country AS "companyCountry",
+            c.country AS "companyCountry", c.status,
             p.name AS "parentName"
      FROM companies c
      LEFT JOIN companies p ON p.id = c.parent_id
@@ -69,6 +69,7 @@ async function getCompanyOrg(db, companyId) {
     parentId: row.parentId ?? null,
     parentCompanyName: row.parentName || "",
     country,
+    status: row.status || "active",
     groupe: labels.groupe,
     filiale: labels.filiale,
   };
@@ -171,6 +172,7 @@ function toCoordRow({
   phone,
   email,
   address,
+  status,
 }) {
   const labels = resolveOrgLabels({
     companyType,
@@ -188,13 +190,14 @@ function toCoordRow({
     address: address || "",
     companyType: companyType || "standalone",
     country: country || "",
+    status: status || "active",
   };
 }
 
 async function listDirectChildren(db, parentId, companyType) {
   return db.many(
     `SELECT c.id, c.name, c.company_type AS "companyType", c.country AS "companyCountry",
-            s.phone, s.email, s.address, s.country AS "settingsCountry",
+            c.status, s.phone, s.email, s.address, s.country AS "settingsCountry",
             s.company_name AS "settingsName"
      FROM companies c
      LEFT JOIN company_settings s ON s.company_id = c.id
@@ -218,6 +221,7 @@ async function appendSubsidiaryRows(db, rows, filiales, parentName) {
         phone: f.phone || "",
         email,
         address: f.address || "",
+        status: f.status || "active",
       }),
     );
   }
@@ -231,6 +235,7 @@ async function appendSubsidiaryRows(db, rows, filiales, parentName) {
  * - Autonome : uniquement sa propre ligne.
  */
 async function listCoordonneesRows(db, companyId, current, viewer = null) {
+  const currentOrg = await getCompanyOrg(db, companyId);
   const currentRow = toCoordRow({
     id: companyId,
     companyName: current.companyName,
@@ -240,6 +245,7 @@ async function listCoordonneesRows(db, companyId, current, viewer = null) {
     phone: current.phone,
     email: current.email,
     address: current.address,
+    status: currentOrg?.status || "active",
   });
 
   // Filiale : parent + soi (visibilité structure groupe).
@@ -270,6 +276,7 @@ async function listCoordonneesRows(db, companyId, current, viewer = null) {
       phone: parentSettings?.phone || "",
       email: parentEmail,
       address: parentSettings?.address || "",
+      status: parentOrg?.status || "active",
     });
     return [parentRow, currentRow];
   }
@@ -311,6 +318,7 @@ async function listCoordonneesRows(db, companyId, current, viewer = null) {
         phone: m.phone || "",
         email,
         address: m.address || "",
+        status: m.status || "active",
       }),
     );
     const kids = await listDirectChildren(db, m.id, SUBSIDIARY);

@@ -99,7 +99,7 @@ export const config = {
     /** Délai entre l'accusé de réception et l'e-mail d'accès (création SA). */
     credentialsDelayMs: Math.max(
       0,
-      Number(process.env.MAIL_CREDENTIALS_DELAY_MS) || 2 * 60 * 1000,
+      Number(process.env.MAIL_CREDENTIALS_DELAY_MS) || 1 * 60 * 1000,
     ),
   },
   smtp: {

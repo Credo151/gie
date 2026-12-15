@@ -713,6 +713,12 @@ function ensureProjectsTables(db) {
   if (!hasColumn(db, "projects", "next_session_at")) {
     db.exec("ALTER TABLE projects ADD COLUMN next_session_at TEXT");
   }
+  if (!hasColumn(db, "projects", "start_date")) {
+    db.exec("ALTER TABLE projects ADD COLUMN start_date TEXT");
+  }
+  if (!hasColumn(db, "projects", "cover_url")) {
+    db.exec("ALTER TABLE projects ADD COLUMN cover_url TEXT");
+  }
   if (!hasColumn(db, "project_tasks", "tags_json")) {
     db.exec("ALTER TABLE project_tasks ADD COLUMN tags_json TEXT");
   }

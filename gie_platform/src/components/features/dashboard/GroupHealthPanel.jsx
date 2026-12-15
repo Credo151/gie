@@ -71,7 +71,7 @@ export default function GroupHealthPanel({
     setSubsidiaryContext(entite.id, entite.nom, {
       country: entite.pays !== "Siège" ? entite.pays : "",
     });
-    onNavigate?.(`${RH_BASE}/vue-groupe/${entite.id}`);
+    onNavigate?.(`/admin/parametres/entreprise/${entite.id}`);
   };
 
   return (

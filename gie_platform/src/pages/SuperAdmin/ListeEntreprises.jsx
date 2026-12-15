@@ -35,7 +35,6 @@ import MenuActions from "./dashboard/MenuActions";
 import Panel from "./dashboard/Panel";
 import StatTile from "./dashboard/StatTile";
 import { formatNumber } from "./dashboard/formatters";
-import { ENTREPRISES_DEMO } from "./entreprisesDemo";
 
 const FILTRES = [
   { id: "", label: "Toutes", Icone: LayoutGrid },
@@ -182,11 +181,9 @@ export default function ListeEntreprises() {
     setLoading(true);
     getCompanies({ topLevel: true })
       .then((data) => {
-        const reelles = Array.isArray(data) ? data : [];
-        const ids = new Set(reelles.map((c) => String(c.id)));
-        setItems([...reelles, ...ENTREPRISES_DEMO.filter((m) => !ids.has(String(m.id)))]);
+        setItems(Array.isArray(data) ? data : []);
       })
-      .catch(() => setItems(ENTREPRISES_DEMO))
+      .catch(() => setItems([]))
       .finally(() => setLoading(false));
   }, []);
 
@@ -339,7 +336,7 @@ export default function ListeEntreprises() {
             Entreprises
           </h2>
           <p className="m-0 mt-0.5 text-[12px] text-slate-500">
-            Toutes les entreprises inscrites sur la plateforme GIE. Les lignes « Démo » sont des exemples.
+            Toutes les entreprises inscrites sur la plateforme GIE.
           </p>
         </div>
         {canManage ? (

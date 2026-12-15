@@ -48,9 +48,9 @@ export const NON_RH_BUSINESS_MODULES = [
  * un écran « Disponible bientôt » (voir ComingSoonNotice / ModuleBientot).
  * Clés = id menu principal ou `to` de sous-menu.
  */
-export const DEMO_HIDDEN_SIDEBAR_IDS = new Set();
+export const DEMO_HIDDEN_SIDEBAR_IDS = new Set(["gestion-produits"]);
 
-export const DEMO_HIDDEN_SUBMENU_TOS = new Set();
+export const DEMO_HIDDEN_SUBMENU_TOS = new Set(["clients-partenaires"]);
 
 /** Filtre les stubs coquille vide hors sidebar démo. */
 export function filterDemoReadyMenuItems(items) {

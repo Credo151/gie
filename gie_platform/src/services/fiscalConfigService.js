@@ -19,7 +19,6 @@ import {
 } from "../payroll/bulletinTemplates";
 
 const STORAGE_PREFIX = "gie_fiscal_config_";
-const DEMO_COMPANY_ID = 1;
 const FISCAL_URL = `${API_BASE_URL}/settings/fiscal`;
 
 export const EMPTY_FISCAL_CONFIG = {
@@ -103,18 +102,11 @@ function currentCompanyId() {
   return getSubsidiaryContext()?.companyId || authService.getUser()?.companyId || "default";
 }
 
-function isDemoCompany(companyId) {
-  return Number(companyId) === DEMO_COMPANY_ID;
-}
-
 function emptyConfig() {
   return structuredClone(EMPTY_FISCAL_CONFIG);
 }
 
-function defaultConfig(companyId) {
-  if (isDemoCompany(companyId)) {
-    return structuredClone(DEMO_FISCAL_CONFIG);
-  }
+function defaultConfig() {
   return emptyConfig();
 }
 
@@ -182,7 +174,7 @@ function ensureSingleDefaultTax(taxes) {
 }
 
 export function getFiscalConfig(companyId = currentCompanyId()) {
-  const fallback = defaultConfig(companyId);
+  const fallback = defaultConfig();
   try {
     const raw = localStorage.getItem(storageKey(companyId));
     if (!raw) return fallback;
@@ -207,7 +199,7 @@ export function getFiscalConfig(companyId = currentCompanyId()) {
 }
 
 export function saveFiscalConfig(config, companyId = currentCompanyId()) {
-  const fallback = defaultConfig(companyId);
+  const fallback = defaultConfig();
   const next = {
     ...fallback,
     ...config,

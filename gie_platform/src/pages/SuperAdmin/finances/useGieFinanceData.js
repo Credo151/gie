@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { getCompanies, getPlatformStats } from "../../../services/companiesService";
-import { buildGieFinanceDemo } from "./gieFinanceDemo";
+import { buildGieFinanceData } from "./buildGieFinanceData";
 
-/** Charge le parc réel puis construit le jeu finances GIE (démo enrichie). */
+/** Charge le parc réel et construit la vue finances (zéro si aucune donnée). */
 export default function useGieFinanceData() {
   const [parc, setParc] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -21,8 +21,7 @@ export default function useGieFinanceData() {
         if (cancelled) return;
         const list = Array.isArray(companies) ? companies : [];
         const avecQuitus =
-          stats?.withQuitus ??
-          list.filter((c) => c.withQuitus).length;
+          stats?.withQuitus ?? list.filter((c) => c.withQuitus).length;
         setParc({
           companies: stats?.companies ?? list.length,
           activeCompanies:
@@ -35,7 +34,12 @@ export default function useGieFinanceData() {
       .catch((err) => {
         if (cancelled) return;
         setError(err.message || "Impossible de charger le parc");
-        setParc({});
+        setParc({
+          companies: 0,
+          activeCompanies: 0,
+          withQuitus: 0,
+          pendingApplications: 0,
+        });
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -47,7 +51,7 @@ export default function useGieFinanceData() {
   }, []);
 
   const data = useMemo(
-    () => (parc == null ? null : buildGieFinanceDemo(parc)),
+    () => (parc == null ? null : buildGieFinanceData(parc)),
     [parc],
   );
 

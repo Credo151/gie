@@ -17,7 +17,6 @@ import {
 import { COUNTRY_CURRENCY_OPTIONS } from "../../constants/countriesCurrencies";
 import { createCompany } from "../../services/companiesService";
 import { getPlatformSettings } from "../../services/adminPlatformService";
-import { missingRequiredKycDocuments } from "../../constants/companyKycDocuments";
 import { serializeKycDocuments } from "../../utils/companyKycFiles";
 import CompanyKycDocumentsField from "../../components/features/entreprise/CompanyKycDocumentsField";
 import EmployeAccountCreatedModal from "../../components/features/ressources-humaines/EmployeAccountCreatedModal";
@@ -70,13 +69,6 @@ export default function NouvelleEntreprise() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-    const manquants = missingRequiredKycDocuments(documents);
-    if (manquants.length) {
-      setError(
-        "Ajoutez les documents KYC obligatoires (registre de commerce et pièce d’identité).",
-      );
-      return;
-    }
     const contactEmail = (email.trim() || adminEmail.trim()).toLowerCase();
     if (!contactEmail) {
       setError("L’e-mail de l’entreprise (ou de l’administrateur) est requis.");

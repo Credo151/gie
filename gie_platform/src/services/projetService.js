@@ -30,8 +30,10 @@ export function normalizeProject(raw) {
       id: "",
       name: "",
       status: "Actif",
+      startDate: "",
       deadline: "",
       cover: 0,
+      coverUrl: "",
       comments: 0,
       extraMembers: 0,
       visibleMembers: 0,
@@ -49,8 +51,10 @@ export function normalizeProject(raw) {
     id: raw.id,
     name: String(raw.name || "").trim(),
     status: String(raw.status || "Actif").trim(),
+    startDate: String(raw.startDate ?? raw.start_date ?? "").trim(),
     deadline: String(raw.deadline || "").trim(),
     cover: Number(raw.cover ?? raw.cover_index ?? 0) || 0,
+    coverUrl: String(raw.coverUrl ?? raw.cover_url ?? "").trim(),
     comments: Number(raw.comments ?? raw.comments_count ?? 0) || 0,
     extraMembers: Number(raw.extraMembers ?? raw.extra_members ?? 0) || 0,
     visibleMembers: Number(raw.visibleMembers ?? raw.visible_members ?? 0) || 0,
@@ -67,6 +71,23 @@ export function normalizeProject(raw) {
     nextSessionAt: String(raw.nextSessionAt || "").trim(),
     tasks: Array.isArray(raw.tasks) ? raw.tasks.map(normalizeTask) : [],
   };
+}
+
+/** Statut dérivé des dates : avant début → En attente ; après fin → Terminé ; sinon Actif. */
+export function computeProjectStatusFromDates(startDate, endDate) {
+  const today = new Date().toISOString().slice(0, 10);
+  const start = String(startDate || "").trim();
+  const end = String(endDate || "").trim();
+  if (end && end < today) return "Terminé";
+  if (start && start > today) return "En attente";
+  return "Actif";
+}
+
+export function resolveProjectCoverUrl(project) {
+  const custom = String(project?.coverUrl || "").trim();
+  if (custom) return custom;
+  const idx = Number(project?.cover) || 0;
+  return COVER_URLS[idx % COVER_URLS.length];
 }
 
 export function normalizeTask(raw) {
@@ -145,7 +166,7 @@ export function buildKanbanBoard(project, { sortBy = null } = {}) {
 
   return {
     project,
-    backgroundImageUrl: COVER_URLS[project.cover % COVER_URLS.length],
+    backgroundImageUrl: resolveProjectCoverUrl(project),
     columns,
   };
 }

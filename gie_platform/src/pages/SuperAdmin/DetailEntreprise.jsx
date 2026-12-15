@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Building2,
@@ -32,7 +32,6 @@ import {
 import { getCompanyAccounts } from "../../services/adminPlatformService";
 import TvaControlSection from "../../components/features/super-admin/TvaControlSection";
 import { COMPANY_TYPE_LABELS, HOLDING } from "../../constants/companyTypes";
-import { entrepriseDemoParId } from "./entreprisesDemo";
 import Badge from "./dashboard/Badge";
 import Panel from "./dashboard/Panel";
 import StatTile from "./dashboard/StatTile";
@@ -55,12 +54,6 @@ const FILTRE_ROLES = [
 
 const TON_TYPE = { holding: "groupe", subsidiary: "info", standalone: "neutre" };
 
-function lireDemo(companyId, state) {
-  const depuisListe = state?.entreprise;
-  if (depuisListe?.demo && String(depuisListe.id) === String(companyId)) return depuisListe;
-  return entrepriseDemoParId(companyId);
-}
-
 function formatDate(value) {
   if (!value) return "—";
   const date = new Date(value);
@@ -70,7 +63,6 @@ function formatDate(value) {
 
 export default function DetailEntreprise() {
   const { companyId } = useParams();
-  const location = useLocation();
   const [company, setCompany] = useState(null);
   const [modules, setModules] = useState([]);
   const [withQuitus, setWithQuitus] = useState(false);
@@ -95,16 +87,6 @@ export default function DetailEntreprise() {
   }, []);
 
   const reload = useCallback(() => {
-    const demo = lireDemo(companyId, location.state);
-    if (demo) {
-      setCompany(demo);
-      const enabled = (demo.modules || []).filter((m) => m.enabled).map((m) => m.moduleKey);
-      setModules(enabled.length ? enabled : ["rh"]);
-      setWithQuitus(Boolean(demo.withQuitus));
-      setAccounts([]);
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     Promise.all([getCompanyById(companyId), getCompanyAccounts().catch(() => [])])
       .then(([data, list]) => {
@@ -120,7 +102,7 @@ export default function DetailEntreprise() {
         setAccounts([]);
       })
       .finally(() => setLoading(false));
-  }, [companyId, location.state]);
+  }, [companyId]);
 
   useEffect(() => {
     reload();

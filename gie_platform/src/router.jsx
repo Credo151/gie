@@ -93,6 +93,7 @@ import FallbackRedirect from "./components/routing/FallbackRedirect";
 // Paramètres
 import ParametresIndex from "./pages/Parametres/index";
 import Entreprise from "./pages/Parametres/Entreprise";
+import EntrepriseFiche from "./pages/Parametres/entreprise/EntrepriseFiche";
 import ConfigurationsProduits from "./pages/Parametres/ConfigurationsProduits";
 import ConfigurationsPaiements from "./pages/Parametres/ConfigurationsPaiements";
 import ConfigurationsFiscales from "./pages/Parametres/ConfigurationsFiscales";
@@ -169,6 +170,17 @@ function RedirectionAncienAdmin() {
   const { search, hash } = useLocation();
   const cible = reste ? `${SUPER_ADMIN_BASE}/${reste}` : DASHBOARD_ADMIN;
   return <Navigate to={`${cible}${search}${hash}`} replace />;
+}
+
+/** Ancienne fiche RH vue-groupe/:id → paramètres entreprise/:id/modify */
+function RedirectVueGroupeDetailToParametres() {
+  const { companyId } = useParams();
+  return (
+    <Navigate
+      to={`/admin/parametres/entreprise/${companyId}/modify`}
+      replace
+    />
+  );
 }
 
 export default function Router() {
@@ -334,7 +346,10 @@ export default function Router() {
           <Route index element={<Navigate to="tableau-de-bord" replace />} />
           <Route path="tableau-de-bord" element={<TableauDeBordRh />} />
           <Route path="vue-groupe/new" element={<NouvelleFilialeRh />} />
-          <Route path="vue-groupe/:companyId" element={<DetailFilialeRh />} />
+          <Route
+            path="vue-groupe/:companyId"
+            element={<RedirectVueGroupeDetailToParametres />}
+          />
           <Route path="vue-groupe" element={<VueGroupeRh />} />
           <Route path="employes" element={<ListeEmployes />} />
           <Route path="employes/nouveau" element={<NouvelEmploye />} />
@@ -417,6 +432,11 @@ export default function Router() {
         <Route path="/admin/parametres" element={<ParametresIndex />}> 
           <Route index element={<Navigate to="entreprise" replace />} />
           <Route path="entreprise" element={<Entreprise />} />
+          <Route
+            path="entreprise/:companyId/modify"
+            element={<DetailFilialeRh />}
+          />
+          <Route path="entreprise/:companyId" element={<EntrepriseFiche />} />
           <Route path="configurations-produits" element={<ConfigurationsProduits />} />
           <Route path="configurations-paiements" element={<ConfigurationsPaiements />} />
           <Route path="configurations-fiscales" element={<ConfigurationsFiscales />} />

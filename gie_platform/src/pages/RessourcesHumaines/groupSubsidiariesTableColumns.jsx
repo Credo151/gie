@@ -20,6 +20,7 @@ function isMotherRow(row) {
 }
 
 /**
+ * Menus RH vue groupe (sans Suspendre / Supprimer — réservés à Paramètres).
  * @param {{ menuOpenId: unknown, setMenuOpenId: Function, onAction: Function, mode?: 'mothers'|'subsidiaries' }} opts
  */
 export function buildGroupSubsidiariesTableColumns({
@@ -78,7 +79,7 @@ export function buildGroupSubsidiariesTableColumns({
         ]),
     {
       key: "employesCount",
-      header: mothersMode ? "Employés" : "Employés",
+      header: "Employés",
       align: "center",
       render: (row) => row.employesCount ?? 0,
     },
@@ -113,46 +114,39 @@ export function buildGroupSubsidiariesTableColumns({
             <RowActionsMenu
               open={menuOpenId === row.id}
               onOpenChange={(open) => setMenuOpenId(open ? row.id : null)}
-              items={[
+              items={
                 mere
-                  ? {
-                      key: "filiales",
-                      label: "Voir filiales",
-                      icon: "eye",
-                    }
-                  : {
-                      key: "detail",
-                      label: "Voir détails",
-                      icon: "eye",
-                    },
-                ...(mere
-                  ? [{ key: "fiche", label: "Fiche entreprise mère" }]
-                  : []),
-                ...(isActive && !mere
                   ? [
-                      { key: "employees", label: "Employés de la filiale" },
-                      { key: "conges", label: "Congés de la filiale" },
+                      {
+                        key: "filiales",
+                        label: "Voir filiales",
+                        icon: "eye",
+                      },
+                      {
+                        key: "fiche",
+                        label: "Fiche entreprise",
+                      },
                     ]
-                  : []),
-                isActive
-                  ? {
-                      key: "suspend",
-                      label: "Suspendre",
-                      icon: "ban",
-                      danger: true,
-                    }
-                  : {
-                      key: "reactivate",
-                      label: "Réactiver",
-                      icon: "refresh",
-                    },
-                {
-                  key: "delete",
-                  label: "Supprimer",
-                  icon: "trash",
-                  danger: true,
-                },
-              ]}
+                  : [
+                      {
+                        key: "detail",
+                        label: "Voir détails",
+                        icon: "eye",
+                      },
+                      ...(isActive
+                        ? [
+                            {
+                              key: "employees",
+                              label: "Employés filiale",
+                            },
+                            {
+                              key: "conges",
+                              label: "Congés filiale",
+                            },
+                          ]
+                        : []),
+                    ]
+              }
               onAction={(key) => onAction(key, row)}
             />
           </div>

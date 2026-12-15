@@ -718,7 +718,8 @@ export async function deleteSubsidiaryForHolding(
 }
 
 /**
- * Détail filiale pour le siège : fiche company + coordonnées company_settings.
+ * Détail d'une société du périmètre opérateur (siège / mère / filiale).
+ * Accepte aussi la société de l'opérateur elle-même (ex. fiche du holding).
  */
 export async function getSubsidiaryDetail(holdingId, subsidiaryId) {
   if (!(await isGroupOperatorCompany(holdingId))) {
@@ -728,14 +729,19 @@ export async function getSubsidiaryDetail(holdingId, subsidiaryId) {
     err.status = 403;
     throw err;
   }
-  if (!(await isSubsidiaryOf(holdingId, subsidiaryId))) {
+  const operatorId = Number(holdingId);
+  const targetId = Number(subsidiaryId);
+  const inScope =
+    operatorId === targetId ||
+    (await isSubsidiaryOf(operatorId, targetId));
+  if (!inScope) {
     const err = new Error("Filiale introuvable pour ce siège");
     err.status = 404;
     throw err;
   }
 
-  const company = await getCompanyById(subsidiaryId);
-  const settings = await getCompanySettings(subsidiaryId);
+  const company = await getCompanyById(targetId);
+  const settings = await getCompanySettings(targetId);
   return {
     ...company,
     city: settings?.city || "",

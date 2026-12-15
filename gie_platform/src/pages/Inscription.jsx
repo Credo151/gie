@@ -17,7 +17,6 @@ import {
   STANDALONE,
 } from "../constants/companyTypes";
 import { submitCompanyApplication } from "../services/applicationsService";
-import { missingRequiredKycDocuments } from "../constants/companyKycDocuments";
 import { serializeKycDocuments } from "../utils/companyKycFiles";
 import CompanyKycDocumentsField from "../components/features/entreprise/CompanyKycDocumentsField";
 import "../styles/accueil.css";
@@ -292,16 +291,9 @@ export default function Inscription() {
     });
   };
 
-  /** Valide les champs requis de l'étape visible (HTML5 + KYC). */
+  /** Valide les champs requis de l'étape visible (HTML5). Les KYC sont facultatifs. */
   const etapeValide = () => {
     if (ONGLETS[etape]?.id === "documents") {
-      const manquants = missingRequiredKycDocuments(form.documents);
-      if (manquants.length) {
-        setError(
-          "Ajoutez les documents obligatoires (registre de commerce et pièce d’identité du dirigeant).",
-        );
-        return false;
-      }
       return true;
     }
     const panneau = panneauRef.current;

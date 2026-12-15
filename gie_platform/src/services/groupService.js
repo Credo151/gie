@@ -246,12 +246,17 @@ export async function createSubsidiary(payload) {
 export async function getSubsidiaryDetail(subsidiaryId) {
   if (USE_MOCK_JSON) {
     const overview = buildMockOverview();
-    const found = overview.subsidiaries.find(
-      (s) => String(s.id) === String(subsidiaryId),
-    );
+    const id = String(subsidiaryId);
+    const holding = overview.holding;
+    const mothers = overview.mothers || [];
+    const found =
+      (holding && String(holding.id) === id ? holding : null) ||
+      mothers.find((m) => String(m.id) === id) ||
+      overview.subsidiaries.find((s) => String(s.id) === id);
     if (!found) throw new Error("Filiale introuvable");
     return {
       ...found,
+      companyType: found.companyType || (holding && String(holding.id) === id ? "holding" : undefined),
       city: found.city || "",
       address: found.address || "",
       phone: found.phone || "",
