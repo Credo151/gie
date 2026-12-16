@@ -279,6 +279,9 @@ export function buildPlatformDashboard({
   const subsidiaries = Number.isFinite(stats?.subsidiaries)
     ? stats.subsidiaries
     : entreprises.filter((company) => company?.companyType === "subsidiary").length;
+  const mothers = Number.isFinite(stats?.mothers)
+    ? stats.mothers
+    : entreprises.filter((company) => company?.companyType === "mother").length;
   const holdings = entreprises.filter(
     (company) => company?.companyType === "holding",
   ).length;
@@ -388,6 +391,11 @@ export function buildPlatformDashboard({
       valeur: holdings,
     },
     {
+      cle: "mother",
+      nom: COMPANY_TYPE_LABELS.mother,
+      valeur: mothers,
+    },
+    {
       cle: "subsidiary",
       nom: COMPANY_TYPE_LABELS.subsidiary,
       valeur: subsidiaries,
@@ -475,7 +483,7 @@ export function buildPlatformDashboard({
     {
       id: "filiales",
       label: "Filiales",
-      aide: `${holdings} siege${holdings > 1 ? "s" : ""} de groupe`,
+      aide: `${mothers} mère${mothers > 1 ? "s" : ""} · ${subsidiaries} filiale${subsidiaries > 1 ? "s" : ""}`,
       valeur: subsidiaries,
       ton: "bleu",
     },
@@ -497,6 +505,7 @@ export function buildPlatformDashboard({
     traitees30,
     avecQuitus: withQuitus,
     sieges: holdings,
+    meres: mothers,
     autonomes: standalone,
     suspendues: suspendedCompanies,
     scoreGestion,
@@ -506,6 +515,7 @@ export function buildPlatformDashboard({
     entreprises: total,
     actives: activeCompanies,
     filiales: subsidiaries,
+    meres: mothers,
     sieges: holdings,
     autonomes: standalone,
     suspendues: suspendedCompanies,

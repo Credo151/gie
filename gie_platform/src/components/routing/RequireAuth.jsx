@@ -20,8 +20,8 @@ function parseUser(raw) {
 }
 
 /**
- * Protège un portail : sans session, renvoie vers la page de connexion utilisée
- * (/login en production, /connexxionn pour les démos). Un compte d'un autre
+ * Protège un portail : sans session, renvoie vers la page de connexion
+ * (/login en local et en production, /connexxionn pour la démo en ligne). Un compte d'un autre
  * portail est renvoyé vers son propre accueil.
  *
  * @param {{ portal: "admin" | "company" | "employee", children: React.ReactNode }} props

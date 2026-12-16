@@ -9,6 +9,7 @@ import {
   formatMatricule,
   maxMatriculeSequenceForPrefix,
   normalizeMatriculePrefix,
+  parseGeneratedMatricule,
   suggestMatriculePrefix,
 } from "../utils/matricule.js";
 
@@ -75,9 +76,39 @@ async function getCompanyOrg(db, companyId) {
   };
 }
 
+function parseSettingsDocuments(raw) {
+  if (!raw) return [];
+  let parsed = raw;
+  if (typeof raw === "string") {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+  return Object.entries(parsed)
+    .map(([key, value]) => {
+      if (!value || typeof value !== "object") return null;
+      const fileName = String(value.fileName || "").trim();
+      if (!fileName) return null;
+      return {
+        key: String(value.key || key),
+        label: String(value.label || key),
+        fileName,
+        mimeType: String(value.mimeType || ""),
+        size: Number(value.size) || 0,
+      };
+    })
+    .filter(Boolean);
+}
+
 function getSettingsRow(db, companyId) {
   return db.one(
     `SELECT company_name AS "companyName", country, city, address, phone, email,
+            company_phone AS "companyPhone", website, employee_count AS "employeeCount",
+            tax_id AS "taxId", contact_role AS "contactRole", message,
+            documents_json AS "documentsJson",
             logo_url AS "logoUrl",
             matricule_prefix AS "matriculePrefix",
             matricule_next_seq AS "matriculeNextSeq", company_id AS "companyId"
@@ -93,6 +124,62 @@ async function listEmployeMatricules(db, companyId) {
     companyId,
   ]);
   return rows.map((r) => r.matricule);
+}
+
+/**
+ * Réécrit les matricules déjà attribués quand le préfixe change.
+ * Le numéro de séquence est conservé : KP-00001 devient KPG-00001.
+ * Un matricule qui n'a pas la forme PREFIXE-numero n'est pas touché.
+ */
+async function applyMatriculePrefixToEmployes(db, companyId, nextPrefix) {
+  const prefix = normalizeMatriculePrefix(nextPrefix);
+  const rows = await db.many(
+    `SELECT id, matricule, form_data AS "formData"
+     FROM employes
+     WHERE company_id = ?`,
+    [companyId],
+  );
+
+  const used = new Set(rows.map((row) => String(row.matricule || "").toUpperCase()));
+
+  for (const row of rows) {
+    const parsed = parseGeneratedMatricule(row.matricule);
+    if (!parsed || parsed.prefix === prefix) continue;
+
+    const next = formatMatricule(prefix, parsed.sequence);
+    const nextKey = next.toUpperCase();
+    const currentKey = String(row.matricule || "").toUpperCase();
+    if (used.has(nextKey) && nextKey !== currentKey) continue;
+
+    let storedForm = row.formData ?? null;
+    if (typeof storedForm === "string" && storedForm) {
+      try {
+        const parsedForm = JSON.parse(storedForm);
+        if (parsedForm?.professionnel && typeof parsedForm.professionnel === "object") {
+          parsedForm.professionnel.matricule = next;
+          storedForm = JSON.stringify(parsedForm);
+        }
+      } catch {
+        // Fiche illisible : on ne réécrit que la colonne matricule.
+      }
+    }
+
+    await db.run(
+      `UPDATE employes
+       SET matricule = ?, form_data = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND company_id = ?`,
+      [next, storedForm, row.id, companyId],
+    );
+    await db.run(
+      `UPDATE bulletins_paie
+       SET matricule = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE employe_id = ? AND company_id = ?`,
+      [next, row.id, companyId],
+    );
+
+    used.delete(currentKey);
+    used.add(nextKey);
+  }
 }
 
 async function syncNextSequence(db, companyId, prefix) {
@@ -364,6 +451,13 @@ export async function getCompanySettings(
     city: row.city || "",
     address: row.address || "",
     phone: row.phone || "",
+    companyPhone: row.companyPhone || "",
+    website: row.website || "",
+    employeeCount: row.employeeCount || "",
+    taxId: row.taxId || "",
+    contactRole: row.contactRole || "",
+    message: row.message || "",
+    documents: parseSettingsDocuments(row.documentsJson),
     email,
     logoUrl: row.logoUrl || null,
     matriculePrefix: prefix,
@@ -419,6 +513,7 @@ export async function updateCompanyProfile(companyId, payload, options = {}) {
       ],
     );
 
+    await applyMatriculePrefixToEmployes(db, companyId, prefix);
     await syncNextSequence(db, companyId, prefix);
   });
 
@@ -444,6 +539,7 @@ export async function updateCompanySettings(companyId, { matriculePrefix }) {
       [prefix, companyId, companyId],
     );
 
+    await applyMatriculePrefixToEmployes(db, companyId, prefix);
     await syncNextSequence(db, companyId, prefix);
   });
 

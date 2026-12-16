@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { nomDossierDepartement, rangerContratsEmploye } from "./documentsService.js";
 import { mapEmployeRow } from "../db.js";
 import { many, one, run, tx } from "../db/client.js";
 import { sendEmployeeCredentialsEmail } from "./mailService.js";
@@ -145,6 +146,8 @@ export async function updateEmploye(id, companyId, payload) {
   }
 
   const fields = resolveEmployeFields(existingMapped, payload || {});
+  const departementAvant = nomDossierDepartement(existingMapped.departement);
+  const departementApres = nomDossierDepartement(fields.departement);
 
   if (!fields.fullName) {
     const err = new Error("Le nom complet est requis");
@@ -211,6 +214,9 @@ export async function updateEmploye(id, companyId, payload) {
     }
   });
 
+  if (departementAvant !== departementApres) {
+    await rangerContratsEmploye(companyId, employeId);
+  }
   return getEmployeById(employeId, companyId);
 }
 

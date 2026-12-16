@@ -38,6 +38,18 @@ export function formatMatricule(prefix, sequence) {
   return `${p}-${seq}`;
 }
 
+/** Matricule généré `PREFIXE-00001`. Null si le format n'est pas celui du système. */
+export function parseGeneratedMatricule(matricule) {
+  const match = String(matricule || "")
+    .trim()
+    .match(/^([A-Za-z]{1,8})-(\d+)$/);
+  if (!match) return null;
+  return {
+    prefix: match[1].toUpperCase(),
+    sequence: Number.parseInt(match[2], 10),
+  };
+}
+
 export function parseMatriculeSequence(matricule, prefix) {
   const p = normalizeMatriculePrefix(prefix);
   const escaped = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -104,9 +104,14 @@ router.post("/", async (req, res) => {
   if (companyId == null) return undefined;
 
   const body = { ...req.body };
+  body.typeConge = String(body.typeConge || "").trim();
+  body.motif = String(body.motif || "").trim();
 
   if (!body.typeConge || !body.nbJours) {
     return res.status(400).json({ message: "Type de congé et durée requis" });
+  }
+  if (!body.motif) {
+    return res.status(400).json({ message: "Indiquez le motif de la demande" });
   }
 
   if (!body.employeId) {

@@ -283,26 +283,26 @@ export default function NouveauProjetModal({
           </div>
         </div>
 
-        <label className="nouvelle-projet-modal__field">
-          <span className="nouvelle-projet-modal__label">Chef de projet</span>
-          <select
-            className="nouvelle-projet-modal__input crm-select"
-            value={chefId}
-            onChange={(e) => onChefChange(e.target.value)}
-            disabled={loadingEmployes}
-          >
-            <option value="">
-              {loadingEmployes ? "Chargement…" : "— Choisir un employé —"}
-            </option>
-            {employes.map((emp) => (
-              <option key={emp.id} value={String(emp.id)}>
-                {employeLabel(emp)}
+        <div className="nouvelle-projet-modal__row2">
+          <label className="nouvelle-projet-modal__field">
+            <span className="nouvelle-projet-modal__label">Chef de projet</span>
+            <select
+              className="nouvelle-projet-modal__input crm-select"
+              value={chefId}
+              onChange={(e) => onChefChange(e.target.value)}
+              disabled={loadingEmployes}
+            >
+              <option value="">
+                {loadingEmployes ? "Chargement…" : "— Choisir un employé —"}
               </option>
-            ))}
-          </select>
-        </label>
+              {employes.map((emp) => (
+                <option key={emp.id} value={String(emp.id)}>
+                  {employeLabel(emp)}
+                </option>
+              ))}
+            </select>
+          </label>
 
-        <div className="nouvelle-projet-modal__section">
           <label className="nouvelle-projet-modal__field">
             <span className="nouvelle-projet-modal__label">Équipe projet</span>
             <select
@@ -325,8 +325,10 @@ export default function NouveauProjetModal({
               ))}
             </select>
           </label>
+        </div>
 
-          {equipeIds.length > 0 ? (
+        {equipeIds.length > 0 ? (
+          <div className="nouvelle-projet-modal__section">
             <div className="nouvelle-projet-modal__chips">
               {equipeIds.map((id, i) => {
                 const emp = employesById.get(String(id));
@@ -357,8 +359,8 @@ export default function NouveauProjetModal({
                 );
               })}
             </div>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
 
         <div className="nouvelle-projet-modal__field">
           <span className="nouvelle-projet-modal__label">Cover</span>
@@ -375,13 +377,22 @@ export default function NouveauProjetModal({
                 Aucune image sélectionnée
               </div>
             )}
-            <div className="nouvelle-projet-modal__cover-actions">
+            <div className="nouvelle-projet-modal__cover-row">
               <input
                 ref={coverInputRef}
                 type="file"
                 accept="image/*"
                 className="sr-only"
                 onChange={onCoverChange}
+              />
+              <input
+                type="text"
+                readOnly
+                className="nouvelle-projet-modal__input nouvelle-projet-modal__cover-file"
+                value={coverName || ""}
+                placeholder="Aucune image sélectionnée"
+                onClick={() => coverInputRef.current?.click()}
+                aria-label="Fichier cover"
               />
               <button
                 type="button"
@@ -400,9 +411,6 @@ export default function NouveauProjetModal({
                 </button>
               ) : null}
             </div>
-            {coverName ? (
-              <p className="nouvelle-projet-modal__cover-name">{coverName}</p>
-            ) : null}
           </div>
         </div>
 

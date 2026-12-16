@@ -8,6 +8,8 @@ import {
   setSubsidiaryContext,
 } from "../../../services/subsidiaryContext";
 
+export const APERCU_SANTE_DASHBOARD = 3;
+
 const SANTE = {
   ok: {
     label: "OK",
@@ -51,6 +53,8 @@ export default function GroupHealthPanel({
 }) {
   if (!Array.isArray(entites) || entites.length === 0) return null;
 
+  const visibles = entites.slice(0, APERCU_SANTE_DASHBOARD);
+
   const ouvrirEntite = (entite) => {
     if (entite.role === "siege") {
       setGroupScope();
@@ -82,7 +86,7 @@ export default function GroupHealthPanel({
       </p>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-        {entites.map((entite) => {
+        {visibles.map((entite) => {
           const tone = SANTE[entite.sante] || SANTE.neutre;
           const estSiege = entite.role === "siege";
           const estMere = entite.role === "mere";

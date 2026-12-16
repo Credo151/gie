@@ -49,13 +49,29 @@ export async function authenticate(req, res, next) {
     return res.status(401).json({ message: "Session invalide ou expirée" });
   }
 
-  // Révocation : compte supprimé / désactivé, ou mot de passe changé depuis.
+  // Révocation : compte supprimé / désactivé, entreprise supprimée, ou mot de passe changé.
   const account = await one(
-    "SELECT status, token_version, must_change_password FROM users WHERE id = ?",
+    `SELECT u.status, u.token_version, u.must_change_password, u.company_id, u.role,
+            c.deleted_at AS company_deleted
+     FROM users u
+     LEFT JOIN companies c ON c.id = u.company_id
+     WHERE u.id = ?`,
     [Number(payload.sub)],
   );
+  if (!account) {
+    return res.status(401).json({ message: "Session invalide ou expirée" });
+  }
+  const companyGone =
+    account.company_id &&
+    account.company_deleted &&
+    !PLATFORM_STAFF_ROLES.includes(account.role);
+  if (companyGone) {
+    return res.status(401).json({
+      message: "Compte introuvable",
+      code: "ACCOUNT_NOT_FOUND",
+    });
+  }
   if (
-    !account ||
     (account.status || "active") === "disabled" ||
     Number(account.token_version || 0) !== Number(payload.tv || 0)
   ) {
@@ -118,16 +134,27 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  * @param {string} moduleKey — clé de COMPANY_PERMISSION_KEYS
  * @param {{ openRead?: boolean }} [options] — openRead : lecture permise à tout le staff
  */
+function moduleAllows(level, needWrite) {
+  return level === ACCESS_WRITE || (!needWrite && level === ACCESS_READ);
+}
+
 export function requireModuleAccess(moduleKey, { openRead = false } = {}) {
+  return requireAnyModuleAccess([moduleKey], { openRead });
+}
+
+/** Lecture ou écriture si le gestionnaire a le droit sur au moins un des modules. */
+export function requireAnyModuleAccess(moduleKeys, { openRead = false } = {}) {
+  const keys = Array.isArray(moduleKeys) ? moduleKeys : [moduleKeys];
   return async (req, res, next) => {
     if (req.user?.role !== COMPANY_USER) return next();
     const needWrite = !READ_METHODS.has(req.method);
     if (!needWrite && openRead) return next();
 
-    const level = (await getCompanyUserAccess(req.user.sub)).permissions[moduleKey] || ACCESS_NONE;
-    if (level === ACCESS_WRITE || (!needWrite && level === ACCESS_READ)) {
-      return next();
-    }
+    const access = await getCompanyUserAccess(req.user.sub);
+    const allowed = keys.some((key) =>
+      moduleAllows(access.permissions[key] || ACCESS_NONE, needWrite),
+    );
+    if (allowed) return next();
     return res.status(403).json({
       message: needWrite
         ? "Votre rôle ne permet pas de modifier ce module"

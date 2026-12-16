@@ -1,15 +1,22 @@
 import React, { useRef } from 'react';
 
-// ImporterButton: bouton réutilisable pour importer un fichier CSV.
+// ImporterButton: bouton réutilisable pour importer un fichier.
 // Props:
-// - onImport: function(parsedRowsArray)
+// - onImport: function(parsedRowsArray) ou, si readFile est fourni, function(resultat)
+// - readFile: lecture personnalisée (Excel, CSV…) : (file) => result
 // - accept: file accept string (default '.csv')
 // - className: CSS class for button
 // - children: label
-export default function ImporterButton({ onImport = (rows) => console.log(rows), accept = '.csv', className = '', children }) {
+export default function ImporterButton({ onImport = (rows) => console.log(rows), accept = '.csv', className = '', children, readFile = null }) {
   const inputRef = useRef(null);
 
   const handleFile = (file) => {
+    if (typeof readFile === "function") {
+      Promise.resolve(readFile(file))
+        .then((result) => onImport(result))
+        .catch((err) => onImport({ rows: [], error: err?.message || "Lecture du fichier impossible." }));
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (e) => {
       const text = e.target.result;

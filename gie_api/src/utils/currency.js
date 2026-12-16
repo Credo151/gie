@@ -54,6 +54,7 @@ const COUNTRY_CURRENCY = {
   "Sierra Leone": "SLE",
   Suisse: "CHF",
   Tchad: "XAF",
+  Tanzanie: "TZS",
   Togo: "XOF",
   Tunisie: "TND",
   Turquie: "TRY",

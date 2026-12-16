@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
 import ExporterButton from "../../components/shared/ExporterButton";
 import ImporterButton from "../../components/shared/ImporterButton";
 import PlusIcon from "../../components/icons/PlusIcon";
@@ -8,170 +7,129 @@ import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ZebraDataTable from "../../components/ui/ZebraDataTable";
 import TablePagination from "../../components/ui/TablePagination";
 import RhListFilterToggle from "../../components/features/ressources-humaines/RhListFilterToggle";
+import SurfaceModal from "../../components/ui/SurfaceModal";
+import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
+import {
+  createContrat,
+  deleteContrat,
+  getContratFichier,
+  listContrats,
+  updateContrat,
+} from "../../services/contratsService";
+import { getEntrepriseProfile } from "../../services/entrepriseService";
+import { COUNTRIES_FOR_SELECT } from "../../utils/countryIso";
+import ContratForm, { EMPTY_CONTRAT_FORM, EMPTY_DETAILS } from "./ContratForm";
 import "../../styles/administrations.css";
 
-const sampleContracts = [
-  {
-    id: "CT-2025-021",
-    reference: "CT-2025-021",
-    type: "Client",
-    societe: "CFAO Industries",
-    montant: "12 500 000 FCFA",
-    signeLe: "10/03/2025",
-    expireLe: "10/03/2026",
-    responsable: "Sonia Agossou",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-022",
-    reference: "CT-2025-022",
-    type: "Fournisseur",
-    societe: "CFAO Industries",
-    montant: "12 500 000 FCFA",
-    signeLe: "10/03/2025",
-    expireLe: "10/03/2026",
-    responsable: "Sonia Agossou",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-023",
-    reference: "CT-2025-023",
-    type: "Client",
-    societe: "ABC Logistics",
-    montant: "8 750 000 FCFA",
-    signeLe: "15/03/2025",
-    expireLe: "15/03/2026",
-    responsable: "Jean-Pierre N'Guessan",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-024",
-    reference: "CT-2025-024",
-    type: "Fournisseur",
-    societe: "ABC Logistics",
-    montant: "8 750 000 FCFA",
-    signeLe: "15/03/2025",
-    expireLe: "15/03/2026",
-    responsable: "Jean-Pierre N'Guessan",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-025",
-    reference: "CT-2025-025",
-    type: "Client",
-    societe: "Tech Innovations",
-    montant: "5 500 000 FCFA",
-    signeLe: "20/03/2025",
-    expireLe: "20/03/2026",
-    responsable: "Mariam Diallo",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-026",
-    reference: "CT-2025-026",
-    type: "Fournisseur",
-    societe: "Tech Innovations",
-    montant: "5 500 000 FCFA",
-    signeLe: "20/03/2025",
-    expireLe: "20/03/2026",
-    responsable: "Mariam Diallo",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-027",
-    reference: "CT-2025-027",
-    type: "Client",
-    societe: "Green Solutions",
-    montant: "10 000 000 FCFA",
-    signeLe: "25/03/2025",
-    expireLe: "25/03/2026",
-    responsable: "Alioune Ba",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-028",
-    reference: "CT-2025-028",
-    type: "Fournisseur",
-    societe: "Green Solutions",
-    montant: "10 000 000 FCFA",
-    signeLe: "25/03/2025",
-    expireLe: "25/03/2026",
-    responsable: "Alioune Ba",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-029",
-    reference: "CT-2025-029",
-    type: "Client",
-    societe: "Prime Technology",
-    montant: "7 300 000 FCFA",
-    signeLe: "30/03/2025",
-    expireLe: "30/03/2026",
-    responsable: "Chantal Kouadio",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-030",
-    reference: "CT-2025-030",
-    type: "Fournisseur",
-    societe: "Prime Technology",
-    montant: "7 300 000 FCFA",
-    signeLe: "30/03/2025",
-    expireLe: "30/03/2026",
-    responsable: "Chantal Kouadio",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-031",
-    reference: "CT-2025-031",
-    type: "Client",
-    societe: "Future Media",
-    montant: "9 200 000 FCFA",
-    signeLe: "05/04/2025",
-    expireLe: "05/04/2026",
-    responsable: "David Song",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-032",
-    reference: "CT-2025-032",
-    type: "Fournisseur",
-    societe: "Future Media",
-    montant: "9 200 000 FCFA",
-    signeLe: "05/04/2025",
-    expireLe: "05/04/2026",
-    responsable: "David Song",
-    statut: "Actif",
-  },
-  {
-    id: "CT-2025-033",
-    reference: "CT-2025-033",
-    type: "Client",
-    societe: "Dynamic Systems",
-    montant: "11 000 000 FCFA",
-    signeLe: "10/04/2025",
-    expireLe: "10/04/2026",
-    responsable: "Fatoumata Koné",
-    statut: "Actif",
-  },
-];
+const DETAIL_LABELS = {
+  nature: "Nature",
+  fonction: "Fonction",
+  lieu: "Lieu de travail",
+  tempsTravail: "Temps de travail",
+  periodicite: "Périodicité de paie",
+  essai: "Période d’essai",
+  immatriculation: "Immatriculation",
+  formeJuridique: "Forme juridique",
+  adresse: "Adresse",
+  objet: "Objet",
+  livraison: "Livraison",
+  paiement: "Paiement",
+  garanties: "Garanties et pénalités",
+  perimetre: "Périmètre",
+  tarification: "Tarification",
+  delaiReglement: "Délai de règlement",
+  propriete: "Propriété intellectuelle",
+};
+
+function matchCountry(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const found = COUNTRIES_FOR_SELECT.find(
+    (country) =>
+      country.iso2.toUpperCase() === raw.toUpperCase() ||
+      country.nameFr.localeCompare(raw, "fr", { sensitivity: "base" }) === 0,
+  );
+  return found?.nameFr || "";
+}
 
 const actionItems = [
-  { key: "view", label: "Voir détails", icon: "eye" },
-  { key: "edit", label: "Modifier", icon: "edit" },
-  { key: "delete", label: "Supprimer", icon: "trash", danger: true },
+  { key: "view", label: "Voir détails" },
+  { key: "edit", label: "Modifier" },
+  { key: "delete", label: "Supprimer", danger: true },
 ];
 
+function formatDate(value) {
+  const raw = String(value || "").slice(0, 10);
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return raw || "—";
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+function formatMontant(value, devise = "FCFA") {
+  const amount = Number(value);
+  const shown = Number.isFinite(amount)
+    ? new Intl.NumberFormat("fr-FR").format(amount)
+    : "0";
+  return `${shown} ${devise || "FCFA"}`;
+}
+
+function toForm(contrat) {
+  if (!contrat) return { ...EMPTY_CONTRAT_FORM, details: { ...EMPTY_DETAILS } };
+  return {
+    reference: contrat.reference || "",
+    type: contrat.type || "Client",
+    societe: contrat.societe || "",
+    montant: contrat.montant ?? "",
+    devise: contrat.devise || "FCFA",
+    signeLe: String(contrat.signeLe || "").slice(0, 10),
+    expireLe: String(contrat.expireLe || "").slice(0, 10),
+    responsable: contrat.responsable || "",
+    statut: contrat.statut || "Actif",
+    notes: contrat.notes || "",
+    pays: contrat.pays || "",
+    fichierId: contrat.fichierId || null,
+    fichierNom: contrat.fichierNom || "",
+    nouveauFichier: null,
+    retirerFichier: false,
+    details: { ...EMPTY_DETAILS, ...(contrat.details || {}) },
+  };
+}
+
 export default function GestionContrats() {
-  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [menuOpenId, setMenuOpenId] = useState(null);
-  const [items] = useState(sampleContracts);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [recherche, setRecherche] = useState("");
   const [filtreType, setFiltreType] = useState("");
   const [filtreStatut, setFiltreStatut] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [formMode, setFormMode] = useState("create");
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(EMPTY_CONTRAT_FORM);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [viewing, setViewing] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const perPage = 10;
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setItems(await listContrats());
+    } catch (err) {
+      setError(err?.message || "Impossible de charger les contrats");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
 
   const filtered = useMemo(() => {
     let list = items;
@@ -181,6 +139,7 @@ export default function GestionContrats() {
         (c) =>
           c.reference?.toLowerCase().includes(q) ||
           c.societe?.toLowerCase().includes(q) ||
+          c.pays?.toLowerCase().includes(q) ||
           c.responsable?.toLowerCase().includes(q),
       );
     }
@@ -199,49 +158,132 @@ export default function GestionContrats() {
     return filtered.slice(start, start + perPage);
   }, [filtered, page]);
 
+  async function openCreate() {
+    setFormMode("create");
+    setEditingId(null);
+    setFormError("");
+    setForm({ ...EMPTY_CONTRAT_FORM, details: { ...EMPTY_DETAILS } });
+    setFormOpen(true);
+    try {
+      const profile = await getEntrepriseProfile();
+      const pays = matchCountry(profile?.country);
+      if (pays) {
+        setForm((prev) => (prev.pays ? prev : { ...prev, pays }));
+      }
+    } catch {
+      /* le pays reste à choisir */
+    }
+  }
+
+  function openEdit(row) {
+    setFormMode("edit");
+    setEditingId(row.id);
+    setForm(toForm(row));
+    setFormError("");
+    setFormOpen(true);
+  }
+
+  async function submitForm(event) {
+    event.preventDefault();
+    setSaving(true);
+    setFormError("");
+    const payload = {
+      ...form,
+      montant: form.montant === "" ? 0 : Number(String(form.montant).replace(/\s/g, "").replace(",", ".")),
+      fichier: form.nouveauFichier || null,
+      retirerFichier: Boolean(form.retirerFichier && !form.nouveauFichier),
+    };
+    delete payload.nouveauFichier;
+    try {
+      if (formMode === "edit") await updateContrat(editingId, payload);
+      else await createContrat(payload);
+      setFormOpen(false);
+      await reload();
+    } catch (err) {
+      setFormError(err?.message || "Enregistrement impossible");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function openFichier(contrat) {
+    try {
+      const file = await getContratFichier(contrat.id);
+      const response = await fetch(file.url);
+      const blob = await response.blob();
+      const href = URL.createObjectURL(blob);
+      window.open(href, "_blank", "noopener");
+      setTimeout(() => URL.revokeObjectURL(href), 60000);
+    } catch (err) {
+      setError(err?.message || "Impossible d’ouvrir le fichier");
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    try {
+      await deleteContrat(deleteTarget.id);
+      setDeleteTarget(null);
+      await reload();
+    } catch (err) {
+      setError(err?.message || "Suppression impossible");
+      setDeleteTarget(null);
+    }
+  }
+
+  async function importRows(rows) {
+    if (!Array.isArray(rows) || !rows.length) return;
+    setError("");
+    let failed = 0;
+    for (const row of rows) {
+      try {
+        await createContrat({
+          reference: row.reference || row.Référence || "",
+          type: row.type || row.Type || "Client",
+          societe: row.societe || row.Société || row.société || "",
+          montant: row.montant || row.Montant || 0,
+          signeLe: row.signeLe || row["Signé le"] || "",
+          expireLe: row.expireLe || row["Expire le"] || "",
+          responsable: row.responsable || row.Responsable || "",
+          statut: row.statut || row.Statut || "Actif",
+        });
+      } catch {
+        failed += 1;
+      }
+    }
+    if (failed) {
+      setError(`${failed} ligne(s) n'ont pas pu être importées.`);
+    }
+    await reload();
+  }
+
   const columns = useMemo(
     () => [
-      {
-        key: "reference",
-        header: "Référence",
-        render: (row) => row.reference,
-      },
-      {
-        key: "type",
-        header: "Type",
-        render: (row) => row.type,
-      },
-      {
-        key: "societe",
-        header: "Société",
-        render: (row) => row.societe,
-      },
+      { key: "reference", header: "Référence", render: (row) => row.reference },
+      { key: "type", header: "Type", render: (row) => row.type },
+      { key: "societe", header: "Partie", render: (row) => row.societe },
+      { key: "pays", header: "Pays", render: (row) => row.pays || "—" },
       {
         key: "montant",
         header: "Montant",
-        render: (row) => row.montant,
+        render: (row) => formatMontant(row.montant, row.devise),
       },
-      {
-        key: "signeLe",
-        header: "Signé le",
-        render: (row) => row.signeLe,
-      },
-      {
-        key: "expireLe",
-        header: "Expire le",
-        render: (row) => row.expireLe,
-      },
-      {
-        key: "responsable",
-        header: "Responsable",
-        render: (row) => row.responsable,
-      },
+      { key: "signeLe", header: "Signé le", render: (row) => formatDate(row.signeLe) },
+      { key: "expireLe", header: "Expire le", render: (row) => formatDate(row.expireLe) },
+      { key: "responsable", header: "Responsable", render: (row) => row.responsable || "—" },
       {
         key: "statut",
         header: "Statut",
         align: "center",
         render: (row) => (
-          <span className="administrations-contract-status">{row.statut}</span>
+          <span
+            className={`administrations-contract-status administrations-contract-status--${String(row.statut || "")
+              .toLowerCase()
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")}`}
+          >
+            {row.statut}
+          </span>
         ),
       },
       {
@@ -249,16 +291,11 @@ export default function GestionContrats() {
         header: "Actions",
         align: "center",
         render: (row) => (
-          <div
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-          >
+          <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
             <button
               type="button"
               className="row-actions-button"
-              onClick={() =>
-                setMenuOpenId((prev) => (prev === row.id ? null : row.id))
-              }
+              onClick={() => setMenuOpenId((prev) => (prev === row.id ? null : row.id))}
             >
               ⋮
             </button>
@@ -275,9 +312,9 @@ export default function GestionContrats() {
                     }
                     onClick={() => {
                       setMenuOpenId(null);
-                      if (item.key === "view") {
-                        navigate(`/admin/administrations/gestion-contrats`);
-                      }
+                      if (item.key === "view") setViewing(row);
+                      if (item.key === "edit") openEdit(row);
+                      if (item.key === "delete") setDeleteTarget(row);
                     }}
                   >
                     {item.label}
@@ -289,7 +326,7 @@ export default function GestionContrats() {
         ),
       },
     ],
-    [menuOpenId, navigate],
+    [menuOpenId],
   );
 
   return (
@@ -299,10 +336,7 @@ export default function GestionContrats() {
         breadcrumb={
           <BreadcrumbTrail
             items={[
-              {
-                label: "Administrations",
-                to: "/admin/administrations/clients-partenaires",
-              },
+              { label: "Administrations" },
               { label: "Gestion des contrats", current: true },
             ]}
           />
@@ -318,12 +352,18 @@ export default function GestionContrats() {
         actions={
           <>
             <ExporterButton
-              data={filtered}
+              data={filtered.map((row) => ({
+                ...row,
+                montant: formatMontant(row.montant, row.devise),
+                signeLe: formatDate(row.signeLe),
+                expireLe: formatDate(row.expireLe),
+              }))}
               filename="gestion-contrats-export.csv"
               fields={[
                 "reference",
                 "type",
                 "societe",
+                "pays",
                 "montant",
                 "signeLe",
                 "expireLe",
@@ -334,19 +374,10 @@ export default function GestionContrats() {
             >
               Exporter liste
             </ExporterButton>
-            <ImporterButton
-              onImport={(rows) => {
-                console.warn("Importer contrats", rows);
-              }}
-              className="btn-outline"
-            >
+            <ImporterButton onImport={importRows} className="btn-outline">
               Importer
             </ImporterButton>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => navigate("/admin/administrations/gestion-contrats")}
-            >
+            <button type="button" className="btn-primary" onClick={openCreate}>
               <PlusIcon />
               <span>Nouveau contrat</span>
             </button>
@@ -374,8 +405,9 @@ export default function GestionContrats() {
               onChange={(e) => setFiltreType(e.target.value)}
             >
               <option value="">Tous les types</option>
-              <option value="Client">Client</option>
+              <option value="Employé">Employé</option>
               <option value="Fournisseur">Fournisseur</option>
+              <option value="Client">Client</option>
             </select>
           </label>
           <label className="rh-list-filter">
@@ -388,6 +420,8 @@ export default function GestionContrats() {
               <option value="">Tous les statuts</option>
               <option value="Actif">Actif</option>
               <option value="Inactif">Inactif</option>
+              <option value="Expiré">Expiré</option>
+              <option value="Résilié">Résilié</option>
             </select>
           </label>
           <div className="rh-list-filter-reset">
@@ -407,14 +441,18 @@ export default function GestionContrats() {
       ) : null}
 
       <div className="administrations-contracts-header">
-        <h4>Les partenaires & clients</h4>
+        <h4>Les contrats</h4>
       </div>
 
-      <ZebraDataTable
-        columns={columns}
-        rows={paginated}
-        getRowKey={(row) => row.id}
-      />
+      {error ? <p className="administrations-contrat-banner">{error}</p> : null}
+      {loading ? <p className="administrations-contrat-banner">Chargement des contrats…</p> : null}
+      {!loading && !items.length ? (
+        <p className="administrations-contrat-banner">
+          Aucun contrat pour le moment. Créez le premier avec « Nouveau contrat ».
+        </p>
+      ) : null}
+
+      <ZebraDataTable columns={columns} rows={paginated} getRowKey={(row) => row.id} />
       <div className="administrations-clients-partenaires__pagination">
         <TablePagination
           page={page}
@@ -427,6 +465,104 @@ export default function GestionContrats() {
           }
         />
       </div>
+
+      <SurfaceModal
+        open={formOpen}
+        onClose={() => !saving && setFormOpen(false)}
+        ariaLabel={formMode === "edit" ? "Modifier le contrat" : "Nouveau contrat"}
+        className="administrations-contrat-modal"
+      >
+        <form onSubmit={submitForm}>
+          <header className="products-modal-header">
+            <h3 className="products-modal-title">
+              {formMode === "edit" ? "Modifier le contrat" : "Nouveau contrat"}
+            </h3>
+            <button type="button" className="products-modal-close" onClick={() => setFormOpen(false)}>
+              ×
+            </button>
+          </header>
+          <ContratForm
+            form={form}
+            onChange={setForm}
+            keepPartieId={formMode === "edit" ? form.details?.partieId : ""}
+          />
+          {formError ? <p className="administrations-contrat-banner">{formError}</p> : null}
+          <div className="administrations-contrat-form__actions">
+            <button type="button" className="btn-outline" onClick={() => setFormOpen(false)} disabled={saving}>
+              Annuler
+            </button>
+            <button type="submit" className="btn-primary" disabled={saving}>
+              {saving ? "Enregistrement…" : "Enregistrer"}
+            </button>
+          </div>
+        </form>
+      </SurfaceModal>
+
+      <SurfaceModal
+        open={Boolean(viewing)}
+        onClose={() => setViewing(null)}
+        ariaLabel="Détail du contrat"
+        className="administrations-contrat-modal"
+      >
+        {viewing ? (
+          <>
+            <header className="products-modal-header">
+              <h3 className="products-modal-title">{viewing.reference}</h3>
+              <button type="button" className="products-modal-close" onClick={() => setViewing(null)}>
+                ×
+              </button>
+            </header>
+            <dl className="administrations-contrat-detail">
+              <div><dt>Type</dt><dd>{viewing.type}</dd></div>
+              <div><dt>Partie</dt><dd>{viewing.societe}</dd></div>
+              <div><dt>Pays applicable</dt><dd>{viewing.pays || "—"}</dd></div>
+              <div><dt>Montant</dt><dd>{formatMontant(viewing.montant, viewing.devise)}</dd></div>
+              <div><dt>Statut</dt><dd>{viewing.statut}</dd></div>
+              <div><dt>Début</dt><dd>{formatDate(viewing.signeLe)}</dd></div>
+              <div><dt>Échéance</dt><dd>{formatDate(viewing.expireLe)}</dd></div>
+              <div><dt>Responsable</dt><dd>{viewing.responsable || "—"}</dd></div>
+              {Object.entries(viewing.details || {}).filter(([key]) => key !== "partieId" && key !== "partieSource").map(([key, value]) => (
+                <div key={key}>
+                  <dt>{DETAIL_LABELS[key] || key}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+              <div className="administrations-contrat-form__wide">
+                <dt>Fichier PDF</dt>
+                <dd>
+                  {viewing.fichierNom ? (
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => openFichier(viewing)}
+                    >
+                      {viewing.fichierNom}
+                    </button>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+              <div className="administrations-contrat-form__wide">
+                <dt>Mentions locales</dt>
+                <dd>{viewing.notes || "—"}</dd>
+              </div>
+            </dl>
+          </>
+        ) : null}
+      </SurfaceModal>
+
+      <ConfirmDangerModal
+        open={Boolean(deleteTarget)}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Supprimer ce contrat ?"
+        message={
+          deleteTarget
+            ? `Supprimer ${deleteTarget.reference} (${deleteTarget.societe}) ?`
+            : "Confirmez-vous la suppression ?"
+        }
+      />
     </div>
   );
 }

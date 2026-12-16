@@ -33,12 +33,12 @@
   flex: 1;
   min-height: calc(100vh - 140px);
   border-radius: 0;
-  overflow: visible;
+  overflow: hidden;
 }
 
-/* Image nette, plein écran (sous la sidebar à gauche) */
+/* Image calée sur la zone projet, sans déborder sur la sidebar */
 .projet-tableau__bg {
-  position: fixed;
+  position: absolute;
   inset: 0;
   background-size: cover;
   background-position: center;
@@ -48,7 +48,7 @@
 }
 
 .projet-tableau__bg-dim {
-  position: fixed;
+  position: absolute;
   inset: 0;
   background: rgba(15, 28, 32, 0.28);
   z-index: 1;

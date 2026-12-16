@@ -1,7 +1,7 @@
 /**
  * Topbar — titre de page + actions (menu mobile, palette, notifs, profil).
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Bell,
   ChevronDown,
@@ -18,7 +18,12 @@ import {
   CompanyGroupSlot,
   CompanyScopeProvider,
 } from "./CompanyScopeBar";
-import { isCompanyStaff, isPlatformStaff } from "../../utils/authRedirect";
+import { isCompanyStaff, isEmployee, isPlatformStaff } from "../../utils/authRedirect";
+import {
+  getMyNotifications,
+  markAllMyNotificationsRead,
+  markMyNotificationRead,
+} from "../../services/employeePortalService";
 import ProfileModal from "../features/profile/ProfileModal";
 import ChangePasswordModal from "../features/account/ChangePasswordModal";
 import NotificationsPanel from "./NotificationsPanel";
@@ -26,10 +31,24 @@ import { Avatar, DropdownMenu } from "../ui";
 import {
   getUnreadCount,
   listNotifications,
+  markAllAsRead,
+  markAsRead,
   subscribeNotifications,
 } from "../../services/notificationsService";
 import { scheduleBrandFavicon } from "../../services/brandFavicon";
 import "../../styles/topbar.css";
+
+function mergeNotifications(local, server) {
+  const seen = new Set();
+  const merged = [];
+  for (const item of [...(server || []), ...(local || [])]) {
+    const key = String(item?.id);
+    if (!item || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(item);
+  }
+  return merged;
+}
 
 const BRAND_STORAGE_KEY = "gie_brand_palette";
 const BRAND_BLUE = "blue";
@@ -58,14 +77,34 @@ export default function Topbar({
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isPasswordOpen, setIsPasswordOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState(listNotifications);
-  const [unread, setUnread] = useState(getUnreadCount);
+  const employeePortal = isEmployee(authService.getUser());
+  const [notifications, setNotifications] = useState(() =>
+    employeePortal ? [] : listNotifications(),
+  );
+  const [unread, setUnread] = useState(() =>
+    employeePortal ? 0 : getUnreadCount(),
+  );
   const [avatarUrl, setAvatarUrl] = useState(
     () => localStorage.getItem("profileAvatar") || null,
   );
   const user = authService.getUser();
   const isPlatform = Boolean(isPlatformStaff(user));
   const isCompany = Boolean(isCompanyStaff(user)) && !isPlatform;
+  const employee = isEmployee(user);
+
+  const serverItems = useRef([]);
+
+  const applyNotificationList = (list) => {
+    const items = Array.isArray(list) ? list : [];
+    setNotifications(items);
+    setUnread(items.filter((n) => !n.read).length);
+  };
+
+  const publishCompanyNotifications = (local, server = serverItems.current) => {
+    serverItems.current = Array.isArray(server) ? server : [];
+    applyNotificationList(mergeNotifications(local, serverItems.current));
+  };
+
   useEffect(() => {
     applyBrand(brand);
     try {
@@ -76,14 +115,39 @@ export default function Topbar({
   }, [brand]);
 
   useEffect(() => {
+    if (employee) return undefined;
     const sync = (list) => {
-      setNotifications(list);
-      setUnread(list.filter((n) => !n.read).length);
+      if (isCompany) publishCompanyNotifications(list);
+      else applyNotificationList(list);
     };
-    // Recharge au montage (clé par companyId) + abonnement.
     sync(listNotifications());
     return subscribeNotifications(sync);
-  }, [user?.companyId, user?.role]);
+  }, [employee, isCompany, user?.companyId, user?.role]);
+
+  useEffect(() => {
+    if (!employee && !isCompany) return undefined;
+    let cancelled = false;
+    const load = () => {
+      getMyNotifications()
+        .then((list) => {
+          if (cancelled) return;
+          if (employee) {
+            applyNotificationList(list);
+            return;
+          }
+          publishCompanyNotifications(listNotifications(), list);
+        })
+        .catch(() => {});
+    };
+    load();
+    const timer = window.setInterval(load, 30000);
+    window.addEventListener("focus", load);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", load);
+    };
+  }, [employee, isCompany]);
 
   const handleAvatarChange = (newAvatarUrl) => {
     setAvatarUrl(newAvatarUrl);
@@ -214,10 +278,33 @@ export default function Topbar({
                 open={notifOpen}
                 onClose={() => setNotifOpen(false)}
                 items={notifications}
-                onChange={(list) => {
-                  setNotifications(list);
-                  setUnread(list.filter((n) => !n.read).length);
-                }}
+                onChange={applyNotificationList}
+                onMarkRead={
+                  employee || isCompany
+                    ? async (n) => {
+                        const fromServer =
+                          employee ||
+                          serverItems.current.some((item) => String(item.id) === String(n.id));
+                        if (fromServer) {
+                          const server = await markMyNotificationRead(n.id);
+                          if (employee) return server;
+                          serverItems.current = server;
+                          return mergeNotifications(listNotifications(), server);
+                        }
+                        return mergeNotifications(markAsRead(n.id), serverItems.current);
+                      }
+                    : undefined
+                }
+                onMarkAll={
+                  employee || isCompany
+                    ? async () => {
+                        const server = await markAllMyNotificationsRead();
+                        if (employee) return server;
+                        serverItems.current = server;
+                        return mergeNotifications(markAllAsRead(), server);
+                      }
+                    : undefined
+                }
               />
             </div>
 

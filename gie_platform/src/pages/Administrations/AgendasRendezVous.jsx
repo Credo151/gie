@@ -2,8 +2,15 @@ import React, { useEffect, useMemo, useState } from "react";
 import ListPageHeader from "../../components/ui/ListPageHeader";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import SurfaceModal from "../../components/ui/SurfaceModal";
+import RowActionsMenu from "../../components/ui/RowActionsMenu";
 import PlusIcon from "../../components/icons/PlusIcon";
-import { getAgendaEvents } from "../../services/agendaService";
+import {
+  createAgendaEvent,
+  deleteAgendaEvent,
+  getAgendaEvents,
+  listAgendaPeople,
+  updateAgendaEvent,
+} from "../../services/agendaService";
 import "../../styles/administrations.css";
 
 const WEEKDAYS = ["LUN", "MAR", "MER", "JEU", "VEN", "SAM", "DIM"];
@@ -23,10 +30,97 @@ const MONTHS_FR = [
 ];
 
 const VIEW_OPTIONS = [
+  { key: "apercu", label: "Aperçu" },
   { key: "annee", label: "Année" },
   { key: "mois", label: "Mois" },
   { key: "semaine", label: "Semaine" },
   { key: "jour", label: "Jour" },
+];
+
+const SUMMARY_FILTERS = [
+  { key: "jour", label: "Aujourd'hui" },
+  { key: "semaine", label: "Cette semaine" },
+  { key: "mois", label: "Ce mois" },
+  { key: "avenir", label: "À venir" },
+];
+
+function SummaryIcon({ name }) {
+  const props = {
+    width: 22,
+    height: 22,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": true,
+  };
+  if (name === "semaine") {
+    return (
+      <svg {...props}>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M3 10h18M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" />
+      </svg>
+    );
+  }
+  if (name === "mois") {
+    return (
+      <svg {...props}>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M3 10h18M8 3v4M16 3v4" />
+      </svg>
+    );
+  }
+  if (name === "avenir") {
+    return (
+      <svg {...props}>
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 8v5l3 2" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...props}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
+const WEEKDAY_NAMES = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function participantName(person) {
+  if (!person) return "";
+  return typeof person === "string" ? person : person.name || person.email || "";
+}
+
+function participantKey(person) {
+  if (!person || typeof person === "string") return String(person || "").trim().toLowerCase();
+  return (person.email || person.name || "").trim().toLowerCase();
+}
+
+function mailNotice(mail) {
+  if (!mail || (!mail.sent && !mail.failed && !mail.skipped)) return "";
+  const parts = [];
+  if (mail.sent) {
+    parts.push(`E-mail envoyé à ${mail.sent} personne${mail.sent > 1 ? "s" : ""}.`);
+  }
+  if (mail.skipped) {
+    parts.push(`${mail.skipped} personne${mail.skipped > 1 ? "s" : ""} sans adresse e-mail.`);
+  }
+  if (mail.failed) parts.push("Certains e-mails n'ont pas pu partir.");
+  return parts.join(" ");
+}
+
+const CATEGORIES = [
+  { label: "Réunion interne", color: "orange" },
+  { label: "Rendez-vous client", color: "blue" },
+  { label: "Rendez-vous externe", color: "green" },
+  { label: "Point RH", color: "blue" },
+  { label: "Atelier interne", color: "green" },
 ];
 
 function toIso(date) {
@@ -48,6 +142,57 @@ function addYears(date, offset) {
   const next = new Date(date);
   next.setFullYear(next.getFullYear() + offset);
   return next;
+}
+
+function addDays(date, offset) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + offset);
+  return next;
+}
+
+function sourceIdOf(event) {
+  if (event?.sourceId) return event.sourceId;
+  return String(event?.id || "").split("@")[0];
+}
+
+function expandEvents(events) {
+  const result = [];
+  for (const event of events) {
+    const start = parseIso(event.date);
+    if (Number.isNaN(start.getTime())) continue;
+    const selected = [...new Set((event.repeatDays || []).map(Number))]
+      .filter((day) => day >= 0 && day <= 6);
+    const repeats = selected.length > 0
+      && !(selected.length === 1 && selected[0] === start.getDay());
+    if (!repeats) {
+      result.push(event);
+      continue;
+    }
+    const days = new Set(selected);
+    days.add(start.getDay());
+    const end = new Date(start);
+    end.setMonth(end.getMonth() + 24);
+    const cursor = new Date(start);
+    while (cursor <= end) {
+      if (days.has(cursor.getDay())) {
+        const iso = toIso(cursor);
+        result.push(iso === event.date
+          ? event
+          : { ...event, date: iso, id: `${event.id}@${iso}`, sourceId: event.id });
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
+  return result;
+}
+
+function formatWeekTitle(days) {
+  const first = days[0];
+  const last = days[days.length - 1];
+  if (first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear()) {
+    return `${first.getDate()} – ${last.getDate()} ${MONTHS_FR[last.getMonth()]} ${last.getFullYear()}`;
+  }
+  return `${first.getDate()} ${MONTHS_FR[first.getMonth()]} – ${last.getDate()} ${MONTHS_FR[last.getMonth()]} ${last.getFullYear()}`;
 }
 
 function getWeekDays(referenceDate) {
@@ -79,13 +224,17 @@ function groupEventsByDate(events) {
   }, {});
 }
 
+function repeatLabel(days) {
+  const ordered = [...new Set((days || []).map(Number))]
+    .filter((day) => day >= 0 && day <= 6)
+    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  if (ordered.length <= 1) return "";
+  return ordered.map((day) => WEEKDAY_NAMES[day]).join(", ");
+}
+
 function formatDateLabel(iso) {
   const date = parseIso(iso);
   return `${date.getDate()} ${MONTHS_FR[date.getMonth()]} ${date.getFullYear()}`;
-}
-
-function formatTimeRange(event) {
-  return `${event.startTime} - ${event.endTime}`;
 }
 
 const YEAR_WEEKDAYS = ["D", "L", "M", "M", "J", "V", "S"];
@@ -154,7 +303,10 @@ function clampDay(date) {
 }
 
 export default function AgendasRendezVous() {
-  const [viewMode, setViewMode] = useState("annee");
+  const [viewMode, setViewMode] = useState("apercu");
+  const [summaryKey, setSummaryKey] = useState("avenir");
+  const [detailEvent, setDetailEvent] = useState(null);
+  const [actionMenuId, setActionMenuId] = useState(null);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState(null);
   const [events, setEvents] = useState([]);
@@ -166,10 +318,19 @@ export default function AgendasRendezVous() {
   const [newEventStart, setNewEventStart] = useState("09:00");
   const [newEventEnd, setNewEventEnd] = useState("10:00");
   const [newEventLocation, setNewEventLocation] = useState("");
-  const [newEventCategory, setNewEventCategory] = useState("orange");
+  const [newEventCategory, setNewEventCategory] = useState("Réunion interne");
   const [newEventDescription, setNewEventDescription] = useState("");
-  const [newEventParticipants, setNewEventParticipants] = useState("");
+  const [selectedParticipants, setSelectedParticipants] = useState([]);
+  const [people, setPeople] = useState([]);
+  const [participantQuery, setParticipantQuery] = useState("");
+  const [participantOpen, setParticipantOpen] = useState(false);
+  const [guestDraft, setGuestDraft] = useState("");
+  const [guestError, setGuestError] = useState("");
+  const [notice, setNotice] = useState("");
   const [newEventAllDay, setNewEventAllDay] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [newEventRepeatDays, setNewEventRepeatDays] = useState([
     new Date().getDay(),
   ]);
@@ -200,7 +361,8 @@ export default function AgendasRendezVous() {
     };
   }, []);
 
-  const eventsByDate = useMemo(() => groupEventsByDate(events), [events]);
+  const visibleEvents = useMemo(() => sortEvents(expandEvents(events)), [events]);
+  const eventsByDate = useMemo(() => groupEventsByDate(visibleEvents), [visibleEvents]);
   const selectedIso = selectedDay || toIso(currentDate);
   const selectedDate = useMemo(() => parseIso(selectedIso), [selectedIso]);
   const activeYear = currentDate.getFullYear();
@@ -209,6 +371,27 @@ export default function AgendasRendezVous() {
   const monthLabel = `${MONTHS_FR[activeMonth]} ${activeYear}`;
 
   const currentWeek = useMemo(() => getWeekDays(currentDate), [currentDate]);
+  const periodTitle = viewMode === "apercu"
+    ? "Aperçu"
+    : viewMode === "annee"
+      ? yearLabel
+      : viewMode === "semaine"
+        ? formatWeekTitle(currentWeek)
+        : viewMode === "jour"
+          ? formatDateLabel(selectedIso)
+          : monthLabel;
+  const agendaSummary = useMemo(() => {
+    const today = toIso(new Date());
+    const week = new Set(getWeekDays(new Date()).map(toIso));
+    const month = today.slice(0, 7);
+    return {
+      jour: visibleEvents.filter((event) => event.date === today),
+      semaine: visibleEvents.filter((event) => week.has(event.date)),
+      mois: visibleEvents.filter((event) => event.date.slice(0, 7) === month),
+      avenir: visibleEvents.filter((event) => event.date >= today),
+    };
+  }, [visibleEvents]);
+  const summaryEvents = agendaSummary[summaryKey] || [];
   const currentWeekEvents = useMemo(
     () =>
       currentWeek.map((date) => ({
@@ -224,21 +407,50 @@ export default function AgendasRendezVous() {
     [eventsByDate, selectedIso],
   );
 
-  const handleOpenAddEvent = (dateIso) => {
-    setNewEventDate(dateIso || selectedIso);
-    setNewEventTitle("");
-    setNewEventStart("09:00");
-    setNewEventEnd("10:00");
-    setNewEventLocation("");
-    setNewEventCategory("orange");
-    setNewEventDescription("");
-    setNewEventParticipants("");
-    setNewEventAllDay(false);
-    setNewEventRepeatDays([
-      dateIso ? parseIso(dateIso).getDay() : new Date().getDay(),
-    ]);
+  const reloadEvents = async () => {
+    const data = await getAgendaEvents();
+    setEvents(sortEvents(Array.isArray(data) ? data : []));
+  };
+
+  const openForm = (event, dateIso) => {
+    const date = dateIso || event?.date || selectedIso;
+    const knownCategory = CATEGORIES.some((item) => item.label === event?.category);
+    setEditingId(event ? sourceIdOf(event) : null);
+    setNewEventDate(date);
+    setNewEventTitle(event?.title || "");
+    setNewEventStart(event && !event.allDay ? event.startTime || "09:00" : "09:00");
+    setNewEventEnd(event && !event.allDay ? event.endTime || "10:00" : "10:00");
+    setNewEventLocation(event?.location && event.location !== "Lieu à définir" ? event.location : "");
+    setNewEventCategory(knownCategory ? event.category : "Réunion interne");
+    setNewEventDescription(event?.description || "");
+    setSelectedParticipants(
+      (event?.participants || [])
+        .map((item) => {
+          const person = typeof item === "string"
+            ? { name: item, email: EMAIL_PATTERN.test(item) ? item.toLowerCase() : "" }
+            : {
+                name: item?.name || item?.email || "",
+                email: item?.email || "",
+                userId: item?.userId || null,
+                employeeId: item?.employeeId || null,
+                detail: item?.detail || "",
+              };
+          return { ...person, key: participantKey(person) };
+        })
+        .filter((person) => person.name),
+    );
+    setParticipantQuery("");
+    setParticipantOpen(false);
+    setGuestDraft("");
+    setGuestError("");
+    setNewEventAllDay(Boolean(event?.allDay));
+    setNewEventRepeatDays(event?.repeatDays?.length ? event.repeatDays : [parseIso(date).getDay()]);
+    setFormError("");
     setModalOpen(true);
   };
+
+  const handleOpenAddEvent = (dateIso) => openForm(null, dateIso || selectedIso);
+  const handleOpenEdit = (event) => openForm(event, event.date);
 
   const toggleRepeatDay = (dayIndex) => {
     setNewEventRepeatDays((prev) =>
@@ -248,27 +460,141 @@ export default function AgendasRendezVous() {
     );
   };
 
-  const handleSaveNewEvent = () => {
-    const newEvent = {
-      id: `event-${Date.now()}`,
+  useEffect(() => {
+    if (!modalOpen) return undefined;
+    let active = true;
+    listAgendaPeople()
+      .then((list) => {
+        if (active) setPeople(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (active) setPeople([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [modalOpen]);
+
+  const participantChoices = useMemo(() => {
+    const query = participantQuery.trim().toLowerCase();
+    const taken = new Set(selectedParticipants.map((person) => person.key));
+    return people
+      .filter((person) => !taken.has(person.key) && (
+        !query
+        || person.name.toLowerCase().includes(query)
+        || person.email.toLowerCase().includes(query)
+        || (person.detail || "").toLowerCase().includes(query)
+      ))
+      .slice(0, 8);
+  }, [people, participantQuery, selectedParticipants]);
+
+  const addParticipant = (person) => {
+    setSelectedParticipants((prev) => (
+      prev.some((item) => item.key === person.key) ? prev : [...prev, person]
+    ));
+    setParticipantQuery("");
+    setParticipantOpen(false);
+  };
+
+  const addGuestEmail = (raw = guestDraft) => {
+    const email = String(raw || "").trim().toLowerCase();
+    if (!email) {
+      setGuestError("Indiquez une adresse e-mail.");
+      return null;
+    }
+    if (!EMAIL_PATTERN.test(email)) {
+      setGuestError("Indiquez une adresse e-mail valide.");
+      return null;
+    }
+    const known = people.find((person) => person.email === email);
+    const person = known || {
+      key: email,
+      name: email,
+      email,
+      detail: "Invité externe",
+    };
+    setGuestError("");
+    setGuestDraft("");
+    setSelectedParticipants((prev) => (
+      prev.some((item) => item.key === person.key) ? prev : [...prev, person]
+    ));
+    return person;
+  };
+
+  const handleSaveNewEvent = async () => {
+    if (!newEventTitle.trim()) {
+      setFormError("Indiquez un titre.");
+      return;
+    }
+    const pendingEmail = guestDraft.trim().toLowerCase();
+    let participants = selectedParticipants;
+    if (pendingEmail) {
+      if (!EMAIL_PATTERN.test(pendingEmail)) {
+        setGuestError("Indiquez une adresse e-mail valide.");
+        return;
+      }
+      const known = people.find((person) => person.email === pendingEmail);
+      const person = known || {
+        key: pendingEmail,
+        name: pendingEmail,
+        email: pendingEmail,
+        detail: "Invité externe",
+      };
+      if (!participants.some((item) => item.key === person.key)) {
+        participants = [...participants, person];
+      }
+    }
+    const payload = {
+      title: newEventTitle.trim(),
       date: newEventDate,
       startTime: newEventStart,
       endTime: newEventEnd,
-      title: newEventTitle || "Nouveau rendez-vous",
-      location: newEventLocation || "Lieu à définir",
+      allDay: newEventAllDay,
+      location: newEventLocation.trim(),
       category: newEventCategory,
-      description: newEventDescription,
-      participants: newEventParticipants
-        .split(",")
-        .map((p) => p.trim())
-        .filter(Boolean),
-      color: newEventCategory,
+      description: newEventDescription.trim(),
+      participants: participants.map((person) => ({
+        name: person.name,
+        email: person.email || "",
+        userId: person.userId || null,
+        employeeId: person.employeeId || null,
+      })),
+      repeatDays: newEventRepeatDays,
     };
+    setSaving(true);
+    setFormError("");
+    try {
+      const saved = editingId
+        ? await updateAgendaEvent(editingId, payload)
+        : await createAgendaEvent(payload);
+      await reloadEvents();
+      setNotice(mailNotice(saved?.mail, editingId ? "modification" : "invitation"));
+      setModalOpen(false);
+      setSelectedDay(newEventDate);
+      setCurrentDate(parseIso(newEventDate));
+      setError(null);
+    } catch (err) {
+      setFormError(err?.message || "Impossible d'enregistrer le rendez-vous");
+    } finally {
+      setSaving(false);
+    }
+  };
 
-    setEvents((prevEvents) => sortEvents([...prevEvents, newEvent]));
-    setModalOpen(false);
-    setSelectedDay(newEvent.date);
-    setCurrentDate(parseIso(newEvent.date));
+  const handleDeleteEvent = async (event) => {
+    const repeats = (event.repeatDays || []).length > 1;
+    const message = repeats
+      ? `Supprimer « ${event.title} » et ses répétitions ?`
+      : `Supprimer « ${event.title} » ?`;
+    if (!window.confirm(message)) return;
+    try {
+      const result = await deleteAgendaEvent(sourceIdOf(event));
+      setNotice(mailNotice(result?.mail, "annulation"));
+      if (String(editingId) === String(sourceIdOf(event))) setModalOpen(false);
+      await reloadEvents();
+      setError(null);
+    } catch (err) {
+      setError(err?.message || "Impossible de supprimer le rendez-vous");
+    }
   };
 
   const yearEventsByMonth = useMemo(
@@ -282,21 +608,20 @@ export default function AgendasRendezVous() {
     [events],
   );
 
-  const previousPeriod = () => {
-    if (viewMode === "annee") {
-      setCurrentDate((prev) => addYears(prev, -1));
-    } else {
-      setCurrentDate((prev) => clampDay(addMonths(prev, -1)));
-    }
+  const movePeriod = (direction) => {
+    const next = viewMode === "annee"
+      ? addYears(currentDate, direction)
+      : viewMode === "mois"
+        ? clampDay(addMonths(currentDate, direction))
+        : viewMode === "semaine"
+          ? addDays(currentDate, direction * 7)
+          : addDays(currentDate, direction);
+    setCurrentDate(next);
+    if (viewMode !== "annee") setSelectedDay(toIso(next));
   };
 
-  const nextPeriod = () => {
-    if (viewMode === "annee") {
-      setCurrentDate((prev) => addYears(prev, 1));
-    } else {
-      setCurrentDate((prev) => clampDay(addMonths(prev, 1)));
-    }
-  };
+  const previousPeriod = () => movePeriod(-1);
+  const nextPeriod = () => movePeriod(1);
 
   const selectMonth = (monthIndex) => {
     const nextDate = new Date(
@@ -352,6 +677,7 @@ export default function AgendasRendezVous() {
 
       <div className="administrations-agendas-calendar-card">
         <div className="administrations-agendas-calendar-card__top">
+          {viewMode === "apercu" ? <div /> : (
           <div className="administrations-agendas-calendar-controls">
             <button
               type="button"
@@ -383,9 +709,10 @@ export default function AgendasRendezVous() {
               <span className="administrations-agendas-nav-icon">›</span>
             </button>
           </div>
+          )}
           <div className="administrations-agendas-calendar-title-row">
             <div className="administrations-agendas-calendar-title">
-              {viewMode === "annee" ? yearLabel : monthLabel}
+              {periodTitle}
             </div>
             <button
               type="button"
@@ -397,6 +724,91 @@ export default function AgendasRendezVous() {
             </button>
           </div>
         </div>
+
+        {loading ? <p className="administrations-agendas-status">Chargement des rendez-vous…</p> : null}
+        {error ? <p className="administrations-agendas-status administrations-agendas-status--error">{error}</p> : null}
+        {notice ? <p className="administrations-agendas-status">{notice}</p> : null}
+
+        {viewMode === "apercu" && (
+          <div className="administrations-agendas-overview">
+            <div className="administrations-agendas-summary">
+              {SUMMARY_FILTERS.map((filter) => {
+                const list = agendaSummary[filter.key] || [];
+                return (
+                  <button
+                    key={filter.key}
+                    type="button"
+                    className={`administrations-agendas-summary__card ${summaryKey === filter.key ? "administrations-agendas-summary__card--active" : ""}`}
+                    onClick={() => setSummaryKey(filter.key)}
+                    aria-pressed={summaryKey === filter.key}
+                  >
+                    <span className="administrations-agendas-summary__body">
+                      <span className="administrations-agendas-summary__label">{filter.label}</span>
+                      <strong>{list.length}</strong>
+                      <small>{list[0]?.title || "Rien de prévu"}</small>
+                    </span>
+                    <span className="administrations-agendas-summary__icon">
+                      <SummaryIcon name={filter.key} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <h3 className="administrations-agendas-board__title">
+              {SUMMARY_FILTERS.find((filter) => filter.key === summaryKey)?.label}
+            </h3>
+            <div className="administrations-agendas-board">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Horaire</th>
+                    <th>Titre</th>
+                    <th>Catégorie</th>
+                    <th>Lieu</th>
+                    <th>Participants</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summaryEvents.length ? summaryEvents.map((event) => (
+                    <tr key={event.id}>
+                      <td>{formatDateLabel(event.date)}</td>
+                      <td>{event.allDay ? "Journée" : `${event.startTime} – ${event.endTime}`}</td>
+                      <td>{event.title}</td>
+                      <td>{event.category}</td>
+                      <td>{event.location || "—"}</td>
+                      <td>{(event.participants || []).length}</td>
+                      <td>
+                        <RowActionsMenu
+                          open={actionMenuId === event.id}
+                          onOpenChange={(next) => setActionMenuId(next ? event.id : null)}
+                          triggerClassName="products-actions-trigger administrations-agendas-actions__trigger"
+                          panelClassName="administrations-agendas-actions"
+                          items={[
+                            { key: "details", label: "Détails", icon: "eye" },
+                            { key: "edit", label: "Modifier", icon: "edit" },
+                            { key: "delete", label: "Supprimer", icon: "trash", danger: true },
+                          ]}
+                          onAction={(key) => {
+                            if (key === "details") setDetailEvent(event);
+                            if (key === "edit") handleOpenEdit(event);
+                            if (key === "delete") handleDeleteEvent(event);
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  )) : (
+                    <tr>
+                      <td colSpan={7} className="administrations-agendas-board__empty">Aucun rendez-vous pour cette période.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         {viewMode === "annee" && (
           <div className="administrations-agendas-year-view">
@@ -481,9 +893,13 @@ export default function AgendasRendezVous() {
                       {dayEvents.slice(0, 2).map((event) => (
                         <span
                           key={event.id}
-                          className={`administrations-agendas-day-badge administrations-agendas-day-badge--${event.color}`}
+                          className={`administrations-agendas-day-badge administrations-agendas-day-badge--${event.color || "orange"}`}
+                          onClick={(clickEvent) => {
+                            clickEvent.stopPropagation();
+                            handleOpenEdit(event);
+                          }}
                         >
-                          {event.startTime} • {event.title}
+                          {event.allDay ? "Journée" : event.startTime} • {event.title}
                         </span>
                       ))}
                       {dayEvents.length > 2 && (
@@ -509,29 +925,23 @@ export default function AgendasRendezVous() {
                     className={`administrations-agendas-week-day__header ${day.iso === selectedIso ? "administrations-agendas-week-day__header--active" : ""}`}
                     onClick={() => onDaySelect(day.iso)}
                   >
-                    <span>
-                      {
-                        WEEKDAYS[
-                          new Date(day.iso).getDay() === 0
-                            ? 6
-                            : new Date(day.iso).getDay() - 1
-                        ]
-                      }
-                    </span>
-                    <strong>{new Date(day.iso).getDate()}</strong>
+                    <span>{WEEKDAYS[(parseIso(day.iso).getDay() + 6) % 7]}</span>
+                    <strong>{parseIso(day.iso).getDate()}</strong>
                   </button>
                   <div className="administrations-agendas-week-day__events">
                     {day.events.map((event) => (
-                      <div
+                      <button
                         key={event.id}
-                        className={`administrations-agendas-event administrations-agendas-event--${event.color}`}
+                        type="button"
+                        className={`administrations-agendas-event administrations-agendas-event--${event.color || "orange"}`}
+                        onClick={() => handleOpenEdit(event)}
                       >
-                        <span>{event.startTime}</span>
+                        <span>{event.allDay ? "Journée" : event.startTime}</span>
                         <div>
                           <strong>{event.title}</strong>
                           <small>{event.location}</small>
                         </div>
-                      </div>
+                      </button>
                     ))}
                     {!day.events.length && (
                       <div className="administrations-agendas-week-empty">
@@ -558,21 +968,27 @@ export default function AgendasRendezVous() {
                     className="administrations-agendas-day-card"
                   >
                     <div className="administrations-agendas-day-card__time">
-                      <strong>{event.startTime}</strong>
-                      <span> - {event.endTime}</span>
+                      <strong>{event.allDay ? "Journée" : event.startTime}</strong>
+                      {event.allDay ? null : <span> - {event.endTime}</span>}
                     </div>
                     <div className="administrations-agendas-day-card__details">
                       <div className="administrations-agendas-day-card__title">
                         {event.title}
                       </div>
                       <div className="administrations-agendas-day-card__meta">
-                        <span>{event.location}</span>
-                        <span>{event.participants.join(", ")}</span>
+                        {event.location ? <span>{event.location}</span> : null}
+                        {(event.participants || []).length ? (
+                          <span>{event.participants.map(participantName).filter(Boolean).join(", ")}</span>
+                        ) : null}
                       </div>
-                      <p>{event.description}</p>
+                      {event.description ? <p>{event.description}</p> : null}
+                      <div className="administrations-agendas-day-card__actions">
+                        <button type="button" onClick={() => handleOpenEdit(event)}>Modifier</button>
+                        <button type="button" onClick={() => handleDeleteEvent(event)}>Supprimer</button>
+                      </div>
                     </div>
                     <span
-                      className={`administrations-agendas-day-card__chip administrations-agendas-day-card__chip--${event.color}`}
+                      className={`administrations-agendas-day-card__chip administrations-agendas-day-card__chip--${event.color || "orange"}`}
                     >
                       {event.category}
                     </span>
@@ -589,10 +1005,73 @@ export default function AgendasRendezVous() {
       </div>
 
       <SurfaceModal
+        open={Boolean(detailEvent)}
+        onClose={() => setDetailEvent(null)}
+        className="administrations-agendas-surface"
+        ariaLabel="Détail du rendez-vous"
+      >
+        {detailEvent ? (
+          <div className="administrations-agendas-detail">
+            <div className="administrations-agendas-detail__header">
+              <h2>{detailEvent.title}</h2>
+              <button type="button" onClick={() => setDetailEvent(null)} aria-label="Fermer">×</button>
+            </div>
+            <dl>
+              <div>
+                <dt>Date</dt>
+                <dd>{formatDateLabel(detailEvent.date)}</dd>
+              </div>
+              <div>
+                <dt>Horaire</dt>
+                <dd>{detailEvent.allDay ? "Toute la journée" : `${detailEvent.startTime} – ${detailEvent.endTime}`}</dd>
+              </div>
+              <div>
+                <dt>Catégorie</dt>
+                <dd>{detailEvent.category}</dd>
+              </div>
+              <div>
+                <dt>Lieu</dt>
+                <dd>{detailEvent.location || "—"}</dd>
+              </div>
+              <div>
+                <dt>Participants</dt>
+                <dd>
+                  {(detailEvent.participants || []).map(participantName).filter(Boolean).join(", ") || "—"}
+                </dd>
+              </div>
+              {repeatLabel(detailEvent.repeatDays) ? (
+                <div>
+                  <dt>Répétition</dt>
+                  <dd>{repeatLabel(detailEvent.repeatDays)}</dd>
+                </div>
+              ) : null}
+              <div>
+                <dt>Description</dt>
+                <dd>{detailEvent.description || "—"}</dd>
+              </div>
+            </dl>
+            <div className="administrations-agendas-detail__footer">
+              <button type="button" onClick={() => setDetailEvent(null)}>Fermer</button>
+              <button
+                type="button"
+                onClick={() => {
+                  const event = detailEvent;
+                  setDetailEvent(null);
+                  handleOpenEdit(event);
+                }}
+              >
+                Modifier
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </SurfaceModal>
+
+      <SurfaceModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         className="administrations-agendas-surface"
-        ariaLabel="Ajouter un événement"
+        ariaLabel={editingId ? "Modifier le rendez-vous" : "Ajouter un rendez-vous"}
       >
         <div
           className="administrations-agendas-add-event-modal"
@@ -600,7 +1079,7 @@ export default function AgendasRendezVous() {
           aria-modal="true"
         >
           <div className="administrations-agendas-add-event-modal__header">
-            <h2>Ajouter un nouvel événement</h2>
+            <h2>{editingId ? "Modifier le rendez-vous" : "Ajouter un rendez-vous"}</h2>
             <button
               type="button"
               className="administrations-agendas-add-event-modal__close"
@@ -611,241 +1090,199 @@ export default function AgendasRendezVous() {
           </div>
 
           <div className="administrations-agendas-add-event-modal__body">
-            <div className="administrations-agendas-add-event-modal__field administrations-agendas-add-event-modal__field--full">
-              <label>Titre de la réunion</label>
-              <input
-                type="text"
-                value={newEventTitle}
-                onChange={(e) => setNewEventTitle(e.target.value)}
-                placeholder="Titre de la réunion..."
-              />
+            <div className="administrations-agendas-add-event-modal__when">
+              <label className="administrations-agendas-add-event-modal__field">
+                <span>Titre</span>
+                <input
+                  type="text"
+                  value={newEventTitle}
+                  onChange={(e) => setNewEventTitle(e.target.value)}
+                  placeholder="Ex. Point commercial"
+                />
+              </label>
+
+              <label className="administrations-agendas-add-event-modal__field">
+                <span>Catégorie</span>
+                <select
+                  value={newEventCategory}
+                  onChange={(e) => setNewEventCategory(e.target.value)}
+                >
+                  {CATEGORIES.map((item) => (
+                    <option key={item.label} value={item.label}>{item.label}</option>
+                  ))}
+                </select>
+              </label>
             </div>
 
-            <div className="administrations-agendas-add-event-modal__section-row">
-              <div className="administrations-agendas-add-event-modal__section-label">
-                <span className="administrations-agendas-add-event-modal__section-icon">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 18 18"
-                    fill="none"
-                    aria-hidden
-                  >
-                    <path
-                      d="M9 1.5a7.5 7.5 0 107.5 7.5A7.509 7.509 0 009 1.5zm.75 8.25H6.75V6.75h1.5V4.5h1.5v5.25z"
-                      fill="#8A7E77"
-                    />
-                  </svg>
-                </span>
-                <span>Date et heure</span>
-              </div>
-              <select
-                className="administrations-agendas-add-event-modal__timezone"
-                value="Europe/Paris"
-                disabled
-              >
-                <option>Fuseau horaire</option>
-              </select>
-            </div>
-
-            <div className="administrations-agendas-add-event-modal__field">
-              <label>Date de la réunion</label>
-              <div className="administrations-agendas-add-event-modal__input-with-icon">
+            <div className="administrations-agendas-add-event-modal__when">
+              <label className="administrations-agendas-add-event-modal__field">
+                <span>Date</span>
                 <input
                   type="date"
                   value={newEventDate}
                   onChange={(e) => setNewEventDate(e.target.value)}
                 />
-                <span className="administrations-agendas-add-event-modal__input-icon">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden
-                  >
-                    <path
-                      d="M3.333 1.333h.834V2.667H3.333V1.333zm8.5 0h.833V2.667h-.833V1.333zM2.667 4h10.666v8.667H2.667V4zm-1.334.833V13.333c0 .368.3.667.667.667h10.666a.667.667 0 00.667-.667V4.833H1.333zM4 2.667h8V4H4V2.667z"
-                      fill="#8A7E77"
-                    />
-                  </svg>
-                </span>
+              </label>
+              <div className="administrations-agendas-add-event-modal__all-day">
+                <span>Toute la journée</span>
+                <button
+                  type="button"
+                  className={`administrations-agendas-add-event-modal__switch ${newEventAllDay ? "administrations-agendas-add-event-modal__switch--on" : ""}`}
+                  aria-pressed={newEventAllDay}
+                  onClick={() => setNewEventAllDay((prev) => !prev)}
+                >
+                  <span className="administrations-agendas-add-event-modal__switch-knob" />
+                </button>
               </div>
             </div>
 
-            <div className="administrations-agendas-add-event-modal__row administrations-agendas-add-event-modal__row--time-range">
-              <div className="administrations-agendas-add-event-modal__field">
-                <label>De</label>
-                <div className="administrations-agendas-add-event-modal__input-with-icon">
+            {newEventAllDay ? null : (
+              <div className="administrations-agendas-add-event-modal__when">
+                <label className="administrations-agendas-add-event-modal__field">
+                  <span>De</span>
                   <input
                     type="time"
                     value={newEventStart}
                     onChange={(e) => setNewEventStart(e.target.value)}
-                    disabled={newEventAllDay}
                   />
-                  <span className="administrations-agendas-add-event-modal__input-icon">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      aria-hidden
-                    >
-                      <path
-                        d="M8 1.333a6.667 6.667 0 100 13.334A6.667 6.667 0 008 1.333zm.333 7.334H5.333V7.333h2.667V4.333h1.334v4.334z"
-                        fill="#8A7E77"
-                      />
-                    </svg>
-                  </span>
-                </div>
-              </div>
-              <div className="administrations-agendas-add-event-modal__field">
-                <label>À</label>
-                <div className="administrations-agendas-add-event-modal__input-with-icon">
+                </label>
+                <label className="administrations-agendas-add-event-modal__field">
+                  <span>À</span>
                   <input
                     type="time"
                     value={newEventEnd}
                     onChange={(e) => setNewEventEnd(e.target.value)}
-                    disabled={newEventAllDay}
                   />
-                  <span className="administrations-agendas-add-event-modal__input-icon">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      aria-hidden
-                    >
-                      <path
-                        d="M8 1.333a6.667 6.667 0 100 13.334A6.667 6.667 0 008 1.333zm.333 7.334H5.333V7.333h2.667V4.333h1.334v4.334z"
-                        fill="#8A7E77"
-                      />
-                    </svg>
-                  </span>
-                </div>
+                </label>
               </div>
-            </div>
+            )}
 
-            <div className="administrations-agendas-add-event-modal__field">
-              <label>Lieu</label>
-              <div className="administrations-agendas-add-event-modal__input-with-icon">
+            <div className="administrations-agendas-add-event-modal__when">
+              <label className="administrations-agendas-add-event-modal__field">
+                <span>Lieu</span>
                 <input
                   type="text"
                   value={newEventLocation}
                   onChange={(e) => setNewEventLocation(e.target.value)}
-                  placeholder="Choisir un lieu"
+                  placeholder="Salle, adresse ou visio"
                 />
-                <span className="administrations-agendas-add-event-modal__input-icon">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden
-                  >
-                    <path
-                      d="M8 1.333a4.667 4.667 0 00-4.667 4.667c0 2.8 3.667 7 4.333 7.667.333-.333 4.333-4.8 4.333-7.667A4.667 4.667 0 008 1.333zm0 6.334a1.334 1.334 0 110-2.668 1.334 1.334 0 010 2.668z"
-                      fill="#8A7E77"
-                    />
-                  </svg>
-                </span>
-              </div>
-            </div>
+              </label>
 
-            <div className="administrations-agendas-add-event-modal__field">
-              <label>Participants</label>
-              <div className="administrations-agendas-add-event-modal__input-with-icon">
+              <div className="administrations-agendas-add-event-modal__field administrations-agendas-add-event-modal__people-field">
+                <span>Participants</span>
+                <div className="administrations-agendas-add-event-modal__people-anchor">
                 <input
                   type="text"
-                  value={newEventParticipants}
-                  onChange={(e) => setNewEventParticipants(e.target.value)}
-                  placeholder="Ajouter des participants"
+                  value={participantQuery}
+                  onChange={(e) => {
+                    setParticipantQuery(e.target.value);
+                    setParticipantOpen(true);
+                  }}
+                  onFocus={() => setParticipantOpen(true)}
+                  onBlur={() => setParticipantOpen(false)}
+                  placeholder="Choisir une personne"
+                  aria-expanded={participantOpen}
+                  autoComplete="off"
                 />
-                <span className="administrations-agendas-add-event-modal__input-icon">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden
-                  >
-                    <path
-                      d="M8 8a2.667 2.667 0 100-5.334A2.667 2.667 0 008 8zm0 1.333c-2.333 0-7 1.167-7 3.5v.5h14v-.5c0-2.333-4.667-3.5-7-3.5z"
-                      fill="#8A7E77"
-                    />
-                  </svg>
-                </span>
+                {participantOpen && participantChoices.length ? (
+                  <ul className="administrations-agendas-add-event-modal__people" role="listbox">
+                    {participantChoices.map((person) => (
+                      <li key={person.key}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => addParticipant(person)}
+                        >
+                          <strong>{person.name}</strong>
+                          <span>{person.detail || person.email}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                </div>
               </div>
             </div>
 
-            {newEventParticipants.trim() && (
-              <div className="administrations-agendas-add-event-modal__chips">
-                {newEventParticipants
-                  .split(",")
-                  .map((participant) => participant.trim())
-                  .filter(Boolean)
-                  .map((participant) => (
-                    <span
-                      key={participant}
-                      className="administrations-agendas-add-event-modal__chip"
-                    >
-                      <span className="administrations-agendas-add-event-modal__chip-avatar" />
-                      {participant}
-                    </span>
-                  ))}
-              </div>
-            )}
+            <div className="administrations-agendas-add-event-modal__guest-line">
+              <label htmlFor="agenda-guest-email">E-mail externe</label>
+              <input
+                id="agenda-guest-email"
+                type="email"
+                value={guestDraft}
+                onChange={(e) => {
+                  setGuestDraft(e.target.value);
+                  if (guestError) setGuestError("");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addGuestEmail();
+                  }
+                }}
+                placeholder="prenom@exemple.com"
+                autoComplete="off"
+              />
+              <button
+                type="button"
+                className="administrations-agendas-add-event-modal__guest-add"
+                onClick={() => addGuestEmail()}
+              >
+                Ajouter
+              </button>
+              {guestError ? <p className="administrations-agendas-add-event-modal__guest-error">{guestError}</p> : null}
+            </div>
 
-            <div className="administrations-agendas-add-event-modal__repeat-card">
-              <div className="administrations-agendas-add-event-modal__repeat-row">
-                <div className="administrations-agendas-add-event-modal__section-label">
-                  <span className="administrations-agendas-add-event-modal__section-icon">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="18"
-                      height="18"
-                      viewBox="0 0 18 18"
-                      fill="none"
-                      aria-hidden
+            {selectedParticipants.length ? (
+              <div className="administrations-agendas-add-event-modal__chips">
+                {selectedParticipants.map((person) => (
+                  <span key={person.key} className="administrations-agendas-add-event-modal__chip">
+                    {person.name}
+                    <button
+                      type="button"
+                      aria-label={`Retirer ${person.name}`}
+                      onClick={() => setSelectedParticipants((prev) => prev.filter((item) => item.key !== person.key))}
                     >
-                      <path
-                        d="M8 3.5a4.5 4.5 0 014.216 3.008h-1.015a3.5 3.5 0 10.423 1.5h2.204c-.35-2.47-2.112-4.455-4.405-4.803V2.5h-1V3.5zm-4.548 3.333l-.983.983A4.5 4.5 0 003.5 10.5h1.016a3.5 3.5 0 11-.423-1.5H1.853c.35 2.47 2.112 4.455 4.405 4.803v2.034h1v-2.034a4.5 4.5 0 01-4.403-4.807z"
-                        fill="#8A7E77"
-                      />
-                    </svg>
+                      ×
+                    </button>
                   </span>
-                  <span>Répétition</span>
-                </div>
-                <div className="administrations-agendas-add-event-modal__toggle-row">
-                  <span>Toute la journée</span>
-                  <button
-                    type="button"
-                    className={`administrations-agendas-add-event-modal__toggle-button ${newEventAllDay ? "administrations-agendas-add-event-modal__toggle-button--active" : ""}`}
-                    onClick={() => setNewEventAllDay((prev) => !prev)}
-                  >
-                    <span className="administrations-agendas-add-event-modal__toggle-switch" />
-                  </button>
-                </div>
-              </div>
-              <div className="administrations-agendas-add-event-modal__repeat-days">
-                {["L", "M", "M", "J", "V", "S", "D"].map((label, index) => (
-                  <button
-                    key={`${label}-${index}`}
-                    type="button"
-                    className={`administrations-agendas-add-event-modal__weekday ${newEventRepeatDays.includes((index + 1) % 7) ? "administrations-agendas-add-event-modal__weekday--active" : ""}`}
-                    onClick={() => toggleRepeatDay((index + 1) % 7)}
-                  >
-                    {label}
-                  </button>
                 ))}
               </div>
-            </div>
+            ) : null}
+
+            <fieldset
+              className="administrations-agendas-add-event-modal__repeat-card"
+              title="Plusieurs jours cochés répètent le rendez-vous chaque semaine."
+            >
+              <legend>Répétition</legend>
+              <div className="administrations-agendas-add-event-modal__repeat-days">
+                {["L", "M", "M", "J", "V", "S", "D"].map((label, index) => {
+                  const day = (index + 1) % 7;
+                  const active = newEventRepeatDays.includes(day);
+                  return (
+                    <button
+                      key={`${label}-${index}`}
+                      type="button"
+                      aria-pressed={active}
+                      className={`administrations-agendas-add-event-modal__weekday ${active ? "administrations-agendas-add-event-modal__weekday--active" : ""}`}
+                      onClick={() => toggleRepeatDay(day)}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <label className="administrations-agendas-add-event-modal__field">
+              <span>Description</span>
+              <textarea
+                value={newEventDescription}
+                onChange={(e) => setNewEventDescription(e.target.value)}
+                placeholder="Ordre du jour, contexte…"
+              />
+            </label>
+            {formError ? <p className="administrations-agendas-add-event-modal__error">{formError}</p> : null}
           </div>
 
           <div className="administrations-agendas-add-event-modal__footer">
@@ -857,12 +1294,26 @@ export default function AgendasRendezVous() {
               Annuler
             </button>
             <div style={{ flex: 1 }} />
+            {editingId ? (
+              <button
+                type="button"
+                className="administrations-agendas-add-event-modal__delete"
+                onClick={() => handleDeleteEvent({
+                  id: editingId,
+                  title: newEventTitle || "ce rendez-vous",
+                  repeatDays: newEventRepeatDays,
+                })}
+              >
+                Supprimer
+              </button>
+            ) : null}
             <button
               type="button"
               className="administrations-agendas-add-event-modal__save"
               onClick={handleSaveNewEvent}
+              disabled={saving}
             >
-              Enregistrer
+              {saving ? "Enregistrement…" : "Enregistrer"}
             </button>
           </div>
         </div>

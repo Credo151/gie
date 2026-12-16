@@ -59,7 +59,8 @@ export function installApiFetch({ onUnauthorized, onPasswordChangeRequired } = {
     });
 
     if (response.status === 401 && !NO_REDIRECT_ON_401.includes(apiPath(url))) {
-      onUnauthorized?.();
+      const body = await response.clone().json().catch(() => null);
+      onUnauthorized?.(body);
     } else if (response.status === 403) {
       const body = await response.clone().json().catch(() => null);
       if (body?.code === PASSWORD_CHANGE_REQUIRED) onPasswordChangeRequired?.();

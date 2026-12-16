@@ -2,6 +2,7 @@
 
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import { ALL_MODULE_KEYS, DEMO_MODE, LOGIN, LOGIN_DEMO } from "../constants/routes";
+import { IS_LOCAL_API } from "./dataConfig";
 import { resolveUserModules } from "../constants/sidebarModules";
 import { clearCompanyScopedCaches } from "./sessionCleanup";
 
@@ -164,6 +165,10 @@ class AuthService {
     try {
       const response = await fetch(`${API_BASE_URL}/auth/me`);
       if (response.status === 401) {
+        const body = await response.clone().json().catch(() => null);
+        if (body?.code === "ACCOUNT_NOT_FOUND" && body?.message) {
+          this.stashLoginNotice(body.message);
+        }
         this.clearLocalSession();
         return null;
       }
@@ -274,7 +279,29 @@ class AuthService {
 
   /** Route de retour après déconnexion / session expirée. */
   getLoginPath() {
+    if (IS_LOCAL_API) return LOGIN;
     return DEMO_MODE || this.isDemoLoginSession() ? LOGIN_DEMO : LOGIN;
+  }
+
+  /** Message affiché une fois sur la page de connexion (compte d'une entreprise supprimée). */
+  stashLoginNotice(message) {
+    const text = String(message || "").trim();
+    if (!text) return;
+    try {
+      sessionStorage.setItem("gie_login_notice", text);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  consumeLoginNotice() {
+    try {
+      const text = sessionStorage.getItem("gie_login_notice") || "";
+      sessionStorage.removeItem("gie_login_notice");
+      return text;
+    } catch {
+      return "";
+    }
   }
 
   /** Supprime le profil local sans appeler l'API (session déjà expirée). */

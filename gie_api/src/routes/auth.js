@@ -195,6 +195,12 @@ router.post("/login", loginIpLimiter, loginAccountLimiter, async (req, res) => {
     try {
       await assertCompanyActive(userRow.company_id);
     } catch (err) {
+      if (err.status === 404) {
+        return res.status(401).json({
+          message: "Compte introuvable",
+          code: "ACCOUNT_NOT_FOUND",
+        });
+      }
       return res.status(err.status || 403).json({ message: err.message });
     }
   }
@@ -250,6 +256,12 @@ router.post("/login-email", loginIpLimiter, loginAccountLimiter, async (req, res
     try {
       await assertCompanyActive(userRow.company_id);
     } catch (err) {
+      if (err.status === 404) {
+        return res.status(401).json({
+          message: "Compte introuvable",
+          code: "ACCOUNT_NOT_FOUND",
+        });
+      }
       return res.status(err.status || 403).json({ message: err.message });
     }
   }

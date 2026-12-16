@@ -5,7 +5,7 @@
  */
 
 import authService from "./authService";
-import { ADMIN_BASE } from "../constants/routes";
+import { ADMIN_BASE, RH_BASE } from "../constants/routes";
 import { PLATFORM_STAFF_ROLES } from "../constants/platformRoles";
 
 const STORAGE_PREFIX = "gie_notifications_v1_";
@@ -14,6 +14,7 @@ const LEGACY_STORAGE_KEY = "gie_notifications_v1";
 const EVENT = "gie:notifications-changed";
 const PLATFORM_SCOPE = "platform";
 const PENDING_DEMANDES_NOTIF_ID = "platform-pending-demandes";
+const PENDING_CONGES_NOTIF_ID = "rh-pending-conges";
 
 /** @typedef {{ id: string, title: string, body: string, createdAt: string, read: boolean, href?: string }} AppNotification */
 
@@ -119,6 +120,38 @@ export function syncPlatformApplicationNotifications(pendingCount) {
     createdAt: existing?.createdAt || new Date().toISOString(),
     read: false,
     href: `${ADMIN_BASE}/demandes`,
+  };
+
+  save([nextItem, ...current]);
+  return [nextItem, ...current];
+}
+
+/**
+ * Met à jour la cloche entreprise selon les demandes de congé encore en attente.
+ * @param {number} pendingCount
+ */
+export function syncPendingCongesNotifications(pendingCount) {
+  if (isPlatformStaffUser()) return listNotifications();
+
+  const count = Math.max(0, Number(pendingCount) || 0);
+  const current = listNotifications().filter((n) => n.id !== PENDING_CONGES_NOTIF_ID);
+
+  if (count <= 0) {
+    save(current);
+    return current;
+  }
+
+  const existing = listNotifications().find((n) => n.id === PENDING_CONGES_NOTIF_ID);
+  const nextItem = {
+    id: PENDING_CONGES_NOTIF_ID,
+    title: count === 1 ? "1 demande de congé en attente" : `${count} demandes de congé en attente`,
+    body:
+      count === 1
+        ? "Une demande de congé attend une décision."
+        : "Des demandes de congé attendent une décision.",
+    createdAt: existing?.createdAt || new Date().toISOString(),
+    read: false,
+    href: `${RH_BASE}/conges`,
   };
 
   save([nextItem, ...current]);

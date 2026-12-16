@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { REGISTER } from "../constants/routes";
+import { API_BASE_URL } from "../services/dataConfig";
 import authService from "../services/authService";
 import { getHomeRouteForUser } from "../utils/authRedirect";
 import BrandLogo from "../components/navigation/BrandLogo";
@@ -14,20 +15,38 @@ import { setDocumentTitle } from "../utils/documentTitle";
 import "../styles/styles.css";
 import "../styles/sidebar.css";
 
-const QUICK_ACCOUNTS = [
-  {
-    id: "entreprise",
-    label: "Entreprise",
-    email: "groupadmin@kpolygone.com",
-    password: "FFTEPYixcBEr0@",
-  },
-  {
-    id: "employe",
-    label: "Employé",
-    email: "employe.amelie@kpolygone.com",
-    password: "Employe@123!",
-  },
-];
+const LOCAL_API = /localhost|127\.0\.0\.1/.test(API_BASE_URL);
+
+/** Comptes du seed SQLite en local ; comptes K-POLYGONE sur la démo en ligne. */
+const QUICK_ACCOUNTS = LOCAL_API
+  ? [
+      {
+        id: "entreprise",
+        label: "Entreprise",
+        email: "admin@gie-platform.com",
+        password: "admin123",
+      },
+      {
+        id: "employe",
+        label: "Employé",
+        email: "jeanne@gmail.com",
+        password: "employe123",
+      },
+    ]
+  : [
+      {
+        id: "entreprise",
+        label: "Entreprise",
+        email: "groupadmin@kpolygone.com",
+        password: "FFTEPYixcBEr0@",
+      },
+      {
+        id: "employe",
+        label: "Employé",
+        email: "employe.amelie@kpolygone.com",
+        password: "Employe@123!",
+      },
+    ];
 
 export default function LoginDemo() {
   const navigate = useNavigate();
@@ -35,7 +54,7 @@ export default function LoginDemo() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => authService.consumeLoginNotice());
   const passwordRef = useRef(null);
 
   useEffect(() => {

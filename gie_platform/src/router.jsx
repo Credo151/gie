@@ -9,9 +9,11 @@ import {
   LEGACY_ADMIN_BASE,
   LEGACY_DASHBOARD_ADMIN,
   LEGACY_DASHBOARD_SUPER_ADMIN,
+  LOGIN,
   LOGIN_DEMO,
   SUPER_ADMIN_BASE,
 } from "./constants/routes";
+import { IS_LOCAL_API } from "./services/dataConfig";
 import Login from "./pages/Login";
 import LoginDemo from "./pages/LoginDemo";
 import ChangerMotDePasse from "./pages/ChangerMotDePasse";
@@ -186,7 +188,10 @@ function RedirectVueGroupeDetailToParametres() {
 export default function Router() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to={DEMO_MODE ? LOGIN_DEMO : ACCUEIL} replace />} />
+      <Route
+        path="/"
+        element={<Navigate to={IS_LOCAL_API || !DEMO_MODE ? ACCUEIL : LOGIN_DEMO} replace />}
+      />
       <Route path={`${LEGACY_ADMIN_BASE}/*`} element={<RedirectionAncienAdmin />} />
       {MODULES_ENTREPRISE.map((module) => (
         <Route
@@ -214,7 +219,10 @@ export default function Router() {
       <Route path="/inscription" element={<Inscription />} />
       <Route path="/quitus" element={<PresentationQuitus />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/connexxionn" element={<LoginDemo />} />
+      <Route
+        path="/connexxionn"
+        element={IS_LOCAL_API ? <Navigate to={LOGIN} replace /> : <LoginDemo />}
+      />
       <Route path="/changer-mot-de-passe" element={<ChangerMotDePasse />} />
       <Route path="/definir-mot-de-passe" element={<DefinirMotDePasse />} />
       <Route path="/paiement/:token" element={<PaiementFacture />} />

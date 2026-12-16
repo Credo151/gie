@@ -1,7 +1,38 @@
 import { mapCongeRow } from "../db.js";
 import { many, one, run } from "../db/client.js";
 import { validateCongeAgainstSolde } from "../domain/congesSolde.js";
+import { sanitizeFileName, validateDocumentSource } from "../utils/fileUpload.js";
 import { syncEmployeStatutFromConges } from "./employesService.js";
+import {
+  notifyCongeAccepted,
+  notifySuperiorOfCongeRequest,
+} from "./employeeNotificationsService.js";
+
+function httpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+function normalizeDemiJournee(value) {
+  return String(value || "").trim() === "Oui" ? "Oui" : "Non";
+}
+
+function normalizeJustificatif(value) {
+  if (value == null || value === "") return null;
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw httpError(400, "Justificatif invalide");
+  }
+  const source = String(value.url || value.dataUrl || "").trim();
+  const filename = sanitizeFileName(value.filename || value.name);
+  if (!source && !filename) return null;
+  if (!source) throw httpError(400, "Le justificatif est incomplet");
+  const checked = validateDocumentSource(source, {
+    declaredType: value.mimeType || value.type || undefined,
+    fileName: filename || undefined,
+  });
+  return { filename: filename || "justificatif", url: checked.url };
+}
 
 export async function listConges(companyId, filters = {}) {
   let sql = "SELECT * FROM conges WHERE company_id = @companyId";
@@ -51,10 +82,13 @@ export async function createConge(companyId, payload) {
     throw err;
   }
 
+  const demiJournee = normalizeDemiJournee(payload.demiJournee);
+  const justificatif = normalizeJustificatif(payload.justificatif);
+
   const extra = {};
   if (payload.chronologie) extra.chronologie = payload.chronologie;
-  if (payload.justificatif) extra.justificatif = payload.justificatif;
-  if (payload.demiJournee) extra.demiJournee = payload.demiJournee;
+  if (justificatif) extra.justificatif = justificatif;
+  extra.demiJournee = demiJournee;
 
   const { id } = await run(
     `
@@ -90,7 +124,15 @@ export async function createConge(companyId, payload) {
     },
   );
 
-  return getCongeById(id, companyId);
+  const created = await getCongeById(id, companyId);
+  if (created?.statut === "En attente") {
+    try {
+      await notifySuperiorOfCongeRequest(companyId, created);
+    } catch (err) {
+      console.error("Notification supérieur :", err.message);
+    }
+  }
+  return created;
 }
 
 export async function updateCongeStatut(companyId, id, { statut, validePar, commentaireRh }) {
@@ -137,6 +179,14 @@ export async function updateCongeStatut(companyId, id, { statut, validePar, comm
   );
 
   await syncEmployeStatutFromConges(companyId, existing.employeId);
+
+  if (existing.statut !== "Validé" && statut === "Validé") {
+    try {
+      await notifyCongeAccepted(companyId, existing);
+    } catch (err) {
+      console.error("Notification congé accepté :", err.message);
+    }
+  }
 
   return getCongeById(id, companyId);
 }

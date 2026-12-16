@@ -22,6 +22,7 @@ import {
 } from "../../components/features/ressources-humaines/RhDashboardIcons";
 import {
   getGroupOverview,
+  listGroupMothers,
   syncSubsidiariesFromHolding,
 } from "../../services/groupService";
 import { formatMontantFcfa } from "../../services/paieService";
@@ -123,6 +124,7 @@ export default function VueGroupeRh() {
   const reload = useCallback(() => {
     setLoading(true);
     setError("");
+    listGroupMothers().catch(() => {});
     getGroupOverview()
       .then((data) => {
         const user = authService.getUser();

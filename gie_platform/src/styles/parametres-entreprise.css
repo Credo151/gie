@@ -167,6 +167,19 @@
 }
 
 
+/* Fiche et matricule côte à côte ; le tableau de coordonnées reste en dessous. */
+.pe-info-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 24rem);
+  gap: 1rem;
+  align-items: start;
+  width: 100%;
+}
+
+.pe-info-layout > .pe-info-table-wrap {
+  grid-column: 1 / -1;
+}
+
 /* Info entreprise — fiche + tableau */
 .pe-info-sheet {
   display: grid;
@@ -520,9 +533,13 @@
 
 .pe-matricule-panel__head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.35rem 0.5rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+}
+
+.pe-info-layout .pe-matricule-fields__grid {
+  grid-template-columns: 1fr 1fr;
 }
 
 .pe-matricule-panel__title {
@@ -650,9 +667,23 @@
   }
 }
 
+@media (max-width: 960px) {
+  .pe-info-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .pe-info-layout .pe-matricule-fields__grid {
+    grid-template-columns: minmax(7.5rem, 10rem) minmax(0, 1fr) auto auto;
+  }
+}
+
 @media (max-width: 640px) {
   .pe-info-sheet {
     padding: 1.15rem 1.1rem 1.35rem;
+  }
+
+  .pe-info-layout .pe-matricule-fields__grid {
+    grid-template-columns: 1fr 1fr;
   }
 }
 

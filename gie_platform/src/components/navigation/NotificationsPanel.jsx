@@ -18,7 +18,14 @@ function formatRelative(iso) {
   return `Il y a ${days} j`;
 }
 
-export default function NotificationsPanel({ open, onClose, items, onChange }) {
+export default function NotificationsPanel({
+  open,
+  onClose,
+  items,
+  onChange,
+  onMarkRead,
+  onMarkAll,
+}) {
   const panelRef = useRef(null);
   const navigate = useNavigate();
   const list = items ?? listNotifications();
@@ -44,15 +51,24 @@ export default function NotificationsPanel({ open, onClose, items, onChange }) {
 
   if (!open) return null;
 
-  const handleOpen = (n) => {
-    const next = markAsRead(n.id);
-    onChange?.(next);
+  const handleOpen = async (n) => {
+    try {
+      const next = onMarkRead ? await onMarkRead(n) : markAsRead(n.id);
+      onChange?.(next);
+    } catch {
+      /* La cloche se resynchronise au prochain chargement. */
+    }
     onClose?.();
     if (n.href) navigate(n.href);
   };
 
-  const handleMarkAll = () => {
-    onChange?.(markAllAsRead());
+  const handleMarkAll = async () => {
+    try {
+      const next = onMarkAll ? await onMarkAll() : markAllAsRead();
+      onChange?.(next);
+    } catch {
+      /* La cloche se resynchronise au prochain chargement. */
+    }
   };
 
   return (

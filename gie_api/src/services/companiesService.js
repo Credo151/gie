@@ -146,19 +146,48 @@ async function getParentInfo(db, parentId) {
   };
 }
 
-function listSubsidiaryRows(db, parentId) {
+function listChildren(db, parentId, companyType) {
   return db.many(
     `
     SELECT c.*,
       (SELECT COUNT(*) FROM employes e WHERE e.company_id = c.id) AS "employesCount",
       (SELECT COUNT(*) FROM users u WHERE u.company_id = c.id) AS "usersCount"
     FROM companies c
-    WHERE c.parent_id = ? AND c.company_type = 'subsidiary'
+    WHERE c.parent_id = ? AND c.company_type = ?
       AND c.deleted_at IS NULL
     ORDER BY c.name ASC
   `,
-    [Number(parentId)],
+    [Number(parentId), companyType],
   );
+}
+
+/**
+ * Périmètre d'un siège ou d'une mère :
+ * mères directes, filiales directes, et filiales des mères.
+ */
+export async function countGroupStructure(rootId) {
+  const id = Number(rootId);
+  const mothers = await one(
+    `SELECT COUNT(*) AS n FROM companies
+     WHERE parent_id = ? AND company_type = ? AND deleted_at IS NULL`,
+    [id, MOTHER],
+  );
+  const subsidiaries = await one(
+    `SELECT COUNT(*) AS n FROM companies c
+     WHERE c.deleted_at IS NULL AND c.company_type = ?
+       AND (
+         c.parent_id = ?
+         OR c.parent_id IN (
+           SELECT id FROM companies
+           WHERE parent_id = ? AND company_type = ? AND deleted_at IS NULL
+         )
+       )`,
+    [SUBSIDIARY, id, id, MOTHER],
+  );
+  return {
+    mothersCount: Number(mothers?.n ?? 0),
+    subsidiariesCount: Number(subsidiaries?.n ?? 0),
+  };
 }
 
 export function getCompanyRecord(companyId) {
@@ -214,11 +243,8 @@ export async function isSubsidiaryOf(holdingId, subsidiaryId) {
 }
 
 export async function countSubsidiaries(holdingId) {
-  const row = await one(
-    `SELECT COUNT(*) AS n FROM companies WHERE parent_id = ? AND company_type = 'subsidiary' AND deleted_at IS NULL`,
-    [Number(holdingId)],
-  );
-  return row?.n ?? 0;
+  const { subsidiariesCount } = await countGroupStructure(holdingId);
+  return subsidiariesCount;
 }
 
 /** Vue groupe : siège (holding) ou entreprise mère. */
@@ -262,13 +288,16 @@ export async function listCompanies(filters = {}) {
   const companies = [];
   for (const row of rows) {
     const parent = await getParentInfo(sharedClient, row.parent_id);
-    const subsidiariesCount =
-      row.company_type === HOLDING ? await countSubsidiaries(row.id) : 0;
+    const structure =
+      row.company_type === HOLDING || row.company_type === MOTHER
+        ? await countGroupStructure(row.id)
+        : { mothersCount: 0, subsidiariesCount: 0 };
 
     companies.push(
       mapCompanyRow(row, await getCompanyModules(sharedClient, row.id), {
         parent,
-        subsidiariesCount,
+        mothersCount: structure.mothersCount,
+        subsidiariesCount: structure.subsidiariesCount,
       }),
     );
   }
@@ -297,17 +326,14 @@ export async function getCompanyById(id, db = sharedClient) {
   );
 
   const parent = await getParentInfo(db, row.parent_id);
-  const subsidiaries = [];
-  if (row.company_type === HOLDING) {
-    for (const sub of await listSubsidiaryRows(db, row.id)) {
-      subsidiaries.push(mapCompanyRow(sub, await getCompanyModules(db, sub.id)));
-    }
-  }
+  const { mothers, subsidiaries } = await loadGroupTree(db, row);
 
   return {
     ...mapCompanyRow(row, await getCompanyModules(db, row.id), {
       parent,
+      mothers,
       subsidiaries,
+      mothersCount: mothers.length,
       subsidiariesCount: subsidiaries.length,
     }),
     settings,
@@ -328,21 +354,78 @@ async function countRows(sql, params = []) {
   return (await one(sql, params)).n;
 }
 
+async function mapChildCompany(db, childRow, extras = {}) {
+  return mapCompanyRow(childRow, await getCompanyModules(db, childRow.id), extras);
+}
+
+/** Mères du siège, avec leurs filiales, plus les filiales rattachées directement. */
+async function loadGroupTree(db, row) {
+  if (row.company_type !== HOLDING && row.company_type !== MOTHER) {
+    return { mothers: [], subsidiaries: [] };
+  }
+
+  if (row.company_type === MOTHER) {
+    const kidRows = await listChildren(db, row.id, SUBSIDIARY);
+    const subsidiaries = [];
+    for (const kid of kidRows) {
+      subsidiaries.push(await mapChildCompany(db, kid));
+    }
+    return { mothers: [], subsidiaries };
+  }
+
+  const motherRows = await listChildren(db, row.id, MOTHER);
+  const mothers = [];
+  const subsidiaries = [];
+
+  for (const motherRow of motherRows) {
+    const kidRows = await listChildren(db, motherRow.id, SUBSIDIARY);
+    const kids = [];
+    for (const kid of kidRows) {
+      const mapped = await mapChildCompany(db, kid, {
+        motherId: motherRow.id,
+        motherName: motherRow.name,
+      });
+      kids.push(mapped);
+      subsidiaries.push(mapped);
+    }
+    mothers.push(
+      await mapChildCompany(db, motherRow, {
+        subsidiaries: kids,
+        subsidiariesCount: kids.length,
+      }),
+    );
+  }
+
+  for (const kid of await listChildren(db, row.id, SUBSIDIARY)) {
+    subsidiaries.push(
+      await mapChildCompany(db, kid, { motherId: null, motherName: "" }),
+    );
+  }
+
+  return { mothers, subsidiaries };
+}
+
 export async function getPlatformStats() {
+  // Entreprises inscrites = sièges et autonomes. Mères et filiales appartiennent au groupe.
+  const topLevel = "deleted_at IS NULL AND COALESCE(company_type, '') NOT IN (?, ?)";
   const companies = await countRows(
-    "SELECT COUNT(*) AS n FROM companies WHERE deleted_at IS NULL AND COALESCE(company_type, '') <> ?",
-    [SUBSIDIARY],
+    `SELECT COUNT(*) AS n FROM companies WHERE ${topLevel}`,
+    [SUBSIDIARY, MOTHER],
   );
   const employes = await countRows("SELECT COUNT(*) AS n FROM employes");
   const users = await countRows(
     "SELECT COUNT(*) AS n FROM users WHERE role != 'super_admin'",
   );
   const active = await countRows(
-    "SELECT COUNT(*) AS n FROM companies WHERE status = 'active' AND deleted_at IS NULL AND COALESCE(company_type, '') <> ?",
-    [SUBSIDIARY],
+    `SELECT COUNT(*) AS n FROM companies WHERE status = 'active' AND ${topLevel}`,
+    [SUBSIDIARY, MOTHER],
   );
   const holdings = await countRows(
     "SELECT COUNT(*) AS n FROM companies WHERE company_type = 'holding' AND deleted_at IS NULL",
+  );
+  const mothers = await countRows(
+    "SELECT COUNT(*) AS n FROM companies WHERE company_type = ? AND deleted_at IS NULL",
+    [MOTHER],
   );
   const subsidiaries = await countRows(
     "SELECT COUNT(*) AS n FROM companies WHERE company_type = 'subsidiary' AND deleted_at IS NULL",
@@ -361,6 +444,7 @@ export async function getPlatformStats() {
     employes,
     users,
     holdings,
+    mothers,
     subsidiaries,
     gieUsers,
     globalRevenue,
@@ -617,7 +701,10 @@ export async function createCompany(payload, audit = {}, options = {}) {
     const settingsCountry = String(payload.country || country || "").trim();
     const settingsCity = String(payload.city || "").trim();
     const settingsAddress = String(payload.address || "").trim();
-    const settingsPhone = String(payload.phone || payload.companyPhone || "").trim();
+    const companyPhone = String(payload.companyPhone || "").trim();
+    const settingsPhone = String(
+      payload.phone || payload.contactPhone || companyPhone || "",
+    ).trim();
     const documentsJson =
       payload.documents && typeof payload.documents === "object"
         ? JSON.stringify(payload.documents)
@@ -627,8 +714,9 @@ export async function createCompany(payload, audit = {}, options = {}) {
       `
       INSERT INTO company_settings (
         company_id, company_name, country, city, address, phone, email,
+        company_phone, website, employee_count, tax_id, contact_role, message,
         matricule_prefix, matricule_next_seq, documents_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
     `,
       [
         companyId,
@@ -638,6 +726,12 @@ export async function createCompany(payload, audit = {}, options = {}) {
         settingsAddress,
         settingsPhone,
         settingsEmail,
+        companyPhone,
+        String(payload.website || "").trim(),
+        String(payload.employeeCount || "").trim(),
+        String(payload.taxId || "").trim(),
+        String(payload.contactRole || "").trim(),
+        String(payload.message || "").trim(),
         matriculePrefix,
         documentsJson,
       ],
@@ -799,6 +893,12 @@ export async function deleteCompany(companyId) {
   const id = Number(companyId);
   await assertCompanyExists(id);
 
+  const children = await many(
+    `SELECT id FROM companies WHERE parent_id = ? AND deleted_at IS NULL`,
+    [id],
+  );
+  const ids = [id, ...children.map((row) => Number(row.id))];
+
   await run(
     `UPDATE companies
      SET deleted_at = CURRENT_TIMESTAMP, status = 'suspended', updated_at = CURRENT_TIMESTAMP
@@ -812,6 +912,15 @@ export async function deleteCompany(companyId) {
      SET deleted_at = CURRENT_TIMESTAMP, status = 'suspended', updated_at = CURRENT_TIMESTAMP
      WHERE parent_id = ? AND deleted_at IS NULL`,
     [id],
+  );
+
+  // Coupe les sessions déjà ouvertes (JWT) des comptes de ces entreprises.
+  const placeholders = ids.map(() => "?").join(", ");
+  await run(
+    `UPDATE users
+     SET token_version = COALESCE(token_version, 0) + 1, updated_at = CURRENT_TIMESTAMP
+     WHERE company_id IN (${placeholders})`,
+    ids,
   );
 
   return { id: String(id), deleted: true };

@@ -85,6 +85,234 @@
   font-size: 0.875rem;
 }
 
+.administrations-contract-status--inactif,
+.administrations-contract-status--expire,
+.administrations-contract-status--resilie {
+  background: #f4f4f5;
+  color: #3f3f46;
+}
+
+.administrations-contrat-banner {
+  margin: 0 0 12px;
+  color: #3f3f46;
+  font-size: 14px;
+}
+
+.products-modal.administrations-contrat-modal {
+  width: min(840px, 100%);
+  max-height: min(860px, calc(100vh - 32px));
+  overflow: auto;
+}
+
+.administrations-contrat-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+
+.administrations-contrat-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e3a8a;
+}
+
+.administrations-contrat-form__wide {
+  grid-column: 1 / -1;
+}
+
+.administrations-contrat-section {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.administrations-contrat-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.administrations-contrat-form input,
+.administrations-contrat-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #e0dcd7;
+  border-radius: 4px;
+  background: #fff;
+  color: #1e3a8a;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.administrations-contrat-form textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.administrations-contrat-form select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #e0dcd7;
+  background-color: #fff;
+  color: #1e3a8a;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.administrations-contrat-form input::placeholder,
+.administrations-contrat-form textarea::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.administrations-contrat-party {
+  position: relative;
+}
+
+.administrations-contrat-party__list {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #e0dcd7;
+  border-radius: 4px;
+}
+
+.administrations-contrat-party__option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.administrations-contrat-party__option:hover {
+  background: #f8fafc;
+}
+
+.administrations-contrat-party__name {
+  display: block;
+  font-weight: 600;
+  color: #1e3a8a;
+}
+
+.administrations-contrat-party__hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.administrations-contrat-party__empty {
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.administrations-contrat-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.administrations-contrat-file input[type="file"] {
+  flex: 1 1 220px;
+  padding: 8px 10px;
+  font-weight: 500;
+}
+
+.administrations-contrat-file__name {
+  font-weight: 600;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.administrations-contrat-file__hint,
+.administrations-contrat-file__error {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.administrations-contrat-file__error {
+  color: #b91c1c;
+}
+
+.administrations-documents-empty {
+  margin: 24px 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.administrations-contrat-form input:focus,
+.administrations-contrat-form textarea:focus,
+.administrations-contrat-form select:focus {
+  outline: 2px solid color-mix(in srgb, #2563eb 35%, transparent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 720px) {
+  .administrations-contrat-form,
+  .administrations-contrat-detail {
+    grid-template-columns: 1fr;
+  }
+}
+
+.administrations-contrat-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.administrations-contrat-detail {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+  margin: 0;
+}
+
+.administrations-contrat-detail dt {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.administrations-contrat-detail dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  color: #0f172a;
+}
+
 .administrations-documents-internes {
   display: flex;
   width: 100%;
@@ -437,11 +665,16 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   padding: 8px 10px;
+  border: none;
   border-radius: 4px;
+  font: inherit;
   font-size: 0.8rem;
+  text-align: left;
   color: #fff;
   background: #55442f;
+  cursor: pointer;
 }
 
 .administrations-agendas-event strong {
@@ -454,6 +687,10 @@
 
 .administrations-agendas-event--green {
   background: #19a64e;
+}
+
+.administrations-agendas-event--blue {
+  background: #2a74f6;
 }
 
 .administrations-agendas-day-badge {
@@ -782,6 +1019,25 @@
   background: #2a74f6;
 }
 
+.administrations-agendas-day-card__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.administrations-agendas-day-card__actions button {
+  border: none;
+  border-radius: 4px;
+  background: #f3f4f6;
+  color: #1e3a8a;
+  padding: 6px 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.administrations-agendas-day-card__actions button:last-child {
+  color: #9f1239;
+}
+
 .administrations-agendas-day-panel__title {
   font-size: 1rem;
   font-weight: 700;
@@ -798,11 +1054,12 @@
 .administrations-agendas-add-event-modal {
   display: flex;
   width: 100%;
-  padding: 0; /* rely on outer surface for padding */
+  min-height: 0;
+  padding: 0;
   flex-direction: column;
   justify-content: flex-start;
   align-items: stretch;
-  gap: 18px;
+  gap: 6px;
   border-radius: 0;
   border: none;
   background: transparent;
@@ -814,7 +1071,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 6px;
+  flex-shrink: 0;
 }
 
 .administrations-agendas-add-event-modal__header h2 {
@@ -836,8 +1093,10 @@
 .administrations-agendas-add-event-modal__body {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 6px;
   width: 100%;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .administrations-agendas-add-event-modal__section-header,
@@ -898,18 +1157,80 @@
   grid-column: 1 / -1;
 }
 
-.administrations-agendas-add-event-modal__field label {
+.administrations-agendas-add-event-modal__field > span,
+.administrations-agendas-add-event-modal__all-day > span,
+.administrations-agendas-add-event-modal__repeat-card legend {
   font-size: 0.9rem;
   font-weight: 600;
-  color: #6b3b2b;
-  margin-bottom: 6px;
+  color: #1e3a8a;
+}
+
+.administrations-agendas-add-event-modal__when {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+
+@media (max-width: 560px) {
+  .administrations-agendas-add-event-modal__when {
+    grid-template-columns: 1fr;
+  }
+}
+
+.administrations-agendas-add-event-modal__all-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #e6e2df;
+  border-radius: 4px;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.administrations-agendas-add-event-modal__switch {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  flex: 0 0 44px;
+  border: none;
+  border-radius: 999px;
+  background: #e5e7eb;
+  padding: 3px;
+  cursor: pointer;
+}
+
+.administrations-agendas-add-event-modal__switch--on {
+  background: #2563eb;
+}
+
+.administrations-agendas-add-event-modal__switch-knob {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+
+.administrations-agendas-add-event-modal__switch--on .administrations-agendas-add-event-modal__switch-knob {
+  transform: translateX(18px);
+}
+
+.administrations-agendas-add-event-modal__field input[type="date"],
+.administrations-agendas-add-event-modal__field input[type="time"] {
+  font-family: inherit;
 }
 
 .administrations-agendas-add-event-modal__field input,
-.administrations-agendas-add-event-modal__field textarea {
+.administrations-agendas-add-event-modal__field textarea,
+.administrations-agendas-add-event-modal__field select {
   width: 100%;
-  padding: 12px 16px;
-  height: 44px;
+  padding: 8px 12px;
+  height: 40px;
   border-radius: 4px;
   border: 1px solid #e6e2df;
   background: #ffffff;
@@ -918,10 +1239,29 @@
   box-sizing: border-box;
 }
 
+.administrations-agendas-add-event-modal__field textarea {
+  height: 36px;
+  min-height: 36px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.administrations-agendas-add-event-modal__error {
+  margin: 0;
+  color: #9f1239;
+  font-size: 0.9rem;
+}
+
+.administrations-agendas-add-event-modal__hint {
+  margin: 0;
+  color: #7b6c61;
+  font-size: 0.85rem;
+}
+
 .administrations-agendas-add-event-modal__field select {
   width: 100%;
-  padding: 12px var(--select-chevron-padding-right) 12px 16px;
-  height: 44px;
+  padding: 8px var(--select-chevron-padding-right) 8px 12px;
+  height: 40px;
   border-radius: 4px;
   border: 1px solid #e6e2df;
   background-color: #ffffff;
@@ -968,6 +1308,98 @@
   flex: 1;
 }
 
+.administrations-agendas-add-event-modal__guest-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.administrations-agendas-add-event-modal__guest-line label {
+  color: #1e3a8a;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.administrations-agendas-add-event-modal__guest-line input {
+  width: 100%;
+  height: 40px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  border: 1px solid #e6e2df;
+  background: #fff;
+  color: #5c4d45;
+  font-size: 0.95rem;
+  box-sizing: border-box;
+}
+
+.administrations-agendas-add-event-modal__guest-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #9f1239;
+  font-size: 0.8rem;
+}
+
+.administrations-agendas-add-event-modal .administrations-agendas-add-event-modal__guest-add {
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #1e3a8a;
+  border-radius: 4px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.administrations-agendas-add-event-modal__people-anchor {
+  position: relative;
+}
+
+.administrations-agendas-add-event-modal .administrations-agendas-add-event-modal__people {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #e6e2df;
+  border-radius: 4px;
+  max-height: 180px;
+  overflow: auto;
+  box-shadow: 0 8px 20px rgba(35, 20, 15, 0.08);
+}
+
+.administrations-agendas-add-event-modal .administrations-agendas-add-event-modal__people button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #23140f;
+  padding: 8px 10px;
+  border-radius: 4px;
+  text-align: left;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.administrations-agendas-add-event-modal .administrations-agendas-add-event-modal__people button span {
+  color: #7b6c61;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.administrations-agendas-add-event-modal .administrations-agendas-add-event-modal__people button:hover {
+  background: #eff6ff;
+}
+
 .administrations-agendas-add-event-modal__chips {
   display: flex;
   flex-wrap: wrap;
@@ -978,14 +1410,24 @@
 .administrations-agendas-add-event-modal__chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 6px;
+  padding: 6px 8px 6px 12px;
   border-radius: 4px;
   background: var(--primary-50, #EFF6FF);
   color: #8a5e30;
   font-size: 0.85rem;
   font-weight: 600;
   border: 1px solid #e8d5b7;
+}
+
+.administrations-agendas-add-event-modal .administrations-agendas-add-event-modal__chip button {
+  border: none;
+  background: transparent;
+  color: #1e3a8a;
+  padding: 0 4px;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .administrations-agendas-add-event-modal__chip-avatar {
@@ -998,11 +1440,16 @@
 .administrations-agendas-add-event-modal__repeat-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px 8px;
   border-radius: 4px;
   background: var(--brand-bg, #F8FAFC);
   border: 1px solid #e8e1d7;
+}
+
+.administrations-agendas-add-event-modal__repeat-card legend {
+  padding: 0 4px;
 }
 
 .administrations-agendas-add-event-modal__repeat-row {
@@ -1012,109 +1459,30 @@
   gap: 10px;
 }
 
-.administrations-agendas-add-event-modal__toggle-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #5c4d45;
-  font-size: 0.9rem;
-}
-
-.administrations-agendas-add-event-modal__toggle-button {
-  position: relative;
-  width: 44px;
-  height: 24px;
-  border: none;
-  border-radius: 4px;
-  background: #e8e8e8;
-  cursor: pointer;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-}
-
-.administrations-agendas-add-event-modal__toggle-button--active {
-  background: var(--primary-200, #BFDBFE);
-}
-
-.administrations-agendas-add-event-modal__toggle-switch {
-  position: absolute;
-  left: 2px;
-  top: 50%;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  background: #fff;
-  transform: translateY(-50%);
-  transition: transform 0.2s ease;
-}
-
-.administrations-agendas-add-event-modal__toggle-button--active
-  .administrations-agendas-add-event-modal__toggle-switch {
-  transform: translate(20px, -50%);
-}
-
-.administrations-agendas-add-event-modal__weekday {
-  border: 1px solid #d5d5d5;
-  background: #fff;
-  color: #5c4d45;
-  border-radius: 4px;
-  padding: 8px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: center;
-  transition: all 0.2s ease;
-}
-
-.administrations-agendas-add-event-modal__weekday--active {
-  border-color: #ddb76b;
-  background: var(--primary-50, #EFF6FF);
-  color: #8a5e30;
-}
-
 .administrations-agendas-add-event-modal__repeat-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
 }
 
-.administrations-agendas-add-event-modal__toggle-button {
-  position: relative;
-  width: 48px;
-  height: 28px;
-  border: none;
-  border-radius: 4px;
-  background: #f3efea;
-  cursor: pointer;
-  padding: 0;
-}
-
-.administrations-agendas-add-event-modal__toggle-switch {
-  position: absolute;
-  inset: 4px auto auto 4px;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  background: var(--primary-200, #BFDBFE);
-  transition: transform 0.2s ease;
-}
-
-.administrations-agendas-add-event-modal__weekday {
+.administrations-agendas-add-event-modal .administrations-agendas-add-event-modal__weekday {
   border: 1px solid #e8e1d7;
   background: #fff;
   color: #5c4d45;
   border-radius: 4px;
-  padding: 10px 12px;
+  padding: 6px 4px;
   font-size: 0.9rem;
-  min-width: 44px;
-  cursor: default;
+  font-weight: 600;
+  min-width: 0;
+  cursor: pointer;
+  text-align: center;
 }
 
-.administrations-agendas-add-event-modal__weekday:last-child {
-  border-color: var(--brand-primary, #2563EB);
-  background: var(--primary-50, #EFF6FF);
-  color: var(--Couleurs-Primaire-950, #1E3A8A);
+.administrations-agendas-add-event-modal .administrations-agendas-add-event-modal__weekday--active,
+.administrations-agendas-add-event-modal .administrations-agendas-add-event-modal__weekday--active:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1e3a8a;
 }
 
 .administrations-agendas-add-event-modal__weekdays {
@@ -1128,7 +1496,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-top: 16px;
+  flex-shrink: 0;
 }
 
 .administrations-agendas-add-event-modal__cancel,
@@ -1156,6 +1524,263 @@
 
 .administrations-agendas-add-event-modal__save:hover {
   background: var(--Couleurs-bouton-hover, #BFDBFE);
+}
+
+.administrations-agendas-add-event-modal__delete {
+  border: none;
+  background: transparent;
+  color: #9f1239;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.administrations-agendas-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.administrations-agendas-calendar-card .administrations-agendas-summary__card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 118px;
+  padding: 16px 16px 16px 18px;
+  border: 1px solid var(--brand-border, #e5eae9);
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(38, 55, 70, 0.05);
+  color: var(--Couleurs-sidebar-bg, #263746);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.administrations-agendas-calendar-card .administrations-agendas-summary__card:hover,
+.administrations-agendas-calendar-card .administrations-agendas-summary__card:focus-visible {
+  transform: translateY(-3px);
+  border-color: var(--Couleurs-bouton-defaut, #557c91);
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(38, 55, 70, 0.12);
+}
+
+.administrations-agendas-calendar-card .administrations-agendas-summary__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  margin-left: auto;
+  border-radius: 4px;
+  background: var(--Couleurs-sidebar-active, #dce8ed);
+  color: var(--Couleurs-sidebar-bg, #263746);
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.administrations-agendas-calendar-card .administrations-agendas-summary__icon svg {
+  stroke: currentColor;
+}
+
+.administrations-agendas-calendar-card .administrations-agendas-summary__card:hover .administrations-agendas-summary__icon,
+.administrations-agendas-calendar-card .administrations-agendas-summary__card--active .administrations-agendas-summary__icon {
+  background: var(--Couleurs-sidebar-bg, #263746);
+  color: #fff;
+  transform: none;
+}
+
+.administrations-agendas-summary__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.administrations-agendas-calendar-card .administrations-agendas-summary__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--Couleurs-sidebar-bg, #263746);
+}
+
+.administrations-agendas-calendar-card .administrations-agendas-summary__card strong {
+  font-size: 1.7rem;
+  line-height: 1.15;
+  color: var(--Couleurs-sidebar-bg, #263746);
+}
+
+.administrations-agendas-calendar-card .administrations-agendas-summary__card small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--brand-muted, #687985);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.administrations-agendas-calendar-card .administrations-agendas-summary__card--active,
+.administrations-agendas-calendar-card .administrations-agendas-summary__card--active:hover {
+  border-color: var(--Couleurs-sidebar-bg, #263746);
+  background: var(--Couleurs-sidebar-active, #dce8ed);
+  box-shadow: none;
+}
+
+.administrations-agendas-board__title {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  color: var(--Couleurs-sidebar-bg, #263746);
+}
+
+.administrations-agendas-board {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.administrations-agendas-board table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+}
+
+.administrations-agendas-board th {
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--Couleurs-sidebar-active, #dce8ed);
+  color: var(--Couleurs-sidebar-bg, #263746);
+  font-size: 0.85rem;
+}
+
+.administrations-agendas-board td {
+  padding: 12px;
+  border-bottom: 1px solid #f1ece6;
+  color: #23140f;
+  font-size: 0.92rem;
+  vertical-align: middle;
+}
+
+.administrations-agendas-board th:nth-last-child(2),
+.administrations-agendas-board td:nth-last-child(2) {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.administrations-agendas-board th:last-child,
+.administrations-agendas-board td:last-child {
+  width: 72px;
+  text-align: right;
+}
+
+.administrations-agendas-board td.administrations-agendas-board__empty {
+  text-align: center;
+  color: #7b6c61;
+}
+
+.administrations-agendas-board .administrations-agendas-actions__trigger {
+  color: var(--Couleurs-sidebar-bg, #263746);
+  font-size: 20px;
+  letter-spacing: 0.12em;
+  padding: 2px 6px;
+}
+
+.administrations-agendas-board .administrations-agendas-actions__trigger:hover,
+.administrations-agendas-board .administrations-agendas-actions__trigger[aria-expanded="true"] {
+  background: var(--Couleurs-sidebar-active, #dce8ed);
+  border: none;
+}
+
+.products-actions-panel.administrations-agendas-actions {
+  min-width: 148px;
+  padding: 4px;
+  border: 1px solid var(--brand-border, #e5eae9);
+  border-radius: 4px;
+  box-shadow: 0 10px 24px rgba(38, 55, 70, 0.14);
+}
+
+.products-actions-panel.administrations-agendas-actions .products-actions-item {
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--Couleurs-sidebar-bg, #263746);
+}
+
+.products-actions-panel.administrations-agendas-actions .products-actions-item:hover:not(:disabled) {
+  background: var(--Couleurs-sidebar-active, #dce8ed);
+  color: var(--Couleurs-sidebar-bg, #263746);
+}
+
+.products-actions-panel.administrations-agendas-actions .products-actions-item--danger,
+.products-actions-panel.administrations-agendas-actions .products-actions-item--danger:hover:not(:disabled) {
+  color: #9f1239;
+}
+
+.products-actions-panel.administrations-agendas-actions .products-actions-item--danger:hover:not(:disabled) {
+  background: rgba(159, 18, 57, 0.08);
+}
+
+.administrations-agendas-detail__header,
+.administrations-agendas-detail__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.administrations-agendas-detail__header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.administrations-agendas-detail__header button {
+  border: none;
+  background: transparent;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  color: #5c4d45;
+}
+
+.administrations-agendas-detail dl {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.administrations-agendas-detail dt {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e3a8a;
+}
+
+.administrations-agendas-detail dd {
+  margin: 2px 0 0;
+  color: #23140f;
+}
+
+.administrations-agendas-detail__footer button {
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.administrations-agendas-detail__footer button:first-child {
+  border: 1px solid #8e6a5b;
+  background: transparent;
+  color: #8e6a5b;
+}
+
+.administrations-agendas-detail__footer button:last-child {
+  border: none;
+  background: var(--Couleurs-sidebar-bg, #263746);
+  color: #fff;
 }
 
 .administrations-agendas-list {
@@ -1223,10 +1848,18 @@
   .administrations-agendas-year-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .administrations-agendas-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
   .administrations-agendas-year-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .administrations-agendas-summary {
     grid-template-columns: 1fr;
   }
 }

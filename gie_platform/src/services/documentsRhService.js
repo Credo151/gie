@@ -95,11 +95,18 @@ function mergeFichiers(baseFichiers, overrides) {
     .filter((f) => !hidden.has(String(f.id)));
 }
 
-export async function getDossiers() {
+export async function getDossiers(options = {}) {
+  const tous = options?.tous === true;
+  const parentId = options?.parentId || null;
   if (!USE_MOCK_JSON) {
-    const res = await fetch(`${API_BASE_URL}/rh/documents/dossiers`, {
-      headers: authHeaders(),
-    });
+    const params = new URLSearchParams();
+    if (tous) params.set("tous", "1");
+    else if (parentId) params.set("parentId", String(parentId));
+    const query = params.toString();
+    const res = await fetch(
+      `${API_BASE_URL}/rh/documents/dossiers${query ? `?${query}` : ""}`,
+      { headers: authHeaders() },
+    );
     const data = await handleResponse(res, "Impossible de charger les dossiers");
     return Array.isArray(data) ? data : [];
   }
@@ -107,13 +114,19 @@ export async function getDossiers() {
   const base = await loadBaseData();
   const overrides = readOverrides();
   const fichiers = mergeFichiers(base.fichiers, overrides);
-  return mergeDossiers(base.dossiers, overrides)
+  const dossiers = mergeDossiers(base.dossiers, overrides)
     .map((d) => ({
       ...d,
-      fichiers: fichiers.filter((f) => String(f.dossierId) === String(d.id))
-        .length,
+      parentId: d.parentId || null,
+      fichiers: fichiers.filter((f) => String(f.dossierId) === String(d.id)).length,
     }))
     .sort((a, b) => Number(a.id) - Number(b.id));
+  if (tous) return dossiers;
+  return dossiers.filter((dossier) =>
+    parentId
+      ? String(dossier.parentId) === String(parentId)
+      : !dossier.parentId,
+  );
 }
 
 export async function getDossierById(id) {
@@ -124,7 +137,7 @@ export async function getDossierById(id) {
     if (res.status === 404) return null;
     return handleResponse(res, "Dossier introuvable");
   }
-  const dossiers = await getDossiers();
+  const dossiers = await getDossiers({ tous: true });
   return dossiers.find((d) => String(d.id) === String(id)) || null;
 }
 
@@ -145,12 +158,12 @@ export async function getFichiersByDossierId(dossierId) {
     .sort((a, b) => Number(a.id) - Number(b.id));
 }
 
-export async function createDossier(nom) {
+export async function createDossier(nom, parentId = null) {
   if (!USE_MOCK_JSON) {
     const res = await fetch(`${API_BASE_URL}/rh/documents/dossiers/new`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeaders() },
-      body: JSON.stringify({ nom }),
+      body: JSON.stringify({ nom, parentId: parentId || null }),
     });
     return handleResponse(res, "Impossible de créer le dossier");
   }
@@ -159,6 +172,7 @@ export async function createDossier(nom) {
   const next = {
     id: Date.now(),
     nom: String(nom || "").trim() || "Nouveau dossier",
+    parentId: parentId || null,
   };
   list.push(next);
   writeJson(CREATED_DOSSIERS_KEY, list);
@@ -322,6 +336,41 @@ export async function uploadFichiers(dossierId, files) {
   return uploaded;
 }
 
+export async function moveFichiers(dossierId, ids, targetDossierId) {
+  const fichierIds = (Array.isArray(ids) ? ids : []).map((id) => Number(id)).filter((id) => id > 0);
+  if (!USE_MOCK_JSON) {
+    const res = await fetch(
+      `${API_BASE_URL}/rh/documents/dossiers/${dossierId}/fichiers/deplacer`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify({ ids: fichierIds, dossierId: Number(targetDossierId) }),
+      },
+    );
+    return handleResponse(res, "Impossible de déplacer les fichiers");
+  }
+
+  const idSet = new Set(fichierIds.map(String));
+  const created = readJson(CREATED_FICHIERS_KEY, []);
+  writeJson(
+    CREATED_FICHIERS_KEY,
+    created.map((fichier) =>
+      idSet.has(String(fichier.id))
+        ? { ...fichier, dossierId: Number(targetDossierId) || targetDossierId }
+        : fichier,
+    ),
+  );
+  const overrides = readOverrides();
+  idSet.forEach((id) => {
+    overrides.fichiers[id] = {
+      ...(overrides.fichiers[id] || {}),
+      dossierId: Number(targetDossierId) || targetDossierId,
+    };
+  });
+  writeOverrides(overrides);
+  return { ok: true, moved: idSet.size };
+}
+
 export async function deleteFichier(dossierId, id) {
   if (!USE_MOCK_JSON) {
     const res = await fetch(
@@ -380,4 +429,33 @@ export async function renameFichier(dossierId, id, nom) {
   };
   writeOverrides(overrides);
   return { id, nom: trimmed };
+}
+
+export async function archiverDossier(dossierId) {
+  if (USE_MOCK_JSON) {
+    throw new Error("L'archivage manuel n'est pas disponible hors ligne");
+  }
+  const res = await fetch(
+    `${API_BASE_URL}/rh/documents/dossiers/${dossierId}/archiver`,
+    { method: "POST", headers: authHeaders() },
+  );
+  return handleResponse(res, "Impossible d'archiver le dossier");
+}
+
+export async function archiverFichiers(dossierId, ids) {
+  const fichierIds = (Array.isArray(ids) ? ids : [ids])
+    .map((id) => Number(id))
+    .filter((id) => id > 0);
+  if (USE_MOCK_JSON) {
+    throw new Error("L'archivage manuel n'est pas disponible hors ligne");
+  }
+  const res = await fetch(
+    `${API_BASE_URL}/rh/documents/dossiers/${dossierId}/fichiers/archiver`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ ids: fichierIds }),
+    },
+  );
+  return handleResponse(res, "Impossible d'archiver les documents");
 }

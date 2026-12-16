@@ -4,6 +4,7 @@ import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import StatusPill from "../../components/ui/StatusPill";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import CongeDetailTimeline from "../../components/features/ressources-humaines/CongeDetailTimeline";
+import CongeJustificatifRow from "../../components/features/ressources-humaines/CongeJustificatifRow";
 import { IconBackArrow } from "../../components/features/projects/icons/ProjectUiIcons";
 import {
   cancelCongeForEmploye,
@@ -180,6 +181,7 @@ export default function DetailCongeEmploye() {
                 label="Durée"
                 value={`${conge.nbJours} jour${conge.nbJours > 1 ? "s" : ""}`}
               />
+              <InfoField label="Demi-journée" value={conge.demiJournee || "Non"} />
               <InfoField
                 label={traiteParLabel}
                 value={conge.validePar && conge.validePar !== "—" ? conge.validePar : "—"}
@@ -198,6 +200,12 @@ export default function DetailCongeEmploye() {
 
             <InfoField label="Votre motif" className="rh-conge-detail__field--block">
               <div className="rh-conge-detail__motif-box">{conge.motif || "—"}</div>
+            </InfoField>
+
+            <hr className="rh-conge-detail__separator" />
+
+            <InfoField label="Justificatif" className="rh-conge-detail__field--block">
+              <CongeJustificatifRow justificatif={conge.justificatif} />
             </InfoField>
 
             {commentaireRh || conge.statut === "Refusé" || conge.statut === "Validé" ? (

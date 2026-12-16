@@ -34,6 +34,29 @@ export function documentFileProblem(file) {
   return null;
 }
 
+/** Lit un justificatif accepté en data URL, prêt à être envoyé à l'API. */
+export function readDocumentDataUrl(file) {
+  const problem = documentFileProblem(file);
+  if (problem) return Promise.reject(new Error(problem));
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = typeof reader.result === "string" ? reader.result : "";
+      if (!url) {
+        reject(new Error("Impossible de lire le fichier"));
+        return;
+      }
+      resolve({
+        filename: file.name,
+        url,
+        mimeType: file.type,
+      });
+    };
+    reader.onerror = () => reject(new Error("Impossible de lire le fichier"));
+    reader.readAsDataURL(file);
+  });
+}
+
 /** Lève une erreur lisible si un des fichiers est refusé. */
 export function assertDocumentFiles(files) {
   const list = Array.from(files || []);

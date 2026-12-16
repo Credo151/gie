@@ -35,8 +35,11 @@ if (DATA_CONFIG_ERROR) {
   );
 } else {
   installApiFetch({
-    onUnauthorized: () => {
+    onUnauthorized: (body) => {
       if (!authService.getUser()) return;
+      if (body?.code === "ACCOUNT_NOT_FOUND" && body?.message) {
+        authService.stashLoginNotice(body.message);
+      }
       const loginPath = authService.getLoginPath();
       authService.clearLocalSession();
       window.location.assign(loginPath);

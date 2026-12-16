@@ -4,6 +4,7 @@ import { requireHoldingAdmin } from "../../middleware/groupAuth.js";
 import {
   createSubsidiaryForHolding,
   getGroupOverview,
+  listHoldingMothers,
   deleteSubsidiaryForHolding,
   getSubsidiaryDetail,
   syncSubsidiariesFromHolding,
@@ -35,6 +36,15 @@ router.get("/overview", async (req, res) => {
   try {
     const overview = await getGroupOverview(req.user.companyId);
     return res.json(overview);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.get("/mothers", async (req, res) => {
+  try {
+    const mothers = await listHoldingMothers(req.user.companyId);
+    return res.json(mothers);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

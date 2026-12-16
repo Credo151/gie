@@ -19,6 +19,21 @@ function isMotherRow(row) {
   return (row.companyType || row.company_type) === MOTHER;
 }
 
+const PAYS_COUVERTS_VISIBLES = 4;
+
+function formatPaysCouverts(value, max = PAYS_COUVERTS_VISIBLES) {
+  const pays = String(value || "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (!pays.length) return { label: "—", title: "" };
+  if (pays.length <= max) return { label: pays.join(", "), title: "" };
+  return {
+    label: `${pays.slice(0, max).join(", ")}…`,
+    title: pays.join(", "),
+  };
+}
+
 /**
  * Menus RH vue groupe (sans Suspendre / Supprimer — réservés à Paramètres).
  * @param {{ menuOpenId: unknown, setMenuOpenId: Function, onAction: Function, mode?: 'mothers'|'subsidiaries' }} opts
@@ -60,7 +75,10 @@ export function buildGroupSubsidiariesTableColumns({
           {
             key: "country",
             header: "Pays couverts",
-            render: (row) => row.country || "—",
+            render: (row) => {
+              const { label, title } = formatPaysCouverts(row.country);
+              return title ? <span title={title}>{label}</span> : label;
+            },
           },
         ]
       : [

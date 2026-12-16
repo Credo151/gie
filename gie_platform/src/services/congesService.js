@@ -21,7 +21,19 @@ export const TYPES_CONGE = [
   "Congé paternité",
 ];
 
+/** Valeur du menu quand le type souhaité n'est pas dans la liste. */
+export const TYPE_CONGE_AUTRE = "Autre";
+
+export function resolveTypeConge(form) {
+  if (form?.typeConge === TYPE_CONGE_AUTRE) {
+    return String(form.typeLibre || "").trim();
+  }
+  return String(form?.typeConge || "").trim();
+}
+
 export const DECISIONS_CONGE = ["En attente", "Validé", "Refusé"];
+
+export const DEMI_JOURNEES = ["Non", "Oui"];
 
 const CHRONO_ICONS = {
   sent: "sent",
@@ -199,10 +211,17 @@ export async function getConges(filters = {}) {
   return Array.isArray(data) ? data : [];
 }
 
-/** Nombre de demandes de congé en attente (badge présences). */
+/** Nombre de demandes de congé en attente (badges menu et cloche). */
 export async function countCongesEnAttente() {
   const list = await getConges({ statut: "En attente" });
   return list.length;
+}
+
+export const CONGES_CHANGED_EVENT = "gie:conges-changed";
+
+function notifyCongesChanged() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(CONGES_CHANGED_EVENT));
 }
 
 function isEmployeeApiSession() {
@@ -237,12 +256,13 @@ export async function getCongeById(id) {
 export function congeFromForm(form) {
   const nbJoursCalc = diffDays(form.dateDebut, form.dateFin);
   const nbJours = form.nbJours ? Number(form.nbJours) : nbJoursCalc;
+  const typeConge = resolveTypeConge(form);
   return {
     reference: form.reference || `CG-${Date.now()}`,
     employeId: form.employeId ? Number(form.employeId) : null,
     fullName: String(form.fullName || "").trim(),
     departement: String(form.departement || "").trim(),
-    typeConge: form.typeConge || "Congé annuel",
+    typeConge: typeConge || (form.typeConge === TYPE_CONGE_AUTRE ? "" : "Congé annuel"),
     dateDebut: form.dateDebut,
     dateFin: form.dateFin,
     dateDebutLabel: formatDateLabel(form.dateDebut),
@@ -254,6 +274,20 @@ export function congeFromForm(form) {
     validePar: form.validePar || "—",
     commentaireRh: form.commentaireRh || "",
     avatarUrl: null,
+    demiJournee: form.demiJournee === "Oui" ? "Oui" : "Non",
+    ...(form.justificatif?.url
+      ? {
+          justificatif: {
+            filename: String(
+              form.justificatif.filename || form.justificatif.name || "justificatif",
+            ).trim(),
+            url: String(form.justificatif.url),
+            ...(form.justificatif.mimeType
+              ? { mimeType: form.justificatif.mimeType }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -310,7 +344,9 @@ export async function appendConge(conge) {
     throw err;
   }
 
-  return res.json();
+  const created = await res.json();
+  notifyCongesChanged();
+  return created;
 }
 
 export async function updateCongeStatut(id, { statut, validePar, commentaireRh }) {
@@ -367,7 +403,9 @@ export async function updateCongeStatut(id, { statut, validePar, commentaireRh }
     throw err;
   }
 
-  return res.json();
+  const updated = await res.json();
+  notifyCongesChanged();
+  return updated;
 }
 
 /** Annule une demande de congé (employé — statut « En attente » uniquement). */

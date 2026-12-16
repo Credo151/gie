@@ -350,49 +350,71 @@
 
 .crm-liste-clients .crm-table-card {
   padding: 0;
-  overflow: visible;
+  overflow: hidden;
   border-radius: 4px;
   border: 1px solid rgba(30, 58, 138, 0.06);
   box-shadow: none;
 }
 
-.crm-liste-clients .crm-data-table tbody td {
+.crm-liste-clients .crm-table-scroll {
+  overflow-x: hidden;
+}
+
+.crm-liste-clients .crm-data-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.crm-liste-clients .crm-data-table th:nth-child(1),
+.crm-liste-clients .crm-data-table td:nth-child(1) { width: 13%; }
+.crm-liste-clients .crm-data-table th:nth-child(2),
+.crm-liste-clients .crm-data-table td:nth-child(2) { width: 16%; }
+.crm-liste-clients .crm-data-table th:nth-child(3),
+.crm-liste-clients .crm-data-table td:nth-child(3) { width: 13%; }
+.crm-liste-clients .crm-data-table th:nth-child(4),
+.crm-liste-clients .crm-data-table td:nth-child(4) { width: 8%; }
+.crm-liste-clients .crm-data-table th:nth-child(5),
+.crm-liste-clients .crm-data-table td:nth-child(5) { width: 16%; }
+.crm-liste-clients .crm-data-table th:nth-child(6),
+.crm-liste-clients .crm-data-table td:nth-child(6) { width: 16%; }
+.crm-liste-clients .crm-data-table th:nth-child(7),
+.crm-liste-clients .crm-data-table td:nth-child(7) { width: 12%; }
+.crm-liste-clients .crm-data-table th:nth-child(8),
+.crm-liste-clients .crm-data-table td:nth-child(8) {
+  width: 6%;
+  padding-left: 4px;
+  padding-right: 4px;
+  text-align: center;
+}
+
+.crm-liste-clients .crm-data-table th,
+.crm-liste-clients .crm-data-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   vertical-align: middle;
 }
 
-/* Liste clients : adresse sur une seule ligne + ellipsis */
-.crm-liste-clients .crm-data-table tbody td:nth-child(4) {
-  max-width: 22rem;
-  vertical-align: middle;
-  padding-top: 14px;
-  padding-bottom: 14px;
+.crm-liste-clients .crm-name-cell {
+  min-width: 0;
+  max-width: 100%;
 }
 
-.crm-liste-address-cell {
+.crm-liste-clients .crm-name-cell > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crm-liste-address-cell,
+.crm-liste-clip {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
   line-height: 1.4;
-}
-
-/* Liste clients : colonne « Téléphone » — numéros à droite sur une ligne ; en-tête centré dans la colonne */
-.crm-liste-clients .crm-data-table thead th:nth-child(6) {
-  text-align: center !important;
-  white-space: nowrap;
-  min-width: 11.5rem;
-  padding-left: 12px;
-  padding-right: 14px;
-  vertical-align: middle;
-}
-
-.crm-liste-clients .crm-data-table tbody td:nth-child(6) {
-  white-space: nowrap;
-  min-width: 11.5rem;
-  padding-left: 12px;
-  padding-right: 14px;
-  vertical-align: middle;
 }
 
 .crm-liste-clients h3 {

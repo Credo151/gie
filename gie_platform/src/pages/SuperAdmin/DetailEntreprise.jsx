@@ -31,7 +31,7 @@ import {
 } from "../../services/companiesService";
 import { getCompanyAccounts } from "../../services/adminPlatformService";
 import TvaControlSection from "../../components/features/super-admin/TvaControlSection";
-import { COMPANY_TYPE_LABELS, HOLDING } from "../../constants/companyTypes";
+import { COMPANY_TYPE_LABELS, HOLDING, MOTHER } from "../../constants/companyTypes";
 import Badge from "./dashboard/Badge";
 import Panel from "./dashboard/Panel";
 import StatTile from "./dashboard/StatTile";
@@ -52,7 +52,41 @@ const FILTRE_ROLES = [
   { value: "rh_manager", label: "Gestionnaire RH" },
 ];
 
-const TON_TYPE = { holding: "groupe", subsidiary: "info", standalone: "neutre" };
+const TON_TYPE = {
+  holding: "groupe",
+  mother: "info",
+  subsidiary: "info",
+  standalone: "neutre",
+};
+
+function libelleCompte(n, singulier, pluriel) {
+  const valeur = Number(n) || 0;
+  return `${formatNumber(valeur)} ${valeur > 1 ? pluriel : singulier}`;
+}
+
+function LigneFiliale({ filiale }) {
+  return (
+    <Link
+      to={`${ADMIN_BASE}/entreprises/${filiale.id}`}
+      className="flex items-center justify-between gap-3 border-t border-slate-100 bg-white px-3 py-2.5 no-underline transition-colors hover:bg-slate-50"
+    >
+      <span className="min-w-0">
+        <strong className="block truncate text-[13px] text-slate-800">{filiale.name}</strong>
+        <span className="text-[11px] text-slate-400">
+          {filiale.country || "Filiale"}
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-2">
+        <span className="text-[12px] font-semibold text-slate-600">
+          {formatNumber(filiale.employesCount ?? 0)} employés
+        </span>
+        <Badge ton={filiale.status === "active" ? "ok" : "danger"}>
+          {filiale.status === "active" ? "Active" : "Suspendue"}
+        </Badge>
+      </span>
+    </Link>
+  );
+}
 
 function formatDate(value) {
   if (!value) return "—";
@@ -259,8 +293,13 @@ export default function DetailEntreprise() {
 
   const actif = company.status === "active";
   const estSiege = company.companyType === HOLDING;
+  const estMere = company.companyType === MOTHER;
+  const estGroupe = estSiege || estMere;
+  const meres = Array.isArray(company.mothers) ? company.mothers : [];
   const filiales = Array.isArray(company.subsidiaries) ? company.subsidiaries : [];
+  const nombreMeres = company.mothersCount ?? meres.length;
   const nombreFiliales = company.subsidiariesCount ?? filiales.length;
+  const filialesDirectes = filiales.filter((filiale) => !filiale.motherId);
 
   return (
     <div className="admin-page admin-detail-entreprise flex flex-col gap-4 text-[13px]">
@@ -318,7 +357,7 @@ export default function DetailEntreprise() {
 
       {company.parent ? (
         <p className="m-0 text-[12px] text-slate-500">
-          Cette filiale est rattachée à{" "}
+          {estMere ? "Cette entreprise mère est rattachée à " : "Cette filiale est rattachée à "}
           <Link
             to={`${ADMIN_BASE}/entreprises/${company.parent.id}`}
             className="font-semibold text-[#3f6377] no-underline hover:underline"
@@ -348,9 +387,15 @@ export default function DetailEntreprise() {
         <StatTile
           Icone={Network}
           ton="orange"
-          valeur={estSiege ? nombreFiliales : 0}
+          valeur={estGroupe ? nombreFiliales : 0}
           label="Filiales"
-          aide={estSiege ? "créées par ce siège" : "réservé au siège"}
+          aide={
+            estSiege
+              ? `${libelleCompte(nombreMeres, "mère", "mères")} · rattachées au groupe`
+              : estMere
+                ? "rattachées à cette mère"
+                : "réservé au siège"
+          }
           delay={160}
         />
         <StatTile
@@ -448,7 +493,7 @@ export default function DetailEntreprise() {
       <div
         className={cn(
           "grid gap-4",
-          estSiege ? "lg:grid-cols-2 lg:items-start" : "grid-cols-1",
+          estGroupe ? "lg:grid-cols-2 lg:items-start" : "grid-cols-1",
         )}
       >
         <Panel
@@ -540,47 +585,88 @@ export default function DetailEntreprise() {
           )}
         </Panel>
 
-        {estSiege ? (
+        {estGroupe ? (
           <Panel
             title="Filiales"
             delay={400}
             className="min-w-0"
             action={
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                {filiales.length || nombreFiliales}
+              <span className="flex flex-wrap items-center justify-end gap-1.5">
+                {estSiege ? (
+                  <span className="rounded-full bg-[#eef3f6] px-2 py-0.5 text-[11px] font-semibold text-[#3f6377]">
+                    {libelleCompte(nombreMeres, "mère", "mères")}
+                  </span>
+                ) : null}
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                  {libelleCompte(nombreFiliales, "filiale", "filiales")}
+                </span>
               </span>
             }
           >
-            {filiales.length === 0 ? (
+            {meres.length === 0 && filiales.length === 0 ? (
               <p className="m-0 text-[12px] text-slate-400">
-                Ce siège peut créer des filiales. Aucune n'est encore rattachée.
+                {estSiege
+                  ? "Ce siège peut créer des entreprises mères et des filiales. Aucune n'est encore rattachée."
+                  : "Cette mère peut créer des filiales. Aucune n'est encore rattachée."}
               </p>
             ) : (
-              <div className="flex flex-col gap-2">
-                {filiales.map((filiale) => (
-                  <Link
-                    key={filiale.id}
-                    to={`${ADMIN_BASE}/entreprises/${filiale.id}`}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 no-underline transition-colors hover:border-[#557C91]/40 hover:bg-slate-50"
-                  >
-                    <span className="min-w-0">
-                      <strong className="block truncate text-[13px] text-slate-800">
-                        {filiale.name}
-                      </strong>
-                      <span className="text-[11px] text-slate-400">
-                        {filiale.country || "—"}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <span className="text-[12px] font-semibold text-slate-600">
-                        {formatNumber(filiale.employesCount ?? 0)} employés
-                      </span>
-                      <Badge ton={filiale.status === "active" ? "ok" : "danger"}>
-                        {filiale.status === "active" ? "Active" : "Suspendue"}
-                      </Badge>
-                    </span>
-                  </Link>
-                ))}
+              <div className="flex flex-col gap-3">
+                {meres.map((mere) => {
+                  const enfants = Array.isArray(mere.subsidiaries)
+                    ? mere.subsidiaries
+                    : filiales.filter((filiale) => String(filiale.motherId) === String(mere.id));
+                  return (
+                    <div
+                      key={mere.id}
+                      className="overflow-hidden rounded-xl border border-slate-200"
+                    >
+                      <Link
+                        to={`${ADMIN_BASE}/entreprises/${mere.id}`}
+                        className="flex items-center justify-between gap-3 bg-slate-50 px-3 py-2.5 no-underline transition-colors hover:bg-[#eef3f6]"
+                      >
+                        <span className="min-w-0">
+                          <strong className="block truncate text-[13px] text-slate-800">
+                            {mere.name}
+                          </strong>
+                          <span className="text-[11px] text-slate-400">Entreprise mère</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          <span className="text-[12px] font-semibold text-slate-600">
+                            {libelleCompte(enfants.length, "filiale", "filiales")}
+                          </span>
+                          <Badge ton={mere.status === "active" ? "ok" : "danger"}>
+                            {mere.status === "active" ? "Active" : "Suspendue"}
+                          </Badge>
+                        </span>
+                      </Link>
+                      {enfants.length === 0 ? (
+                        <p className="m-0 border-t border-slate-100 px-3 py-2 text-[12px] text-slate-400">
+                          Aucune filiale rattachée à cette mère.
+                        </p>
+                      ) : (
+                        <div className="flex flex-col">
+                          {enfants.map((filiale) => (
+                            <LigneFiliale key={filiale.id} filiale={filiale} />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {filialesDirectes.length > 0 ? (
+                  <div className="overflow-hidden rounded-xl border border-slate-200">
+                    {estSiege ? (
+                      <p className="m-0 bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        Rattachées directement au siège
+                      </p>
+                    ) : null}
+                    <div className="flex flex-col">
+                      {filialesDirectes.map((filiale) => (
+                        <LigneFiliale key={filiale.id} filiale={filiale} />
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             )}
           </Panel>

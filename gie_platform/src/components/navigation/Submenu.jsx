@@ -82,7 +82,22 @@ function SubmenuIcon({ icon: Icon }) {
   );
 }
 
-export default function Submenu({ items = [], basePath = "", onNavigate, onRequestClose }) {
+function SubmenuBadge({ count }) {
+  if (!count) return null;
+  return (
+    <span className="sidebar-item-badge submenu-link__badge" aria-hidden>
+      {count}
+    </span>
+  );
+}
+
+export default function Submenu({
+  items = [],
+  basePath = "",
+  onNavigate,
+  onRequestClose,
+  badges = {},
+}) {
   const location = useLocation();
   const [activeNested, setActiveNested] = useState(null);
   const itemRefs = useRef({});
@@ -188,6 +203,7 @@ export default function Submenu({ items = [], basePath = "", onNavigate, onReque
           const hasNested = it.submenu && it.submenu.length > 0;
           const isNestedOpen = activeNested === idx;
           const fullPath = resolvePath(it.to);
+          const badge = badges[it.to] || null;
 
           return (
             <li
@@ -212,6 +228,7 @@ export default function Submenu({ items = [], basePath = "", onNavigate, onReque
                 >
                   <SubmenuIcon icon={it.icon} />
                   <span className="submenu-label">{it.label}</span>
+                  <SubmenuBadge count={badge} />
                   <ChevronRight
                     className="submenu-link__chevron"
                     size={14}
@@ -227,10 +244,16 @@ export default function Submenu({ items = [], basePath = "", onNavigate, onReque
                   }
                   end
                   role="menuitem"
+                  aria-label={
+                    badge
+                      ? `${it.label}, ${badge} notification${badge === "1" ? "" : "s"}`
+                      : undefined
+                  }
                   onClick={handleNavigate}
                 >
                   <SubmenuIcon icon={it.icon} />
                   <span className="submenu-label">{it.label}</span>
+                  <SubmenuBadge count={badge} />
                 </NavLink>
               )}
             </li>

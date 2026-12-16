@@ -777,3 +777,69 @@ export async function sendInvoicePaymentEmail({
   });
   return { ...result, lienPaiement };
 }
+
+const AGENDA_MAIL_KIND = {
+  invitation: {
+    subject: (title) => `Invitation : ${title}`,
+    intro: (actor, title, company) =>
+      `${actor ? `${actor} vous convie` : "Vous êtes convié"} à « ${title} »${company ? ` (${company})` : ""}.`,
+  },
+  modification: {
+    subject: (title) => `Modification : ${title}`,
+    intro: (_actor, title) => `Le rendez-vous « ${title} » a été modifié.`,
+  },
+  annulation: {
+    subject: (title) => `Annulation : ${title}`,
+    intro: (_actor, title) => `Le rendez-vous « ${title} » est annulé.`,
+  },
+};
+
+/**
+ * Prévenir un participant d'un rendez-vous (invitation, modification ou annulation).
+ * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}
+ */
+export async function sendAgendaNoticeEmail({
+  to,
+  recipientName,
+  kind = "invitation",
+  title,
+  whenLabel,
+  location,
+  category,
+  description,
+  companyName,
+  actorName,
+}) {
+  const copy = AGENDA_MAIL_KIND[kind] || AGENDA_MAIL_KIND.invitation;
+  const subject = copy.subject(title || "Rendez-vous");
+  const intro = copy.intro(actorName, title || "Rendez-vous", companyName);
+  const lines = [
+    recipientName ? `Bonjour ${recipientName},` : "Bonjour,",
+    "",
+    intro,
+    whenLabel ? `Quand : ${whenLabel}` : "",
+    category ? `Catégorie : ${category}` : "",
+    location ? `Lieu : ${location}` : "",
+    description ? `Description : ${description}` : "",
+    "",
+    "Cordialement,",
+    companyName || "GIE",
+  ].filter((line) => line !== "");
+  const text = lines.join("\n");
+  const details = [
+    whenLabel ? `<p style="margin:0 0 8px;"><strong>Quand :</strong> ${escapeHtml(whenLabel)}</p>` : "",
+    category ? `<p style="margin:0 0 8px;"><strong>Catégorie :</strong> ${escapeHtml(category)}</p>` : "",
+    location ? `<p style="margin:0 0 8px;"><strong>Lieu :</strong> ${escapeHtml(location)}</p>` : "",
+    description ? `<p style="margin:0;"><strong>Description :</strong> ${escapeHtml(description)}</p>` : "",
+  ].join("");
+  const html = buildBrandedHtml({
+    title: subject,
+    greeting: recipientName ? `Bonjour ${recipientName},` : "Bonjour,",
+    introHtml: `<p style="margin:0 0 12px;">${escapeHtml(intro)}</p>${details}`,
+    showCta: kind !== "annulation",
+    ctaLabel: "Ouvrir GIE",
+    ctaUrl: loginUrl(),
+    footerNote: `Cordialement,<br/><strong style="color:${BRAND.ink}">${escapeHtml(companyName || "GIE")}</strong>`,
+  });
+  return deliverMail({ to, subject, text, html, label: `Agenda ${kind}` });
+}

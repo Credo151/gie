@@ -59,6 +59,7 @@ export const COUNTRY_CURRENCY_OPTIONS = [
   { pays: "Sud-Soudan", devise: "SSP" },
   { pays: "Suisse", devise: "CHF" },
   { pays: "Tchad", devise: "XAF" },
+  { pays: "Tanzanie", devise: "TZS" },
   { pays: "Togo", devise: "XOF" },
   { pays: "Tunisie", devise: "TND" },
   { pays: "Turquie", devise: "TRY" },

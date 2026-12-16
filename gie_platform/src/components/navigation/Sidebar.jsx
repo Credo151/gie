@@ -2,7 +2,7 @@
  * Sidebar — rendu + ouverture du panneau.
  * Sous-menus en flyout latéral (desktop, tablette et téléphone).
  */
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -11,6 +11,9 @@ import BrandLogo from "./BrandLogo";
 import "../../styles/sidebar.css";
 import Submenu from "./Submenu";
 import authService from "../../services/authService";
+import { countCongesEnAttente, CONGES_CHANGED_EVENT } from "../../services/congesService";
+import { syncPendingCongesNotifications } from "../../services/notificationsService";
+import { SUBSIDIARY_CONTEXT_EVENT } from "../../services/subsidiaryContext";
 import { COMPANY_ADMIN_BASE, DASHBOARD_ADMIN } from "../../constants/routes";
 import { getModuleSegment } from "../../constants/sidebarModules";
 import {
@@ -24,6 +27,13 @@ const PANEL_EDGE = 12;
 const FLYOUT_WIDTH = 264;
 /** Offset vertical du bec par rapport au haut du panneau (aligné sur l’item). */
 const CARET_ANCHOR = 22;
+const BADGE_POLL_MS = 60_000;
+
+function formatBadgeCount(n) {
+  const count = Number(n) || 0;
+  if (count <= 0) return null;
+  return count > 99 ? "99+" : String(count);
+}
 
 export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   const navigate = useNavigate();
@@ -36,6 +46,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   );
 
   const [openSubmenu, setOpenSubmenu] = useState(null);
+  const [pendingConges, setPendingConges] = useState(0);
   const [panelPos, setPanelPos] = useState({
     top: 0,
     left: 0,
@@ -107,6 +118,40 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
       menuId === "dashboard" ? DASHBOARD_ADMIN : `${COMPANY_ADMIN_BASE}/${menuId}`,
     );
   };
+
+  const rhVisible = menuItems.some((item) => item.id === "rh");
+  const congesBadge = formatBadgeCount(pendingConges);
+
+  const refreshCongesBadge = useCallback(async () => {
+    if (!rhVisible) {
+      setPendingConges(0);
+      return;
+    }
+    try {
+      const count = await countCongesEnAttente();
+      setPendingConges(count);
+      syncPendingCongesNotifications(count);
+    } catch {
+      setPendingConges(0);
+    }
+  }, [rhVisible]);
+
+  useEffect(() => {
+    refreshCongesBadge();
+    const timer = window.setInterval(refreshCongesBadge, BADGE_POLL_MS);
+    window.addEventListener(CONGES_CHANGED_EVENT, refreshCongesBadge);
+    window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, refreshCongesBadge);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener(CONGES_CHANGED_EVENT, refreshCongesBadge);
+      window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, refreshCongesBadge);
+    };
+  }, [refreshCongesBadge, location.pathname]);
+
+  const submenuBadges = useMemo(
+    () => (congesBadge ? { conges: congesBadge } : {}),
+    [congesBadge],
+  );
 
   const pathModule = getModuleSegment(location.pathname);
   const activeModuleId = resolveNavModule(pathModule)?.id || pathModule;
@@ -207,6 +252,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
                   onMobileClose?.();
                 }}
                 onRequestClose={closeSubmenu}
+                badges={submenuBadges}
               />
             </div>
           </>,
@@ -250,6 +296,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
                   itemRef={itemRefs.current[item.id]}
                   icon={item.icon}
                   label={item.label}
+                  badge={item.id === "rh" ? congesBadge : null}
                   isActive={isModuleActive}
                   hasSubmenu={item.hasSubmenu}
                   isOpen={openSubmenu === item.id}

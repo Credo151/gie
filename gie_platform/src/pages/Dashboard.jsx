@@ -6,7 +6,9 @@ import DashboardKpi, {
   DashboardKpiSquelette,
 } from "../components/features/dashboard/DashboardKpi";
 import CaMensuelChart from "../components/features/dashboard/CaMensuelChart";
-import GroupHealthPanel from "../components/features/dashboard/GroupHealthPanel";
+import GroupHealthPanel, {
+  APERCU_SANTE_DASHBOARD,
+} from "../components/features/dashboard/GroupHealthPanel";
 import Repartition from "../components/features/dashboard/Repartition";
 import AvancementTaches from "../components/features/dashboard/AvancementTaches";
 import ListeATraiter from "../components/features/dashboard/ListeATraiter";
@@ -132,6 +134,17 @@ export default function Dashboard() {
               : "État de santé du groupe"
           }
           delay={200}
+          action={
+            entitesSante.length > APERCU_SANTE_DASHBOARD ? (
+              <button
+                type="button"
+                onClick={() => navigate(`${RH_BASE}/vue-groupe`)}
+                className="dashboard-voir-plus"
+              >
+                Voir plus
+              </button>
+            ) : null
+          }
         >
           <GroupHealthPanel
             entites={entitesSante}

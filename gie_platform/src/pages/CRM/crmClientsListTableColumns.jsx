@@ -29,11 +29,20 @@ export function buildCrmClientsListTableColumns({
     });
   }
 
+  const clip = (value) => {
+    const text = String(value || "").trim();
+    return (
+      <span className="crm-liste-clip" title={text || undefined}>
+        {text || "—"}
+      </span>
+    );
+  };
+
   return [
     {
       key: "matricule",
       header: "Matricule / ID",
-      render: (row) => row.matricule,
+      render: (row) => clip(row.matricule),
     },
     {
       key: "fullName",
@@ -41,23 +50,20 @@ export function buildCrmClientsListTableColumns({
       render: (row) => (
         <div className="crm-name-cell">
           <ImagePreviewStub name={row.fullName} src={row.avatarUrl} className="crm-client-avatar" />
-          <span>{row.fullName}</span>
+          <span title={row.fullName || undefined}>{row.fullName}</span>
         </div>
       ),
     },
     {
       key: "entreprise",
       header: "Entreprise",
-      render: (row) => (row.entreprise ? row.entreprise : "—"),
+      render: (row) => clip(row.entreprise),
     },
     {
       key: "groupe",
       header: "Groupe",
-      render: (row) => {
-        const label =
-          row.groupeLabel || getGroupLabelBySlug(row.groupeSlug) || "";
-        return label || "—";
-      },
+      render: (row) =>
+        clip(row.groupeLabel || getGroupLabelBySlug(row.groupeSlug) || ""),
     },
     {
       key: "address",
@@ -68,12 +74,11 @@ export function buildCrmClientsListTableColumns({
         </span>
       ),
     },
-    { key: "email", header: "Adresse mail", render: (row) => row.email },
+    { key: "email", header: "Adresse mail", render: (row) => clip(row.email) },
     {
       key: "phone",
       header: "Téléphone",
-      align: "right",
-      render: (row) => row.phone,
+      render: (row) => clip(row.phone),
     },
     {
       key: "actions",

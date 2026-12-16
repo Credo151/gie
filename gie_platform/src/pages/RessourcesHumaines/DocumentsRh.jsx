@@ -5,6 +5,7 @@ import { DOCUMENT_ACCEPT } from "../../utils/documentUpload";
 import {
   createDossier,
   deleteDossier,
+  getDossierById,
   getDossiers,
   getFichiersByDossierId,
   moveDossierContent,
@@ -377,6 +378,8 @@ export default function DocumentsRh() {
   const [previewFile, setPreviewFile] = useState(null);
   const [fichiers, setFichiers] = useState([]);
   const [dossiers, setDossiers] = useState([]);
+  const [sousDossiers, setSousDossiers] = useState([]);
+  const [dossierCourant, setDossierCourant] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showRenameModal, setShowRenameModal] = useState(false);
@@ -384,6 +387,7 @@ export default function DocumentsRh() {
   const [renamingDossierId, setRenamingDossierId] = useState(null);
   const [newDossierName, setNewDossierName] = useState("");
   const [showActionsMenu, setShowActionsMenu] = useState(null);
+  const [lienPartage, setLienPartage] = useState(null);
   const fileInputRef = useRef(null);
   const selectedDossier = dossiers.find(
     (dossier) => String(dossier.id) === String(selectedId),
@@ -415,13 +419,22 @@ export default function DocumentsRh() {
 
   useEffect(() => {
     if (!selectedId) {
+      setDossierCourant(null);
+      setSousDossiers([]);
       setFichiers([]);
       return undefined;
     }
     let cancelled = false;
-    getFichiersByDossierId(selectedId)
-      .then((list) => {
-        if (!cancelled) setFichiers(list);
+    Promise.all([
+      getDossierById(selectedId),
+      getDossiers({ parentId: selectedId }),
+      getFichiersByDossierId(selectedId),
+    ])
+      .then(([dossier, enfants, list]) => {
+        if (cancelled) return;
+        setDossierCourant(dossier);
+        setSousDossiers(Array.isArray(enfants) ? enfants : []);
+        setFichiers(Array.isArray(list) ? list : []);
       })
       .catch((err) => {
         if (!cancelled) setError(err.message || "Erreur fichiers");
@@ -450,12 +463,13 @@ export default function DocumentsRh() {
     if (!selectedFiles.length || !selectedId) return;
     try {
       await uploadFichiers(selectedId, selectedFiles);
-      const [files, folders] = await Promise.all([
+      const [files, enfants] = await Promise.all([
         getFichiersByDossierId(selectedId),
+        getDossiers({ parentId: selectedId }),
         refreshDossiers(),
       ]);
       setFichiers(files);
-      setDossiers(folders);
+      setSousDossiers(enfants);
     } catch (err) {
       window.alert(err.message || "Impossible d'ajouter les fichiers");
     }
@@ -469,7 +483,10 @@ export default function DocumentsRh() {
   const confirmCreate = async () => {
     if (!newDossierName.trim()) return;
     try {
-      await createDossier(newDossierName.trim());
+      await createDossier(newDossierName.trim(), selectedId);
+      if (selectedId) {
+        setSousDossiers(await getDossiers({ parentId: selectedId }));
+      }
       await refreshDossiers();
     } catch (err) {
       window.alert(err.message || "Impossible de créer le dossier");
@@ -488,6 +505,10 @@ export default function DocumentsRh() {
     if (newDossierName.trim() && renamingDossierId !== null) {
       try {
         await renameDossier(renamingDossierId, newDossierName.trim());
+        if (selectedId) {
+          setDossierCourant(await getDossierById(selectedId));
+          setSousDossiers(await getDossiers({ parentId: selectedId }));
+        }
         await refreshDossiers();
       } catch (err) {
         window.alert(err.message || "Impossible de renommer");
@@ -500,12 +521,32 @@ export default function DocumentsRh() {
 
   const handleShareDossier = async (dossierId) => {
     try {
-      const shared = await shareDossierLink(dossierId);
-      if (shared) {
-        window.alert(`Lien copié :\n${shared.link}`);
+      let shared = null;
+      let copie = false;
+      try {
+        shared = await shareDossierLink(dossierId);
+        copie = Boolean(shared?.link);
+      } catch {
+        const dossier = await getDossierById(dossierId);
+        if (!dossier) return;
+        shared = {
+          nom: dossier.nom,
+          link: `${window.location.origin}/rh/documents-rh?dossier=${dossier.id}`,
+        };
       }
+      if (shared) setLienPartage({ nom: shared.nom, link: shared.link, copie });
     } catch (err) {
-      window.alert(err.message || "Impossible de partager");
+      setError(err.message || "Impossible de partager");
+    }
+  };
+
+  const copierLienPartage = async () => {
+    if (!lienPartage?.link) return;
+    try {
+      await navigator.clipboard.writeText(lienPartage.link);
+      setLienPartage((actuel) => (actuel ? { ...actuel, copie: true } : actuel));
+    } catch {
+      setLienPartage((actuel) => (actuel ? { ...actuel, copie: false } : actuel));
     }
   };
 
@@ -521,7 +562,11 @@ export default function DocumentsRh() {
     }
     try {
       await deleteDossier(dossierId);
-      if (String(selectedId) === String(dossierId)) selectDossier(null);
+      if (String(selectedId) === String(dossierId)) {
+        selectDossier(dossierCourant?.parentId || null);
+      } else if (selectedId) {
+        setSousDossiers(await getDossiers({ parentId: selectedId }));
+      }
       await refreshDossiers();
     } catch (err) {
       window.alert(err.message || "Impossible de supprimer");
@@ -587,23 +632,31 @@ export default function DocumentsRh() {
       {loading ? <p className="rh-documents-loading">Chargement…</p> : null}
       {error ? <p className="rh-documents-error">{error}</p> : null}
 
-      {selectedDossier ? (
+      {dossierCourant && String(dossierCourant.id) === String(selectedId) ? (
         <>
           <div className="rh-documents-folder-header">
             <div className="rh-documents-folder-header__left">
               <button
                 type="button"
                 className="rh-documents-back-btn"
-                onClick={() => selectDossier(null)}
+                onClick={() => selectDossier(dossierCourant.parentId || null)}
               >
                 ←
               </button>
               <span className="rh-documents-folder-title">
-                {selectedDossier.nom}
+                {(dossierCourant.chemin || []).map((item) => item.nom).join(" / ") || dossierCourant.nom}
               </span>
             </div>
 
             <div className="rh-documents-folder-header__actions">
+              <button
+                type="button"
+                className="rh-documents-create-btn"
+                onClick={handleCreateDossier}
+              >
+                <CreateFolderIcon />
+                <span>Créer un sous-dossier</span>
+              </button>
               <button
                 type="button"
                 className="rh-documents-create-btn"
@@ -616,7 +669,7 @@ export default function DocumentsRh() {
                 type="button"
                 className="rh-documents-action-btn"
                 onClick={() =>
-                  handleRenameDossier(selectedDossier.id, selectedDossier.nom)
+                  handleRenameDossier(dossierCourant.id, dossierCourant.nom)
                 }
               >
                 Renommer
@@ -624,20 +677,38 @@ export default function DocumentsRh() {
               <button
                 type="button"
                 className="rh-documents-action-btn"
-                onClick={() => handleShareDossier(selectedDossier.id)}
+                onClick={() => handleShareDossier(dossierCourant.id)}
               >
                 Partager
               </button>
               <button
                 type="button"
                 className="rh-documents-action-btn rh-documents-action-btn--danger"
-                onClick={() => handleDeleteDossier(selectedDossier.id)}
+                onClick={() => handleDeleteDossier(dossierCourant.id)}
               >
                 Supprimer
               </button>
             </div>
           </div>
 
+          {sousDossiers.length ? (
+            <div className="rh-documents-grid">
+              {sousDossiers.map((dossier) => (
+                <DossierCard
+                  key={dossier.id}
+                  dossier={dossier}
+                  isSelected={false}
+                  onSelect={selectDossier}
+                  onRename={handleRenameDossier}
+                  onShare={handleShareDossier}
+                  onDelete={handleDeleteDossier}
+                  onMove={handleMoveDossier}
+                  showActionsMenu={showActionsMenu}
+                  onToggleActionsMenu={setShowActionsMenu}
+                />
+              ))}
+            </div>
+          ) : null}
           <div className="rh-documents-files-grid">
             {fichiers.map((fichier) => (
               <FileCard
@@ -769,7 +840,7 @@ export default function DocumentsRh() {
           onClick={() => setShowCreateModal(false)}
         >
           <div className="rh-rename-modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Créer un dossier</h3>
+            <h3>{selectedId ? "Créer un sous-dossier" : "Créer un dossier"}</h3>
             <input
               type="text"
               value={newDossierName}
@@ -785,6 +856,39 @@ export default function DocumentsRh() {
           </div>
         </div>
       )}
+
+      {lienPartage ? (
+        <div
+          className="rh-rename-modal-overlay"
+          onClick={() => setLienPartage(null)}
+        >
+          <div
+            className="rh-rename-modal rh-share-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="partage-dossier-titre"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="partage-dossier-titre">Partager « {lienPartage.nom} »</h3>
+            <input
+              type="text"
+              readOnly
+              value={lienPartage.link}
+              aria-label="Lien du dossier"
+              onFocus={(event) => event.target.select()}
+            />
+            <p className={lienPartage.copie ? "rh-share-modal__status rh-share-modal__status--ok" : "rh-share-modal__status"}>
+              {lienPartage.copie
+                ? "Lien copié."
+                : "Sélectionnez le lien, puis copiez-le."}
+            </p>
+            <div className="rh-rename-modal__actions">
+              <button type="button" onClick={copierLienPartage}>Copier le lien</button>
+              <button type="button" onClick={() => setLienPartage(null)}>Fermer</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {showRenameModal && (
         <div

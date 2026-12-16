@@ -5,8 +5,15 @@ import React from 'react';
 // - data: array of objects to export
 // - filename: optional filename (default: export.csv)
 // - fields: optional array of field keys to include (default: all keys of first item)
-export default function ExporterButton({ data = [], filename = 'export.csv', fields = null, className = '', children }) {
+// - exportFile: export personnalisé (Excel…) à la place du CSV
+export default function ExporterButton({ data = [], filename = 'export.csv', fields = null, className = '', children, exportFile = null }) {
   const handleExport = () => {
+    if (typeof exportFile === "function") {
+      Promise.resolve(exportFile()).catch((err) => {
+        window.alert(err?.message || "Export impossible.");
+      });
+      return;
+    }
     if (!data || !data.length) {
       // nothing to export
       const csvContent = '';

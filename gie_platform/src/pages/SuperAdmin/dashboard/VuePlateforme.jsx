@@ -141,6 +141,7 @@ export default function VuePlateforme({
           traitees30: 0,
           avecQuitus: 0,
           sieges: 0,
+          meres: 0,
           autonomes: 0,
           suspendues: 0,
           scoreGestion: 0,
@@ -149,6 +150,7 @@ export default function VuePlateforme({
           entreprises: 0,
           actives: 0,
           filiales: 0,
+          meres: 0,
           demandesEnAttente: 0,
         },
       };
@@ -162,7 +164,7 @@ export default function VuePlateforme({
         label: "Type",
         title: "Repartition par type",
         items: dashboard.parType,
-        totalLabel: "Entreprises",
+        totalLabel: "Entités",
         emptyLabel: "Aucun type disponible",
       },
       {
@@ -239,6 +241,7 @@ export default function VuePlateforme({
           <div className="mb-4 flex flex-wrap gap-2">
             <Badge ton="info">{formatNumber(dashboard.totaux.entreprises)} entreprises</Badge>
             <Badge ton="ok">{formatNumber(dashboard.totaux.actives)} actives</Badge>
+            <Badge ton="info">{formatNumber(dashboard.totaux.meres)} mères</Badge>
             <Badge ton="groupe">{formatNumber(dashboard.totaux.filiales)} filiales</Badge>
             <Badge ton="attention">
               {formatNumber(dashboard.totaux.demandesEnAttente)} en attente
@@ -397,6 +400,10 @@ export default function VuePlateforme({
               <div className="flex items-center justify-between gap-3 text-sm text-slate-700">
                 <span>Sieges</span>
                 <strong>{formatNumber(dashboard.flux.sieges)}</strong>
+              </div>
+              <div className="flex items-center justify-between gap-3 text-sm text-slate-700">
+                <span>Mères</span>
+                <strong>{formatNumber(dashboard.flux.meres)}</strong>
               </div>
               <div className="flex items-center justify-between gap-3 text-sm text-slate-700">
                 <span>Autonomes</span>

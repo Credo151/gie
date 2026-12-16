@@ -162,6 +162,14 @@
   margin-left: auto;
 }
 
+.rh-conge-detail__error {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #c0392b;
+}
+
 .rh-conge-detail__title-row {
   display: flex;
   align-items: center;
@@ -374,6 +382,100 @@
   opacity: 0.45;
   cursor: not-allowed;
   text-decoration: none;
+}
+
+.conge-file-field {
+  position: relative;
+  width: 100%;
+}
+
+.conge-file-field__zone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  border: 1px solid #e0dcd7;
+  background: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.conge-file-field__zone:hover {
+  border-color: var(--Couleurs-bouton-defaut, #557c91);
+}
+
+.conge-file-field__icon {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: var(--Couleurs-bg-danger, #ffc7c2);
+}
+
+.conge-file-field__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--Couleurs-sidebar-bg, #263746);
+}
+
+.conge-file-field__name--empty {
+  color: #8a8078;
+}
+
+.conge-file-field__action {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--Couleurs-sidebar-bg, #263746);
+}
+
+.rh-field .conge-file-field__input,
+.conge-file-field__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.conge-file-field__clear {
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #9f1239;
+  cursor: pointer;
+}
+
+.conge-file-field__hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: rgba(30, 58, 138, 0.65);
+}
+
+.conge-file-field__error {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c0392b;
 }
 
 /* Panneau droit — Chronologie — 1/3 */

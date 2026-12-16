@@ -42,6 +42,14 @@ const NOM_VERS_ISO = {
   "congo kinshasa": "CD",
   "democratic republic of the congo": "CD",
   "democratic republic of congo": "CD",
+  // RCA
+  rca: "CF",
+  "rep. centraf.": "CF",
+  "republique centrafricaine": "CF",
+  "république centrafricaine": "CF",
+  "central african republic": "CF",
+  tanzanie: "TZ",
+  tanzania: "TZ",
 };
 
 const ISO_VERS_NOM = {
@@ -68,11 +76,14 @@ const ISO_VERS_NOM = {
   CD: "Rep. Dem. Congo",
   SD: "Soudan",
   SS: "Sud-Soudan",
+  CF: "République centrafricaine",
+  TZ: "Tanzanie",
 };
 
 /** Libellés courts pour sélecteurs compacts (topbar filiale). */
 const ISO_VERS_NOM_COURT = {
   CD: "Rep. Dem. Congo",
+  CF: "Rep. Centraf.",
   CI: "Côte d’Ivoire",
   BF: "Burkina Faso",
   GB: "R.-U.",
@@ -128,6 +139,13 @@ export function countryShortLabel(value) {
     key === "rd congo"
   ) {
     return "Rep. Dem. Congo";
+  }
+  if (
+    key.includes("republique centrafricaine") ||
+    key === "rca" ||
+    key === "rep. centraf."
+  ) {
+    return "Rep. Centraf.";
   }
   if (raw && raw.length > 2) return raw;
   return iso || "Sans pays";

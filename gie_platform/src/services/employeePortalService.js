@@ -60,6 +60,35 @@ export async function createMyConge(payload) {
   return res.json();
 }
 
+/** GET /api/notifications — employé ou administration. */
+export async function getMyNotifications() {
+  const res = await fetch(`${API_BASE_URL}/notifications`, {
+    headers: authHeaders(),
+  });
+  const data = await handleResponse(res);
+  return Array.isArray(data) ? data : [];
+}
+
+/** PATCH /api/notifications/:id/read */
+export async function markMyNotificationRead(id) {
+  const res = await fetch(`${API_BASE_URL}/notifications/${id}/read`, {
+    method: "PATCH",
+    headers: authHeaders(),
+  });
+  const data = await handleResponse(res);
+  return Array.isArray(data) ? data : [];
+}
+
+/** PATCH /api/notifications/read-all */
+export async function markAllMyNotificationsRead() {
+  const res = await fetch(`${API_BASE_URL}/notifications/read-all`, {
+    method: "PATCH",
+    headers: authHeaders(),
+  });
+  const data = await handleResponse(res);
+  return Array.isArray(data) ? data : [];
+}
+
 /** DELETE /api/employee/conges/:id — annuler une demande en attente */
 export async function deleteMyConge(id) {
   const res = await fetch(`${API_BASE_URL}/employee/conges/${id}`, {

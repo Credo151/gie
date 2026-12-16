@@ -587,10 +587,17 @@
   font-weight: 600;
 }
 
-.nouvelle-projet-modal__cover-actions {
+.nouvelle-projet-modal__cover-row {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 0.45rem;
+  width: 100%;
+}
+
+.nouvelle-projet-modal__cover-file {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
 }
 
 .nouvelle-projet-modal__cover-name {

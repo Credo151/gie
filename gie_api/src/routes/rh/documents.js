@@ -1,23 +1,32 @@
 import { Router } from "express";
-import { authenticate, requireCompanyStaff, requireModuleAccess } from "../../middleware/auth.js";
+import { authenticate, requireAnyModuleAccess, requireCompanyStaff } from "../../middleware/auth.js";
 import { requireResolvedCompanyId } from "../../utils/companyScope.js";
 import { assertCompanyActive } from "../../services/companiesService.js";
+import { peutGererArchives } from "../../services/archiveAccess.js";
 import {
   createDossier,
   createFichiers,
   deleteDossier,
   deleteFichier,
+  estDansArchives,
   getDossierById,
   listDossiers,
   listFichiers,
+  archiverDossier,
+  archiverFichiers,
   moveDossierContent,
+  moveFichiers,
   renameDossier,
   renameFichier,
 } from "../../services/documentsService.js";
 
 const router = Router();
 
-router.use(authenticate, requireCompanyStaff, requireModuleAccess("rh"));
+router.use(
+  authenticate,
+  requireCompanyStaff,
+  requireAnyModuleAccess(["rh", "administrations"]),
+);
 
 async function getCompanyId(req, res) {
   try {
@@ -38,6 +47,29 @@ async function handle(res, fn) {
   }
 }
 
+async function exigerDroitArchives(req, companyId) {
+  if (await peutGererArchives(req.user, companyId)) return;
+  const err = new Error("Seuls l'administrateur et l'équipe technique peuvent archiver");
+  err.status = 403;
+  throw err;
+}
+
+async function refuserArchives(req, companyId, ...dossierIds) {
+  const ids = dossierIds.filter((id) => id != null && id !== "");
+  let dansArchives = false;
+  for (const id of ids) {
+    if (await estDansArchives(companyId, id)) {
+      dansArchives = true;
+      break;
+    }
+  }
+  if (!dansArchives) return;
+  if (await peutGererArchives(req.user, companyId)) return;
+  const err = new Error("Accès aux archives réservé à l'administrateur et à l'équipe technique");
+  err.status = 403;
+  throw err;
+}
+
 /**
  * @openapi
  * /api/rh/documents/dossiers:
@@ -53,7 +85,13 @@ async function handle(res, fn) {
 router.get("/dossiers", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
-  return handle(res, () => listDossiers(companyId));
+  return handle(res, async () =>
+    listDossiers(companyId, {
+      parentId: req.query.parentId,
+      tous: req.query.tous,
+      voirArchives: await peutGererArchives(req.user, companyId),
+    }),
+  );
 });
 
 /**
@@ -81,7 +119,8 @@ router.post("/dossiers/new", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   try {
-    const created = await createDossier(companyId, req.body?.nom);
+    await refuserArchives(req, companyId, req.body?.parentId);
+    const created = await createDossier(companyId, req.body?.nom, req.body?.parentId);
     return res.status(201).json(created);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
@@ -143,19 +182,28 @@ router.post("/dossiers/new", async (req, res) => {
 router.get("/dossiers/:id", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
-  return handle(res, () => getDossierById(companyId, req.params.id));
+  return handle(res, async () => {
+    await refuserArchives(req, companyId, req.params.id);
+    return getDossierById(companyId, req.params.id);
+  });
 });
 
 router.patch("/dossiers/:id", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
-  return handle(res, () => renameDossier(companyId, req.params.id, req.body?.nom));
+  return handle(res, async () => {
+    await refuserArchives(req, companyId, req.params.id);
+    return renameDossier(companyId, req.params.id, req.body?.nom);
+  });
 });
 
 router.delete("/dossiers/:id", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
-  return handle(res, () => deleteDossier(companyId, req.params.id));
+  return handle(res, async () => {
+    await refuserArchives(req, companyId, req.params.id);
+    return deleteDossier(companyId, req.params.id);
+  });
 });
 
 /**
@@ -184,12 +232,22 @@ router.delete("/dossiers/:id", async (req, res) => {
  *       200:
  *         description: Dossier cible mis à jour
  */
+router.post("/dossiers/:id/archiver", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  return handle(res, async () => {
+    await exigerDroitArchives(req, companyId);
+    return archiverDossier(companyId, req.params.id);
+  });
+});
+
 router.post("/dossiers/:id/move", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
-  return handle(res, () =>
-    moveDossierContent(companyId, req.params.id, req.body?.targetId),
-  );
+  return handle(res, async () => {
+    await refuserArchives(req, companyId, req.params.id, req.body?.targetId);
+    return moveDossierContent(companyId, req.params.id, req.body?.targetId);
+  });
 });
 
 /**
@@ -212,7 +270,10 @@ router.post("/dossiers/:id/move", async (req, res) => {
 router.get("/dossiers/:id/fichiers", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
-  return handle(res, () => listFichiers(companyId, req.params.id));
+  return handle(res, async () => {
+    await refuserArchives(req, companyId, req.params.id);
+    return listFichiers(companyId, req.params.id);
+  });
 });
 
 /**
@@ -252,12 +313,32 @@ router.post("/dossiers/:id/fichiers/new", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   try {
+    await refuserArchives(req, companyId, req.params.id);
     const items = req.body?.fichiers ?? req.body;
     const created = await createFichiers(companyId, req.params.id, items);
     return res.status(201).json(created);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
+});
+
+router.post("/dossiers/:id/fichiers/archiver", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  return handle(res, async () => {
+    await exigerDroitArchives(req, companyId);
+    await refuserArchives(req, companyId, req.params.id);
+    return archiverFichiers(companyId, req.body?.ids);
+  });
+});
+
+router.post("/dossiers/:id/fichiers/deplacer", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  return handle(res, async () => {
+    await refuserArchives(req, companyId, req.params.id, req.body?.dossierId);
+    return moveFichiers(companyId, req.params.id, req.body?.ids, req.body?.dossierId);
+  });
 });
 
 /**
@@ -312,17 +393,19 @@ router.post("/dossiers/:id/fichiers/new", async (req, res) => {
 router.patch("/dossiers/:id/fichiers/:fichierId", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
-  return handle(res, () =>
-    renameFichier(companyId, req.params.id, req.params.fichierId, req.body?.nom),
-  );
+  return handle(res, async () => {
+    await refuserArchives(req, companyId, req.params.id);
+    return renameFichier(companyId, req.params.id, req.params.fichierId, req.body?.nom);
+  });
 });
 
 router.delete("/dossiers/:id/fichiers/:fichierId", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
-  return handle(res, () =>
-    deleteFichier(companyId, req.params.id, req.params.fichierId),
-  );
+  return handle(res, async () => {
+    await refuserArchives(req, companyId, req.params.id);
+    return deleteFichier(companyId, req.params.id, req.params.fichierId);
+  });
 });
 
 export default router;

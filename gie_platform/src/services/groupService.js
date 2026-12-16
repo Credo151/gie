@@ -6,7 +6,20 @@ const MOCK_SUBSIDIARIES_KEY = "gie_rh_group_subsidiaries_created";
 /** La topbar entreprise recharge la liste après une création ou un changement de statut. */
 export const GROUP_CHANGED_EVENT = "gie:group-changed";
 
+/** Cache mémoire des mères (sélecteur création filiale). */
+let mothersCache = null;
+
+export function peekGroupMothers() {
+  return Array.isArray(mothersCache) ? mothersCache : null;
+}
+
+function rememberMothers(list) {
+  mothersCache = Array.isArray(list) ? list : [];
+  return mothersCache;
+}
+
 function notifyGroupChanged() {
+  mothersCache = null;
   window.dispatchEvent(new CustomEvent(GROUP_CHANGED_EVENT));
 }
 
@@ -171,7 +184,20 @@ export async function getGroupOverview() {
   }
 
   const res = await apiFetch(`${API_BASE_URL}/group/overview`);
-  return handleResponse(res);
+  const data = await handleResponse(res);
+  if (Array.isArray(data?.mothers)) rememberMothers(data.mothers);
+  return data;
+}
+
+/** Liste légère des entreprises mères (sans la vue groupe ni Quitus). */
+export async function listGroupMothers() {
+  if (USE_MOCK_JSON) {
+    return rememberMothers(buildMockOverview().mothers || []);
+  }
+  const cached = peekGroupMothers();
+  const res = await apiFetch(`${API_BASE_URL}/group/mothers`);
+  const data = await handleResponse(res);
+  return rememberMothers(Array.isArray(data) ? data : cached || []);
 }
 
 export async function getSubsidiaries() {

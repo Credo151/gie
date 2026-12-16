@@ -284,6 +284,7 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
 
   return (
     <>
+      <div className="pe-info-layout">
       <article className="pe-info-sheet">
         <header className="pe-identity">
           <CompanyLogo
@@ -337,6 +338,48 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
             adresse…).
           </div>
         ) : null}
+
+        <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+          {[
+            ["Téléphone entreprise", profile.companyPhone],
+            ["Site web", profile.website],
+            ["Effectif", profile.employeeCount],
+            ["NIF / IFU", profile.taxId],
+            ["Fonction du contact", profile.contactRole],
+            ["Besoin", profile.message],
+          ].map(([label, valeur]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs font-semibold text-slate-500">{label}</dt>
+              <dd className="m-0 truncate text-sm font-semibold text-slate-900">
+                {affichage(valeur) || "—"}
+              </dd>
+            </div>
+          ))}
+          <div className="min-w-0 sm:col-span-2">
+            <dt className="text-xs font-semibold text-slate-500">Documents KYC</dt>
+            <dd className="m-0 text-sm font-semibold text-slate-900">
+              {Array.isArray(profile.documents) && profile.documents.length
+                ? profile.documents.map((doc) => doc.label || doc.fileName).join(", ")
+                : "—"}
+            </dd>
+          </div>
+        </dl>
+      </article>
+
+      <section className="pe-matricule-panel" aria-label="Matricule employés">
+        <div className="pe-matricule-panel__head">
+          <h3 className="pe-matricule-panel__title">Matricule employés</h3>
+          <p className="pe-matricule-panel__desc">
+            Préfixe utilisé pour générer les matricules RH
+          </p>
+        </div>
+        <EntrepriseMatriculeFields
+          companyName={profile.companyName}
+          matriculePrefix={profile.matriculePrefix}
+          nextMatriculePreview={profile.nextMatriculePreview}
+          onUpdated={setProfile}
+        />
+      </section>
 
         <div className="pe-info-table-wrap">
           <table className="pe-info-table">
@@ -423,22 +466,7 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
             </tbody>
           </table>
         </div>
-
-        <section className="pe-matricule-panel" aria-label="Matricule employés">
-          <div className="pe-matricule-panel__head">
-            <h3 className="pe-matricule-panel__title">Matricule employés</h3>
-            <p className="pe-matricule-panel__desc">
-              — Préfixe utilisé pour générer les matricules RH
-            </p>
-          </div>
-          <EntrepriseMatriculeFields
-            companyName={profile.companyName}
-            matriculePrefix={profile.matriculePrefix}
-            nextMatriculePreview={profile.nextMatriculePreview}
-            onUpdated={setProfile}
-          />
-        </section>
-      </article>
+      </div>
 
       <ConfirmDangerModal
         open={Boolean(statusTarget)}

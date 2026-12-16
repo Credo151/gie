@@ -522,6 +522,14 @@ html[data-brand="violet"] .submenu-link.active {
   justify-content: flex-start;
 }
 
+.submenu-link__badge {
+  margin-left: auto;
+}
+
+.submenu-link__badge + .submenu-link__chevron {
+  margin-left: 6px;
+}
+
 .submenu-link__chevron {
   margin-left: auto;
   color: var(--brand-primary, #2563EB);

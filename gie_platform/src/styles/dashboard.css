@@ -198,3 +198,30 @@ button.stat-card:focus-visible {
   fill: currentColor;
   stroke: currentColor;
 }
+
+/* Le style global `button:hover` remet la bordure transparente et
+   empêche les utilitaires Tailwind de colorer le survol. */
+button.dashboard-voir-plus {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  background-color: #fff;
+  color: #334155;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+button.dashboard-voir-plus:hover,
+button.dashboard-voir-plus:focus-visible {
+  background-color: var(--Couleurs-sidebar-bg, #263746);
+  border-color: var(--Couleurs-sidebar-bg, #263746);
+  color: #fff;
+}

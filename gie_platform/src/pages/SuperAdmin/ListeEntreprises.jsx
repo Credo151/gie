@@ -582,10 +582,16 @@ export default function ListeEntreprises() {
                       </td>
                       <td className="px-3 py-3">
                         {row.companyType === "holding" ? (
-                          <span className="text-[12px] font-semibold text-slate-700">
-                            {(row.subsidiariesCount ?? 0) === 0
-                              ? "Aucune filiale"
-                              : `${formatNumber(row.subsidiariesCount)} filiale${row.subsidiariesCount > 1 ? "s" : ""}`}
+                          <span className="flex flex-col gap-0.5 text-[12px] font-semibold text-slate-700">
+                            <span>
+                              {formatNumber(row.mothersCount ?? 0)} mère
+                              {(row.mothersCount ?? 0) > 1 ? "s" : ""}
+                            </span>
+                            <span className="font-medium text-slate-500">
+                              {(row.subsidiariesCount ?? 0) === 0
+                                ? "Aucune filiale"
+                                : `${formatNumber(row.subsidiariesCount)} filiale${row.subsidiariesCount > 1 ? "s" : ""}`}
+                            </span>
                           </span>
                         ) : row.companyType === "subsidiary" ? (
                           <Badge ton="info">Filiale</Badge>

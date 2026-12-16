@@ -5,7 +5,11 @@ import { RH_BASE } from "../../constants/routes";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ListPageHeader from "../../components/ui/ListPageHeader";
 import authService from "../../services/authService";
-import { createSubsidiary, getGroupOverview } from "../../services/groupService";
+import {
+  createSubsidiary,
+  listGroupMothers,
+  peekGroupMothers,
+} from "../../services/groupService";
 import {
   isMotherAdmin,
   isTopGroupAdmin,
@@ -48,7 +52,10 @@ export default function NouvelleFilialeRh() {
   const estMere = isMotherAdmin(user);
 
   const [kind, setKind] = useState(/** @type {EntityKind} */ ("subsidiary"));
-  const [meres, setMeres] = useState([]);
+  const [meres, setMeres] = useState(() => peekGroupMothers() || []);
+  const [meresLoading, setMeresLoading] = useState(
+    () => estSiegeGroupe && !peekGroupMothers(),
+  );
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -56,13 +63,27 @@ export default function NouvelleFilialeRh() {
 
   useEffect(() => {
     if (!estSiegeGroupe) return;
-    getGroupOverview()
-      .then((data) => {
-        setMeres(Array.isArray(data?.mothers) ? data.mothers : []);
+    let ignore = false;
+    const cached = peekGroupMothers();
+    if (cached) {
+      setMeres(cached);
+      setMeresLoading(false);
+    }
+    listGroupMothers()
+      .then((list) => {
+        if (ignore) return;
+        setMeres(Array.isArray(list) ? list : []);
       })
       .catch(() => {
+        if (ignore || cached) return;
         setMeres([]);
+      })
+      .finally(() => {
+        if (!ignore) setMeresLoading(false);
       });
+    return () => {
+      ignore = true;
+    };
   }, [estSiegeGroupe]);
 
   const creerMere = estSiegeGroupe && kind === "mother";
@@ -268,9 +289,11 @@ export default function NouvelleFilialeRh() {
                   required
                 >
                   <option value="" disabled>
-                    {meres.length
-                      ? "Sélectionner une entreprise mère"
-                      : "Aucune entreprise mère — créez-en une d’abord"}
+                    {meresLoading
+                      ? "Chargement des entreprises mères…"
+                      : meres.length
+                        ? "Sélectionner une entreprise mère"
+                        : "Aucune entreprise mère — créez-en une d’abord"}
                   </option>
                   {meres.map((m) => (
                     <option key={String(m.id)} value={String(m.id)}>

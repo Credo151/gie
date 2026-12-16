@@ -3,14 +3,19 @@ import { useNavigate, useParams } from "react-router-dom";
 import { IconBackArrow } from "../../components/features/projects/icons/ProjectUiIcons";
 import RhDatePicker from "../../components/ui/RhDatePicker";
 import RhSelect from "../../components/ui/RhSelect";
+import CongeJustificatifField from "../../components/features/ressources-humaines/CongeJustificatifField";
 import {
   appendConge,
   congeFromForm,
   DECISIONS_CONGE,
+  DEMI_JOURNEES,
   getCongeById,
   getConges,
+  TYPE_CONGE_AUTRE,
   TYPES_CONGE,
+  resolveTypeConge,
 } from "../../services/congesService";
+import { readDocumentDataUrl } from "../../utils/documentUpload";
 import { getEmployes } from "../../services/employesService";
 import {
   computeCongesSummary,
@@ -25,8 +30,10 @@ const emptyForm = () => ({
   decision: "En attente",
   nbJours: "",
   typeConge: "",
+  typeLibre: "",
   dateDebut: "",
   dateFin: "",
+  demiJournee: "Non",
   commentaires: "",
 });
 
@@ -52,6 +59,8 @@ export default function NouvelleDemandeConge() {
   const { congeId } = useParams();
   const isEdit = Boolean(congeId);
   const [form, setForm] = useState(emptyForm);
+  const [fichier, setFichier] = useState(null);
+  const [fichierActuel, setFichierActuel] = useState("");
   const [employes, setEmployes] = useState([]);
   const [employeConges, setEmployeConges] = useState([]);
   const [loading, setLoading] = useState(isEdit);
@@ -77,11 +86,15 @@ export default function NouvelleDemandeConge() {
           departement: c.departement || "",
           decision: c.statut || "En attente",
           nbJours: c.nbJours ? String(c.nbJours) : "",
-          typeConge: c.typeConge || "",
+          typeConge: !c.typeConge || TYPES_CONGE.includes(c.typeConge) ? c.typeConge || "" : TYPE_CONGE_AUTRE,
+          typeLibre: c.typeConge && !TYPES_CONGE.includes(c.typeConge) ? c.typeConge : "",
           dateDebut: c.dateDebut || "",
           dateFin: c.dateFin || "",
+          demiJournee: c.demiJournee === "Oui" ? "Oui" : "Non",
           commentaires: c.motif || c.commentaireRh || "",
         });
+        setFichier(null);
+        setFichierActuel(c.justificatif?.filename || "");
         setNbJoursManual(true);
       })
       .finally(() => setLoading(false));
@@ -105,15 +118,17 @@ export default function NouvelleDemandeConge() {
     [employeConges, form.employeId],
   );
 
+  const typeEffectif = resolveTypeConge(form);
+
   const soldePreview = useMemo(() => {
-    if (!form.employeId || !form.typeConge || !form.nbJours) return { ok: true };
+    if (!form.employeId || !typeEffectif || !form.nbJours) return { ok: true };
     return validateCongeAgainstSolde({
       employeId: form.employeId,
       nbJours: Number(form.nbJours),
-      typeConge: form.typeConge,
+      typeConge: typeEffectif,
       conges: employeConges,
     });
-  }, [form.employeId, form.typeConge, form.nbJours, employeConges]);
+  }, [form.employeId, typeEffectif, form.nbJours, employeConges]);
 
   const patch = (patchObj) => {
     setSubmitError("");
@@ -151,7 +166,15 @@ export default function NouvelleDemandeConge() {
   );
 
   const typeOptions = useMemo(
-    () => TYPES_CONGE.map((t) => ({ value: t, label: t })),
+    () => [
+      ...TYPES_CONGE.map((t) => ({ value: t, label: t })),
+      { value: TYPE_CONGE_AUTRE, label: "Autre" },
+    ],
+    []
+  );
+
+  const demiOptions = useMemo(
+    () => DEMI_JOURNEES.map((value) => ({ value, label: value })),
     []
   );
 
@@ -159,7 +182,29 @@ export default function NouvelleDemandeConge() {
     e.preventDefault();
     setSubmitError("");
 
-    const payload = congeFromForm(form);
+    if (form.typeConge === TYPE_CONGE_AUTRE && !form.typeLibre.trim()) {
+      setSubmitError("Indiquez le type de congé souhaité.");
+      return;
+    }
+    if (!String(form.commentaires || "").trim()) {
+      setSubmitError("Indiquez le motif de la demande.");
+      return;
+    }
+
+    let justificatif = null;
+    if (fichier) {
+      try {
+        justificatif = await readDocumentDataUrl(fichier);
+      } catch (err) {
+        setSubmitError(err.message || "Impossible de lire le justificatif.");
+        return;
+      }
+    }
+    const payload = congeFromForm({ ...form, justificatif });
+    if (!payload.typeConge) {
+      setSubmitError("Indiquez le type de congé souhaité.");
+      return;
+    }
     if (isEdit) {
       window.alert("Modification enregistrée (démo — persistance à brancher sur l'API).");
       navigate(`/admin/rh/conges/${congeId}`);
@@ -228,20 +273,6 @@ export default function NouvelleDemandeConge() {
                 required
               />
             </Field>
-            <Field id="rh-conge-jours" label="Nombre de jour ouvrés">
-              <input
-                id="rh-conge-jours"
-                type="number"
-                min="1"
-                placeholder="Ex. 5"
-                value={form.nbJours}
-                onChange={(e) => {
-                  setNbJoursManual(true);
-                  patch({ nbJours: e.target.value });
-                }}
-                required
-              />
-            </Field>
             <Field id="rh-conge-type" label="Type d'absence">
               <RhSelect
                 id="rh-conge-type"
@@ -252,6 +283,33 @@ export default function NouvelleDemandeConge() {
                 required
               />
             </Field>
+            {form.typeConge === TYPE_CONGE_AUTRE ? (
+              <Field id="rh-conge-type-libre" label="Type de congé souhaité">
+                <input
+                  id="rh-conge-type-libre"
+                  value={form.typeLibre}
+                  onChange={(e) => patch({ typeLibre: e.target.value })}
+                  placeholder="Ex. Congé pour examen"
+                  maxLength={80}
+                  required
+                />
+              </Field>
+            ) : (
+              <Field id="rh-conge-jours" label="Nombre de jour ouvrés">
+                <input
+                  id="rh-conge-jours"
+                  type="number"
+                  min="1"
+                  placeholder="Ex. 5"
+                  value={form.nbJours}
+                  onChange={(e) => {
+                    setNbJoursManual(true);
+                    patch({ nbJours: e.target.value });
+                  }}
+                  required
+                />
+              </Field>
+            )}
             <Field id="rh-conge-debut" label="Date de début">
               <RhDatePicker
                 id="rh-conge-debut"
@@ -270,19 +328,59 @@ export default function NouvelleDemandeConge() {
                 required
               />
             </Field>
-            <Field id="rh-conge-commentaires" label="Commentaires" className="rh-field--full">
+            {form.typeConge === TYPE_CONGE_AUTRE ? (
+              <Field id="rh-conge-jours" label="Nombre de jour ouvrés">
+                <input
+                  id="rh-conge-jours"
+                  type="number"
+                  min="1"
+                  placeholder="Ex. 5"
+                  value={form.nbJours}
+                  onChange={(e) => {
+                    setNbJoursManual(true);
+                    patch({ nbJours: e.target.value });
+                  }}
+                  required
+                />
+              </Field>
+            ) : null}
+            <Field id="rh-conge-demi" label="Demi-journée" className="rh-field--full">
+              <RhSelect
+                id="rh-conge-demi"
+                value={form.demiJournee}
+                onChange={(v) => patch({ demiJournee: v })}
+                options={demiOptions}
+                placeholder="Sélectionner"
+              />
+            </Field>
+            <Field id="rh-conge-commentaires" label="Motif" className="rh-field--full">
               <textarea
                 id="rh-conge-commentaires"
                 className="rh-textarea"
-                rows={5}
-                placeholder="Ajouter un commentaire"
+                rows={4}
+                placeholder="Pourquoi cette demande de congé ?"
                 value={form.commentaires}
                 onChange={(e) => patch({ commentaires: e.target.value })}
+                required
               />
+            </Field>
+            <Field id="rh-conge-fichier" label="Justificatif" className="rh-field--full">
+              <CongeJustificatifField
+                id="rh-conge-fichier"
+                file={fichier}
+                existingName={fichierActuel}
+                onChange={(next) => {
+                  setFichier(next);
+                  if (!next) setFichierActuel("");
+                }}
+              />
+              <p className="conge-file-field__hint">
+                Facultatif. PDF, JPG ou PNG, 5 Mo maximum.
+              </p>
             </Field>
           </div>
 
-          {form.typeConge && isCongeSurSolde(form.typeConge) && form.nbJours && !soldePreview.ok ? (
+          {typeEffectif && isCongeSurSolde(typeEffectif) && form.nbJours && !soldePreview.ok ? (
             <p className="rh-conge-solde-error">{soldePreview.message}</p>
           ) : null}
           {submitError ? <p className="rh-conge-solde-error">{submitError}</p> : null}
@@ -299,7 +397,7 @@ export default function NouvelleDemandeConge() {
           <button
             type="submit"
             className="rh-conge-btn rh-conge-btn--primary"
-            disabled={isCongeSurSolde(form.typeConge) && form.nbJours && !soldePreview.ok}
+            disabled={isCongeSurSolde(typeEffectif) && form.nbJours && !soldePreview.ok}
           >
             Enregistrer
           </button>

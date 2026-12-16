@@ -19,4 +19,7 @@ const DATA_CONFIG_ERROR =
     ? "Configuration manquante : VITE_API_BASE_URL doit être défini au moment du build production."
     : null;
 
-export { API_BASE_URL, USE_MOCK_JSON, DATA_CONFIG_ERROR };
+/** API lancée sur la machine : la connexion se fait sur /login, pas sur /connexxionn. */
+const IS_LOCAL_API = /localhost|127\.0\.0\.1/.test(API_BASE_URL);
+
+export { API_BASE_URL, USE_MOCK_JSON, DATA_CONFIG_ERROR, IS_LOCAL_API };

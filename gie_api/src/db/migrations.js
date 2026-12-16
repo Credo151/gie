@@ -150,12 +150,40 @@ export function runMigrations(db) {
   ensureClientsTables(db);
   ensureProjectsTables(db);
   ensureProduitsTable(db);
+  ensureContratsTable(db);
+  ensureAgendaTable(db);
   ensureCompanyApplicationsTable(db);
+  ensureCompanyRegistrationColumns(db);
   ensureActivityLogsTable(db);
+  ensureNotificationsTable(db);
 
   ensureDefaultCompany(db);
   backfillCompanyIds(db);
   ensureCompanyModuleCatalog(db);
+}
+
+function ensureNotificationsTable(db) {
+  const existing = db
+    .prepare("SELECT sql FROM sqlite_master WHERE name = 'notifications'")
+    .get();
+  if (existing && !String(existing.sql).includes("ON DELETE CASCADE")) {
+    db.exec("DROP TABLE notifications");
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      href TEXT,
+      read_at TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS notifications_user_idx
+      ON notifications(user_id, created_at);
+  `);
 }
 
 const COMPANY_MODULE_CATALOG = [
@@ -312,6 +340,69 @@ function ensureCompanyContactColumns(db) {
   if (!hasColumn(db, "company_settings", "email")) {
     db.exec("ALTER TABLE company_settings ADD COLUMN email TEXT DEFAULT ''");
   }
+}
+
+/** Champs d'inscription recopiés sur la fiche (site et message facultatifs). */
+function ensureCompanyRegistrationColumns(db) {
+  const columns = [
+    ["website", "TEXT"],
+    ["employee_count", "TEXT"],
+    ["tax_id", "TEXT"],
+    ["contact_role", "TEXT"],
+    ["message", "TEXT"],
+    ["company_phone", "TEXT"],
+  ];
+  for (const [name, type] of columns) {
+    if (!hasColumn(db, "company_settings", name)) {
+      db.exec(`ALTER TABLE company_settings ADD COLUMN ${name} ${type}`);
+    }
+  }
+
+  db.exec(`
+    UPDATE company_settings
+    SET
+      website = COALESCE(NULLIF(TRIM(website), ''), (
+        SELECT a.website FROM company_applications a
+        WHERE a.company_id = company_settings.company_id
+        ORDER BY a.id DESC LIMIT 1
+      )),
+      employee_count = COALESCE(NULLIF(TRIM(employee_count), ''), (
+        SELECT a.employee_count FROM company_applications a
+        WHERE a.company_id = company_settings.company_id
+        ORDER BY a.id DESC LIMIT 1
+      )),
+      tax_id = COALESCE(NULLIF(TRIM(tax_id), ''), (
+        SELECT a.tax_id FROM company_applications a
+        WHERE a.company_id = company_settings.company_id
+        ORDER BY a.id DESC LIMIT 1
+      )),
+      contact_role = COALESCE(NULLIF(TRIM(contact_role), ''), (
+        SELECT a.contact_role FROM company_applications a
+        WHERE a.company_id = company_settings.company_id
+        ORDER BY a.id DESC LIMIT 1
+      )),
+      message = COALESCE(NULLIF(TRIM(message), ''), (
+        SELECT a.message FROM company_applications a
+        WHERE a.company_id = company_settings.company_id
+        ORDER BY a.id DESC LIMIT 1
+      )),
+      company_phone = COALESCE(NULLIF(TRIM(company_phone), ''), (
+        SELECT a.company_phone FROM company_applications a
+        WHERE a.company_id = company_settings.company_id
+        ORDER BY a.id DESC LIMIT 1
+      )),
+      documents_json = CASE
+        WHEN documents_json IS NOT NULL AND TRIM(documents_json) NOT IN ('', '{}')
+          THEN documents_json
+        ELSE COALESCE((
+          SELECT a.documents_json FROM company_applications a
+          WHERE a.company_id = company_settings.company_id
+            AND a.documents_json IS NOT NULL
+            AND TRIM(a.documents_json) NOT IN ('', '{}')
+          ORDER BY a.id DESC LIMIT 1
+        ), documents_json)
+      END
+  `);
 }
 
 function ensureOffresEmploiTable(db) {
@@ -756,6 +847,69 @@ function ensureDepartementsTable(db) {
   }
 }
 
+function ensureContratsTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS contrats (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      reference TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'Client',
+      societe TEXT NOT NULL,
+      montant REAL NOT NULL DEFAULT 0,
+      devise TEXT NOT NULL DEFAULT 'FCFA',
+      signe_le TEXT,
+      expire_le TEXT,
+      responsable TEXT,
+      statut TEXT NOT NULL DEFAULT 'Actif',
+      notes TEXT,
+      pays TEXT,
+      details TEXT,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE (company_id, reference),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+  `);
+  if (!hasColumn(db, "contrats", "pays")) {
+    db.exec("ALTER TABLE contrats ADD COLUMN pays TEXT");
+  }
+  if (!hasColumn(db, "contrats", "details")) {
+    db.exec("ALTER TABLE contrats ADD COLUMN details TEXT");
+  }
+  if (!hasColumn(db, "contrats", "fichier_id")) {
+    db.exec("ALTER TABLE contrats ADD COLUMN fichier_id INTEGER");
+  }
+  if (!hasColumn(db, "contrats", "fichier_nom")) {
+    db.exec("ALTER TABLE contrats ADD COLUMN fichier_nom TEXT");
+  }
+}
+
+function ensureAgendaTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS agenda_evenements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      titre TEXT NOT NULL,
+      jour TEXT NOT NULL,
+      heure_debut TEXT,
+      heure_fin TEXT,
+      toute_journee INTEGER NOT NULL DEFAULT 0,
+      lieu TEXT,
+      categorie TEXT NOT NULL DEFAULT 'Réunion interne',
+      couleur TEXT NOT NULL DEFAULT 'orange',
+      description TEXT,
+      participants TEXT,
+      jours_repetition TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_agenda_evenements_company
+      ON agenda_evenements (company_id, jour);
+  `);
+}
+
 function ensureDocumentsTables(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS document_dossiers (
@@ -779,6 +933,15 @@ function ensureDocumentsTables(db) {
       FOREIGN KEY (company_id) REFERENCES companies(id),
       FOREIGN KEY (dossier_id) REFERENCES document_dossiers(id) ON DELETE CASCADE
     );
+  `);
+  if (!hasColumn(db, "document_dossiers", "parent_id")) {
+    db.exec("ALTER TABLE document_dossiers ADD COLUMN parent_id INTEGER");
+  }
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_document_dossiers_parent
+      ON document_dossiers (parent_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_document_dossiers_sibling
+      ON document_dossiers (company_id, IFNULL(parent_id, 0), lower(nom));
   `);
 }
 

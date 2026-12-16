@@ -1,47 +1,145 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
+import { DOCUMENT_ACCEPT } from "../../utils/documentUpload";
+import authService from "../../services/authService";
+import {
+  archiverDossier,
+  archiverFichiers,
+  createDossier,
+  deleteDossier,
+  getDossierById,
+  getDossiers,
+  deleteFichier,
+  getFichiersByDossierId,
+  moveDossierContent,
+  moveFichiers,
+  renameDossier,
+  uploadFichiers,
+} from "../../services/documentsRhService";
 
-const DOSSIERS = [
-  { id: 1, nom: "Les contrats internes", fichiers: 3 },
-  { id: 2, nom: "Dossier comptable", fichiers: 2 },
-  { id: 3, nom: "Dossier comptable", fichiers: 2 },
-  { id: 4, nom: "Rapport financier", fichiers: 4 },
-  { id: 5, nom: "Analyse budgétaire", fichiers: 3 },
-  { id: 6, nom: "État des résultats", fichiers: 2 },
-  { id: 7, nom: "Bilan de la société", fichiers: 3 },
-  { id: 8, nom: "Flux de trésorerie", fichiers: 2 },
-  { id: 9, nom: "Analyse des coûts", fichiers: 4 },
-  { id: 10, nom: "Prévisions de ventes", fichiers: 2 },
-  { id: 11, nom: "Ratios financiers", fichiers: 3 },
-  { id: 12, nom: "Évaluation des actifs", fichiers: 2 },
-];
+function nomRole(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
 
-const FICHIERS = [
-  {
-    id: 1,
-    nom: "Contrat commercial",
-    url: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
-  },
-  {
-    id: 2,
-    nom: "Contrat de service",
-    url: "https://mozilla.github.io/pdf.js/web/compressed.tracemonkey-pldi-09.pdf",
-  },
-  {
-    id: 3,
-    nom: "Contrat de travail",
-    url: "https://unecoleouverte.org/wp-content/uploads/2021/01/Modele-de-contrat-de-travail.pdf",
-  },
-];
+function utilisateurPeutArchiver() {
+  const user = authService.getUser();
+  if (!user) return false;
+  if (user.role === "company_admin" || user.role === "admin") return true;
+  if (user.role !== "company_user") return false;
+  const nom = nomRole(user.companyRole?.name);
+  return nom === "it" || nom.includes("technique");
+}
 
-function FileCard({ fichier, onOpenPreview }) {
+function estNomArchives(nom) {
+  return String(nom || "").trim().toLowerCase() === "archives";
+}
+
+function dossierEstArchive(dossier) {
+  if (!dossier) return false;
+  if (Array.isArray(dossier.chemin) && dossier.chemin.length) {
+    return estNomArchives(dossier.chemin[0]?.nom);
+  }
+  return !dossier.parentId && estNomArchives(dossier.nom);
+}
+
+function metaDossier(dossier) {
+  const fichiers = Number(dossier?.fichiers) || 0;
+  const sous = Number(dossier?.sousDossiers) || 0;
+  const morceaux = [];
+  if (sous) morceaux.push(`${sous} sous-dossier${sous > 1 ? "s" : ""}`);
+  morceaux.push(`${fichiers} fichier${fichiers > 1 ? "s" : ""}`);
+  return morceaux.join(" · ");
+}
+
+function libelleDossier(dossier) {
+  if (Array.isArray(dossier?.chemin) && dossier.chemin.length) {
+    return dossier.chemin.map((item) => item.nom).join(" / ");
+  }
+  return dossier?.nom || "";
+}
+
+function FileCard({
+  fichier,
+  selected,
+  menuOpen,
+  onToggle,
+  onOpenPreview,
+  onDelete,
+  onMove,
+  onArchive,
+  onToggleMenu,
+}) {
   return (
     <div
-      className="rh-document-file-card"
-      onClick={() => onOpenPreview && onOpenPreview(fichier)}
+      className={`rh-document-file-card${selected ? " rh-document-file-card--selected" : ""}`}
     >
-      <FileIcon />
-      <p className="rh-document-file-name">{fichier.nom}</p>
+      <div className="rh-document-file-card__bar">
+        <label className="rh-document-file-card__check">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggle(fichier.id)}
+            aria-label={`Sélectionner ${fichier.nom}`}
+          />
+        </label>
+        <div className="rh-document-file-card__menu-wrap">
+          <button
+            type="button"
+            className="rh-dossier-card__action-btn"
+            title="Actions"
+            aria-label={`Actions pour ${fichier.nom}`}
+            aria-expanded={menuOpen}
+            onClick={() => onToggleMenu(fichier.id)}
+          >
+            ⋮
+          </button>
+          {menuOpen ? (
+            <div className="rh-document-file-card__dropdown" role="menu">
+              <button
+                type="button"
+                className="rh-dossier-card__dropdown-item"
+                role="menuitem"
+                onClick={() => onMove(fichier.id)}
+              >
+                Déplacer
+              </button>
+              {onArchive ? (
+                <button
+                  type="button"
+                  className="rh-dossier-card__dropdown-item"
+                  role="menuitem"
+                  onClick={() => onArchive(fichier.id)}
+                >
+                  Archiver
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="rh-dossier-card__dropdown-item rh-dossier-card__dropdown-item--danger"
+                role="menuitem"
+                onClick={() => onDelete(fichier.id)}
+              >
+                Supprimer
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <button
+        type="button"
+        className="rh-document-file-card__open"
+        onClick={() => onOpenPreview && onOpenPreview(fichier)}
+      >
+        <FileIcon />
+        <p className="rh-document-file-name" title={fichier.nom}>
+          {fichier.nom}
+        </p>
+      </button>
     </div>
   );
 }
@@ -79,7 +177,7 @@ function ListViewIcon() {
   );
 }
 
-function DossierRow({ dossier, isSelected, onSelect }) {
+function DossierRow({ dossier, isSelected, onSelect, onRename, onShare, onDelete }) {
   return (
     <div
       className={`rh-dossier-row ${isSelected ? "rh-dossier-row--selected" : ""}`}
@@ -89,7 +187,7 @@ function DossierRow({ dossier, isSelected, onSelect }) {
         <div>
           <span className="rh-dossier-row__name">{dossier.nom}</span>
           <span className="rh-dossier-row__meta">
-            {dossier.fichiers} fichiers
+            {metaDossier(dossier)}
           </span>
         </div>
       </div>
@@ -100,7 +198,7 @@ function DossierRow({ dossier, isSelected, onSelect }) {
           title="Renommer"
           onClick={(event) => {
             event.stopPropagation();
-            window.alert("Renommer dossier (à brancher).");
+            onRename(dossier.id, dossier.nom);
           }}
         >
           <RenameIcon />
@@ -111,7 +209,7 @@ function DossierRow({ dossier, isSelected, onSelect }) {
           title="Partager"
           onClick={(event) => {
             event.stopPropagation();
-            window.alert("Partager dossier (à brancher).");
+            onShare(dossier.id);
           }}
         >
           <ShareIcon />
@@ -122,7 +220,7 @@ function DossierRow({ dossier, isSelected, onSelect }) {
           title="Supprimer"
           onClick={(event) => {
             event.stopPropagation();
-            window.alert("Supprimer dossier (à brancher).");
+            onDelete(dossier.id);
           }}
         >
           ⋮
@@ -255,8 +353,18 @@ function FileIcon() {
   );
 }
 
-function DossierCard({ dossier, isSelected, onSelect }) {
-  const [menuOpen, setMenuOpen] = useState(false);
+function DossierCard({
+  dossier,
+  isSelected,
+  onSelect,
+  onRename,
+  onShare,
+  onDelete,
+  onMove,
+  onArchive,
+  showActionsMenu,
+  onToggleActionsMenu,
+}) {
   const [isHovered, setIsHovered] = useState(false);
 
   return (
@@ -273,7 +381,10 @@ function DossierCard({ dossier, isSelected, onSelect }) {
           type="button"
           className="rh-dossier-card__action-btn"
           title="Renommer"
-          onClick={() => window.alert("Renommer dossier (à brancher).")}
+          onClick={(event) => {
+            event.stopPropagation();
+            onRename(dossier.id, dossier.nom);
+          }}
         >
           <RenameIcon />
         </button>
@@ -281,35 +392,182 @@ function DossierCard({ dossier, isSelected, onSelect }) {
           type="button"
           className="rh-dossier-card__action-btn"
           title="Partager"
-          onClick={() => window.alert("Partager dossier (à brancher).")}
+          onClick={(event) => {
+            event.stopPropagation();
+            onShare(dossier.id);
+          }}
         >
           <ShareIcon />
         </button>
-        <button
-          type="button"
-          className="rh-dossier-card__action-btn rh-dossier-card__action-btn--danger"
-          title="Supprimer"
-          onClick={() => window.alert("Supprimer dossier (à brancher).")}
-        >
-          ⋮
-        </button>
+        <div className="rh-dossier-card__actions-menu-wrapper">
+          <button
+            type="button"
+            className="rh-dossier-card__action-btn rh-dossier-card__action-btn--danger"
+            title="Plus d’actions"
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleActionsMenu(showActionsMenu === dossier.id ? null : dossier.id);
+            }}
+          >
+            ⋮
+          </button>
+          {showActionsMenu === dossier.id ? (
+            <div
+              className="rh-dossier-card__actions-dropdown"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="rh-dossier-card__dropdown-item"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onMove(dossier.id);
+                }}
+              >
+                Déplacer
+              </button>
+              {onArchive ? (
+                <button
+                  type="button"
+                  className="rh-dossier-card__dropdown-item"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onArchive(dossier.id);
+                  }}
+                >
+                  Archiver
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="rh-dossier-card__dropdown-item rh-dossier-card__dropdown-item--danger"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onDelete(dossier.id);
+                }}
+              >
+                Supprimer
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   );
 }
 
 export default function GestionDocumentsInternes() {
-  const [selectedId, setSelectedId] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedId, setSelectedId] = useState(() => {
+    const fromUrl = Number(searchParams.get("dossier"));
+    return Number.isFinite(fromUrl) && fromUrl > 0 ? fromUrl : null;
+  });
   const [viewMode, setViewMode] = useState("grid");
   const [previewFile, setPreviewFile] = useState(null);
-  const [fichiers, setFichiers] = useState(FICHIERS);
-  const [dossiers, setDossiers] = useState(DOSSIERS);
+  const [fichiers, setFichiers] = useState([]);
+  const [dossiers, setDossiers] = useState([]);
+  const [sousDossiers, setSousDossiers] = useState([]);
+  const [dossierCourant, setDossierCourant] = useState(null);
+  const [destinations, setDestinations] = useState([]);
+  const [docsLoading, setDocsLoading] = useState(true);
+  const [docsError, setDocsError] = useState("");
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [showRenameModal, setShowRenameModal] = useState(false);
   const [renamingDossierId, setRenamingDossierId] = useState(null);
   const [newDossierName, setNewDossierName] = useState("");
   const [showActionsMenu, setShowActionsMenu] = useState(null);
+  const [selectedFileIds, setSelectedFileIds] = useState([]);
+  const [fileMenuId, setFileMenuId] = useState(null);
+  const [moveFileIds, setMoveFileIds] = useState(null);
+  const [lienPartage, setLienPartage] = useState(null);
   const fileInputRef = useRef(null);
-  const selectedDossier = dossiers.find((dossier) => dossier.id === selectedId);
+  const selectedDossier = dossierCourant;
+
+  const refreshDossiers = useCallback(async () => {
+    const rows = await getDossiers();
+    const list = Array.isArray(rows) ? rows : [];
+    setDossiers(list);
+    return list;
+  }, []);
+
+  const chargerDossier = useCallback(async (id) => {
+    const [dossier, enfants, files] = await Promise.all([
+      getDossierById(id),
+      getDossiers({ parentId: id }),
+      getFichiersByDossierId(id),
+    ]);
+    const listeFichiers = Array.isArray(files) ? files : [];
+    setDossierCourant(dossier);
+    setSousDossiers(Array.isArray(enfants) ? enfants : []);
+    setFichiers(listeFichiers);
+    setSelectedFileIds((prev) =>
+      prev.filter((fileId) => listeFichiers.some((fichier) => String(fichier.id) === fileId)),
+    );
+    return dossier;
+  }, []);
+
+  const openDossier = (id) => {
+    setSelectedId(id);
+    setShowActionsMenu(null);
+    setSelectedFileIds([]);
+    setFileMenuId(null);
+    setMoveFileIds(null);
+    if (id) setSearchParams({ dossier: String(id) });
+    else setSearchParams({});
+  };
+
+  useEffect(() => {
+    if (fileMenuId == null) return undefined;
+    const close = (event) => {
+      if (event.target.closest(".rh-document-file-card__menu-wrap")) return;
+      setFileMenuId(null);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [fileMenuId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setDocsLoading(true);
+    refreshDossiers()
+      .then(() => {
+        if (!cancelled) setDocsError("");
+      })
+      .catch((err) => {
+        if (!cancelled) setDocsError(err?.message || "Impossible de charger les dossiers");
+      })
+      .finally(() => {
+        if (!cancelled) setDocsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshDossiers]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setDossierCourant(null);
+      setSousDossiers([]);
+      setFichiers([]);
+      return undefined;
+    }
+    let cancelled = false;
+    chargerDossier(selectedId)
+      .then(() => {
+        if (!cancelled) setDocsError("");
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setDossierCourant(null);
+          setSousDossiers([]);
+          setFichiers([]);
+          setDocsError(err?.message || "Impossible de charger le dossier");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId, chargerDossier]);
 
   useEffect(() => {
     return () => {
@@ -325,75 +583,297 @@ export default function GestionDocumentsInternes() {
     fileInputRef.current?.click();
   };
 
-  const handleFileInputChange = (event) => {
+  const handleFileInputChange = async (event) => {
     const selectedFiles = Array.from(event.target.files || []);
-    if (!selectedFiles.length) {
-      return;
-    }
-
-    const nouveauxFichiers = selectedFiles.map((file, index) => ({
-      id: Date.now() + index,
-      nom: file.name,
-      url: URL.createObjectURL(file),
-      isLocal: true,
-    }));
-
-    setFichiers((prev) => [...nouveauxFichiers, ...prev]);
     event.target.value = "";
+    if (!selectedFiles.length || !selectedId) return;
+    try {
+      await uploadFichiers(selectedId, selectedFiles);
+      await Promise.all([chargerDossier(selectedId), refreshDossiers()]);
+      setDocsError("");
+    } catch (err) {
+      setDocsError(err?.message || "Impossible d’ajouter les fichiers");
+    }
+  };
+
+  const handleCreateDossier = () => {
+    setNewDossierName("");
+    setShowCreateModal(true);
+  };
+
+  const confirmCreate = async () => {
+    const nom = newDossierName.trim();
+    if (!nom) return;
+    try {
+      await createDossier(nom, selectedId);
+      if (selectedId) await chargerDossier(selectedId);
+      await refreshDossiers();
+      setDocsError("");
+      setShowCreateModal(false);
+      setNewDossierName("");
+    } catch (err) {
+      setDocsError(err?.message || "Impossible de créer le dossier");
+    }
   };
 
   const handleRenameDossier = (dossierId, currentName) => {
     setRenamingDossierId(dossierId);
     setNewDossierName(currentName);
     setShowRenameModal(true);
+    setShowActionsMenu(null);
   };
 
-  const confirmRename = () => {
-    if (newDossierName.trim() && renamingDossierId !== null) {
-      setDossiers((prev) =>
-        prev.map((d) =>
-          d.id === renamingDossierId ? { ...d, nom: newDossierName } : d,
-        ),
-      );
+  const confirmRename = async () => {
+    const nom = newDossierName.trim();
+    if (nom && renamingDossierId !== null) {
+      try {
+        await renameDossier(renamingDossierId, nom);
+        if (selectedId) await chargerDossier(selectedId);
+        await refreshDossiers();
+        setDocsError("");
+      } catch (err) {
+        setDocsError(err?.message || "Impossible de renommer le dossier");
+      }
     }
     setShowRenameModal(false);
     setRenamingDossierId(null);
     setNewDossierName("");
   };
 
-  const handleShareDossier = (dossierId) => {
-    const dossier = dossiers.find((d) => d.id === dossierId);
-    window.alert(
-      `Partager le dossier: ${dossier?.nom}\n\n(Fonctionnalité à connecter)`,
-    );
+  const handleShareDossier = async (dossierId) => {
+    setShowActionsMenu(null);
+    try {
+      const dossier = await getDossierById(dossierId);
+      if (!dossier) return;
+      const link = `${window.location.origin}/admin/administrations/documents-internes?dossier=${dossier.id}`;
+      let copie = false;
+      try {
+        await navigator.clipboard.writeText(link);
+        copie = true;
+      } catch {
+        copie = false;
+      }
+      setLienPartage({ nom: dossier.nom, link, copie });
+    } catch (err) {
+      setDocsError(err?.message || "Impossible de partager le dossier");
+    }
   };
 
-  const handleDeleteDossier = (dossierId) => {
-    const dossier = dossiers.find((d) => d.id === dossierId);
-    if (
-      window.confirm(
-        `Êtes-vous sûr de vouloir supprimer le dossier "${dossier?.nom}"?`,
-      )
-    ) {
-      setDossiers((prev) => prev.filter((d) => d.id !== dossierId));
+  const copierLienPartage = async () => {
+    if (!lienPartage?.link) return;
+    try {
+      await navigator.clipboard.writeText(lienPartage.link);
+      setLienPartage((actuel) => (actuel ? { ...actuel, copie: true } : actuel));
+    } catch {
+      setLienPartage((actuel) => (actuel ? { ...actuel, copie: false } : actuel));
+    }
+  };
+
+  const trouverDossier = (dossierId) =>
+    sousDossiers.find((item) => String(item.id) === String(dossierId))
+    || dossiers.find((item) => String(item.id) === String(dossierId))
+    || (dossierCourant && String(dossierCourant.id) === String(dossierId) ? dossierCourant : null);
+
+  const handleDeleteDossier = async (dossierId) => {
+    const dossier = trouverDossier(dossierId);
+    const fichiers = Number(dossier?.fichiers) || 0;
+    const sous = Number(dossier?.sousDossiers) || 0;
+    const details = [
+      sous ? `${sous} sous-dossier${sous > 1 ? "s" : ""}` : "",
+      fichiers ? `${fichiers} fichier${fichiers > 1 ? "s" : ""}` : "",
+    ].filter(Boolean);
+    const detail = details.length ? ` et ${details.join(" et ")}` : "";
+    if (!window.confirm(`Supprimer le dossier « ${dossier?.nom || ""} »${detail} ?`)) {
+      setShowActionsMenu(null);
+      return;
+    }
+    try {
+      await deleteDossier(dossierId);
+      if (String(selectedId) === String(dossierId)) {
+        openDossier(dossierCourant?.parentId || null);
+      } else if (selectedId) {
+        await chargerDossier(selectedId);
+      }
+      await refreshDossiers();
+      setDocsError("");
+    } catch (err) {
+      setDocsError(err?.message || "Impossible de supprimer le dossier");
     }
     setShowActionsMenu(null);
   };
 
-  const handleMoveDossier = (dossierId) => {
-    const dossier = dossiers.find((d) => d.id === dossierId);
-    window.alert(
-      `Déplacer le dossier: ${dossier?.nom}\n\n(Fonctionnalité à connecter)`,
+  const reloadFichiers = async () => {
+    if (!selectedId) return;
+    await Promise.all([chargerDossier(selectedId), refreshDossiers()]);
+  };
+
+  const toggleFileSelection = (fichierId) => {
+    const key = String(fichierId);
+    setFileMenuId(null);
+    setSelectedFileIds((prev) =>
+      prev.includes(key) ? prev.filter((id) => id !== key) : [...prev, key],
     );
+  };
+
+  const toggleAllFiles = () => {
+    setFileMenuId(null);
+    setSelectedFileIds((prev) =>
+      fichiers.length && prev.length === fichiers.length
+        ? []
+        : fichiers.map((fichier) => String(fichier.id)),
+    );
+  };
+
+  const handleDeleteFichiers = async (ids) => {
+    const keys = (Array.isArray(ids) ? ids : [ids]).map(String);
+    const rows = fichiers.filter((fichier) => keys.includes(String(fichier.id)));
+    if (!rows.length || !selectedId) return;
+    const message =
+      rows.length === 1
+        ? `Supprimer « ${rows[0].nom} » ?`
+        : `Supprimer ces ${rows.length} documents ?`;
+    if (!window.confirm(message)) {
+      setFileMenuId(null);
+      return;
+    }
+    try {
+      await Promise.all(rows.map((fichier) => deleteFichier(selectedId, fichier.id)));
+      await reloadFichiers();
+      setDocsError("");
+    } catch (err) {
+      setDocsError(err?.message || "Impossible de supprimer les documents");
+      try {
+        await reloadFichiers();
+      } catch {
+        /* le message d’erreur ci-dessus reste affiché */
+      }
+    }
+    setFileMenuId(null);
+  };
+
+  const handleArchiveDossier = async (dossierId) => {
+    const dossier = trouverDossier(dossierId);
+    const nom = dossier?.nom || "ce dossier";
+    if (!window.confirm(
+      `Archiver le contenu du dossier « ${nom} » ?\nLes fichiers iront dans Archives, en gardant leur classement, puis l'année.\nLe contrat lié sera clôturé : expiré si sa date est dépassée, sinon résilié.\nLe dossier de travail reste en place.`,
+    )) {
+      setShowActionsMenu(null);
+      return;
+    }
+    try {
+      await archiverDossier(dossierId);
+      if (selectedId) await chargerDossier(selectedId);
+      await refreshDossiers();
+      setSelectedFileIds([]);
+      setDocsError("");
+    } catch (err) {
+      setDocsError(err?.message || "Impossible d'archiver le dossier");
+    }
     setShowActionsMenu(null);
   };
+
+  const handleArchiveFichiers = async (ids) => {
+    const keys = (Array.isArray(ids) ? ids : [ids]).map(String);
+    const rows = fichiers.filter((fichier) => keys.includes(String(fichier.id)));
+    if (!rows.length || !selectedId) return;
+    const message = rows.length === 1
+      ? `Archiver « ${rows[0].nom} » ?\nLe fichier ira dans Archives, en gardant son classement, puis l'année.\nLe contrat lié sera clôturé : expiré si sa date est dépassée, sinon résilié.`
+      : `Archiver ces ${rows.length} documents ?\nIls iront dans Archives.\nLes contrats liés seront clôturés : expirés si leur date est dépassée, sinon résiliés.`;
+    if (!window.confirm(message)) {
+      setFileMenuId(null);
+      return;
+    }
+    try {
+      await archiverFichiers(selectedId, rows.map((fichier) => fichier.id));
+      await reloadFichiers();
+      setSelectedFileIds([]);
+      setDocsError("");
+    } catch (err) {
+      setDocsError(err?.message || "Impossible d'archiver les documents");
+    }
+    setFileMenuId(null);
+  };
+
+  const openMoveFichiers = async (ids) => {
+    const keys = (Array.isArray(ids) ? ids : [ids]).map(String).filter(Boolean);
+    if (!keys.length) return;
+    setFileMenuId(null);
+    try {
+      const tous = await getDossiers({ tous: true });
+      setDestinations(
+        (Array.isArray(tous) ? tous : []).filter(
+          (dossier) => String(dossier.id) !== String(selectedId),
+        ),
+      );
+      setMoveFileIds(keys);
+      setDocsError("");
+    } catch (err) {
+      setDocsError(err?.message || "Impossible de charger les dossiers");
+    }
+  };
+
+  const confirmMoveFichiers = async (targetId) => {
+    if (!selectedId || !moveFileIds?.length) return;
+    try {
+      await moveFichiers(selectedId, moveFileIds, targetId);
+      await reloadFichiers();
+      setDocsError("");
+      setMoveFileIds(null);
+    } catch (err) {
+      setDocsError(err?.message || "Impossible de déplacer les documents");
+    }
+  };
+
+  const handleMoveDossier = async (dossierId) => {
+    const others = dossiers.filter((item) => String(item.id) !== String(dossierId));
+    if (!others.length) {
+      setDocsError("Aucun autre dossier pour recevoir les fichiers.");
+      setShowActionsMenu(null);
+      return;
+    }
+    const choice = window.prompt(
+      `Déplacer le contenu vers quel dossier ?\n${others
+        .map((item) => `${item.id} — ${item.nom}`)
+        .join("\n")}`,
+    );
+    const targetId = Number(choice);
+    if (!Number.isFinite(targetId) || !others.some((item) => Number(item.id) === targetId)) {
+      setShowActionsMenu(null);
+      return;
+    }
+    try {
+      await moveDossierContent(dossierId, targetId);
+      if (String(selectedId) === String(dossierId)) openDossier(targetId);
+      else if (selectedId) await chargerDossier(selectedId);
+      await refreshDossiers();
+      setDocsError("");
+    } catch (err) {
+      setDocsError(err?.message || "Impossible de déplacer le dossier");
+    }
+    setShowActionsMenu(null);
+  };
+
+  const peutArchiver = utilisateurPeutArchiver();
+  const dansArchives = dossierEstArchive(selectedDossier);
+  const archiverDossierSiPossible = (dossier) => (
+    peutArchiver && !dansArchives && !dossierEstArchive(dossier) ? handleArchiveDossier : undefined
+  );
+
+  function dossierPourAction() {
+    if (showActionsMenu != null) {
+      const fromMenu = dossiers.find((item) => String(item.id) === String(showActionsMenu));
+      if (fromMenu) return fromMenu;
+    }
+    if (dossiers.length === 1) return dossiers[0];
+    return null;
+  }
 
   return (
     <div className="rh-documents-rh">
       <input
         ref={fileInputRef}
         type="file"
-        accept="application/pdf"
+        accept={DOCUMENT_ACCEPT}
         multiple
         hidden
         onChange={handleFileInputChange}
@@ -413,7 +893,7 @@ export default function GestionDocumentsInternes() {
             ? [{ label: selectedDossier.nom, current: true }]
             : []),
         ]}
-        onLinkClick={() => setSelectedId(null)}
+        onLinkClick={() => openDossier(null)}
       />
 
       {selectedDossier ? (
@@ -423,16 +903,24 @@ export default function GestionDocumentsInternes() {
               <button
                 type="button"
                 className="rh-documents-back-btn"
-                onClick={() => setSelectedId(null)}
+                onClick={() => openDossier(selectedDossier.parentId || null)}
               >
                 ←
               </button>
               <span className="rh-documents-folder-title">
-                {selectedDossier.nom}
+                {libelleDossier(selectedDossier)}
               </span>
             </div>
 
             <div className="rh-documents-folder-header__actions">
+              <button
+                type="button"
+                className="rh-documents-create-btn"
+                onClick={handleCreateDossier}
+              >
+                <CreateFolderIcon />
+                <span>Créer un sous-dossier</span>
+              </button>
               <button
                 type="button"
                 className="rh-documents-create-btn"
@@ -444,35 +932,130 @@ export default function GestionDocumentsInternes() {
               <button
                 type="button"
                 className="rh-documents-action-btn"
-                onClick={() => window.alert("Renommer (à brancher).")}
+                onClick={() => handleRenameDossier(selectedDossier.id, selectedDossier.nom)}
               >
                 Renommer
               </button>
               <button
                 type="button"
                 className="rh-documents-action-btn"
-                onClick={() => window.alert("Partager (à brancher).")}
+                onClick={() => handleShareDossier(selectedDossier.id)}
               >
                 Partager
               </button>
+              {peutArchiver && !dansArchives ? (
+                <button
+                  type="button"
+                  className="rh-documents-action-btn"
+                  onClick={() => handleArchiveDossier(selectedDossier.id)}
+                >
+                  Archiver
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="rh-documents-action-btn rh-documents-action-btn--danger"
-                onClick={() => window.alert("Supprimer (à brancher).")}
+                onClick={() => handleDeleteDossier(selectedDossier.id)}
               >
                 Supprimer
               </button>
             </div>
           </div>
 
+          {docsError ? <p className="administrations-documents-empty">{docsError}</p> : null}
+          {sousDossiers.length ? (
+            <div className="rh-documents-grid">
+              {sousDossiers.map((dossier) => (
+                <DossierCard
+                  key={dossier.id}
+                  dossier={dossier}
+                  isSelected={false}
+                  onSelect={openDossier}
+                  onRename={handleRenameDossier}
+                  onShare={handleShareDossier}
+                  onDelete={handleDeleteDossier}
+                  onMove={handleMoveDossier}
+                  onArchive={archiverDossierSiPossible(dossier)}
+                  showActionsMenu={showActionsMenu}
+                  onToggleActionsMenu={setShowActionsMenu}
+                />
+              ))}
+            </div>
+          ) : null}
+          {fichiers.length ? (
+            <div className="rh-documents-file-selection">
+              <label className="rh-document-file-card__check">
+                <input
+                  type="checkbox"
+                  checked={selectedFileIds.length === fichiers.length}
+                  ref={(input) => {
+                    if (input) {
+                      input.indeterminate =
+                        selectedFileIds.length > 0 &&
+                        selectedFileIds.length < fichiers.length;
+                    }
+                  }}
+                  onChange={toggleAllFiles}
+                  aria-label="Sélectionner tous les documents"
+                />
+                <span>
+                  {selectedFileIds.length
+                    ? `${selectedFileIds.length} document${selectedFileIds.length > 1 ? "s" : ""} sélectionné${selectedFileIds.length > 1 ? "s" : ""}`
+                    : "Tout sélectionner"}
+                </span>
+              </label>
+              {selectedFileIds.length ? (
+                <>
+                  <button
+                    type="button"
+                    className="rh-documents-action-btn"
+                    onClick={() => openMoveFichiers(selectedFileIds)}
+                  >
+                    Déplacer
+                  </button>
+                  {peutArchiver && !dansArchives ? (
+                    <button
+                      type="button"
+                      className="rh-documents-action-btn"
+                      onClick={() => handleArchiveFichiers(selectedFileIds)}
+                    >
+                      Archiver
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="rh-documents-action-btn rh-documents-action-btn--danger"
+                    onClick={() => handleDeleteFichiers(selectedFileIds)}
+                  >
+                    Supprimer
+                  </button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
           <div className="rh-documents-files-grid">
-            {fichiers.map((fichier) => (
-              <FileCard
-                key={fichier.id}
-                fichier={fichier}
-                onOpenPreview={setPreviewFile}
-              />
-            ))}
+            {fichiers.length ? (
+              fichiers.map((fichier) => (
+                <FileCard
+                  key={fichier.id}
+                  fichier={fichier}
+                  selected={selectedFileIds.includes(String(fichier.id))}
+                  menuOpen={String(fileMenuId) === String(fichier.id)}
+                  onToggle={toggleFileSelection}
+                  onOpenPreview={setPreviewFile}
+                  onDelete={handleDeleteFichiers}
+                  onMove={openMoveFichiers}
+                  onArchive={peutArchiver && !dansArchives ? handleArchiveFichiers : undefined}
+                  onToggleMenu={(id) =>
+                    setFileMenuId((current) =>
+                      String(current) === String(id) ? null : id,
+                    )
+                  }
+                />
+              ))
+            ) : sousDossiers.length ? null : (
+              <p className="administrations-documents-empty">Ce dossier est vide.</p>
+            )}
           </div>
         </>
       ) : (
@@ -481,7 +1064,7 @@ export default function GestionDocumentsInternes() {
             <button
               type="button"
               className="rh-documents-create-btn"
-              onClick={() => window.alert("Créer dossier (à brancher).")}
+              onClick={handleCreateDossier}
             >
               <CreateFolderIcon />
               <span>Créer un dossier</span>
@@ -510,7 +1093,14 @@ export default function GestionDocumentsInternes() {
                 type="button"
                 className="rh-documents-action-btn"
                 title="Renommer"
-                onClick={() => window.alert("Renommer (à brancher).")}
+                onClick={() => {
+                  const dossier = dossierPourAction();
+                  if (!dossier) {
+                    setDocsError("Ouvrez un dossier, ou utilisez les icônes sur sa carte.");
+                    return;
+                  }
+                  handleRenameDossier(dossier.id, dossier.nom);
+                }}
               >
                 Renommer
               </button>
@@ -518,7 +1108,14 @@ export default function GestionDocumentsInternes() {
                 type="button"
                 className="rh-documents-action-btn"
                 title="Partager"
-                onClick={() => window.alert("Partager (à brancher).")}
+                onClick={() => {
+                  const dossier = dossierPourAction();
+                  if (!dossier) {
+                    setDocsError("Ouvrez un dossier, ou utilisez les icônes sur sa carte.");
+                    return;
+                  }
+                  handleShareDossier(dossier.id);
+                }}
               >
                 Partager
               </button>
@@ -526,13 +1123,25 @@ export default function GestionDocumentsInternes() {
                 type="button"
                 className="rh-documents-action-btn rh-documents-action-btn--danger"
                 title="Supprimer"
-                onClick={() => window.alert("Supprimer (à brancher).")}
+                onClick={() => {
+                  const dossier = dossierPourAction();
+                  if (!dossier) {
+                    setDocsError("Ouvrez un dossier, ou utilisez les icônes sur sa carte.");
+                    return;
+                  }
+                  handleDeleteDossier(dossier.id);
+                }}
               >
                 Supprimer
               </button>
             </div>
           </div>
 
+          {docsLoading ? <p className="administrations-documents-empty">Chargement des dossiers…</p> : null}
+          {docsError ? <p className="administrations-documents-empty">{docsError}</p> : null}
+          {!docsLoading && !dossiers.length ? (
+            <p className="administrations-documents-empty">Aucun dossier pour le moment.</p>
+          ) : null}
           {viewMode === "grid" ? (
             <div className="rh-documents-grid">
               {dossiers.map((dossier) => (
@@ -540,11 +1149,12 @@ export default function GestionDocumentsInternes() {
                   key={dossier.id}
                   dossier={dossier}
                   isSelected={selectedId === dossier.id}
-                  onSelect={setSelectedId}
+                  onSelect={openDossier}
                   onRename={handleRenameDossier}
                   onShare={handleShareDossier}
                   onDelete={handleDeleteDossier}
                   onMove={handleMoveDossier}
+                  onArchive={archiverDossierSiPossible(dossier)}
                   showActionsMenu={showActionsMenu}
                   onToggleActionsMenu={setShowActionsMenu}
                 />
@@ -557,7 +1167,7 @@ export default function GestionDocumentsInternes() {
                   key={dossier.id}
                   dossier={dossier}
                   isSelected={selectedId === dossier.id}
-                  onSelect={setSelectedId}
+                  onSelect={openDossier}
                   onRename={handleRenameDossier}
                   onShare={handleShareDossier}
                   onDelete={handleDeleteDossier}
@@ -574,6 +1184,95 @@ export default function GestionDocumentsInternes() {
           onClose={() => setPreviewFile(null)}
         />
       )}
+
+      {moveFileIds ? (
+        <div
+          className="rh-rename-modal-overlay"
+          onClick={() => setMoveFileIds(null)}
+        >
+          <div className="rh-rename-modal" onClick={(event) => event.stopPropagation()}>
+            <h3>
+              {moveFileIds.length > 1
+                ? `Déplacer ${moveFileIds.length} documents`
+                : "Déplacer le document"}
+            </h3>
+            {destinations.length ? (
+              <div className="rh-documents-move-list">
+                {destinations.map((dossier) => (
+                  <button
+                    key={dossier.id}
+                    type="button"
+                    onClick={() => confirmMoveFichiers(dossier.id)}
+                  >
+                    {libelleDossier(dossier)}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p>Créez un autre dossier pour recevoir ces documents.</p>
+            )}
+            <div className="rh-rename-modal__actions">
+              <button type="button" onClick={() => setMoveFileIds(null)}>Annuler</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {showCreateModal ? (
+        <div
+          className="rh-rename-modal-overlay"
+          onClick={() => setShowCreateModal(false)}
+        >
+          <div className="rh-rename-modal" onClick={(event) => event.stopPropagation()}>
+            <h3>{selectedId ? "Créer un sous-dossier" : "Créer un dossier"}</h3>
+            <input
+              type="text"
+              value={newDossierName}
+              onChange={(event) => setNewDossierName(event.target.value)}
+              placeholder="Nom du dossier"
+              autoFocus
+              onKeyDown={(event) => event.key === "Enter" && confirmCreate()}
+            />
+            <div className="rh-rename-modal__actions">
+              <button type="button" onClick={confirmCreate}>Créer</button>
+              <button type="button" onClick={() => setShowCreateModal(false)}>Annuler</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {lienPartage ? (
+        <div
+          className="rh-rename-modal-overlay"
+          onClick={() => setLienPartage(null)}
+        >
+          <div
+            className="rh-rename-modal rh-share-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="partage-dossier-titre"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="partage-dossier-titre">Partager « {lienPartage.nom} »</h3>
+            <input
+              type="text"
+              readOnly
+              value={lienPartage.link}
+              aria-label="Lien du dossier"
+              onFocus={(event) => event.target.select()}
+            />
+            <p className={lienPartage.copie ? "rh-share-modal__status rh-share-modal__status--ok" : "rh-share-modal__status"}>
+              {lienPartage.copie
+                ? "Lien copié."
+                : "Sélectionnez le lien, puis copiez-le."}
+            </p>
+            <div className="rh-rename-modal__actions">
+              <button type="button" onClick={copierLienPartage}>Copier le lien</button>
+              <button type="button" onClick={() => setLienPartage(null)}>Fermer</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {showRenameModal && (
         <div

@@ -18,6 +18,7 @@ import { rolesRouter as companyRolesRoutes, usersRouter as companyUsersRoutes } 
 import adminCompaniesRoutes from "./routes/admin/companies.js";
 import adminPlatformRoutes from "./routes/admin/platform.js";
 import employeeRoutes from "./routes/employee/index.js";
+import accountNotificationsRoutes from "./routes/notifications.js";
 import groupRoutes from "./routes/group/index.js";
 import paieRoutes from "./routes/rh/paie.js";
 import documentsRoutes from "./routes/rh/documents.js";
@@ -34,6 +35,8 @@ import clientsRoutes from "./routes/crm/clients.js";
 import clientGroupsRoutes from "./routes/crm/clientGroups.js";
 import entrepotsRoutes from "./routes/crm/entrepots.js";
 import supportTicketsRoutes from "./routes/crm/supportTickets.js";
+import contratsRoutes from "./routes/administrations/contrats.js";
+import agendaRoutes from "./routes/administrations/agenda.js";
 import projectsRoutes from "./routes/projets/projects.js";
 import publicApplicationsRoutes from "./routes/public/applications.js";
 import publicPlatformStatusRoutes from "./routes/public/platformStatus.js";
@@ -51,8 +54,11 @@ import { requireCsrfHeader } from "./utils/session.js";
 
 // Routes qui reçoivent des fichiers en base64 (5 × 5 Mo ≈ 34 Mo encodés).
 const UPLOAD_ROUTES = [
+  "/api/contrats",
   "/api/rh/documents",
   "/api/rh/employes",
+  "/api/rh/conges",
+  "/api/employee/conges",
   "/api/clients",
   "/api/client-groups",
   "/api/admin/companies/:id/factures-recues/import",
@@ -183,6 +189,7 @@ export function createApp() {
   app.use("/api/admin/platform", adminPlatformRoutes);
   app.use("/api/group", groupRoutes);
   app.use("/api/employee", employeeRoutes);
+  app.use("/api/notifications", accountNotificationsRoutes);
   app.use("/api/rh/employes", employesRoutes);
   app.use("/api/rh/conges", congesRoutes);
   app.use("/api/rh/paie", paieRoutes);
@@ -204,6 +211,8 @@ export function createApp() {
   app.use("/api/client-groups", clientGroupsRoutes);
   app.use("/api/entrepots", entrepotsRoutes);
   app.use("/api/support-tickets", supportTicketsRoutes);
+  app.use("/api/contrats", contratsRoutes);
+  app.use("/api/agenda", agendaRoutes);
   // Alias FR (sidebar CRM)
   app.use("/api/tickets-assistance", supportTicketsRoutes);
   app.use("/api/projects", projectsRoutes);

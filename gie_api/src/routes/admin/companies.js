@@ -59,7 +59,7 @@ router.get("/stats", async (_req, res) => {
  *       - in: query
  *         name: topLevel
  *         schema: { type: string, enum: ["1"] }
- *         description: "1 = entreprises autonomes et sièges uniquement (filiales exclues)"
+ *         description: "1 = sièges et autonomes uniquement (mères et filiales exclues)"
  *       - in: query
  *         name: parentId
  *         schema: { type: integer }

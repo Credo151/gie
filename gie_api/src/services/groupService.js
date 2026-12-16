@@ -1,4 +1,4 @@
-import { one, run, tx } from "../db/client.js";
+import { many, one, run, tx } from "../db/client.js";
 import {
   companyHasQuitus,
   createCompany,
@@ -318,6 +318,32 @@ async function aggregateSubsidiaryStats(subsidiaryIds) {
     paieMois: currentMonth,
     paieAnnee: currentYear,
   };
+}
+
+/** Mères du siège, sans synchro Quitus — pour le sélecteur de création filiale. */
+export async function listHoldingMothers(holdingId) {
+  const root = await one(
+    `SELECT id, company_type FROM companies
+     WHERE id = ? AND deleted_at IS NULL`,
+    [Number(holdingId)],
+  );
+  if (!root || root.company_type !== HOLDING) {
+    const err = new Error("Réservé au siège du groupe");
+    err.status = 403;
+    throw err;
+  }
+  const rows = await many(
+    `SELECT id, name, status
+     FROM companies
+     WHERE parent_id = ? AND company_type = ? AND deleted_at IS NULL
+     ORDER BY name ASC`,
+    [Number(holdingId), MOTHER],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name || "",
+    status: row.status || "active",
+  }));
 }
 
 export async function getGroupOverview(holdingId) {

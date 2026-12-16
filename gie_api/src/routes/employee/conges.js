@@ -86,8 +86,14 @@ router.post("/", async (req, res) => {
 
   const body = { ...(req.body || {}) };
 
+  body.typeConge = String(body.typeConge || "").trim();
+  body.motif = String(body.motif || "").trim();
+
   if (!body.typeConge || !body.nbJours) {
     return res.status(400).json({ message: "Type de congé et durée requis" });
+  }
+  if (!body.motif) {
+    return res.status(400).json({ message: "Indiquez le motif de la demande" });
   }
 
   const employe = await getEmployeById(ctx.employeeId, ctx.companyId);

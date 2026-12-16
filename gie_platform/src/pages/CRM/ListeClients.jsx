@@ -13,8 +13,12 @@ import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
 import {
   createClientsBatch,
   deleteClient,
-  normalizeClient,
+  getClients,
 } from "../../services/clientService";
+import {
+  downloadClientsWorkbook,
+  readClientsSpreadsheet,
+} from "../../utils/clientsSpreadsheet";
 import {
   getCrmListRows,
   CLIENTS_UPDATED_EVENT,
@@ -119,22 +123,40 @@ export default function ListeClients() {
 
   const selected = useMemo(() => items.find((c) => c.id === selectedId) || null, [items, selectedId]);
 
-  const handleImport = async (rows) => {
-    if (!rows || !rows.length) return;
-    const batch = rows.map((r) =>
-      normalizeClient({
-        nom: r.fullName || r["Nom & Prénom"] || r.Nom || r.name || "Import",
-        adresse: r.address || r.Adresse || "",
-        email: r.email || r["Adresse mail"] || "",
-        telephone: r.phone || r.Téléphone || "",
-        entrepotId: "",
-      }),
-    );
+  const handleExport = async () => {
+    const all = await getClients();
+    const byId = new Map(all.map((client) => [String(client.id), client]));
+    const rows = filtered
+      .map((row) => byId.get(String(row.id)))
+      .filter(Boolean);
+    await downloadClientsWorkbook(rows);
+  };
+
+  const handleImport = async (result) => {
+    if (result?.error) {
+      window.alert(result.error);
+      return;
+    }
+    const batch = Array.isArray(result?.rows) ? result.rows : [];
+    const skipped = Number(result?.skipped) || 0;
+    if (!batch.length) {
+      window.alert(
+        skipped
+          ? `${skipped} ligne${skipped > 1 ? "s" : ""} ignorée${skipped > 1 ? "s" : ""} : nom manquant, ou e-mail et téléphone absents.`
+          : "Aucune ligne à importer.",
+      );
+      return;
+    }
     try {
       await createClientsBatch(batch);
       const fresh = await getCrmListRows();
       setItems(sortClientsNewestFirst(fresh));
       setPage(1);
+      if (skipped) {
+        window.alert(
+          `${batch.length} client${batch.length > 1 ? "s" : ""} importé${batch.length > 1 ? "s" : ""}. ${skipped} ligne${skipped > 1 ? "s" : ""} ignorée${skipped > 1 ? "s" : ""} : nom manquant, ou e-mail et téléphone absents.`,
+        );
+      }
     } catch (e) {
       window.alert(e?.message || "Impossible d'importer les clients.");
     }
@@ -214,15 +236,15 @@ export default function ListeClients() {
         }
         actions={
           <>
-            <ExporterButton
-              data={filtered}
-              filename="clients-export.csv"
-              fields={["matricule", "id", "fullName", "entreprise", "address", "email", "phone", "countryIso2"]}
-              className="btn-outline"
-            >
+            <ExporterButton exportFile={handleExport} className="btn-outline">
               Exporter
             </ExporterButton>
-            <ImporterButton onImport={handleImport} className="btn-outline">
+            <ImporterButton
+              accept=".xlsx,.csv,.txt"
+              readFile={readClientsSpreadsheet}
+              onImport={handleImport}
+              className="btn-outline"
+            >
               Importer
             </ImporterButton>
             <button type="button" className="btn-primary" onClick={() => navigate("/admin/crm/nouveau-client")}>
@@ -277,16 +299,14 @@ export default function ListeClients() {
 
       <ZebraDataTable columns={columns} rows={paginated} getRowKey={(row) => row.id} />
 
-      <div style={{ marginTop: 14 }}>
-        <TablePagination
-          page={page}
-          pageCount={pageCount}
-          totalItems={filtered.length}
-          perPage={perPage}
-          onPageChange={setPage}
-          formatRange={(from, to, total) => `Affichage ${from} - ${to} sur ${total} clients`}
-        />
-      </div>
+      <TablePagination
+        page={page}
+        pageCount={pageCount}
+        totalItems={filtered.length}
+        perPage={perPage}
+        onPageChange={setPage}
+        formatRange={(from, to, total) => `Affichage ${from} - ${to} sur ${total} clients`}
+      />
     </div>
   );
 }
