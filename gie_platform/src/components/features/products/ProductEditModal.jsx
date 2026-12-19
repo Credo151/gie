@@ -26,6 +26,15 @@ export default function ProductEditModal({
 
   if (!open || !draft) return null;
 
+  const categoryNames = categories
+    .map((category) => (typeof category === "string" ? category : category?.nom))
+    .filter(Boolean);
+  const categoryOptions = [...new Set(
+    draft.category && !categoryNames.includes(draft.category)
+      ? [draft.category, ...categoryNames]
+      : categoryNames,
+  )];
+
   const handleSave = () => {
     if (isCreate && !String(draft.name || "").trim()) {
       setError("Le nom du produit est obligatoire.");
@@ -123,19 +132,17 @@ export default function ProductEditModal({
             </label>
             <label className="product-edit-field">
               <span>Catégorie</span>
-              <input
-                value={draft.category}
+              <select
+                value={draft.category || ""}
                 onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value }))}
-                list={isCreate ? "product-edit-categories" : undefined}
-                placeholder={isCreate ? "Ex. Informatique" : undefined}
-              />
-              {isCreate ? (
-                <datalist id="product-edit-categories">
-                  {categories.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
-              ) : null}
+              >
+                <option value="">Sans catégorie</option>
+                {categoryOptions.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
             </label>
             {isCreate ? (
               <>

@@ -10,46 +10,57 @@ import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
 import ListPageHeader from "../../components/ui/ListPageHeader";
 import TablePagination from "../../components/ui/TablePagination";
-import { SAMPLE_CATEGORIES } from "../../mocks/categoriesSample";
+import LoadingState from "../../components/ui/LoadingState";
+import ListEmptyState from "../../components/ui/ListEmptyState";
+import {
+  createCategory,
+  deleteCategory,
+  listCategories,
+  updateCategory,
+} from "../../services/produitsService";
 import "../../styles/produits.css";
 
-function CategoryUpsertModal({ open, initial, parents, onClose, onSave }) {
-  const [draft, setDraft] = useState(
-    () =>
-      initial || {
-        id: String(Date.now()),
-        ordre: String(parents.length + 1).padStart(3, "0"),
-        nom: "",
-        description: "",
-        parent: "—",
-        nbProduits: 0,
-        statut: "Actif",
-        sku: `SKU-${String(Math.floor(Math.random() * 900) + 100)}`,
-        stock: "",
-        uniteProduit: "",
-      },
-  );
+const EMPTY_CATEGORY = {
+  nom: "",
+  description: "",
+  parentId: "",
+  statut: "Actif",
+};
+
+function CategoryUpsertModal({ open, initial, parents, saving, error, onClose, onSave }) {
+  const [draft, setDraft] = useState(EMPTY_CATEGORY);
 
   useEffect(() => {
     if (!open) return;
     setDraft(
-      initial || {
-        id: String(Date.now()),
-        ordre: String(parents.length + 1).padStart(3, "0"),
-        nom: "",
-        description: "",
-        parent: "—",
-        nbProduits: 0,
-        statut: "Actif",
-        sku: `SKU-${String(Math.floor(Math.random() * 900) + 100)}`,
-        stock: "",
-        uniteProduit: "",
-      },
+      initial
+        ? {
+            nom: initial.nom || "",
+            description: initial.description || "",
+            parentId: initial.parentId ? String(initial.parentId) : "",
+            statut: initial.statut || "Actif",
+          }
+        : EMPTY_CATEGORY,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initial?.id]);
+  }, [open, initial]);
 
   if (!open) return null;
+
+  const blockedParentIds = new Set();
+  if (initial?.id) {
+    const walk = (id) => {
+      for (const category of parents) {
+        if (String(category.parentId) === String(id) && !blockedParentIds.has(category.id)) {
+          blockedParentIds.add(category.id);
+          walk(category.id);
+        }
+      }
+    };
+    walk(initial.id);
+  }
+  const parentOptions = parents.filter(
+    (category) => category.id !== initial?.id && !blockedParentIds.has(category.id),
+  );
 
   return (
     <SurfaceModal open={open} onClose={onClose} ariaLabel="Nouvelle catégorie">
@@ -85,10 +96,6 @@ function CategoryUpsertModal({ open, initial, parents, onClose, onSave }) {
               <span className="product-edit-toggle-knob" aria-hidden />
             </button>
           </div>
-          <div className="product-detail-kv">
-            <span className="product-detail-label">SKU</span>
-            <span className="product-detail-chip">{draft.sku || "—"}</span>
-          </div>
         </div>
 
         <div className="product-edit-fields">
@@ -97,30 +104,25 @@ function CategoryUpsertModal({ open, initial, parents, onClose, onSave }) {
             <input
               value={draft.nom}
               onChange={(e) => setDraft((d) => ({ ...d, nom: e.target.value }))}
-              placeholder="Catégorie du produit"
+              placeholder="Nom de la catégorie"
             />
           </label>
 
-          <label className="product-edit-field">
-            <span>Stock</span>
-            <input
-              value={draft.stock}
+          <label className="product-edit-field product-edit-field--full">
+            <span>Catégorie parente</span>
+            <select
+              value={draft.parentId}
               onChange={(e) =>
-                setDraft((d) => ({ ...d, stock: e.target.value }))
+                setDraft((d) => ({ ...d, parentId: e.target.value }))
               }
-              placeholder="Quantité"
-            />
-          </label>
-
-          <label className="product-edit-field">
-            <span>Unité du produit</span>
-            <input
-              value={draft.uniteProduit}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, uniteProduit: e.target.value }))
-              }
-              placeholder="Sélectionner l’unité"
-            />
+            >
+              <option value="">Aucune</option>
+              {parentOptions.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.nom}
+                </option>
+              ))}
+            </select>
           </label>
 
           <label className="product-edit-field product-edit-field--full">
@@ -131,25 +133,40 @@ function CategoryUpsertModal({ open, initial, parents, onClose, onSave }) {
                 setDraft((d) => ({ ...d, description: e.target.value }))
               }
               rows={4}
-              placeholder="Description sur le produit"
+              placeholder="Description de la catégorie"
             />
           </label>
         </div>
+
+        {error ? (
+          <p role="alert" style={{ margin: "8px 0 0", color: "#dc2626", fontSize: 13 }}>
+            {error}
+          </p>
+        ) : null}
 
         <div className="product-edit-footer">
           <button
             type="button"
             className="product-delete-btn product-delete-btn--cancel"
             onClick={onClose}
+            disabled={saving}
           >
             Annuler
           </button>
           <button
             type="button"
             className="product-edit-save-btn"
-            onClick={() => onSave({ ...draft, parent: draft.parent || "—" })}
+            disabled={saving || !draft.nom.trim()}
+            onClick={() =>
+              onSave({
+                nom: draft.nom.trim(),
+                description: draft.description.trim(),
+                statut: draft.statut,
+                parentId: draft.parentId ? Number(draft.parentId) : null,
+              })
+            }
           >
-            Enregistrer
+            {saving ? "Enregistrement…" : "Enregistrer"}
           </button>
         </div>
       </div>
@@ -159,7 +176,11 @@ function CategoryUpsertModal({ open, initial, parents, onClose, onSave }) {
 
 export default function Categories() {
   const navigate = useNavigate();
-  const [items, setItems] = useState(SAMPLE_CATEGORIES);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [page, setPage] = useState(1);
 
@@ -168,6 +189,23 @@ export default function Categories() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
+
+  const charger = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setItems(await listCategories());
+    } catch (err) {
+      setItems([]);
+      setError(err.message || "Impossible de charger les catégories");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    charger();
+  }, []);
 
   const selected = useMemo(
     () => items.find((c) => c.id === selectedId) || null,
@@ -178,7 +216,7 @@ export default function Categories() {
     [items, upsertInitialId],
   );
 
-  const parents = useMemo(() => items.map((c) => c.nom), [items]);
+  const parents = items;
 
   const perPage = 10;
   const pageCount = Math.max(1, Math.ceil(items.length / perPage));
@@ -187,28 +225,51 @@ export default function Categories() {
     [items, page],
   );
 
-  const handleImport = (rows) => {
+  const handleImport = async (rows) => {
     if (!rows || !rows.length) return;
-    const parsed = rows.map((r, idx) => ({
-      id: r.id || `imp-${Date.now()}-${idx}`,
-      ordre:
-        r.ordre || r.Ordre || String(items.length + idx + 1).padStart(3, "0"),
-      nom: r.nom || r["Nom de la catégorie"] || r.Nom || `Catégorie ${idx + 1}`,
-      description: r.description || r.Description || "",
-      parent: r.parent || r.Parent || "—",
-      nbProduits: Number(
-        r.nbProduits ||
-          r["Nombre de produits"] ||
-          r["Nombre de produits "] ||
-          0,
-      ),
-      statut: r.statut || r.Statut || "Actif",
-    }));
-    setItems((s) => [...s, ...parsed]);
+    const parsed = rows
+      .map((row) => ({
+        nom: String(row.nom || row["Nom de la catégorie"] || row.Nom || "").trim(),
+        description: String(row.description || row.Description || "").trim(),
+        parentName: String(row.parent || row.Parent || row["Parent (si sous-catégorie)"] || "").trim(),
+        statut: row.statut || row.Statut || "Actif",
+      }))
+      .filter((row) => row.nom && row.nom !== "—");
+    if (!parsed.length) return;
+    setError("");
+    try {
+      const created = [];
+      for (const row of parsed) {
+        created.push({
+          category: await createCategory({
+            nom: row.nom,
+            description: row.description,
+            statut: row.statut,
+          }),
+          parentName: row.parentName && row.parentName !== "—" ? row.parentName : "",
+        });
+      }
+      const fresh = await listCategories();
+      for (const item of created) {
+        if (!item.parentName) continue;
+        const parent = fresh.find(
+          (category) => category.nom.toLowerCase() === item.parentName.toLowerCase(),
+        );
+        if (parent && parent.id !== item.category.id) {
+          await updateCategory(item.category.id, { parentId: parent.id });
+        }
+      }
+      await charger();
+      setPage(1);
+    } catch (err) {
+      setError(err.message || "Import impossible");
+      await charger();
+    }
   };
 
   const openUpsertCreate = () => {
     setUpsertInitialId(null);
+    setFormError("");
     setUpsertOpen(true);
     setMenuOpenId(null);
   };
@@ -225,43 +286,73 @@ export default function Categories() {
     setMenuOpenId(null);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     const id = selectedId;
-    setItems((prev) => prev.filter((c) => c.id !== id));
     setDeleteOpen(false);
     setSelectedId(null);
-    setSuccessOpen(true);
+    setError("");
+    try {
+      await deleteCategory(id);
+      await charger();
+      setSuccessOpen(true);
+    } catch (err) {
+      setError(err.message || "Suppression impossible");
+    }
   };
 
-  const saveUpsert = (draft) => {
-    setItems((prev) => {
-      const exists = prev.some((c) => c.id === draft.id);
-      if (exists)
-        return prev.map((c) => (c.id === draft.id ? { ...c, ...draft } : c));
-      return [{ ...draft }, ...prev];
-    });
-    setUpsertOpen(false);
-    setUpsertInitialId(null);
+  const saveUpsert = async (draft) => {
+    setSaving(true);
+    setFormError("");
+    try {
+      if (upsertInitialId) await updateCategory(upsertInitialId, draft);
+      else await createCategory(draft);
+      setUpsertOpen(false);
+      setUpsertInitialId(null);
+      await charger();
+    } catch (err) {
+      setFormError(err.message || "Enregistrement impossible");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const toggleActive = (c) => {
-    setItems((prev) =>
-      prev.map((x) =>
-        x.id === c.id
-          ? { ...x, statut: x.statut === "Actif" ? "Inactif" : "Actif" }
-          : x,
-      ),
-    );
+  const toggleActive = async (category) => {
     setMenuOpenId(null);
+    setError("");
+    try {
+      await updateCategory(category.id, {
+        statut: category.statut === "Actif" ? "Inactif" : "Actif",
+      });
+      await charger();
+    } catch (err) {
+      setError(err.message || "Mise à jour impossible");
+    }
   };
+
+  if (loading && !items.length) {
+    return <LoadingState label="Chargement des catégories…" />;
+  }
 
   return (
-    <div style={{ padding: 20 }}>
+    <div className="gp-page">
+      {error ? (
+        <p
+          role="alert"
+          className="mb-3 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"
+        >
+          {error}
+        </p>
+      ) : null}
       <CategoryUpsertModal
         open={upsertOpen}
         initial={upsertInitial}
         parents={parents}
-        onClose={() => setUpsertOpen(false)}
+        saving={saving}
+        error={formError}
+        onClose={() => {
+          setUpsertOpen(false);
+          setFormError("");
+        }}
         onSave={saveUpsert}
       />
       <ConfirmDangerModal
@@ -310,24 +401,16 @@ export default function Categories() {
         }
       />
 
-      <div
-        style={{
-          background: "#fff",
-          borderRadius: 12,
-          padding: 0,
-          overflow: "hidden",
-          border: "1px solid rgba(0,0,0,0.04)",
-        }}
-      >
+      <div className={`gp-list-card ${pagedItems.length === 0 ? "gp-list-card--empty" : ""}`}>
         <table className="products-table categories-table">
           <colgroup>
-            <col style={{ width: 90 }} />
-            <col style={{ width: 240 }} />
-            <col />
-            <col style={{ width: 220 }} />
-            <col style={{ width: 170 }} />
-            <col style={{ width: 110 }} />
-            <col style={{ width: 86 }} />
+            <col style={{ width: "8%" }} />
+            <col style={{ width: "18%" }} />
+            <col style={{ width: "24%" }} />
+            <col style={{ width: "18%" }} />
+            <col style={{ width: "14%" }} />
+            <col style={{ width: "10%" }} />
+            <col style={{ width: "8%" }} />
           </colgroup>
           <thead>
             <tr className="categories-thead">
@@ -403,6 +486,13 @@ export default function Categories() {
             ))}
           </tbody>
         </table>
+        {pagedItems.length === 0 ? (
+          <ListEmptyState
+            icon="tag"
+            title="Aucune catégorie"
+            hint="Créez une catégorie pour classer les produits."
+          />
+        ) : (
         <TablePagination
           page={page}
           pageCount={pageCount}
@@ -412,6 +502,7 @@ export default function Categories() {
             setPage(Math.min(Math.max(1, nextPage), pageCount))
           }
         />
+        )}
       </div>
     </div>
   );

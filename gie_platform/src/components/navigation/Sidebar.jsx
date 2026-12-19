@@ -13,7 +13,10 @@ import Submenu from "./Submenu";
 import authService from "../../services/authService";
 import { countCongesEnAttente, CONGES_CHANGED_EVENT } from "../../services/congesService";
 import { syncPendingCongesNotifications } from "../../services/notificationsService";
-import { SUBSIDIARY_CONTEXT_EVENT } from "../../services/subsidiaryContext";
+import {
+  clearSubsidiaryContext,
+  SUBSIDIARY_CONTEXT_EVENT,
+} from "../../services/subsidiaryContext";
 import { COMPANY_ADMIN_BASE, DASHBOARD_ADMIN } from "../../constants/routes";
 import { getModuleSegment } from "../../constants/sidebarModules";
 import {
@@ -114,6 +117,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
 
     setOpenSubmenu(null);
     onMobileClose?.();
+    if (menuId === "dashboard") clearSubsidiaryContext();
     navigate(
       menuId === "dashboard" ? DASHBOARD_ADMIN : `${COMPANY_ADMIN_BASE}/${menuId}`,
     );

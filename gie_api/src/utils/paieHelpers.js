@@ -104,6 +104,7 @@ export function mapBulletinRow(row) {
     salaireBrut: row.salaire_brut,
     retenues: row.retenues,
     netAPayer: row.net_a_payer,
+    devise: details?.devise || "XOF",
     chargesPatronales: details?.chargesPatronales ?? 0,
     coutSalarialTotal: details?.coutSalarialTotal ?? row.salaire_brut,
     fiscalSnapshot: details

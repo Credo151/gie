@@ -1,12 +1,16 @@
 import React from "react";
 import {
   Building2,
+  CalendarDays,
   ChevronRight,
+  FileClock,
+  FileText,
   FolderKanban,
   Handshake,
   Landmark,
   TrendingUp,
   Users,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import useCountUp from "../../../hooks/useCountUp";
@@ -31,6 +35,30 @@ const TONES = {
     halo: "bg-sky-500",
     barre: "bg-linear-to-r from-sky-400 to-indigo-500",
   },
+  conges: {
+    Icone: CalendarDays,
+    pastille: "bg-linear-to-br from-amber-400 to-orange-500 shadow-amber-500/40",
+    halo: "bg-amber-500",
+    barre: "bg-linear-to-r from-amber-400 to-orange-500",
+  },
+  paie: {
+    Icone: FileText,
+    pastille: "bg-linear-to-br from-emerald-400 to-emerald-600 shadow-emerald-500/40",
+    halo: "bg-emerald-500",
+    barre: "bg-linear-to-r from-emerald-400 to-emerald-600",
+  },
+  masse: {
+    Icone: Wallet,
+    pastille: "bg-linear-to-br from-[#6b97ad] to-[#3f6377] shadow-[#557C91]/40",
+    halo: "bg-[#557C91]",
+    barre: "bg-linear-to-r from-[#6b97ad] to-[#3f6377]",
+  },
+  contrats: {
+    Icone: FileClock,
+    pastille: "bg-linear-to-br from-rose-400 to-rose-600 shadow-rose-500/40",
+    halo: "bg-rose-500",
+    barre: "bg-linear-to-r from-rose-400 to-rose-600",
+  },
   projets: {
     Icone: FolderKanban,
     pastille: "bg-linear-to-br from-violet-400 to-violet-600 shadow-violet-500/40",
@@ -51,7 +79,7 @@ const TONES = {
   },
 };
 
-/** Style d'une carte : son `id` (ca, clients, employees, projets, filiales, meres). */
+/** Style d'une carte : son `id` (ca, clients, employees, conges, paie, masse, contrats, projets…). */
 function cleDeStat(stat) {
   return TONES[stat.id] ? stat.id : "ca";
 }

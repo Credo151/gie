@@ -12,11 +12,27 @@ import { assertCompanyActive } from "../../services/companiesService.js";
 import {
   createProduit,
   createProduitsBatch,
+  assignLooseStock,
+  createCategory,
+  createMovement,
+  createWarehouse,
+  deleteCategory,
+  deleteMovement,
   deleteProduit,
+  deleteWarehouse,
+  getCategoryById,
   getProduitById,
+  getWarehouseById,
   listCategories,
   listProduits,
+  listMovements,
+  listWarehouseStock,
+  listWarehouses,
+  setWarehouseStock,
+  updateCategory,
   updateProduit,
+  updateMovement,
+  updateWarehouse,
 } from "../../services/produitsService.js";
 
 const router = Router();
@@ -115,6 +131,155 @@ router.get("/categories", readProduits, async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   return res.json(await listCategories(companyId));
+});
+
+router.get("/categories/:id", readProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  const category = await getCategoryById(req.params.id, companyId);
+  if (!category) return res.status(404).json({ message: "Catégorie introuvable" });
+  return res.json(category);
+});
+
+router.post("/categories", ...writeProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.status(201).json(await createCategory(companyId, req.body || {}));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.patch("/categories/:id", ...writeProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await updateCategory(req.params.id, companyId, req.body || {}));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.delete("/categories/:id", ...writeProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await deleteCategory(req.params.id, companyId));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.get("/entrepots", readProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  return res.json(await listWarehouses(companyId));
+});
+
+router.get("/entrepots/:id", readProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  const warehouse = await getWarehouseById(req.params.id, companyId);
+  if (!warehouse) return res.status(404).json({ message: "Entrepôt introuvable" });
+  return res.json(warehouse);
+});
+
+router.get("/entrepots/:id/stock", readProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await listWarehouseStock(companyId, req.params.id));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.post("/entrepots", ...writeProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.status(201).json(await createWarehouse(companyId, req.body || {}));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.patch("/entrepots/:id", ...writeProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await updateWarehouse(req.params.id, companyId, req.body || {}));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.put("/entrepots/:id/stock", ...writeProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await setWarehouseStock(companyId, req.params.id, req.body || {}));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.post("/entrepots/:id/stock/rattacher", ...writeProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    const productId = req.body?.productId ?? req.body?.produitId;
+    return res.json(await assignLooseStock(companyId, req.params.id, productId));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.get("/mouvements", readProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  return res.json(await listMovements(companyId));
+});
+
+router.post("/mouvements", ...writeProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.status(201).json(await createMovement(companyId, req.body || {}));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.patch("/mouvements/:id", ...writeProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await updateMovement(req.params.id, companyId, req.body || {}));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.delete("/mouvements/:id", ...writeProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await deleteMovement(req.params.id, companyId));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.delete("/entrepots/:id", ...writeProduits, async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await deleteWarehouse(req.params.id, companyId));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
 });
 
 /**

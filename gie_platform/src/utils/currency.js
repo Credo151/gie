@@ -16,7 +16,7 @@ function plainSpaces(value) {
   return String(value).replace(/[\u00A0\u202F]/g, " ");
 }
 
-function normalizeCurrencyCode(value) {
+export function normalizeCurrencyCode(value) {
   const upper = String(value || "").trim().toUpperCase();
   return CURRENCY_ALIASES[upper] || upper;
 }
@@ -65,6 +65,50 @@ export function formatRate(rate, from, to) {
   const options = rate >= 1 ? { maximumFractionDigits: 4 } : { maximumSignificantDigits: 4 };
   const value = new Intl.NumberFormat("fr-FR", options).format(rate);
   return plainSpaces(`1 ${from} = ${value} ${to}`);
+}
+
+/** Devise figée sur un bulletin (fiche salaire), sinon repli. */
+export function bulletinCurrency(bulletin, fallback = "XOF") {
+  return (
+    normalizeCurrencyCode(bulletin?.devise || bulletin?.fiscalSnapshot?.devise) ||
+    normalizeCurrencyCode(fallback) ||
+    "XOF"
+  );
+}
+
+/**
+ * Masse des nets : totaux par devise, puis somme convertie dans la devise du pays.
+ * `converted` est null si un taux manque.
+ */
+export function payrollMassInCurrency(bulletins, companyCurrency, exchange) {
+  const target = normalizeCurrencyCode(companyCurrency) || "XOF";
+  const totals = {};
+  for (const bulletin of bulletins || []) {
+    const code = bulletinCurrency(bulletin, target);
+    totals[code] = (totals[code] || 0) + (Number(bulletin?.netAPayer) || 0);
+  }
+  const entries = sortedCurrencyEntries(totals, target);
+  let converted = 0;
+  let complete = true;
+  for (const [code, amount] of entries) {
+    if (code === target) {
+      converted += amount;
+      continue;
+    }
+    const result = convertCurrency(amount, code, target, exchange);
+    if (!result) {
+      complete = false;
+      break;
+    }
+    converted += result.amount;
+  }
+  if (!entries.length) converted = 0;
+  return {
+    entries,
+    mixed: entries.length > 1,
+    converted: entries.length && !complete ? null : converted,
+    currency: target,
+  };
 }
 
 /** Devise de facturation : devise fiscale de l'entreprise, sinon celle de son pays. */

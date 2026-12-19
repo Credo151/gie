@@ -85,8 +85,11 @@ async function buildUserResponse(row) {
 
   if (enriched.role === COMPANY_USER) {
     const access = await getCompanyUserAccess(enriched.id);
-    response.companyRole = access.roleId ? { id: access.roleId, name: access.roleName } : null;
+    response.companyRole = access.roleId
+      ? { id: access.roleId, name: access.roleName, description: access.roleDescription }
+      : null;
     response.companyPermissions = access.permissions;
+    response.companyActions = access.actions;
     response.modules = (response.modules || []).filter(
       (key) => access.permissions[key] && access.permissions[key] !== ACCESS_NONE,
     );

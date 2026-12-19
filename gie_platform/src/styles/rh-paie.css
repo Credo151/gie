@@ -59,6 +59,21 @@
   }
 }
 
+.rh-paie-summary--breakdown {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.rh-paie-summary__card.rh-paie-summary__card--total {
+  border-color: rgba(30, 58, 138, 0.18);
+  background: #f5f8ff;
+}
+
+.rh-paie-summary__card.rh-paie-summary__card--aside {
+  background: transparent;
+  border-style: dashed;
+  border-color: rgba(30, 58, 138, 0.22);
+}
+
 .rh-paie-summary__card {
   background: #fff;
   border: 1px solid rgba(30, 58, 138, 0.06);
@@ -85,6 +100,13 @@
 
 .rh-paie-summary__value--warn {
   color: #c45a00;
+}
+
+.rh-paie-summary__breakdown {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: rgba(30, 58, 138, 0.72);
 }
 
 .rh-paie-summary__hint {

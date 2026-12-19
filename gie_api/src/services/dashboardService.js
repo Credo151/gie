@@ -6,6 +6,7 @@ import { listClients } from "./clientsService.js";
 import { listProjects } from "./projectsService.js";
 import { listTickets } from "./supportTicketsService.js";
 import { listBulletins } from "./paieService.js";
+import { mapBulletinRow } from "../utils/paieHelpers.js";
 import {
   listEmittedInvoices,
   listReceivedInvoices,
@@ -450,6 +451,216 @@ async function getTeamSummary(companyIds) {
   };
 }
 
+const SYSCOHADA_DEVISES = ["XOF", "XAF"];
+
+/**
+ * Écritures de paie SYSCOHADA d'une période : constatation des salaires (661 = net + retenues)
+ * et charges patronales, puis les montants à reverser.
+ */
+function buildPayrollEntries(bulletins) {
+  const t = {
+    remunerations: 0,
+    net: 0,
+    cnssSalarie: 0,
+    impotsSalarie: 0,
+    retenues: 0,
+    cnssEmployeur: 0,
+    taxesEmployeur: 0,
+  };
+  for (const b of bulletins) {
+    const snapshot = b.fiscalSnapshot;
+    t.net += Number(b.netAPayer) || 0;
+    if (!snapshot) {
+      t.remunerations += (Number(b.netAPayer) || 0) + (Number(b.retenues) || 0);
+      t.retenues += Number(b.retenues) || 0;
+      continue;
+    }
+    t.remunerations +=
+      (Number(b.salaireBrut) || 0) +
+      (Number(snapshot.gainsNonSoumis) || 0) +
+      (Number(snapshot.arrondi) || 0);
+    for (const line of snapshot.cotisations || []) {
+      const salarie = Number(line.montantSalarial) || 0;
+      const employeur = Number(line.montantPatronal) || 0;
+      if (line.nature === "impot") {
+        t.impotsSalarie += salarie;
+        t.taxesEmployeur += employeur;
+      } else if (line.nature === "retenue") {
+        t.retenues += salarie;
+        t.cnssEmployeur += employeur;
+      } else {
+        t.cnssSalarie += salarie;
+        t.cnssEmployeur += employeur;
+      }
+    }
+    for (const retenue of snapshot.retenuesEmploye || []) {
+      t.retenues += Number(retenue.montant) || 0;
+    }
+  }
+
+  const ligne = (compte, libelle, debit, credit) => ({ compte, libelle, debit, credit });
+  const nonNulles = (lignes) => lignes.filter((l) => l.debit || l.credit);
+  return {
+    ecritures: [
+      {
+        id: "salaires",
+        libelle: "Constatation des salaires",
+        lignes: nonNulles([
+          ligne("661", "Rémunérations directes versées au personnel", t.remunerations, 0),
+          ligne("431", "Sécurité sociale (CNSS) — part salariale", 0, t.cnssSalarie),
+          ligne("4472", "État, impôts retenus à la source (ITS)", 0, t.impotsSalarie),
+          ligne("421", "Personnel, retenues et avances sur salaire", 0, t.retenues),
+          ligne("422", "Personnel, rémunérations dues", 0, t.net),
+        ]),
+      },
+      {
+        id: "charges",
+        libelle: "Charges patronales",
+        lignes: nonNulles([
+          ligne("664", "Charges sociales (CNSS employeur)", t.cnssEmployeur, 0),
+          ligne("6413", "Taxes sur appointements et salaires (VPS)", t.taxesEmployeur, 0),
+          ligne("431", "Sécurité sociale (CNSS) — part patronale", 0, t.cnssEmployeur),
+          ligne("447", "État, impôts et taxes sur salaires", 0, t.taxesEmployeur),
+        ]),
+      },
+    ],
+    reversements: [
+      { id: "net", libelle: "Salaires nets à virer", compte: "422", montant: t.net },
+      {
+        id: "cnss",
+        libelle: "CNSS (salarié + employeur)",
+        compte: "431",
+        montant: t.cnssSalarie + t.cnssEmployeur,
+      },
+      {
+        id: "impots",
+        libelle: "Impôts sur salaires (ITS + VPS)",
+        compte: "4472 · 447",
+        montant: t.impotsSalarie + t.taxesEmployeur,
+      },
+    ].filter((r) => r.montant),
+  };
+}
+
+/** Bulletins à valider, puis brut, net et écritures de la dernière période générée. */
+async function getPayrollSummary(companyIds) {
+  const ids = (Array.isArray(companyIds) ? companyIds : [companyIds]).filter(
+    (id) => id != null,
+  );
+  const vide = { enAttente: 0, dernierePeriode: null, totaux: [], comptabilite: null };
+  if (ids.length === 0) return vide;
+  const row = await one(
+    `SELECT SUM(CASE WHEN statut = 'En attente' THEN 1 ELSE 0 END) AS "enAttente",
+            MAX(annee * 100 + mois) AS periode
+     FROM bulletins_paie
+     WHERE company_id IN (${placeholders(ids)}) AND statut <> 'Annulé'`,
+    ids,
+  );
+  const periode = Number(row?.periode) || 0;
+  if (!periode) return { ...vide, enAttente: Number(row?.enAttente) || 0 };
+
+  const mois = periode % 100;
+  const annee = Math.floor(periode / 100);
+  const bulletins = (
+    await many(
+      `SELECT * FROM bulletins_paie
+       WHERE company_id IN (${placeholders(ids)}) AND annee = ? AND mois = ? AND statut <> 'Annulé'`,
+      [...ids, annee, mois],
+    )
+  ).map(mapBulletinRow);
+
+  const parDevise = new Map();
+  for (const b of bulletins) {
+    const devise = String(b.devise || b.fiscalSnapshot?.devise || "XOF").toUpperCase();
+    const total = parDevise.get(devise) || { devise, brut: 0, net: 0, bulletins: [] };
+    total.brut += Number(b.salaireBrut) || 0;
+    total.net += Number(b.netAPayer) || 0;
+    total.bulletins.push(b);
+    parDevise.set(devise, total);
+  }
+  const totaux = [...parDevise.values()];
+  const unique = totaux.length === 1 ? totaux[0] : null;
+
+  return {
+    enAttente: Number(row?.enAttente) || 0,
+    dernierePeriode: `${MONTHS_FR[mois - 1]} ${annee}`,
+    enAttentePeriode: bulletins.filter((b) => b.statut === "En attente").length,
+    totaux: totaux.map(({ devise, brut, net }) => ({ devise, brut, net })),
+    comptabilite:
+      unique && SYSCOHADA_DEVISES.includes(unique.devise)
+        ? { devise: unique.devise, ...buildPayrollEntries(unique.bulletins) }
+        : null,
+  };
+}
+
+const ECHEANCE_JOURS = 60;
+
+/** Date de fin du contrat d'après la fiche employé (CDD sans date : un an après l'embauche). */
+function finDeContrat(pro) {
+  if (pro?.dateFinContrat) return String(pro.dateFinContrat).slice(0, 10);
+  if (pro?.typeContrat === "CDD" && pro?.dateEmbauche) {
+    const d = new Date(pro.dateEmbauche);
+    if (!Number.isNaN(d.getTime())) {
+      d.setFullYear(d.getFullYear() + 1);
+      return d.toISOString().slice(0, 10);
+    }
+  }
+  return "";
+}
+
+/** Contrats de travail échus ou arrivant à échéance dans les 60 jours. */
+async function getContractsDue(companyIds, now) {
+  const ids = (Array.isArray(companyIds) ? companyIds : [companyIds]).filter(
+    (id) => id != null,
+  );
+  if (ids.length === 0) return { total: 0, echus: 0, prochain: null };
+  const limite = new Date(now.getTime() + ECHEANCE_JOURS * 86400000).toISOString().slice(0, 10);
+  const aujourdHui = now.toISOString().slice(0, 10);
+
+  const [employes, contrats] = await Promise.all([
+    many(
+      `SELECT full_name, form_data FROM employes
+       WHERE company_id IN (${placeholders(ids)}) AND deleted_at IS NULL
+         AND statut IN ('Actif', 'En congé')`,
+      ids,
+    ),
+    many(
+      `SELECT societe, expire_le FROM contrats
+       WHERE company_id IN (${placeholders(ids)}) AND deleted_at IS NULL
+         AND type = 'Employé' AND statut = 'Actif' AND expire_le IS NOT NULL AND expire_le <> ''`,
+      ids,
+    ),
+  ]);
+
+  const parNom = new Map();
+  const ajouter = (nom, fin) => {
+    if (!fin || fin > limite) return;
+    const cle = String(nom || "").trim().toLowerCase();
+    const actuel = parNom.get(cle);
+    if (!actuel || fin < actuel.fin) parNom.set(cle, { nom: String(nom || "").trim(), fin });
+  };
+  for (const e of employes) {
+    let formData = null;
+    try {
+      formData = JSON.parse(e.form_data || "null");
+    } catch {
+      formData = null;
+    }
+    ajouter(e.full_name, finDeContrat(formData?.professionnel));
+  }
+  for (const c of contrats) {
+    const fin = c.expire_le instanceof Date ? c.expire_le.toISOString() : String(c.expire_le);
+    ajouter(c.societe, fin.slice(0, 10));
+  }
+
+  const liste = [...parNom.values()].sort((a, b) => a.fin.localeCompare(b.fin));
+  return {
+    total: liste.length,
+    echus: liste.filter((c) => c.fin < aujourdHui).length,
+    prochain: liste.find((c) => c.fin >= aujourdHui) || null,
+  };
+}
+
 /** Projets consolidés sur une ou plusieurs entreprises. */
 async function getProjectsSummary(companyIds) {
   const ids = (Array.isArray(companyIds) ? companyIds : [companyIds]).filter(
@@ -741,32 +952,46 @@ async function getGroupEntitiesHealth(scope, now = new Date()) {
 export async function getCompanyDashboardResume(
   companyId,
   now = new Date(),
-  { countryCodes = [], motherId = null } = {},
+  { countryCodes = [], motherId = null, modules = null, actions = null } = {},
 ) {
   const company = await getCompanyRecord(companyId);
   const scope = await resolveDashboardScope(company, { countryCodes, motherId });
+  const has = (key) => !Array.isArray(modules) || modules.includes(key);
+  const voitFinances = has("factures") || has("finances");
+  const voitRh = has("rh");
+  const voitSalaires = !actions || Boolean(actions.salaires_voir);
+  const voitCrm = has("crm");
+  const voitProjets = has("projets");
 
-  const [finances, mensuel, equipe, projets, crm, entites] = await Promise.all([
-    getFinancialSummary(scope.companies, now),
-    getMonthlySales(scope.companies, now),
-    getTeamSummary(scope.ids),
-    getProjectsSummary(scope.ids),
-    getCrmSummary(scope.ids, now),
-    getGroupEntitiesHealth(scope, now),
-  ]);
+  const [finances, mensuel, equipe, paie, contratsEcheance, projets, crm, entites] =
+    await Promise.all([
+      voitFinances ? getFinancialSummary(scope.companies, now) : null,
+      voitFinances ? getMonthlySales(scope.companies, now) : null,
+      getTeamSummary(scope.ids),
+      voitSalaires && (voitRh || voitFinances) ? getPayrollSummary(scope.ids) : null,
+      voitRh ? getContractsDue(scope.ids, now) : null,
+      voitProjets ? getProjectsSummary(scope.ids) : null,
+      voitCrm ? getCrmSummary(scope.ids, now) : null,
+      getGroupEntitiesHealth(scope, now),
+    ]);
 
   const filiales = getSubsidiariesSummary(scope);
   const meres = getMothersSummary(scope);
 
-  const cartes = [
-    {
+  const cartes = [];
+  if (finances) {
+    cartes.push({
       id: "ca",
       title: "Chiffre d'affaires",
       value: formatMoney(finances.chiffreAffaires, finances.currency),
       subtitle: `${finances.year} (HT) · dont ${formatMoney(finances.encaisse, finances.currency)} encaissés`,
       cible: "factures",
-    },
-    {
+    });
+  }
+  // Vue groupe (siège, sans filtre mère/pays) : pas de cartes clients, filiales, congés ni bulletins.
+  const vueGroupe = scope.isHolding && !scope.motherScoped;
+  if (crm && !vueGroupe) {
+    cartes.push({
       id: "clients",
       title: "Clients",
       value: String(crm.clients),
@@ -774,8 +999,8 @@ export async function getCompanyDashboardResume(
         ? `${crm.nouveauxClients} ${plural(crm.nouveauxClients, "nouveau", "nouveaux")} ce mois-ci`
         : "Aucun nouveau client ce mois-ci",
       cible: "clients",
-    },
-  ];
+    });
+  }
 
   // Vue groupe : mères puis filiales. Vue mère : filiales uniquement.
   if (scope.isHolding && !scope.motherScoped) {
@@ -788,7 +1013,7 @@ export async function getCompanyDashboardResume(
     });
   }
 
-  if (scope.isHolding) {
+  if (scope.isHolding && !vueGroupe) {
     cartes.push({
       id: "filiales",
       title: "Filiales actives",
@@ -798,25 +1023,73 @@ export async function getCompanyDashboardResume(
     });
   }
 
-  cartes.push(
-    {
+  if (voitRh) {
+    const effectif = equipe.actifs + equipe.enConge;
+    cartes.push({
       id: "employees",
       title: "Employés actifs",
       value: String(equipe.actifs),
-      subtitle: `${equipe.enConge} en congé · ${equipe.congesEnAttente} ${plural(equipe.congesEnAttente, "demande", "demandes")} en attente`,
+      subtitle: `${effectif} ${plural(effectif, "personne", "personnes")} dans l'effectif`,
       cible: "employes",
-    },
-    {
+    });
+    if (!vueGroupe) {
+      cartes.push({
+        id: "conges",
+        title: "Congés",
+        value: String(equipe.enConge),
+        subtitle: `en congé · ${equipe.congesEnAttente} ${plural(equipe.congesEnAttente, "demande", "demandes")} à valider`,
+        cible: "conges",
+      });
+    }
+    if (paie) {
+      if (!vueGroupe) cartes.push({
+        id: "paie",
+        title: "Bulletins à valider",
+        value: String(paie.enAttente),
+        subtitle: paie.dernierePeriode
+          ? `dernière paie : ${paie.dernierePeriode}`
+          : "aucun bulletin généré",
+        cible: "paie",
+      });
+      if (paie.totaux.length) {
+        cartes.push({
+          id: "masse",
+          title: "Masse salariale brute",
+          value: paie.totaux.map((t) => formatMoney(t.brut, t.devise)).join(" + "),
+          subtitle: `${paie.dernierePeriode} · net ${paie.totaux
+            .map((t) => formatMoney(t.net, t.devise))
+            .join(" + ")}`,
+          cible: "paie",
+        });
+      }
+    }
+    cartes.push({
+      id: "contrats",
+      title: "Contrats à échéance",
+      value: String(contratsEcheance.total),
+      subtitle: contratsEcheance.prochain
+        ? `prochain : ${contratsEcheance.prochain.nom} le ${contratsEcheance.prochain.fin
+            .split("-")
+            .reverse()
+            .join("/")}`
+        : contratsEcheance.echus
+          ? `${contratsEcheance.echus} déjà ${plural(contratsEcheance.echus, "échu", "échus")}`
+          : `aucun dans les ${ECHEANCE_JOURS} jours`,
+      cible: "employes",
+    });
+  }
+  if (projets) {
+    cartes.push({
       id: "projets",
       title: "Projets en cours",
       value: String(projets.actifs),
       subtitle: `${projets.enAttente} en attente · ${projets.termines} ${plural(projets.termines, "terminé", "terminés")}`,
       cible: "projets",
-    },
-  );
+    });
+  }
 
   const aTraiter = [];
-  if (equipe.congesEnAttente > 0) {
+  if (voitRh && equipe.congesEnAttente > 0) {
     aTraiter.push({
       id: "conges",
       niveau: "warning",
@@ -825,7 +1098,27 @@ export async function getCompanyDashboardResume(
       cible: "conges",
     });
   }
-  if (crm.ticketsUrgents > 0) {
+  if (contratsEcheance?.total > 0) {
+    aTraiter.push({
+      id: "contrats",
+      niveau: contratsEcheance.echus > 0 ? "danger" : "warning",
+      titre: contratsEcheance.echus
+        ? `${contratsEcheance.total} ${plural(contratsEcheance.total, "contrat échu ou", "contrats échus ou")} à échéance sous ${ECHEANCE_JOURS} jours`
+        : `${contratsEcheance.total} ${plural(contratsEcheance.total, "contrat arrive", "contrats arrivent")} à échéance sous ${ECHEANCE_JOURS} jours`,
+      detail: "Ressources humaines",
+      cible: "employes",
+    });
+  }
+  if (voitRh && paie?.enAttente > 0) {
+    aTraiter.push({
+      id: "paie",
+      niveau: "warning",
+      titre: `${paie.enAttente} ${plural(paie.enAttente, "bulletin de paie", "bulletins de paie")} à valider`,
+      detail: "Ressources humaines",
+      cible: "paie",
+    });
+  }
+  if (crm?.ticketsUrgents > 0) {
     aTraiter.push({
       id: "tickets-urgents",
       niveau: "danger",
@@ -834,7 +1127,7 @@ export async function getCompanyDashboardResume(
       cible: "tickets",
     });
   }
-  if (projets.enAttente > 0) {
+  if (projets?.enAttente > 0) {
     aTraiter.push({
       id: "projets-attente",
       niveau: "info",
@@ -844,10 +1137,11 @@ export async function getCompanyDashboardResume(
     });
   }
 
+  const devise = finances?.currency || "XOF";
   return {
-    devise: finances.currency,
-    deviseLabel: finances.currency === "XOF" || finances.currency === "XAF" ? "FCFA" : finances.currency,
-    annee: finances.year,
+    devise,
+    deviseLabel: devise === "XOF" || devise === "XAF" ? "FCFA" : devise,
+    annee: finances?.year || String(now.getFullYear()),
     consolide: scope.consolidated,
     vueGroupe: scope.isHolding,
     holdingNom: scope.root?.name || "",
@@ -855,17 +1149,27 @@ export async function getCompanyDashboardResume(
     cartes,
     graphiques: {
       chiffreAffaires: mensuel,
-      effectifs: equipe.parDepartement,
-      projets: {
-        parStatut: [
-          { nom: "En cours", valeur: projets.actifs },
-          { nom: "En attente", valeur: projets.enAttente },
-          { nom: "Terminés", valeur: projets.termines },
-        ],
-        taches: projets.taches,
-      },
-      tickets: crm.ticketsParStatut,
+      effectifs: voitRh ? equipe.parDepartement : null,
+      projets: projets
+        ? {
+            parStatut: [
+              { nom: "En cours", valeur: projets.actifs },
+              { nom: "En attente", valeur: projets.enAttente },
+              { nom: "Terminés", valeur: projets.termines },
+            ],
+            taches: projets.taches,
+          }
+        : null,
+      tickets: crm ? crm.ticketsParStatut : null,
     },
+    comptabilitePaie:
+      voitFinances && paie?.comptabilite
+        ? {
+            periode: paie.dernierePeriode,
+            enAttente: paie.enAttentePeriode,
+            ...paie.comptabilite,
+          }
+        : null,
     aTraiter,
   };
 }

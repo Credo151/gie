@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import ExporterButton from "../../components/shared/ExporterButton";
 import ImporterButton from "../../components/shared/ImporterButton";
 import PlusIcon from "../../components/icons/PlusIcon";
@@ -6,7 +6,24 @@ import ListPageHeader from "../../components/ui/ListPageHeader";
 import RowActionsMenu from "../../components/ui/RowActionsMenu";
 import StatusPill from "../../components/ui/StatusPill";
 import TablePagination from "../../components/ui/TablePagination";
+import SurfaceModal from "../../components/ui/SurfaceModal";
+import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
+import LoadingState from "../../components/ui/LoadingState";
+import ListEmptyState from "../../components/ui/ListEmptyState";
+import {
+  createMovement,
+  deleteMovement,
+  listMovements,
+  listProduits,
+  listWarehouses,
+  updateMovement,
+} from "../../services/produitsService";
 import "../../styles/produits.css";
+
+function localStamp(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:00`;
+}
 
 function formatMovementDate(iso) {
   const d = new Date(iso);
@@ -20,192 +37,20 @@ function formatMovementDate(iso) {
   });
 }
 
-const SAMPLE_STOCK_MOVEMENTS = [
-  {
-    id: "m1",
-    at: "2025-10-06T14:32:00",
-    ref: "MOV-2025-0012",
-    product: "Ordinateur Lenovo V15",
-    movementType: "Transfert",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 12,
-    status: "Actif",
-  },
-  {
-    id: "m2",
-    at: "2025-10-06T15:00:00",
-    ref: "MOV-2025-0013",
-    product: "Imprimante HP LaserJet Pro",
-    movementType: "Acquisition",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 5,
-    status: "Actif",
-  },
-  {
-    id: "m3",
-    at: "2025-10-06T15:30:00",
-    ref: "MOV-2025-0014",
-    product: "Serveur Dell PowerEdge R740",
-    movementType: "Transfert",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 3,
-    status: "Actif",
-  },
-  {
-    id: "m4",
-    at: "2025-10-06T16:00:00",
-    ref: "MOV-2025-0015",
-    product: 'Écran Samsung 27"',
-    movementType: "Acquisition",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 10,
-    status: "Actif",
-  },
-  {
-    id: "m5",
-    at: "2025-10-06T16:30:00",
-    ref: "MOV-2025-0016",
-    product: "Clavier Logitech K280e",
-    movementType: "Transfert",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 20,
-    status: "Actif",
-  },
-  {
-    id: "m7",
-    at: "2025-10-06T17:30:00",
-    ref: "MOV-2025-0018",
-    product: "Souris sans fil Logitech M185",
-    movementType: "Transfert",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 15,
-    status: "Actif",
-  },
-  {
-    id: "m8",
-    at: "2025-10-06T18:00:00",
-    ref: "MOV-2025-0019",
-    product: "Switch réseau Cisco 24 ports",
-    movementType: "Acquisition",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 8,
-    status: "Actif",
-  },
-  {
-    id: "m9",
-    at: "2025-10-06T18:30:00",
-    ref: "MOV-2025-0020",
-    product: "Baie de brassage 42U",
-    movementType: "Transfert",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 6,
-    status: "Actif",
-  },
-  {
-    id: "m10",
-    at: "2025-10-06T19:00:00",
-    ref: "MOV-2025-0021",
-    product: "Onduleur APC 1500VA",
-    movementType: "Acquisition",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 4,
-    status: "Actif",
-  },
-  {
-    id: "m11",
-    at: "2025-10-06T19:30:00",
-    ref: "MOV-2025-0022",
-    product: "Câble RJ45 Cat6 (rouleau 305m)",
-    movementType: "Transfert",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 25,
-    status: "Actif",
-  },
-  {
-    id: "m12",
-    at: "2025-10-06T20:00:00",
-    ref: "MOV-2025-0023",
-    product: "Webcam Logitech C920",
-    movementType: "Acquisition",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 2,
-    status: "Actif",
-  },
-  {
-    id: "m6",
-    at: "2025-10-06T17:00:00",
-    ref: "MOV-2025-0017",
-    product: "Disque SSD Samsung 1 To",
-    movementType: "Acquisition",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 30,
-    status: "Actif",
-  },
-  {
-    id: "m13",
-    at: "2025-10-07T09:15:00",
-    ref: "MOV-2025-0024",
-    product: "Routeur Wi‑Fi TP-Link Archer AX55",
-    movementType: "Transfert",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 7,
-    status: "Actif",
-  },
-  {
-    id: "m14",
-    at: "2025-10-07T10:00:00",
-    ref: "MOV-2025-0025",
-    product: "Casque Jabra Evolve 40",
-    movementType: "Acquisition",
-    fromLoc: "Entrepôt Cotonou",
-    toLoc: "Entrepôt Abidjan",
-    quantity: 9,
-    status: "Actif",
-  },
-];
-
-function sortMovements(list) {
-  return [...list].sort((a, b) => new Date(b.at) - new Date(a.at));
-}
-
-/** Interprète une date exportée en fr-FR (ex. 06/10/25 14:32) ou une chaîne ISO. */
+/** Interprète une date exportée en fr-FR (ex. 06/10/25 14:32) ou une chaîne ISO, sans décalage d'heure. */
 function parseImportedDateTime(raw) {
-  if (raw == null || raw === "") return new Date().toISOString();
+  if (raw == null || raw === "") return localStamp(new Date());
   const s = String(raw).trim();
-  if (s.includes("T") && !s.includes(" ")) {
-    const iso = new Date(s);
-    return Number.isNaN(iso.getTime())
-      ? new Date().toISOString()
-      : iso.toISOString();
-  }
+  const iso = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+  if (iso) return `${iso[1]}T${iso[2]}:00`;
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{2,4})[,\s]+(\d{1,2}):(\d{2})$/);
   if (m) {
     const [, day, month, yRaw, hour, minute] = m;
     const year = yRaw.length === 2 ? `20${yRaw}` : yRaw;
-    const dt = new Date(
-      `${year}-${month}-${day}T${hour.padStart(2, "0")}:${minute}:00`,
-    );
-    return Number.isNaN(dt.getTime())
-      ? new Date().toISOString()
-      : dt.toISOString();
+    return `${year}-${month}-${day}T${hour.padStart(2, "0")}:${minute}:00`;
   }
   const fallback = new Date(s);
-  return Number.isNaN(fallback.getTime())
-    ? new Date().toISOString()
-    : fallback.toISOString();
+  return Number.isNaN(fallback.getTime()) ? localStamp(new Date()) : localStamp(fallback);
 }
 
 function movementToExportRow(m) {
@@ -221,60 +66,416 @@ function movementToExportRow(m) {
   };
 }
 
-export default function Transferts() {
-  const [items, setItems] = useState(() =>
-    sortMovements(SAMPLE_STOCK_MOVEMENTS),
-  );
-  const [page, setPage] = useState(1);
-  const perPage = 10;
-  const [menuOpenId, setMenuOpenId] = useState(null);
-
-  const pageCount = Math.max(1, Math.ceil(items.length / perPage));
-  const paginated = useMemo(() => {
-    const start = (page - 1) * perPage;
-    return items.slice(start, start + perPage);
-  }, [items, page]);
-
-  const exportData = useMemo(() => items.map(movementToExportRow), [items]);
-
-  const handleImport = (rows) => {
-    if (!rows || !rows.length) return;
-    const parsed = rows.map((r, idx) => {
-      const rawDate =
-        r.at ||
-        r.date ||
-        r["Date et heure"] ||
-        r["Date & Heure"] ||
-        r["Date & heure"] ||
-        "";
-      const at = parseImportedDateTime(rawDate);
-      const ref =
-        r.ref || r.Référence || r.reference || `MOV-IMP-${Date.now()}-${idx}`;
-      const product = r.product || r.Produit || `Produit import ${idx + 1}`;
-      const movementType =
-        r.movementType || r["Type de mouvement"] || r.type || "Transfert";
-      const fromLoc = r.fromLoc || r.De || r.de || r.source || "—";
-      const toLoc = r.toLoc || r.Vers || r.vers || r.destination || "—";
-      const quantity = Number(r.quantity || r.Quantité || r.qty || 0);
-      const status = r.status || r.Statut || "Actif";
-      return {
-        id: `imp-${Date.now()}-${idx}`,
-        at,
-        ref,
-        product,
-        movementType,
-        fromLoc,
-        toLoc,
-        quantity: Number.isFinite(quantity) ? quantity : 0,
-        status,
-      };
-    });
-    setItems((prev) => sortMovements([...parsed, ...prev]));
-    setPage(1);
+function emptyDraft() {
+  return {
+    movementType: "Acquisition",
+    productId: "",
+    fromWarehouseId: "",
+    toWarehouseId: "",
+    quantity: "1",
+    at: localStamp(new Date()).slice(0, 16),
   };
+}
+
+function warehouseChoices(warehouses, selectedId) {
+  return warehouses.filter(
+    (warehouse) => warehouse.statut === "Actif" || String(warehouse.id) === String(selectedId),
+  );
+}
+
+function MovementModal({
+  open,
+  mode,
+  initial,
+  products,
+  warehouses,
+  saving,
+  error,
+  onClose,
+  onSave,
+}) {
+  const [draft, setDraft] = useState(emptyDraft);
+  const readOnly = mode === "view";
+
+  useEffect(() => {
+    if (!open) return;
+    if (initial) {
+      setDraft({
+        movementType: initial.movementType === "Transfert" ? "Transfert" : "Acquisition",
+        productId: initial.productId ? String(initial.productId) : "",
+        fromWarehouseId: initial.fromWarehouseId ? String(initial.fromWarehouseId) : "",
+        toWarehouseId: initial.toWarehouseId ? String(initial.toWarehouseId) : "",
+        quantity: String(initial.quantity || 1),
+        at: String(initial.at || "").slice(0, 16),
+      });
+      return;
+    }
+    setDraft(emptyDraft());
+  }, [open, initial]);
+
+  if (!open) return null;
+
+  const origins = warehouseChoices(warehouses, draft.fromWarehouseId);
+  const destinations = warehouseChoices(warehouses, draft.toWarehouseId);
+  const quantity = Number(draft.quantity);
+  const samePlace = draft.movementType === "Transfert"
+    && draft.fromWarehouseId
+    && draft.fromWarehouseId === draft.toWarehouseId;
+  const canSave = !readOnly
+    && draft.productId
+    && draft.toWarehouseId
+    && Number.isInteger(quantity)
+    && quantity >= 1
+    && draft.at
+    && (draft.movementType !== "Transfert" || (draft.fromWarehouseId && !samePlace));
+
+  const title = mode === "view"
+    ? "Détail du mouvement"
+    : mode === "edit"
+      ? "Modifier le mouvement"
+      : "Nouveau mouvement";
 
   return (
-    <div style={{ padding: 20 }}>
+    <SurfaceModal open={open} onClose={onClose} ariaLabel={title}>
+      <div className="products-modal-header">
+        <h3 className="products-modal-title">{title}</h3>
+        <button type="button" className="products-modal-close" onClick={onClose} aria-label="Fermer">
+          ✕
+        </button>
+      </div>
+      <div className="product-edit-form">
+        <p style={{ margin: "0 0 12px", color: "#64748b", fontSize: 13, lineHeight: 1.45 }}>
+          Un transfert déplace des pièces déjà rangées. Une acquisition ajoute des pièces neuves dans l'entrepôt d'arrivée.
+        </p>
+        <div className="product-edit-fields">
+          {initial?.ref ? (
+            <label className="product-edit-field">
+              <span>Référence</span>
+              <input value={initial.ref} readOnly />
+            </label>
+          ) : null}
+          <label className="product-edit-field">
+            <span>Type</span>
+            <select
+              value={draft.movementType}
+              disabled={readOnly}
+              onChange={(e) => setDraft((current) => ({
+                ...current,
+                movementType: e.target.value,
+                fromWarehouseId: e.target.value === "Acquisition" ? "" : current.fromWarehouseId,
+              }))}
+            >
+              <option value="Acquisition">Acquisition</option>
+              <option value="Transfert">Transfert</option>
+            </select>
+          </label>
+          <label className="product-edit-field product-edit-field--full">
+            <span>Produit</span>
+            <select
+              value={draft.productId}
+              disabled={readOnly}
+              onChange={(e) => setDraft((current) => ({ ...current, productId: e.target.value }))}
+            >
+              <option value="">Choisir un produit</option>
+              {products.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.name}{product.sku ? ` · ${product.sku}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          {draft.movementType === "Transfert" ? (
+            <label className="product-edit-field">
+              <span>De</span>
+              <select
+                value={draft.fromWarehouseId}
+                disabled={readOnly}
+                onChange={(e) => setDraft((current) => ({ ...current, fromWarehouseId: e.target.value }))}
+              >
+                <option value="">Entrepôt d'origine</option>
+                {origins.map((warehouse) => (
+                  <option key={warehouse.id} value={warehouse.id}>{warehouse.nom}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label className="product-edit-field">
+              <span>De</span>
+              <input value="—" readOnly />
+            </label>
+          )}
+          <label className="product-edit-field">
+            <span>Vers</span>
+            <select
+              value={draft.toWarehouseId}
+              disabled={readOnly}
+              onChange={(e) => setDraft((current) => ({ ...current, toWarehouseId: e.target.value }))}
+            >
+              <option value="">Entrepôt d'arrivée</option>
+              {destinations.map((warehouse) => (
+                <option key={warehouse.id} value={warehouse.id}>{warehouse.nom}</option>
+              ))}
+            </select>
+          </label>
+          <label className="product-edit-field">
+            <span>Quantité</span>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={draft.quantity}
+              readOnly={readOnly}
+              onChange={(e) => setDraft((current) => ({ ...current, quantity: e.target.value }))}
+            />
+          </label>
+          <label className="product-edit-field">
+            <span>Date et heure</span>
+            <input
+              type="datetime-local"
+              value={draft.at}
+              readOnly={readOnly}
+              onChange={(e) => setDraft((current) => ({ ...current, at: e.target.value }))}
+            />
+          </label>
+        </div>
+        {!products.length ? (
+          <p style={{ margin: "8px 0 0", color: "#64748b", fontSize: 13 }}>
+            Créez d'abord un produit.
+          </p>
+        ) : null}
+        {!destinations.length ? (
+          <p style={{ margin: "8px 0 0", color: "#64748b", fontSize: 13 }}>
+            Ajoutez un entrepôt actif avant d'enregistrer un mouvement.
+          </p>
+        ) : null}
+        {samePlace ? (
+          <p role="alert" style={{ margin: "8px 0 0", color: "#dc2626", fontSize: 13 }}>
+            L'origine et l'arrivée doivent être différentes.
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" style={{ margin: "8px 0 0", color: "#dc2626", fontSize: 13 }}>
+            {error}
+          </p>
+        ) : null}
+        <div className="product-edit-footer">
+          <button type="button" className="product-delete-btn product-delete-btn--cancel" onClick={onClose} disabled={saving}>
+            {readOnly ? "Fermer" : "Annuler"}
+          </button>
+          {readOnly ? null : (
+            <button
+              type="button"
+              className="product-edit-save-btn"
+              disabled={saving || !canSave}
+              onClick={() => onSave({
+                movementType: draft.movementType,
+                productId: Number(draft.productId),
+                fromWarehouseId: draft.movementType === "Transfert" ? Number(draft.fromWarehouseId) : null,
+                toWarehouseId: Number(draft.toWarehouseId),
+                quantity,
+                at: draft.at.length === 16 ? `${draft.at}:00` : draft.at,
+              })}
+            >
+              {saving ? "Enregistrement…" : "Enregistrer"}
+            </button>
+          )}
+        </div>
+      </div>
+    </SurfaceModal>
+  );
+}
+
+function findByName(list, name, field) {
+  const wanted = String(name || "").trim().toLowerCase();
+  if (!wanted || wanted === "—") return [];
+  return list.filter((item) => String(item[field] || "").trim().toLowerCase() === wanted);
+}
+
+export default function Transferts() {
+  const [items, setItems] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [warehouses, setWarehouses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [menuOpenId, setMenuOpenId] = useState(null);
+  const [modal, setModal] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const perPage = 10;
+
+  const charger = async () => {
+    setError("");
+    const [movements, catalog, places] = await Promise.all([
+      listMovements(),
+      listProduits(),
+      listWarehouses(),
+    ]);
+    setItems(Array.isArray(movements) ? movements : []);
+    setProducts(Array.isArray(catalog) ? catalog : []);
+    setWarehouses(Array.isArray(places) ? places : []);
+  };
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        await charger();
+      } catch (err) {
+        if (active) setError(err.message || "Impossible de charger les mouvements");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const pageCount = Math.max(1, Math.ceil(items.length / perPage));
+  const safePage = Math.min(page, pageCount);
+  const paginated = useMemo(() => {
+    const start = (safePage - 1) * perPage;
+    return items.slice(start, start + perPage);
+  }, [items, safePage]);
+  const exportData = useMemo(() => items.map(movementToExportRow), [items]);
+
+  const closeModal = () => {
+    if (saving) return;
+    setModal(null);
+    setFormError("");
+  };
+
+  const saveMovement = async (payload) => {
+    setSaving(true);
+    setFormError("");
+    try {
+      if (modal?.mode === "edit" && modal.movement) {
+        await updateMovement(modal.movement.id, payload);
+      } else {
+        await createMovement(payload);
+        setPage(1);
+      }
+      await charger();
+      setModal(null);
+    } catch (err) {
+      setFormError(err.message || "Enregistrement impossible");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setError("");
+    try {
+      await deleteMovement(deleteTarget.id);
+      setDeleteTarget(null);
+      await charger();
+    } catch (err) {
+      setDeleteTarget(null);
+      setError(err.message || "Suppression impossible");
+    }
+  };
+
+  const handleImport = async (rows) => {
+    if (rows && !Array.isArray(rows)) {
+      setError(rows.error || "Import impossible");
+      return;
+    }
+    if (!rows?.length) return;
+    setError("");
+    try {
+      for (let index = 0; index < rows.length; index += 1) {
+        const row = rows[index];
+        const productName = row.product || row.Produit || "";
+        const toName = row.toLoc || row.Vers || row.vers || row.destination || "";
+        if (!String(productName).trim() && !String(toName).trim()) continue;
+        const productsMatch = findByName(products, productName, "name");
+        if (!productsMatch.length) {
+          throw new Error(`Ligne ${index + 1} : produit introuvable (${productName || "vide"})`);
+        }
+        if (productsMatch.length > 1) {
+          throw new Error(`Ligne ${index + 1} : plusieurs produits portent le nom « ${productName} »`);
+        }
+        const typeRaw = String(row.movementType || row["Type de mouvement"] || row.type || "Transfert").trim().toLowerCase();
+        const movementType = typeRaw === "acquisition" ? "Acquisition" : typeRaw === "transfert" ? "Transfert" : "";
+        if (!movementType) throw new Error(`Ligne ${index + 1} : type de mouvement invalide`);
+        const destinations = findByName(warehouses, toName, "nom").filter((place) => place.statut === "Actif");
+        if (!destinations.length) {
+          throw new Error(`Ligne ${index + 1} : entrepôt d'arrivée introuvable (${toName || "vide"})`);
+        }
+        let fromWarehouseId = null;
+        if (movementType === "Transfert") {
+          const fromName = row.fromLoc || row.De || row.de || row.source || "";
+          const origins = findByName(warehouses, fromName, "nom").filter((place) => place.statut === "Actif");
+          if (!origins.length) {
+            throw new Error(`Ligne ${index + 1} : entrepôt d'origine introuvable (${fromName || "vide"})`);
+          }
+          fromWarehouseId = origins[0].id;
+        }
+        const quantity = Number(row.quantity || row.Quantité || row.qty);
+        await createMovement({
+          movementType,
+          productId: productsMatch[0].id,
+          fromWarehouseId,
+          toWarehouseId: destinations[0].id,
+          quantity,
+          at: parseImportedDateTime(
+            row.at || row.date || row["Date et heure"] || row["Date & Heure"] || row["Date & heure"] || "",
+          ),
+        });
+      }
+      await charger();
+      setPage(1);
+    } catch (err) {
+      setError(err.message || "Import impossible");
+      try {
+        await charger();
+      } catch {
+        /* la liste déjà affichée reste en place */
+      }
+    }
+  };
+
+  if (loading) {
+    return <LoadingState label="Chargement des mouvements…" />;
+  }
+
+  return (
+    <div className="gp-page">
+      {error ? (
+        <p
+          role="alert"
+          className="mb-3 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"
+        >
+          {error}
+        </p>
+      ) : null}
+      <MovementModal
+        open={Boolean(modal)}
+        mode={modal?.mode || "create"}
+        initial={modal?.movement || null}
+        products={products}
+        warehouses={warehouses}
+        saving={saving}
+        error={formError}
+        onClose={closeModal}
+        onSave={saveMovement}
+      />
+      <ConfirmDangerModal
+        open={Boolean(deleteTarget)}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Supprimer ce mouvement ?"
+        ariaLabel="Supprimer le mouvement"
+        message={
+          deleteTarget
+            ? `Souhaitez-vous supprimer ${deleteTarget.ref} ? Le stock des entrepôts concernés sera remis comme avant ce mouvement.`
+            : ""
+        }
+      />
       <ListPageHeader
         breadcrumb={
           <>
@@ -298,39 +499,30 @@ export default function Transferts() {
             <button
               type="button"
               className="btn-primary"
-              onClick={() =>
-                window.alert(
-                  "Nouveau transfert : à brancher sur le formulaire / API.",
-                )
-              }
+              onClick={() => {
+                setFormError("");
+                setModal({ mode: "create" });
+              }}
             >
               <PlusIcon />
-              <span> Nouveau transfert </span>
+              <span> Nouveau mouvement </span>
             </button>
           </>
         }
       />
 
-      <div
-        style={{
-          background: "#fff",
-          borderRadius: 12,
-          padding: 0,
-          overflow: "hidden",
-          border: "1px solid rgba(0,0,0,0.04)",
-        }}
-      >
+      <div className={`gp-list-card ${paginated.length === 0 ? "gp-list-card--empty" : ""}`}>
         <table className="products-table categories-table entrepots-table transferts-table">
           <colgroup>
-            <col style={{ width: 130 }} />
-            <col style={{ width: 130 }} />
-            <col style={{ width: 260 }} />
-            <col style={{ width: 140 }} />
-            <col style={{ width: 140 }} />
-            <col style={{ width: 140 }} />
-            <col style={{ width: 88 }} />
-            <col style={{ width: 100 }} />
-            <col style={{ width: 86 }} />
+            <col style={{ width: "12%" }} />
+            <col style={{ width: "13%" }} />
+            <col style={{ width: "16%" }} />
+            <col style={{ width: "12%" }} />
+            <col style={{ width: "12%" }} />
+            <col style={{ width: "12%" }} />
+            <col style={{ width: "8%" }} />
+            <col style={{ width: "8%" }} />
+            <col style={{ width: "7%" }} />
           </colgroup>
           <thead>
             <tr className="categories-thead">
@@ -348,14 +540,14 @@ export default function Transferts() {
           <tbody>
             {paginated.map((row) => (
               <tr key={row.id} className="categories-row">
-                <td className="transferts-col-datetime">
+                <td className="transferts-col-datetime" title={formatMovementDate(row.at)}>
                   {formatMovementDate(row.at)}
                 </td>
-                <td className="transferts-col-ref">{row.ref}</td>
-                <td className="transferts-col-product">{row.product}</td>
+                <td className="transferts-col-ref" title={row.ref}>{row.ref}</td>
+                <td className="transferts-col-product" title={row.product}>{row.product}</td>
                 <td className="transferts-col-movement">{row.movementType}</td>
-                <td className="transferts-col-loc">{row.fromLoc}</td>
-                <td className="transferts-col-loc">{row.toLoc}</td>
+                <td className="transferts-col-loc" title={row.fromLoc}>{row.fromLoc}</td>
+                <td className="transferts-col-loc" title={row.toLoc}>{row.toLoc}</td>
                 <td>{row.quantity}</td>
                 <td className="categories-col-statut">
                   <StatusPill status={row.status} />
@@ -379,14 +571,12 @@ export default function Transferts() {
                         },
                       ]}
                       onAction={(key) => {
-                        if (key === "view")
-                          window.alert(
-                            `Détails du mouvement (démo) : ${row.ref}`,
-                          );
-                        else if (key === "edit")
-                          window.alert(`Édition (démo) : ${row.ref}`);
-                        else if (key === "delete")
-                          window.alert(`Suppression (à brancher) : ${row.ref}`);
+                        setMenuOpenId(null);
+                        if (key === "view") setModal({ mode: "view", movement: row });
+                        else if (key === "edit") {
+                          setFormError("");
+                          setModal({ mode: "edit", movement: row });
+                        } else if (key === "delete") setDeleteTarget(row);
                       }}
                     />
                   </div>
@@ -396,18 +586,26 @@ export default function Transferts() {
           </tbody>
         </table>
 
-        <div style={{ padding: "12px 12px 14px" }}>
-          <TablePagination
-            page={page}
-            pageCount={pageCount}
-            totalItems={items.length}
-            perPage={perPage}
-            onPageChange={setPage}
-            formatRange={(from, to, total) =>
-              `Affichage ${from} - ${to} sur ${total} mouvements`
-            }
+        {paginated.length === 0 ? (
+          <ListEmptyState
+            icon="move"
+            title="Aucun mouvement"
+            hint="Les acquisitions et les transferts de stock apparaîtront ici."
           />
-        </div>
+        ) : (
+          <div style={{ padding: "12px 12px 14px" }}>
+            <TablePagination
+              page={safePage}
+              pageCount={pageCount}
+              totalItems={items.length}
+              perPage={perPage}
+              onPageChange={setPage}
+              formatRange={(from, to, total) =>
+                `Affichage ${from} - ${to} sur ${total} mouvements`
+              }
+            />
+          </div>
+        )}
       </div>
     </div>
   );

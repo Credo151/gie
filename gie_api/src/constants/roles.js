@@ -162,6 +162,9 @@ export const ACCESS_WRITE = "write";
 /** Modules sur lesquels un rôle d'entreprise donne des droits. */
 export const COMPANY_PERMISSION_KEYS = [...DEFAULT_COMPANY_MODULES, "parametres"];
 
+/** Actions sensibles du module RH, accordées une à une dans un rôle d'entreprise. */
+export const COMPANY_ACTION_KEYS = ["salaires_voir", "paie_valider", "employes_supprimer"];
+
 /** Préréglages d'accès par rôle (surchargeables à la création). */
 export function defaultPermissionsForRole(role) {
   const allWrite = Object.fromEntries(

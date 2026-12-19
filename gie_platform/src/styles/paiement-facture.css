@@ -63,6 +63,23 @@
   color: var(--Couleurs-Primaire-950, #1E3A8A) !important;
 }
 
+.pay-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 14px;
+  color: rgba(30, 58, 138, 0.8);
+}
+
+.pay-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid rgba(30, 58, 138, 0.2);
+  border-radius: 6px;
+  font: inherit;
+}
+
 .pay-btn {
   width: 100%;
   margin-top: 18px;

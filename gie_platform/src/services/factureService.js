@@ -310,7 +310,7 @@ export async function getFacturePaiementPublic(token) {
   return enrichFacture(await res.json());
 }
 
-export async function confirmFacturePaiement(token) {
+export async function confirmFacturePaiement(token, payload = {}) {
   if (USE_MOCK_JSON) {
     const list = await getFactures();
     const facture = findByPayToken(list, token);
@@ -320,7 +320,11 @@ export async function confirmFacturePaiement(token) {
 
   const res = await fetch(
     `${API_BASE_URL}/public/paiement/${encodeURIComponent(token)}/confirmer`,
-    { method: "POST" },
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
   );
   if (!res.ok) {
     const error = await res
@@ -329,6 +333,37 @@ export async function confirmFacturePaiement(token) {
     throw new Error(error.message || "Paiement impossible");
   }
   return enrichFacture(await res.json());
+}
+
+export async function startPaiementSession(token) {
+  const res = await fetch(
+    `${API_BASE_URL}/public/paiement/${encodeURIComponent(token)}/session`,
+    { method: "POST" },
+  );
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: "Passerelle indisponible" }));
+    throw new Error(error.message || "Passerelle indisponible");
+  }
+  return res.json();
+}
+
+export async function encaisserFacture(id, payload) {
+  if (USE_MOCK_JSON) {
+    return updateFacture(id, { statut: "Payé" });
+  }
+  const res = await fetch(`${API_BASE_URL}/factures/${id}/encaissements`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: "Encaissement impossible" }));
+    throw new Error(error.message || "Encaissement impossible");
+  }
+  return res.json();
 }
 
 export async function sendFactureLienPaiement(id, { to, clientName } = {}) {

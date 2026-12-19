@@ -69,8 +69,8 @@ function mapFilialesGie(filialesGie) {
 
 /**
  * Barre de périmètre GIE :
- * - gauche : groupe (+ entreprises mères si offre Quitus : SAS, PROPERTIES…)
- * - droite : pays des filiales de la mère choisie (ou filiales GIE sans Quitus)
+ * - gauche : le groupe, puis l'entreprise mère une fois choisie
+ * - droite : les entreprises mères du groupe, puis les filiales de la mère choisie
  */
 export function CompanyScopeProvider({ children }) {
   const [user, setUser] = useState(() => authService.getUser());
@@ -81,7 +81,7 @@ export function CompanyScopeProvider({ children }) {
   const estMere = user?.companyType === MOTHER;
   const estFiliale = user?.companyType === SUBSIDIARY;
   const [groupe, setGroupe] = useState(
-    () => (estFiliale ? user?.parentCompanyName : user?.companyName) || "",
+    () => user?.companyName || "",
   );
   const [filialesGie, setFilialesGie] = useState([]);
   const [meresGie, setMeresGie] = useState([]);
@@ -157,7 +157,7 @@ export function CompanyScopeProvider({ children }) {
 
       if (estFiliale) {
         if (!annule) {
-          setGroupe(user?.parentCompanyName || user?.companyName || "");
+          setGroupe(user?.companyName || user?.parentCompanyName || "");
           setFilialesGie(
             user?.companyName
               ? [{ id: user.companyId, name: user.companyName, country: user?.country }]
@@ -440,7 +440,7 @@ export function CompanyScopeProvider({ children }) {
   );
 }
 
-/** Gauche : groupe GIE + entreprises mères réelles. */
+/** Gauche : le groupe, puis les mères une fois l'une d'elles choisie. */
 export function CompanyGroupSlot() {
   const {
     estSiege,
@@ -451,32 +451,38 @@ export function CompanyGroupSlot() {
     choisirGauche,
   } = useScope();
 
+  const libelleGroupe = chargement ? "Chargement…" : groupe || "Groupe";
+
   if (!estSiege) {
-    const nom = chargement ? "Chargement…" : groupe;
     return (
       <span
         className="inline-flex h-9 max-w-[18rem] shrink-0 items-center overflow-hidden rounded-md border border-blue-300 bg-blue-50 px-2.5 text-sm font-bold text-black"
-        title={nom}
+        title={libelleGroupe}
       >
-        <strong className="min-w-0 truncate">{nom || "—"}</strong>
+        <strong className="min-w-0 truncate">{libelleGroupe || "—"}</strong>
       </span>
     );
   }
 
-  const libelleGroupe = chargement ? "Chargement…" : groupe || "Groupe";
-  const options = [
-    { value: LEFT_GROUP, label: libelleGroupe },
-    ...meres.map((m) => ({ value: m.id, label: m.name })),
-  ];
+  const mereActive = meres.find((m) => m.id === niveauGauche) || null;
+  if (!mereActive) {
+    return (
+      <span className="scope-dropdown" title={libelleGroupe}>
+        <span className="scope-dropdown__trigger" style={{ cursor: "default" }} aria-label="Groupe">
+          <span className="scope-dropdown__value">{libelleGroupe}</span>
+        </span>
+      </span>
+    );
+  }
 
   return (
     <ScopeDropdown
       tone="groupe"
-      aria-label="Groupe ou entreprise mère"
-      value={niveauGauche}
+      aria-label="Entreprise mère"
+      value={mereActive.id}
       disabled={chargement}
-      options={options}
-      placeholder={libelleGroupe}
+      options={meres.map((m) => ({ value: m.id, label: m.name }))}
+      placeholder={mereActive.name}
       onChange={choisirGauche}
     />
   );
@@ -484,9 +490,8 @@ export function CompanyGroupSlot() {
 
 /**
  * Droite :
- * - siège GIE sans Quitus → pays des filiales GIE
- * - siège + Quitus, vue groupe → entreprises mères du groupe
- * - vue mère → pays des filiales de cette mère
+ * - vue groupe → entreprises mères (jamais le siège)
+ * - vue mère → filiales de cette mère
  */
 export function CompanyFilialeSlot() {
   const {
@@ -514,7 +519,7 @@ export function CompanyFilialeSlot() {
 
   const libelleVide = optionsDroite.length ? placeholder : vide;
   const options = [
-    { value: "", label: libelleVide },
+    ...(listeMeres ? [] : [{ value: "", label: libelleVide }]),
     ...optionsDroite.map((o) => ({
       value: o.id,
       label: o.label,
@@ -528,7 +533,6 @@ export function CompanyFilialeSlot() {
   return (
     <ScopeDropdown
       tone="filiale"
-      hiddenClassName="hidden sm:inline-flex"
       aria-label={listeMeres ? "Entreprise mère" : "Choisir une filiale"}
       value={valeurDroite}
       disabled={chargement || optionsDroite.length === 0}

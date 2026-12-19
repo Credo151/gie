@@ -12,6 +12,7 @@ import GroupHealthPanel, {
 import Repartition from "../components/features/dashboard/Repartition";
 import AvancementTaches from "../components/features/dashboard/AvancementTaches";
 import ListeATraiter from "../components/features/dashboard/ListeATraiter";
+import EcrituresPaie from "../components/features/dashboard/EcrituresPaie";
 import Panel from "./SuperAdmin/dashboard/Panel";
 import { getDashboardResume } from "../services/dashboardService";
 import {
@@ -28,6 +29,7 @@ const CIBLES = {
   projets: `${COMPANY_ADMIN_BASE}/gestion-projets`,
   employes: `${RH_BASE}/employes`,
   conges: `${RH_BASE}/conges`,
+  paie: `${RH_BASE}/paie`,
   filiales: `${RH_BASE}/vue-groupe`,
   meres: `${RH_BASE}/vue-groupe`,
 };
@@ -166,8 +168,8 @@ export default function Dashboard() {
       ) : null}
 
       {graphiques ? (
-        <>
-          <div className="grid gap-4 xl:grid-cols-3">
+        <div className="grid gap-4 xl:grid-cols-3">
+          {graphiques.chiffreAffaires ? (
             <Panel
               title={`Chiffre d'affaires par mois · ${resume.annee}`}
               className="xl:col-span-2"
@@ -175,23 +177,38 @@ export default function Dashboard() {
             >
               <CaMensuelChart mois={graphiques.chiffreAffaires} unite={resume.deviseLabel} />
             </Panel>
+          ) : null}
 
+          <Panel
+            title="À traiter"
+            delay={500}
+            action={
+              resume.aTraiter.length ? (
+                <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200">
+                  {resume.aTraiter.length}
+                </span>
+              ) : null
+            }
+          >
+            <ListeATraiter elements={resume.aTraiter} onOuvrir={ouvrir} />
+          </Panel>
+
+          {resume.comptabilitePaie ? (
             <Panel
-              title="À traiter"
-              delay={500}
+              title={`Paie · écritures comptables · ${resume.comptabilitePaie.periode}`}
+              className="xl:col-span-3"
+              delay={540}
               action={
-                resume.aTraiter.length ? (
-                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200">
-                    {resume.aTraiter.length}
-                  </span>
-                ) : null
+                <button type="button" onClick={() => ouvrir("paie")} className="dashboard-voir-plus">
+                  Voir les bulletins
+                </button>
               }
             >
-              <ListeATraiter elements={resume.aTraiter} onOuvrir={ouvrir} />
+              <EcrituresPaie donnees={resume.comptabilitePaie} />
             </Panel>
-          </div>
+          ) : null}
 
-          <div className="grid gap-4 xl:grid-cols-3">
+          {graphiques.effectifs ? (
             <Panel title="Équipe par département" delay={580}>
               <Repartition
                 donnees={graphiques.effectifs}
@@ -199,7 +216,9 @@ export default function Dashboard() {
                 vide="Aucun employé enregistré."
               />
             </Panel>
+          ) : null}
 
+          {graphiques.projets ? (
             <Panel title="Projets" delay={660}>
               <Repartition
                 donnees={avecCouleurs(graphiques.projets.parStatut, COULEURS_PROJETS)}
@@ -208,7 +227,9 @@ export default function Dashboard() {
               />
               <AvancementTaches taches={graphiques.projets.taches} />
             </Panel>
+          ) : null}
 
+          {graphiques.tickets ? (
             <Panel title="Support client" delay={740}>
               <Repartition
                 variante="barres"
@@ -217,8 +238,8 @@ export default function Dashboard() {
                 vide="Aucun ticket d'assistance."
               />
             </Panel>
-          </div>
-        </>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

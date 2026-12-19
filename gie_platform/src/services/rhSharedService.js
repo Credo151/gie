@@ -42,7 +42,7 @@ export async function getEmployeRhData(employeId) {
   const [employe, conges, bulletins] = await Promise.all([
     getEmployeById(employeId),
     getCongesForEmploye(employeId),
-    getBulletinsForEmploye(employeId),
+    getBulletinsForEmploye(employeId).catch(() => []),
   ]);
 
   if (!employe) {

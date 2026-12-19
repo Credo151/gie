@@ -1,6 +1,8 @@
 import { Router } from "express";
 import {
   authenticate,
+  companyActionsFor,
+  requireCompanyAction,
   requireCompanyStaff,
   requireModuleAccess,
   requireRole,
@@ -15,10 +17,22 @@ import {
   listEmployes,
   updateEmploye,
 } from "../../services/employesService.js";
+import { recalculateBulletins } from "../../services/paieService.js";
 
 const router = Router();
 
 router.use(authenticate, requireCompanyStaff, requireModuleAccess("rh"));
+
+/** Sans le droit « voir les salaires », la partie financière de la fiche n'est ni lue ni modifiée. */
+function sansFinancier(employe) {
+  if (!employe?.formData?.financier) return employe;
+  const { financier: _financier, ...formData } = employe.formData;
+  return { ...employe, formData };
+}
+
+async function voitSalaires(req) {
+  return (await companyActionsFor(req.user)).salaires_voir;
+}
 
 async function getCompanyId(req, res) {
   try {
@@ -68,7 +82,8 @@ async function getCompanyId(req, res) {
 router.get("/", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
-  return res.json(await listEmployes(companyId));
+  const employes = await listEmployes(companyId);
+  return res.json((await voitSalaires(req)) ? employes : employes.map(sansFinancier));
 });
 
 router.post("/", requireRole(...COMPANY_MANAGER_ROLES), async (req, res) => {
@@ -81,8 +96,11 @@ router.post("/", requireRole(...COMPANY_MANAGER_ROLES), async (req, res) => {
   }
 
   try {
-    const result = await createEmploye(companyId, body);
-    return res.status(201).json(result);
+    const salaires = await voitSalaires(req);
+    const result = await createEmploye(companyId, salaires ? body : sansFinancier(body));
+    return res
+      .status(201)
+      .json(salaires ? result : { ...result, employe: sansFinancier(result.employe) });
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
@@ -121,7 +139,7 @@ router.get("/:id", async (req, res) => {
     return res.status(404).json({ message: "Employé introuvable" });
   }
 
-  return res.json(employe);
+  return res.json((await voitSalaires(req)) ? employe : sansFinancier(employe));
 });
 
 /**
@@ -175,23 +193,37 @@ router.patch("/:id", async (req, res) => {
   if (companyId == null) return undefined;
 
   try {
-    const updated = await updateEmploye(req.params.id, companyId, req.body || {});
-    return res.json(updated);
+    const salaires = await voitSalaires(req);
+    const body = req.body || {};
+    const updated = await updateEmploye(
+      req.params.id,
+      companyId,
+      salaires ? body : sansFinancier(body),
+    );
+    if (updated?.id != null) {
+      await recalculateBulletins(companyId, { employeId: updated.id });
+    }
+    return res.json(salaires ? updated : sansFinancier(updated));
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
 });
 
-router.delete("/:id", requireRole(...COMPANY_MANAGER_ROLES), async (req, res) => {
-  const companyId = await getCompanyId(req, res);
-  if (companyId == null) return undefined;
+router.delete(
+  "/:id",
+  requireRole(...COMPANY_MANAGER_ROLES),
+  requireCompanyAction("employes_supprimer"),
+  async (req, res) => {
+    const companyId = await getCompanyId(req, res);
+    if (companyId == null) return undefined;
 
-  try {
-    const result = await deleteEmploye(req.params.id, companyId);
-    return res.json(result);
-  } catch (err) {
-    return res.status(err.status || 500).json({ message: err.message });
-  }
-});
+    try {
+      const result = await deleteEmploye(req.params.id, companyId);
+      return res.json(result);
+    } catch (err) {
+      return res.status(err.status || 500).json({ message: err.message });
+    }
+  },
+);
 
 export default router;

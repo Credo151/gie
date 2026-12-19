@@ -12,6 +12,7 @@ import {
   ACCESS_NONE,
   ACCESS_READ,
   ACCESS_WRITE,
+  COMPANY_ACTION_LABELS,
   COMPANY_PERMISSION_LABELS,
   COMPANY_ROLE_PRESETS,
 } from "../../../constants/platformRoles";
@@ -31,23 +32,38 @@ function emptyPermissions(modules) {
   return Object.fromEntries(modules.map((key) => [key, ACCESS_NONE]));
 }
 
-function AccessSummary({ permissions, modules }) {
+const emptyActions = () =>
+  Object.fromEntries(Object.keys(COMPANY_ACTION_LABELS).map((key) => [key, false]));
+
+const NIVEAUX = [
+  { value: ACCESS_NONE, label: "Aucun accès", hint: "Module masqué" },
+  { value: ACCESS_READ, label: "Accès partiel", hint: "Lecture seule" },
+  { value: ACCESS_WRITE, label: "Accès total", hint: "Lecture et modification" },
+];
+
+function AccessSummary({ permissions, actions, modules }) {
   const granted = modules.filter((key) => (permissions?.[key] || ACCESS_NONE) !== ACCESS_NONE);
   if (!granted.length) return <span className="pe-muted">Aucun accès</span>;
+  const actionsAccordees = Object.keys(COMPANY_ACTION_LABELS).filter((key) => actions?.[key]);
   return (
     <div className="pe-access-chips">
+      {actionsAccordees.map((key) => (
+        <span key={key} className="pe-access-chip is-action" title="Action sensible autorisée">
+          {COMPANY_ACTION_LABELS[key]}
+        </span>
+      ))}
       {granted.map((key) => (
         <span
           key={key}
           className={`pe-access-chip${permissions[key] === ACCESS_READ ? " is-read" : ""}`}
           title={
             permissions[key] === ACCESS_READ
-              ? "Consultation uniquement"
-              : "Voir et modifier"
+              ? "Accès partiel : lecture seule"
+              : "Accès total : lecture et modification"
           }
         >
           {COMPANY_PERMISSION_LABELS[key] || key}
-          {permissions[key] === ACCESS_READ ? " · lecture" : ""}
+          {permissions[key] === ACCESS_READ ? " · partiel" : " · total"}
         </span>
       ))}
     </div>
@@ -55,7 +71,12 @@ function AccessSummary({ permissions, modules }) {
 }
 
 function RoleFormModal({ open, initial, modules, onClose, onSaved }) {
-  const [draft, setDraft] = useState({ name: "", description: "", permissions: {} });
+  const [draft, setDraft] = useState({
+    name: "",
+    description: "",
+    permissions: {},
+    actions: emptyActions(),
+  });
   const [presetId, setPresetId] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -67,6 +88,7 @@ function RoleFormModal({ open, initial, modules, onClose, onSaved }) {
       name: initial?.name || "",
       description: initial?.description || "",
       permissions: { ...emptyPermissions(modules), ...(initial?.permissions || {}) },
+      actions: { ...emptyActions(), ...(initial?.actions || {}) },
     });
     setPresetId("");
     setError("");
@@ -81,20 +103,26 @@ function RoleFormModal({ open, initial, modules, onClose, onSaved }) {
       permissions: Object.fromEntries(
         modules.map((key) => [key, preset.permissions[key] || ACCESS_NONE]),
       ),
+      actions: { ...emptyActions(), ...(preset.actions || {}) },
     });
     setError("");
   };
 
-  const toggleModule = (key, checked) => {
+  const setNiveau = (key, niveau) => {
     setPresetId("");
     setDraft((d) => ({
       ...d,
-      permissions: {
-        ...d.permissions,
-        [key]: checked ? ACCESS_WRITE : ACCESS_NONE,
-      },
+      permissions: { ...d.permissions, [key]: niveau },
+      actions: key === "rh" && niveau === ACCESS_NONE ? emptyActions() : d.actions,
     }));
   };
+
+  const toggleAction = (key, checked) => {
+    setPresetId("");
+    setDraft((d) => ({ ...d, actions: { ...d.actions, [key]: checked } }));
+  };
+
+  const voitRh = (draft.permissions.rh || ACCESS_NONE) !== ACCESS_NONE;
 
   const modulesActifs = useMemo(
     () => modules.filter((key) => (draft.permissions[key] || ACCESS_NONE) !== ACCESS_NONE),
@@ -118,6 +146,7 @@ function RoleFormModal({ open, initial, modules, onClose, onSaved }) {
         name,
         description: draft.description.trim(),
         permissions: draft.permissions,
+        actions: voitRh ? draft.actions : emptyActions(),
       };
       const saved = isEdit
         ? await updateCompanyRole(initial.id, payload)
@@ -162,10 +191,10 @@ function RoleFormModal({ open, initial, modules, onClose, onSaved }) {
                     type="button"
                     onClick={() => applyPreset(preset)}
                     className={cn(
-                      "rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+                      "!m-0 !h-auto !min-h-0 !rounded-full border !px-3 !py-1 !text-xs !font-semibold !leading-4 transition-colors",
                       actif
-                        ? "border-[var(--brand-primary,#2563EB)] bg-[var(--brand-primary,#2563EB)] text-white"
-                        : "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50",
+                        ? "!border-[var(--brand-primary,#2563EB)] !bg-[var(--brand-primary,#2563EB)] !text-white"
+                        : "!border-slate-300 !bg-white !text-slate-700 hover:!border-slate-400 hover:!bg-slate-50",
                     )}
                   >
                     {preset.name}
@@ -219,7 +248,8 @@ function RoleFormModal({ open, initial, modules, onClose, onSaved }) {
                   Accès aux modules
                 </p>
                 <p className="m-0 mt-0.5 text-xs text-slate-500">
-                  Case cochée = accès total (voir et modifier).
+                  Accès total : lecture et modification · Accès partiel : lecture seule ·
+                  Aucun accès : module masqué pour ce rôle.
                 </p>
               </div>
               <p className="m-0 text-xs font-semibold text-slate-600">
@@ -234,43 +264,91 @@ function RoleFormModal({ open, initial, modules, onClose, onSaved }) {
                 Aucun module activé pour cette entreprise.
               </p>
             ) : (
-              <div className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid w-full grid-cols-1 gap-0">
                 {modules.map((key) => {
-                  const checked =
-                    (draft.permissions[key] || ACCESS_NONE) !== ACCESS_NONE;
+                  const niveau = draft.permissions[key] || ACCESS_NONE;
                   return (
-                    <label
+                    <div
                       key={key}
-                      className="flex cursor-pointer items-center gap-2.5 border-b border-slate-100 px-3 py-2.5 text-left transition-colors hover:bg-slate-50 sm:border-r sm:border-slate-100"
+                      className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-2 text-left"
                     >
-                      <input
-                        type="checkbox"
-                        className="size-4 shrink-0 rounded border-slate-300 text-[var(--brand-primary,#2563EB)] focus:ring-[var(--brand-primary,#2563EB)]"
-                        checked={checked}
-                        onChange={(e) => toggleModule(key, e.target.checked)}
-                      />
-                      <span className="min-w-0 flex-1 text-sm font-semibold text-slate-800">
-                        {COMPANY_PERMISSION_LABELS[key] || key}
-                      </span>
                       <span
                         className={cn(
-                          "shrink-0 text-[10px] font-bold uppercase tracking-wide",
-                          checked ? "text-emerald-700" : "text-slate-400",
+                          "min-w-0 flex-1 truncate text-sm font-semibold",
+                          niveau === ACCESS_NONE ? "text-slate-500" : "text-slate-800",
                         )}
                       >
-                        {checked ? "Oui" : "Non"}
+                        {COMPANY_PERMISSION_LABELS[key] || key}
                       </span>
-                    </label>
+                      <div
+                        role="radiogroup"
+                        aria-label={COMPANY_PERMISSION_LABELS[key] || key}
+                        className="inline-flex shrink-0 overflow-hidden rounded-md border border-slate-200"
+                      >
+                        {NIVEAUX.map((option) => {
+                          const actif = niveau === option.value;
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={actif}
+                              title={option.hint}
+                              onClick={() => setNiveau(key, option.value)}
+                              className={cn(
+                                "!m-0 !h-auto !min-h-0 !min-w-0 !rounded-none !border-0 !px-2.5 !py-1 !text-[11px] !font-semibold !leading-4 !shadow-none transition-colors",
+                                actif
+                                  ? option.value === ACCESS_NONE
+                                    ? "!bg-slate-200 text-slate-700"
+                                    : option.value === ACCESS_READ
+                                      ? "!bg-sky-100 text-sky-800"
+                                      : "!bg-emerald-100 text-emerald-800"
+                                  : "!bg-white text-slate-400 hover:text-slate-600",
+                              )}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
             )}
 
+            {modules.includes("rh") && voitRh ? (
+              <div className="border-t border-slate-200 px-4 py-3">
+                <p className="m-0 text-sm font-bold text-[var(--Couleurs-Primaire-950,#1E3A8A)]">
+                  Actions sensibles · Ressources Humaines
+                </p>
+                <p className="m-0 mt-0.5 mb-2 text-xs text-slate-500">
+                  Accordées en plus du niveau d&apos;accès au module RH.
+                </p>
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  {Object.entries(COMPANY_ACTION_LABELS).map(([key, label]) => (
+                    <label key={key} className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                      <input
+                        type="checkbox"
+                        className="size-4 rounded border-slate-300 text-[var(--brand-primary,#2563EB)]"
+                        checked={Boolean(draft.actions[key])}
+                        onChange={(e) => toggleAction(key, e.target.checked)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             {modulesActifs.length > 0 ? (
               <div className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-600">
                 <span className="font-semibold">Sélection : </span>
                 {modulesActifs
-                  .map((key) => COMPANY_PERMISSION_LABELS[key] || key)
+                  .map(
+                    (key) =>
+                      `${COMPANY_PERMISSION_LABELS[key] || key}${draft.permissions[key] === ACCESS_READ ? " (partiel)" : " (total)"}`,
+                  )
                   .join(", ")}
               </div>
             ) : null}
@@ -377,7 +455,9 @@ export default function EntrepriseRolesTab() {
       {
         key: "access",
         header: "Accès",
-        render: (row) => <AccessSummary permissions={row.permissions} modules={modules} />,
+        render: (row) => (
+          <AccessSummary permissions={row.permissions} actions={row.actions} modules={modules} />
+        ),
       },
       {
         key: "users",

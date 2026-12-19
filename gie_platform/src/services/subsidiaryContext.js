@@ -1,6 +1,18 @@
 const STORAGE_KEY = "gie_rh_subsidiary_context";
 const CONTEXT_EVENT = "gie:subsidiary-context-changed";
 
+// Le siège revient à chaque chargement complet. Une mère choisie ne dure
+// que le temps de la navigation, jusqu'au tableau de bord.
+// Le drapeau évite d'effacer le contexte quand le module est réévalué (HMR).
+if (typeof window !== "undefined" && !window.__gieScopeReset) {
+  window.__gieScopeReset = true;
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
 /** Niveau gauche : vue groupe agrégée. */
 export const SCOPE_LEVEL_GROUP = "group";
 

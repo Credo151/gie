@@ -10,6 +10,7 @@ import { COMPANY_MANAGER_ROLES } from "../../constants/roles.js";
 import { requireResolvedCompanyId } from "../../utils/companyScope.js";
 import { assertCompanyActive } from "../../services/companiesService.js";
 import {
+  createEncaissement,
   createFacture,
   deleteFacture,
   getFactureById,
@@ -71,6 +72,17 @@ router.post("/", requireRole(...COMPANY_MANAGER_ROLES), async (req, res) => {
   try {
     const created = await createFacture(companyId, req.body || {});
     return res.status(201).json(created);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.post("/:id/encaissements", requireRole(...COMPANY_MANAGER_ROLES), async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    const result = await createEncaissement(companyId, req.params.id, req.body || {});
+    return res.status(201).json(result);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

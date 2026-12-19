@@ -12,10 +12,12 @@ import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
 import ProductDetailModal from "../../components/features/products/ProductDetailModal";
 import ProductEditModal from "../../components/features/products/ProductEditModal";
 import LoadingState from "../../components/ui/LoadingState";
+import ListEmptyState from "../../components/ui/ListEmptyState";
 import {
   createProduit,
   deleteProduit,
   importProduits,
+  listCategories,
   listProduits,
   updateProduit,
 } from "../../services/produitsService";
@@ -24,6 +26,7 @@ import "../../styles/produits.css";
 
 export default function Produits() {
   const [items, setItems] = useState([]);
+  const [catalogCategories, setCatalogCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
@@ -46,7 +49,12 @@ export default function Produits() {
     setLoading(true);
     setError("");
     try {
-      setItems(await listProduits());
+      const [products, categories] = await Promise.all([
+        listProduits(),
+        listCategories().catch(() => []),
+      ]);
+      setItems(products);
+      setCatalogCategories(Array.isArray(categories) ? categories : []);
     } catch (err) {
       setError(err.message || "Impossible de charger les produits");
       setItems([]);
@@ -59,13 +67,18 @@ export default function Produits() {
     charger();
   }, [charger]);
 
-  const categories = useMemo(
-    () =>
-      [...new Set(items.map((p) => p.category).filter(Boolean))].sort((a, b) =>
-        a.localeCompare(b, "fr"),
-      ),
-    [items],
-  );
+  const categories = useMemo(() => {
+    const names = new Set(
+      catalogCategories
+        .filter((category) => category.statut !== "Inactif")
+        .map((category) => category.nom)
+        .filter(Boolean),
+    );
+    for (const product of items) {
+      if (product.category) names.add(product.category);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b, "fr"));
+  }, [catalogCategories, items]);
 
   const filtered = useMemo(() => {
     let list = items;
@@ -221,7 +234,7 @@ export default function Produits() {
   }
 
   return (
-    <div style={{ padding: 20 }}>
+    <div className="gp-page">
       {error ? (
         <p
           role="alert"
@@ -239,6 +252,7 @@ export default function Produits() {
       <ProductEditModal
         open={editOpen}
         product={selectedProduct}
+        categories={catalogCategories.filter((category) => category.statut !== "Inactif")}
         onClose={() => setEditOpen(false)}
         onSave={saveEdit}
       />
@@ -246,7 +260,7 @@ export default function Produits() {
         mode="create"
         open={createOpen}
         product={newProductTemplate}
-        categories={categories}
+        categories={catalogCategories.filter((category) => category.statut !== "Inactif")}
         onClose={() => setCreateOpen(false)}
         onSave={saveCreate}
       />
@@ -354,7 +368,7 @@ export default function Produits() {
         </div>
       ) : null}
 
-      <div style={{ background: "#fff", borderRadius: 10, padding: 8 }}>
+      <div className={`gp-list-card ${paginated.length === 0 ? "gp-list-card--empty" : ""}`}>
         <table className="products-table">
           <thead>
             <tr className="products-thead" style={{ textAlign: "left" }}>
@@ -429,16 +443,28 @@ export default function Produits() {
           </tbody>
         </table>
 
-        <TablePagination
-          page={page}
-          pageCount={pageCount}
-          totalItems={filtered.length}
-          perPage={perPage}
-          onPageChange={setPage}
-          formatRange={(from, to, total) =>
-            `Affichage ${from} - ${to} sur ${total} produits`
-          }
-        />
+        {paginated.length === 0 ? (
+          <ListEmptyState
+            icon="box"
+            title={items.length === 0 ? "Aucun produit" : "Aucun résultat"}
+            hint={
+              items.length === 0
+                ? "Le catalogue est vide. Créez un produit ou importez un fichier."
+                : "Aucun produit ne correspond à ces filtres."
+            }
+          />
+        ) : (
+          <TablePagination
+            page={page}
+            pageCount={pageCount}
+            totalItems={filtered.length}
+            perPage={perPage}
+            onPageChange={setPage}
+            formatRange={(from, to, total) =>
+              `Affichage ${from} - ${to} sur ${total} produits`
+            }
+          />
+        )}
       </div>
     </div>
   );

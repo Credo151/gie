@@ -21,6 +21,8 @@ import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
 import EmployeAccountCreatedModal from "../../components/features/ressources-humaines/EmployeAccountCreatedModal";
 import RemunerationElementsField from "../../components/features/ressources-humaines/RemunerationElementsField";
 import { normalizeElementsRemuneration } from "../../constants/remunerationElements";
+import { canCompanyAction } from "../../constants/platformRoles";
+import authService from "../../services/authService";
 import {
   DOCUMENT_ACCEPT,
   DOCUMENT_FORMATS_LABEL,
@@ -36,6 +38,7 @@ const STEPS = [
   { id: "financier", label: "Informations financières" },
   { id: "documents", label: "Documents" },
 ];
+const FINANCIER_STEP = STEPS.findIndex((s) => s.id === "financier");
 
 const CC_OPTIONS = [
   { value: "+229", label: "🇧🇯 +229" },
@@ -165,6 +168,7 @@ export default function NouvelEmploye() {
   const navigate = useNavigate();
   const { employeId } = useParams();
   const isEdit = Boolean(employeId);
+  const voitSalaires = canCompanyAction(authService.getUser(), "salaires_voir");
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(isEdit);
@@ -235,10 +239,14 @@ export default function NouvelEmploye() {
       return;
     }
     const next = step + 1;
-    setStep(next);
+    setStep(!voitSalaires && next === FINANCIER_STEP ? next + 1 : next);
   };
 
-  const goPrev = () => setStep((s) => Math.max(0, s - 1));
+  const goPrev = () =>
+    setStep((s) => {
+      const prev = Math.max(0, s - 1);
+      return !voitSalaires && prev === FINANCIER_STEP ? prev - 1 : prev;
+    });
 
   const p = form.personnel;
   const aca = form.academique || {};
@@ -354,6 +362,7 @@ export default function NouvelEmploye() {
           aria-label="Étapes fiche employé"
         >
           {STEPS.map((t, i) => {
+            if (!voitSalaires && i === FINANCIER_STEP) return null;
             const isActive = step === i;
             const isDone = i < step;
             return (

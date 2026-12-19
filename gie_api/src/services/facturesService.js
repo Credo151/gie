@@ -4,6 +4,10 @@ import { detectCurrency, normalizeCurrency } from "../utils/currency.js";
 
 const PAID_STATUS = "Payé";
 const DRAFT_STATUS = "Brouillon";
+const CANCELLED_STATUS = "Refusée";
+const CREDITED_STATUS = "Créditée";
+const PARTIAL_STATUS = "Partiellement payée";
+const SETTLEMENT_STATUSES = new Set([PAID_STATUS, CREDITED_STATUS, PARTIAL_STATUS]);
 const PAY_TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 
 function httpError(status, message) {
@@ -223,7 +227,10 @@ function normalizePayload(payload = {}, existing = {}) {
       normalizeCurrency(existing.devise) ||
       detectCurrency(total) ||
       null,
-    statut: String(payload.statut ?? existing.statut ?? "En attente").trim(),
+    statut: settlementStatut(
+      String(payload.statut ?? existing.statut ?? "En attente").trim(),
+      existing.statut,
+    ),
     description: String(
       payload.description ?? existing.description ?? "",
     ).trim(),
@@ -241,6 +248,66 @@ function normalizePayload(payload = {}, existing = {}) {
 
 const sharedClient = { many, one, run };
 
+/** Un PATCH ne peut pas solder une facture : seuls un encaissement ou un avoir le font. */
+function settlementStatut(requested, existing) {
+  if (!SETTLEMENT_STATUSES.has(requested)) return requested;
+  return existing || "En attente";
+}
+
+function moneyLabel(amount, devise) {
+  return `${formatAmountFr(amount)} ${devise || "XOF"}`;
+}
+
+function applyBalance(facture, avoir, encaisse) {
+  const total = parseAmount(facture.total);
+  const credit = Number(avoir) || 0;
+  const paid = Number(encaisse) || 0;
+  const solde = Math.max(0, Math.round((total - credit - paid) * 100) / 100);
+  const devise = facture.devise || detectCurrency(facture.total) || "XOF";
+  let statut = facture.statut || "En attente";
+  if (statut !== DRAFT_STATUS && statut !== CANCELLED_STATUS) {
+    if (solde <= 0.009 && credit > 0.009 && paid <= 0.009) statut = CREDITED_STATUS;
+    else if (solde <= 0.009 && paid > 0.009) statut = PAID_STATUS;
+    else if (paid > 0.009) statut = PARTIAL_STATUS;
+    else if (SETTLEMENT_STATUSES.has(facture.statut)) statut = "En attente";
+  }
+  return {
+    ...facture,
+    statut,
+    devise,
+    montantDu: total,
+    totalAvoir: credit,
+    totalEncaisse: paid,
+    solde,
+    soldeAffiche: moneyLabel(solde, devise),
+  };
+}
+
+async function sumsFor(db, companyId, factureId) {
+  const credit = await db.one(
+    `SELECT COALESCE(SUM(montant_ttc), 0) AS total
+     FROM notes_credit
+     WHERE company_id = ? AND facture_id = ? AND deleted_at IS NULL AND statut = 'Émise'`,
+    [companyId, factureId],
+  );
+  const paid = await db.one(
+    `SELECT COALESCE(SUM(montant), 0) AS total
+     FROM encaissements
+     WHERE company_id = ? AND facture_id = ? AND statut = 'confirmé'`,
+    [companyId, factureId],
+  );
+  return {
+    avoir: Number(credit?.total || 0),
+    encaisse: Number(paid?.total || 0),
+  };
+}
+
+async function withBalance(db, companyId, facture) {
+  if (!facture) return null;
+  const sums = await sumsFor(db, companyId, facture.id);
+  return applyBalance(facture, sums.avoir, sums.encaisse);
+}
+
 export async function listFactures(companyId) {
   const rows = await many(
     `SELECT * FROM factures
@@ -248,7 +315,26 @@ export async function listFactures(companyId) {
      ORDER BY created_at DESC, id DESC`,
     [companyId],
   );
-  return rows.map((row) => mapFactureRow(row));
+  const credits = await many(
+    `SELECT facture_id AS "factureId", COALESCE(SUM(montant_ttc), 0) AS total
+     FROM notes_credit
+     WHERE company_id = ? AND deleted_at IS NULL AND statut = 'Émise'
+     GROUP BY facture_id`,
+    [companyId],
+  );
+  const payments = await many(
+    `SELECT facture_id AS "factureId", COALESCE(SUM(montant), 0) AS total
+     FROM encaissements
+     WHERE company_id = ? AND statut = 'confirmé'
+     GROUP BY facture_id`,
+    [companyId],
+  );
+  const creditMap = new Map(credits.map((row) => [Number(row.factureId), Number(row.total || 0)]));
+  const payMap = new Map(payments.map((row) => [Number(row.factureId), Number(row.total || 0)]));
+  return rows.map((row) => {
+    const facture = mapFactureRow(row);
+    return applyBalance(facture, creditMap.get(facture.id) || 0, payMap.get(facture.id) || 0);
+  });
 }
 
 export async function getFactureById(id, companyId, db = sharedClient) {
@@ -259,7 +345,30 @@ export async function getFactureById(id, companyId, db = sharedClient) {
   );
   if (!row) return null;
   const lignes = await listLignes(db, row.id, companyId);
-  return mapFactureRow(row, lignes);
+  return withBalance(db, companyId, mapFactureRow(row, lignes));
+}
+
+/** Recalcule le statut à partir des avoirs émis et des encaissements confirmés. */
+export async function settleFacture(factureId, companyId, db = sharedClient) {
+  const row = await db.one(
+    `SELECT * FROM factures
+     WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
+    [Number(factureId), companyId],
+  );
+  if (!row) return null;
+  const current = mapFactureRow(row);
+  const sums = await sumsFor(db, companyId, current.id);
+  const next = applyBalance(current, sums.avoir, sums.encaisse);
+  if (next.statut !== (row.statut || "En attente")) {
+    await db.run(
+      `UPDATE factures
+       SET statut = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND company_id = ?`,
+      [next.statut, current.id, companyId],
+    );
+  }
+  const lignes = await listLignes(db, current.id, companyId);
+  return { ...next, lignes };
 }
 
 export async function createFacture(companyId, payload) {
@@ -387,27 +496,177 @@ async function findFactureRowByPayToken(token) {
   );
 }
 
+function isHostedPaiement(paiement) {
+  if (!paiement || typeof paiement !== "object") return false;
+  if (paiement.passerelleType === "Hébergée") return true;
+  const lien = String(paiement.lienPaiement || "");
+  const pub = String(paiement.lienPublic || "");
+  return Boolean(lien && pub && lien !== pub && /^https?:\/\//i.test(lien));
+}
+
+async function assertUniqueReference(db, companyId, factureId, reference) {
+  const dup = await db.one(
+    `SELECT id FROM encaissements
+     WHERE company_id = ? AND facture_id = ? AND reference = ? AND statut = 'confirmé'`,
+    [companyId, factureId, reference],
+  );
+  if (dup) throw httpError(409, "Cette référence est déjà enregistrée pour cette facture.");
+}
+
+async function insertEncaissement(db, fields) {
+  const { id } = await db.run(
+    `INSERT INTO encaissements (
+      company_id, facture_id, montant, devise, mode, reference, statut, provider
+    ) VALUES (
+      @companyId, @factureId, @montant, @devise, @mode, @reference, @statut, @provider
+    )`,
+    fields,
+  );
+  return id;
+}
+
 export async function getFactureByPayToken(token) {
   const row = await findFactureRowByPayToken(token);
   if (!row) return null;
-  return mapFactureRow(row, await listLignes(sharedClient, row.id, row.company_id));
+  const facture = mapFactureRow(row, await listLignes(sharedClient, row.id, row.company_id));
+  return withBalance(sharedClient, row.company_id, facture);
 }
 
-export async function confirmPaiementByToken(token, { ipAddress = "" } = {}) {
+/**
+ * Enregistre un règlement. Le statut de la facture suit le solde, il ne se coche pas.
+ */
+export async function createEncaissement(companyId, factureId, payload = {}) {
+  const existing = await getFactureById(factureId, companyId);
+  if (!existing) throw httpError(404, "Facture introuvable");
+  if (existing.statut === DRAFT_STATUS) {
+    throw httpError(400, "Un brouillon ne s'encaisse pas. Émettez la facture d'abord.");
+  }
+  if (existing.statut === CANCELLED_STATUS) {
+    throw httpError(400, "Cette facture est annulée.");
+  }
+  const reference = String(payload.reference || "").trim();
+  if (reference.length < 4) {
+    throw httpError(400, "Indiquez une référence de paiement (4 caractères minimum).");
+  }
+  const montant = Math.round(parseAmount(payload.montant) * 100) / 100;
+  if (montant <= 0) throw httpError(400, "Le montant encaissé doit être supérieur à zéro.");
+  if (montant > existing.solde + 0.01) {
+    throw httpError(400, `Le montant dépasse le solde restant (${existing.soldeAffiche}).`);
+  }
+  const mode = String(payload.mode || "Virement").trim() || "Virement";
+
+  return tx(async (db) => {
+    await assertUniqueReference(db, companyId, existing.id, reference);
+    await insertEncaissement(db, {
+      companyId,
+      factureId: existing.id,
+      montant,
+      devise: existing.devise || null,
+      mode,
+      reference,
+      statut: "confirmé",
+      provider: payload.provider || "caisse",
+    });
+    const facture = await settleFacture(existing.id, companyId, db);
+    return {
+      facture,
+      encaissement: { montant, mode, reference, statut: "confirmé" },
+    };
+  });
+}
+
+export async function openHostedPaymentSession(token) {
   const row = await findFactureRowByPayToken(token);
   if (!row) throw httpError(404, "Lien de paiement introuvable");
-  const facture = mapFactureRow(row);
-  if (facture.statut === PAID_STATUS) return facture;
-  if (!facture.paiement?.passerelleId) {
-    throw httpError(400, "Aucun paiement en ligne n'est associé à cette facture");
+  const facture = await getFactureByPayToken(token);
+  if (!isHostedPaiement(facture?.paiement)) {
+    throw httpError(400, "Cette facture n'est pas reliée à une passerelle hébergée.");
   }
-  return updateFacture(row.id, row.company_id, {
-    statut: PAID_STATUS,
-    paiement: {
-      ...facture.paiement,
-      confirmation: { at: new Date().toISOString(), ipAddress, via: "lien_public" },
-    },
+  if (facture.solde <= 0.009) throw httpError(400, "Cette facture est déjà soldée.");
+  const retour = String(facture.paiement.lienPublic || "").trim();
+  const checkout = String(facture.paiement.lienPaiement || "").trim();
+  if (!retour || !checkout) throw httpError(400, "Le lien de paiement est incomplet.");
+
+  const sessionId = `ses-${crypto.randomBytes(12).toString("base64url")}`;
+  await run(
+    `UPDATE encaissements SET statut = 'annulé'
+     WHERE company_id = ? AND facture_id = ? AND statut = 'en_attente'`,
+    [row.company_id, row.id],
+  );
+  await insertEncaissement(sharedClient, {
+    companyId: row.company_id,
+    factureId: row.id,
+    montant: facture.solde,
+    devise: facture.devise || null,
+    mode: facture.paiement.passerelleNom || "Passerelle",
+    reference: sessionId,
+    statut: "en_attente",
+    provider: facture.paiement.passerelleNom || "passerelle",
   });
+
+  const url = new URL(checkout);
+  url.searchParams.set("amount", String(facture.solde));
+  url.searchParams.set("currency", facture.devise || "XOF");
+  url.searchParams.set("ref", String(facture.facture || facture.id));
+  url.searchParams.set("session", sessionId);
+  const back = new URL(retour);
+  back.searchParams.set("session", sessionId);
+  url.searchParams.set("return", back.toString());
+
+  return {
+    sessionId,
+    checkoutUrl: url.toString(),
+    montant: facture.solde,
+    devise: facture.devise,
+    soldeAffiche: facture.soldeAffiche,
+  };
+}
+
+export async function confirmPaiementByToken(token, { reference = "", sessionId = "" } = {}) {
+  const row = await findFactureRowByPayToken(token);
+  if (!row) throw httpError(404, "Lien de paiement introuvable");
+
+  if (sessionId) {
+    const pending = await one(
+      `SELECT * FROM encaissements
+       WHERE company_id = ? AND facture_id = ? AND reference = ? AND statut = 'en_attente'`,
+      [row.company_id, row.id, String(sessionId)],
+    );
+    if (!pending) {
+      const already = await one(
+        `SELECT id FROM encaissements
+         WHERE company_id = ? AND facture_id = ? AND reference = ? AND statut = 'confirmé'`,
+        [row.company_id, row.id, String(sessionId)],
+      );
+      if (already) return getFactureByPayToken(token);
+      throw httpError(404, "Session de paiement introuvable.");
+    }
+    const current = await getFactureByPayToken(token);
+    if (Number(pending.montant) > current.solde + 0.01) {
+      await run(
+        `UPDATE encaissements SET statut = 'échoué' WHERE id = ?`,
+        [pending.id],
+      );
+      throw httpError(409, "Le solde a changé. Recommencez le paiement.");
+    }
+    await run(
+      `UPDATE encaissements SET statut = 'confirmé' WHERE id = ?`,
+      [pending.id],
+    );
+    return settleFacture(row.id, row.company_id);
+  }
+
+  const facture = await getFactureByPayToken(token);
+  if (isHostedPaiement(facture.paiement)) {
+    throw httpError(400, "Ce paiement se fait sur la passerelle. Ouvrez le lien de paiement.");
+  }
+  if (facture.solde <= 0.009) return facture;
+  return (await createEncaissement(row.company_id, row.id, {
+    montant: facture.solde,
+    mode: facture.paiement?.modeNom || facture.paiement?.passerelleNom || "Paiement en ligne",
+    reference,
+    provider: "lien_public",
+  })).facture;
 }
 
 /**

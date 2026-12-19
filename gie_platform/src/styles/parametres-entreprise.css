@@ -1038,6 +1038,11 @@
   color: #546e7a;
 }
 
+.pe-access-chip.is-action {
+  background: #fff4e5;
+  color: #a35a00;
+}
+
 .pe-table-section .crm-data-table td {
   overflow-wrap: anywhere;
 }

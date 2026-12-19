@@ -482,3 +482,17 @@ export async function updateBulletinStatut(id, statut) {
   const data = await handleResponse(res, "Impossible de mettre à jour le bulletin");
   return enrichBulletin(data);
 }
+
+export async function recalculateBulletins({ mois = null, annee = null, employeId = null } = {}) {
+  if (USE_MOCK_JSON) {
+    return { updatedCount: 0 };
+  }
+
+  const res = await fetch(`${API_BASE_URL}/rh/paie/recalculate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify({ mois, annee, employeId }),
+  });
+
+  return handleResponse(res, "Impossible de recalculer les bulletins");
+}

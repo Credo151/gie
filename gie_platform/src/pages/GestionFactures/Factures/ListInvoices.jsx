@@ -4,7 +4,8 @@ import { Table, Badge, AddButton } from "../../../components/ui";
 import Breadcrumb from "../../../components/navigation/Breadcrumb";
 import { ExporterButton, ImporterButton } from "../../../components/shared";
 import { ActionsDropdown, invoiceActions } from "../../../components/OptionAction";
-import { getFactures, getFactureById, deleteFacture, updateFacture, createFacture, sendFactureLienPaiement } from "../../../services/factureService";
+import { getFactures, getFactureById, deleteFacture, updateFacture, createFacture, sendFactureLienPaiement, encaisserFacture } from "../../../services/factureService";
+import { parseAmountFr } from "../../../utils/invoiceAmounts";
 import { getClients, getEntrepots } from "../../../services/clientService";
 import { downloadInvoicePdf } from "../../../utils/invoicePdf";
 import { ConfirmRelanceModal } from "../../../components/invoices/ConfirmRelanceModal";
@@ -24,10 +25,14 @@ const HEADERS = [
 
 const STATUT_VARIANT = {
     "Payé": "success",
+    "Créditée": "success",
+    "Partiellement payée": "warning",
     "En attente": "warning",
     "Brouillon": "default",
     "Refusée": "error",
 };
+
+const MODES_ENCAISSEMENT = ["Virement", "Mobile Money", "Espèces", "Chèque", "Carte", "Autre"];
 
 async function findClientForFacture(facture, clientsList) {
     if (facture.clientId != null) {
@@ -49,6 +54,7 @@ export default function ListInvoices() {
     const [recherche, setRecherche] = useState("");
     const [filtreStatut, setFiltreStatut] = useState("");
     const [filtersOpen, setFiltersOpen] = useState(false);
+    const [encaissement, setEncaissement] = useState(null);
 
     const reload = useCallback(() => {
         getFactures().then(setData).catch(console.error);
@@ -205,26 +211,30 @@ export default function ListInvoices() {
                         break;
                     }
                     case "changerStatut": {
-                        const next =
-                            facture.statut === "Brouillon"
-                                ? "En attente"
-                                : facture.statut === "Payé"
-                                  ? "En attente"
-                                  : facture.statut === "En attente"
-                                    ? "Refusée"
-                                    : "Payé";
+                        if (["Payé", "Créditée", "Partiellement payée"].includes(facture.statut)) {
+                            window.alert("Ce statut suit les encaissements et les avoirs.");
+                            break;
+                        }
+                        const next = facture.statut === "Brouillon"
+                            ? "En attente"
+                            : facture.statut === "En attente"
+                              ? "Refusée"
+                              : "En attente";
                         await updateFacture(facture.id, { statut: next });
                         reload();
                         break;
                     }
                     case "annuler": {
+                        if (Number(facture.totalEncaisse) > 0) {
+                            window.alert("Cette facture a déjà été encaissée. Passez une note de crédit.");
+                            break;
+                        }
                         await updateFacture(facture.id, { statut: "Refusée" });
                         reload();
                         break;
                     }
                     case "payer": {
-                        await updateFacture(facture.id, { statut: "Payé" });
-                        reload();
+                        setEncaissement(facture);
                         break;
                     }
                     case "supprimer": {
@@ -337,6 +347,8 @@ export default function ListInvoices() {
                             <option value="">Tous les statuts</option>
                             <option value="Brouillon">Brouillon</option>
                             <option value="Payé">Payé</option>
+                            <option value="Partiellement payée">Partiellement payée</option>
+                            <option value="Créditée">Créditée</option>
                             <option value="En attente">En attente</option>
                             <option value="Refusée">Refusée</option>
                         </select>
@@ -366,7 +378,12 @@ export default function ListInvoices() {
                         <td className="ui-table-td">{item.facture}</td>
                         <td className="ui-table-td">{item.client}</td>
                         <td className="ui-table-td">{item.date}</td>
-                        <td className="ui-table-td">{item.total}</td>
+                        <td className="ui-table-td">
+                            {item.total}
+                            {Number.isFinite(Number(item.solde)) && Number(item.solde) + 0.01 < Number(item.montantDu || 0) ? (
+                                <span className="list-invoices-solde">Solde {item.soldeAffiche}</span>
+                            ) : null}
+                        </td>
                         <td className="ui-table-td">
                             <Badge variant={STATUT_VARIANT[item.statut] || "default"} size="md">
                                 {item.statut}
@@ -374,7 +391,11 @@ export default function ListInvoices() {
                         </td>
                         <td className="ui-table-td ui-table-cell--center">
                             <ActionsDropdown
-                                actions={invoiceActions}
+                                actions={invoiceActions.filter((action) => {
+                                    if (action.id !== "payer") return true;
+                                    if (item.statut === "Brouillon" || item.statut === "Refusée") return false;
+                                    return !(Number.isFinite(Number(item.solde)) && Number(item.solde) <= 0.009);
+                                })}
                                 item={item}
                                 onAction={handleInvoiceAction}
                                 align="right"
@@ -392,6 +413,101 @@ export default function ListInvoices() {
                 onPageChange={setPage}
                 formatRange={(from, to, total) => `Affichage ${from} - ${to} sur ${total} factures`}
             />
+
+            {encaissement ? (
+                <EncaissementModal
+                    facture={encaissement}
+                    onClose={() => setEncaissement(null)}
+                    onDone={() => {
+                        setEncaissement(null);
+                        reload();
+                    }}
+                />
+            ) : null}
+        </div>
+    );
+}
+
+function EncaissementModal({ facture, onClose, onDone }) {
+    const solde = Number(facture.solde);
+    const [montant, setMontant] = useState(
+        Number.isFinite(solde) && solde > 0 ? String(solde) : "",
+    );
+    const [mode, setMode] = useState(MODES_ENCAISSEMENT[0]);
+    const [reference, setReference] = useState("");
+    const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
+
+    const submit = async (event) => {
+        event.preventDefault();
+        if (saving) return;
+        if (reference.trim().length < 4) {
+            setError("Indiquez une référence (reçu, n° de transaction, au moins 4 caractères).");
+            return;
+        }
+        if (parseAmountFr(montant) <= 0) {
+            setError("Le montant doit être supérieur à zéro.");
+            return;
+        }
+        setSaving(true);
+        setError("");
+        try {
+            await encaisserFacture(facture.id, {
+                montant,
+                mode,
+                reference: reference.trim(),
+            });
+            onDone();
+        } catch (err) {
+            setError(err?.message || "Encaissement impossible.");
+            setSaving(false);
+        }
+    };
+
+    return (
+        <div className="relance-modal-backdrop" role="presentation" onClick={onClose}>
+            <form
+                className="relance-modal"
+                onClick={(event) => event.stopPropagation()}
+                onSubmit={submit}
+            >
+                <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>Encaisser la facture {facture.facture}</h2>
+                <p className="relance-modal__text">
+                    Solde ouvert : {facture.soldeAffiche || facture.total}. Le statut passe à Payé seulement quand ce solde est couvert.
+                </p>
+                <div className="enc-form">
+                    <label>
+                        Montant
+                        <input className="crm-input" value={montant} onChange={(event) => setMontant(event.target.value)} />
+                    </label>
+                    <label>
+                        Mode
+                        <select className="crm-select" value={mode} onChange={(event) => setMode(event.target.value)}>
+                            {MODES_ENCAISSEMENT.map((item) => (
+                                <option key={item} value={item}>{item}</option>
+                            ))}
+                        </select>
+                    </label>
+                    <label>
+                        Référence
+                        <input
+                            className="crm-input"
+                            value={reference}
+                            placeholder="N° de virement, reçu, transaction"
+                            onChange={(event) => setReference(event.target.value)}
+                        />
+                    </label>
+                    {error ? <p style={{ margin: 0, color: "#9f2d1c" }}>{error}</p> : null}
+                </div>
+                <div className="relance-modal__actions">
+                    <button type="button" className="relance-modal__btn relance-modal__btn--secondary" onClick={onClose}>
+                        Annuler
+                    </button>
+                    <button type="submit" className="relance-modal__btn relance-modal__btn--primary" disabled={saving}>
+                        {saving ? "Enregistrement…" : "Encaisser"}
+                    </button>
+                </div>
+            </form>
         </div>
     );
 }

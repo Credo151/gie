@@ -52,6 +52,24 @@ function payrollDetailsJson(payroll, devise) {
   });
 }
 
+const SALARY_CURRENCY_ALIASES = {
+  EURO: "EUR",
+  EUROS: "EUR",
+  DOLLAR: "USD",
+  DOLLARS: "USD",
+  FCFA: "XOF",
+  CFA: "XOF",
+};
+
+/** Devise du salaire sur la fiche (EUR, USD, XOF…), pas celle du pays de l'entreprise. */
+function salaryCurrency(emp, fallback = "XOF") {
+  const raw = String(emp?.formData?.financier?.devise || "")
+    .trim()
+    .toUpperCase();
+  if (!raw) return fallback;
+  return SALARY_CURRENCY_ALIASES[raw] || raw;
+}
+
 /** Salaire de base et éléments de rémunération (fiche employé › financier). */
 function payrollInput(emp) {
   const financier = emp?.formData?.financier || {};
@@ -67,30 +85,74 @@ function payrollInput(emp) {
  * Par défaut seuls les bulletins « En attente » ; `includePaid` reprend aussi les « Payé ».
  * @returns {Promise<number>} nombre de bulletins recalculés
  */
-export async function recalculateBulletins(companyId, { includePaid = false } = {}) {
+export async function recalculateBulletins(
+  companyId,
+  { includePaid = false, employeId = null, mois = null, annee = null } = {},
+) {
   const statuts = includePaid ? ["En attente", "Payé"] : ["En attente"];
   const employes = new Map((await listEmployes(companyId)).map((emp) => [emp.id, emp]));
   return tx(async (db) => {
     const { config } = await getFiscalSettings(companyId, db);
     const options = payrollOptions(config);
-    const rows = await db.many(
-      `SELECT id, employe_id, salaire_brut FROM bulletins_paie
-       WHERE company_id = ? AND statut IN (${statuts.map(() => "?").join(", ")})
-       ORDER BY id`,
-      [Number(companyId), ...statuts],
-    );
+    let sql = `SELECT id, employe_id, salaire_brut, full_name, email, departement, poste, avatar_url
+       FROM bulletins_paie
+       WHERE company_id = ? AND statut IN (${statuts.map(() => "?").join(", ")})`;
+    const params = [Number(companyId), ...statuts];
+    if (employeId != null && employeId !== "") {
+      sql += " AND employe_id = ?";
+      params.push(Number(employeId));
+    }
+    if (mois != null && mois !== "") {
+      sql += " AND mois = ?";
+      params.push(Number(mois));
+    }
+    if (annee != null && annee !== "") {
+      sql += " AND annee = ?";
+      params.push(Number(annee));
+    }
+    sql += " ORDER BY id";
+
+    const rows = await db.many(sql, params);
     for (const row of rows) {
-      const input = payrollInput(employes.get(row.employe_id));
+      const employe = employes.get(row.employe_id);
+      const input = payrollInput(employe);
       const payroll = computePayroll(
         input.salaireBase > 0 ? input : { salaireBase: row.salaire_brut },
         config.cotisations,
         options,
       );
+      const fullName = employe?.fullName || row.full_name || "";
+      const email = employe?.formData?.personnel?.email || row.email || "";
+      const departement =
+        employe?.departement ||
+        employe?.formData?.professionnel?.departement ||
+        row.departement ||
+        "";
+      const poste =
+        employe?.poste ||
+        employe?.formData?.professionnel?.poste ||
+        row.poste ||
+        "";
+      const avatarUrl = employe ? (employe.avatarUrl ?? null) : (row.avatar_url ?? null);
+
       await db.run(
         `UPDATE bulletins_paie
-         SET salaire_brut = ?, retenues = ?, net_a_payer = ?, details_json = ?, updated_at = CURRENT_TIMESTAMP
+         SET full_name = ?, email = ?, departement = ?, poste = ?, avatar_url = ?,
+             salaire_brut = ?, retenues = ?, net_a_payer = ?, details_json = ?,
+             updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`,
-        [payroll.salaireBrut, payroll.retenues, payroll.netAPayer, payrollDetailsJson(payroll, config.general?.devise), row.id],
+        [
+          fullName,
+          email,
+          departement,
+          poste,
+          avatarUrl,
+          payroll.salaireBrut,
+          payroll.retenues,
+          payroll.netAPayer,
+          payrollDetailsJson(payroll, salaryCurrency(employe, config.general?.devise || "XOF")),
+          row.id,
+        ],
       );
     }
     return rows.length;
@@ -232,7 +294,10 @@ export async function generateBulletinsForMonth(companyId, mois, annee, options 
           salaireBrut: payroll.salaireBrut,
           retenues: payroll.retenues,
           netAPayer: payroll.netAPayer,
-          detailsJson: payrollDetailsJson(payroll, config.general?.devise),
+          detailsJson: payrollDetailsJson(
+            payroll,
+            salaryCurrency(emp, config.general?.devise || "XOF"),
+          ),
           statut: defaultStatut,
           datePaiement: dateDisponibilite,
           avatarUrl: emp.avatarUrl ?? null,

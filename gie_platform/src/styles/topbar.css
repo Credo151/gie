@@ -6,7 +6,7 @@
   align-items: center;
   align-self: stretch;
   flex-shrink: 0;
-  border-radius: 12px;
+  border-radius: 4px;
   background: #ffffff;
   border: 1px solid var(--brand-border, #e5eae9);
   box-shadow: var(--shadow-sm, 0 1px 2px rgba(38, 55, 70, 0.05));

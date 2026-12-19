@@ -57,6 +57,7 @@ import PaiementFacture from "./pages/GestionFactures/Factures/PaiementFacture";
 import CodePromo from "./pages/GestionFactures/CodePromo";
 import Abonnement from "./pages/GestionFactures/Abonnement";
 import CreditNote from "./pages/GestionFactures/CreditNote";
+import NoteCreditEditor from "./pages/GestionFactures/NoteCreditEditor";
 
 // CRM
 import CRMIndex from "./pages/CRM/index";
@@ -333,6 +334,8 @@ export default function Router() {
           {/* Autres sous-sections */}
           <Route path="codes-promo" element={<CodePromo />} />
           <Route path="abonnement" element={<Abonnement />} />
+          <Route path="note-credit/nouvelle" element={<NoteCreditEditor />} />
+          <Route path="note-credit/:noteId" element={<NoteCreditEditor />} />
           <Route path="note-credit" element={<CreditNote />} />
         </Route>
 

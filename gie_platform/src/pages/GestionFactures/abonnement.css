@@ -1,0 +1,23 @@
+.abo-form {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+  margin-top: 8px;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid rgba(37, 99, 235, 0.1);
+  border-radius: 8px;
+}
+
+.abo-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--Couleurs-Primaire-950, #1e3a8a);
+}
+
+.abo-form__actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}

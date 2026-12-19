@@ -7,7 +7,7 @@ import {
   IconRhPaieMail,
   IconRhPaieValidate,
 } from "../../components/icons/RhPaieIcons";
-import { formatMontantFcfa } from "../../services/paieService";
+import { bulletinCurrency, formatCurrency } from "../../utils/currency";
 
 const STATUT_TONE = {
   Payé: "active",
@@ -60,7 +60,7 @@ export function buildPaieListTableColumns({
     {
       key: "netAPayer",
       header: "Net à payer",
-      render: (row) => formatMontantFcfa(row.netAPayer),
+      render: (row) => formatCurrency(row.netAPayer, bulletinCurrency(row)),
     },
     {
       key: "statut",
@@ -79,7 +79,7 @@ export function buildPaieListTableColumns({
       headerClassName: "rh-paie-col-actions",
       cellClassName: "rh-paie-col-actions",
       render: (row) => {
-        const canValidate = row.statut === "En attente";
+        const canValidate = Boolean(onValidate) && row.statut === "En attente";
         const isValidating = String(validatingId) === String(row.id);
         return (
           <div className="rh-paie-row-actions">

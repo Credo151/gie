@@ -39,6 +39,7 @@ import {
   Landmark,
 } from "lucide-react";
 import { canShowGroupView } from "./companyTypes";
+import { canCompanyAction } from "./platformRoles";
 import {
   filterDemoReadyMenuItems,
   filterDemoReadySubmenuItems,
@@ -46,7 +47,7 @@ import {
 } from "./sidebarModules";
 
 /**
- * @typedef {{ to: string, label: string, title?: string, icon?: import("lucide-react").LucideIcon, submenu?: Array<{to: string, label: string, title?: string}>, requireGroupView?: boolean }} NavChild
+ * @typedef {{ to: string, label: string, title?: string, icon?: import("lucide-react").LucideIcon, submenu?: Array<{to: string, label: string, title?: string}>, requireGroupView?: boolean, requireAction?: string }} NavChild
  * @typedef {{ id: string, label: string, icon: import("lucide-react").LucideIcon, basePath: string, aliases?: string[], children?: NavChild[] | null }} NavModule
  */
 
@@ -196,7 +197,7 @@ export const NAVIGATION_MODULES = [
       },
       { to: "employes", label: "Employés", icon: Users },
       { to: "departements", label: "Départements", icon: Building },
-      { to: "paie", label: "Paie", icon: Wallet },
+      { to: "paie", label: "Paie", icon: Wallet, requireAction: "salaires_voir" },
       { to: "presences", label: "Présences", icon: ClipboardList },
       { to: "conges", label: "Congés", icon: CalendarDays },
       { to: "recrutement", label: "Recrutement", icon: UserPlus },
@@ -287,7 +288,9 @@ export function getSubmenuConfig(moduleId, options = {}) {
 
   const showGroup = canShowGroupView(options.user);
   const children = mod.children.filter(
-    (child) => !child.requireGroupView || showGroup,
+    (child) =>
+      (!child.requireGroupView || showGroup) &&
+      (!child.requireAction || canCompanyAction(options.user, child.requireAction)),
   );
 
   return {

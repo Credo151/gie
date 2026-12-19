@@ -3,35 +3,51 @@ import { useNavigate, useParams } from "react-router-dom";
 import SurfaceModal from "../../components/ui/SurfaceModal";
 import StatusPill from "../../components/ui/StatusPill";
 import RowActionsMenu from "../../components/ui/RowActionsMenu";
-import { TableActionIcon } from "../../components/icons/TableActionIcons";
-import { SAMPLE_PRODUCTS } from "../../mocks/productsSample";
-import { SAMPLE_CATEGORIES } from "../../mocks/categoriesSample";
+import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
+import LoadingState from "../../components/ui/LoadingState";
+import {
+  deleteCategory,
+  getCategory,
+  listCategories,
+  listProduits,
+  updateCategory,
+} from "../../services/produitsService";
 import "../../styles/produits.css";
 
-function CategoryEditModal({ open, category, onClose, onSave }) {
-  const [draft, setDraft] = useState(category || null);
+function CategoryEditModal({ open, category, parents, saving, error, onClose, onSave }) {
+  const [draft, setDraft] = useState(null);
 
   useEffect(() => {
-    if (!open) return;
-    setDraft(category || null);
-  }, [open, category?.id]);
+    if (!open || !category) return;
+    setDraft({
+      nom: category.nom || "",
+      description: category.description || "",
+      parentId: category.parentId ? String(category.parentId) : "",
+      statut: category.statut || "Actif",
+    });
+  }, [open, category]);
 
   if (!open || !draft) return null;
 
+  const blockedParentIds = new Set();
+  const walk = (id) => {
+    for (const item of parents) {
+      if (String(item.parentId) === String(id) && !blockedParentIds.has(item.id)) {
+        blockedParentIds.add(item.id);
+        walk(item.id);
+      }
+    }
+  };
+  walk(category.id);
+  const parentOptions = parents.filter(
+    (item) => item.id !== category.id && !blockedParentIds.has(item.id),
+  );
+
   return (
-    <SurfaceModal
-      open={open}
-      onClose={onClose}
-      ariaLabel="Modifier la catégorie"
-    >
+    <SurfaceModal open={open} onClose={onClose} ariaLabel="Modifier la catégorie">
       <div className="products-modal-header">
         <h3 className="products-modal-title">Modifier la catégorie</h3>
-        <button
-          type="button"
-          className="products-modal-close"
-          onClick={onClose}
-          aria-label="Fermer"
-        >
+        <button type="button" className="products-modal-close" onClick={onClose} aria-label="Fermer">
           ✕
         </button>
       </div>
@@ -44,19 +60,15 @@ function CategoryEditModal({ open, category, onClose, onSave }) {
               type="button"
               className={`product-edit-toggle ${draft.statut === "Actif" ? "is-on" : ""}`}
               onClick={() =>
-                setDraft((d) => ({
-                  ...d,
-                  statut: d.statut === "Actif" ? "Inactif" : "Actif",
+                setDraft((current) => ({
+                  ...current,
+                  statut: current.statut === "Actif" ? "Inactif" : "Actif",
                 }))
               }
               aria-pressed={draft.statut === "Actif"}
             >
               <span className="product-edit-toggle-knob" aria-hidden />
             </button>
-          </div>
-          <div className="product-detail-kv">
-            <span className="product-detail-label">SKU</span>
-            <span className="product-detail-chip">{draft.sku || "—"}</span>
           </div>
         </div>
 
@@ -65,52 +77,59 @@ function CategoryEditModal({ open, category, onClose, onSave }) {
             <span>Nom de la catégorie</span>
             <input
               value={draft.nom}
-              onChange={(e) => setDraft((d) => ({ ...d, nom: e.target.value }))}
-              placeholder="Catégorie du produit"
+              onChange={(e) => setDraft((current) => ({ ...current, nom: e.target.value }))}
+              placeholder="Nom de la catégorie"
             />
           </label>
           <label className="product-edit-field product-edit-field--full">
-            <span>Parent</span>
-            <input
-              value={draft.parent === "—" ? "" : draft.parent}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, parent: e.target.value }))
-              }
-              placeholder="Parent (si sous-catégorie)"
-            />
+            <span>Catégorie parente</span>
+            <select
+              value={draft.parentId}
+              onChange={(e) => setDraft((current) => ({ ...current, parentId: e.target.value }))}
+            >
+              <option value="">Aucune</option>
+              {parentOptions.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.nom}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="product-edit-field product-edit-field--full">
             <span>Description</span>
             <textarea
-              value={draft.description || ""}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, description: e.target.value }))
-              }
+              value={draft.description}
+              onChange={(e) => setDraft((current) => ({ ...current, description: e.target.value }))}
               rows={4}
-              placeholder="Description sur le produit"
+              placeholder="Description de la catégorie"
             />
           </label>
         </div>
 
+        {error ? (
+          <p role="alert" style={{ margin: "8px 0 0", color: "#dc2626", fontSize: 13 }}>
+            {error}
+          </p>
+        ) : null}
+
         <div className="product-edit-footer">
-          <button
-            type="button"
-            className="product-delete-btn product-delete-btn--cancel"
-            onClick={onClose}
-          >
+          <button type="button" className="product-delete-btn product-delete-btn--cancel" onClick={onClose}>
             Annuler
           </button>
           <button
             type="button"
             className="product-edit-save-btn"
+            disabled={saving || !draft.nom.trim()}
             onClick={() =>
               onSave({
-                ...draft,
-                parent: draft.parent?.trim() ? draft.parent.trim() : "—",
+                nom: draft.nom.trim(),
+                description: draft.description.trim(),
+                statut: draft.statut,
+                parentId: draft.parentId ? Number(draft.parentId) : null,
               })
             }
           >
-            Enregistrer
+            {saving ? "Enregistrement…" : "Enregistrer"}
           </button>
         </div>
       </div>
@@ -121,26 +140,101 @@ function CategoryEditModal({ open, category, onClose, onSave }) {
 export default function CategoryDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
-
-  const initialCategory = useMemo(
-    () => SAMPLE_CATEGORIES.find((c) => String(c.id) === String(id)) || null,
-    [id],
-  );
-
+  const [category, setCategory] = useState(null);
+  const [parents, setParents] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [missing, setMissing] = useState(false);
+  const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
-  const [category, setCategory] = useState(initialCategory);
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const categoryProducts = useMemo(
-    () => SAMPLE_PRODUCTS.filter((p) => p.category === initialCategory?.nom),
-    [initialCategory?.nom],
-  );
+  const charger = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [found, allCategories, allProducts] = await Promise.all([
+        getCategory(id),
+        listCategories(),
+        listProduits(),
+      ]);
+      if (!found) {
+        setMissing(true);
+        setCategory(null);
+        return;
+      }
+      setMissing(false);
+      setCategory(found);
+      setParents(allCategories);
+      setProducts(allProducts);
+    } catch (err) {
+      setError(err.message || "Impossible de charger la catégorie");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    setCategory(initialCategory);
-  }, [initialCategory?.id]);
+    charger();
+  }, [id]);
 
-  if (!category) {
+  const categoryProducts = useMemo(
+    () =>
+      products.filter(
+        (product) =>
+          product.category &&
+          product.category.toLowerCase() === String(category?.nom || "").toLowerCase(),
+      ),
+    [products, category?.nom],
+  );
+
+  const saveEdit = async (payload) => {
+    setSaving(true);
+    setFormError("");
+    try {
+      const updated = await updateCategory(id, payload);
+      setCategory(updated);
+      setEditOpen(false);
+      const allProducts = await listProduits();
+      setProducts(allProducts);
+    } catch (err) {
+      setFormError(err.message || "Enregistrement impossible");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleStatus = async () => {
+    if (!category) return;
+    setError("");
+    try {
+      const updated = await updateCategory(category.id, {
+        statut: category.statut === "Actif" ? "Inactif" : "Actif",
+      });
+      setCategory(updated);
+    } catch (err) {
+      setError(err.message || "Mise à jour impossible");
+    }
+  };
+
+  const confirmDelete = async () => {
+    setDeleteOpen(false);
+    try {
+      await deleteCategory(id);
+      navigate("/admin/gestion-produits/categories");
+    } catch (err) {
+      setError(err.message || "Suppression impossible");
+    }
+  };
+
+  if (loading && !category) {
+    return <LoadingState label="Chargement de la catégorie…" />;
+  }
+
+  if (missing || !category) {
     return (
       <div style={{ padding: 20 }}>
         <div style={{ color: "var(--brand-primary, #2563EB)", fontSize: 13, marginBottom: 6 }}>
@@ -149,7 +243,7 @@ export default function CategoryDetails() {
         </div>
         <h3 style={{ margin: 0, color: "#23140f" }}>Détails</h3>
         <p style={{ marginTop: 12, color: "var(--brand-primary, #2563EB)" }}>
-          Catégorie introuvable.{" "}
+          {error || "Catégorie introuvable."}{" "}
           <button
             type="button"
             className="btn-outline"
@@ -167,12 +261,31 @@ export default function CategoryDetails() {
       <CategoryEditModal
         open={editOpen}
         category={category}
-        onClose={() => setEditOpen(false)}
-        onSave={(next) => {
-          setCategory(next);
+        parents={parents}
+        saving={saving}
+        error={formError}
+        onClose={() => {
           setEditOpen(false);
+          setFormError("");
         }}
+        onSave={saveEdit}
       />
+      <ConfirmDangerModal
+        open={deleteOpen}
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={confirmDelete}
+        ariaLabel="Supprimer la catégorie"
+        subjectType="categorie"
+        message="Souhaitez-vous vraiment supprimer cette catégorie ? Cette action est irréversible."
+      />
+      {error ? (
+        <p
+          role="alert"
+          className="mb-3 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"
+        >
+          {error}
+        </p>
+      ) : null}
       <div
         style={{
           display: "flex",
@@ -187,7 +300,11 @@ export default function CategoryDetails() {
             Gestion produits / Catégories /{" "}
             <span style={{ color: "var(--brand-primary, #2563EB)" }}>Détails</span>
           </div>
-          <h3 style={{ margin: 0, color: "#23140f" }}>Détails</h3>
+          <h3 style={{ margin: 0, color: "#23140f" }}>{category.nom}</h3>
+          <p style={{ margin: "6px 0 0", color: "#64748b", fontSize: 14 }}>
+            Parent : {category.parent || "—"}
+            {category.description ? ` · ${category.description}` : ""}
+          </p>
         </div>
 
         <RowActionsMenu
@@ -197,25 +314,15 @@ export default function CategoryDetails() {
             { key: "delete", label: "Supprimer", icon: "trash", danger: true },
             {
               key: "toggle",
-              label: category.statut === "Actif" ? "Inactif" : "Actif",
+              label: category.statut === "Actif" ? "Désactiver" : "Activer",
               icon: "refresh",
             },
             { key: "edit", label: "Modifier", icon: "edit" },
           ]}
           onAction={(key) => {
-            if (key === "delete") {
-              window.alert("Suppression catégorie (à brancher).");
-            }
-            if (key === "toggle") {
-              setCategory((c) =>
-                c
-                  ? { ...c, statut: c.statut === "Actif" ? "Inactif" : "Actif" }
-                  : c,
-              );
-            }
-            if (key === "edit") {
-              setEditOpen(true);
-            }
+            if (key === "delete") setDeleteOpen(true);
+            if (key === "toggle") toggleStatus();
+            if (key === "edit") setEditOpen(true);
           }}
         />
       </div>
@@ -224,15 +331,11 @@ export default function CategoryDetails() {
         <div className="category-detail-summary">
           <div className="category-detail-summary-item category-detail-summary-item--left">
             <span className="category-detail-summary-label">ID : </span>
-            <span className="category-detail-summary-value">{category.id}</span>
+            <span className="category-detail-summary-value">{category.ordre || category.id}</span>
           </div>
           <div className="category-detail-summary-item category-detail-summary-item--center">
-            <span className="category-detail-summary-label">
-              Nombre de pièces :
-            </span>
-            <span className="category-detail-summary-value">
-              {category.nbProduits ?? "—"} pièces
-            </span>
+            <span className="category-detail-summary-label">Nombre de pièces : </span>
+            <span className="category-detail-summary-value">{category.nbProduits ?? 0} pièces</span>
           </div>
           <div className="category-detail-summary-item category-detail-summary-item--right">
             <span className="category-detail-summary-label">Statut : </span>
@@ -261,11 +364,9 @@ export default function CategoryDetails() {
                   <button
                     type="button"
                     className="category-product-edit-btn"
-                    onClick={() =>
-                      window.alert(`Modifier ${product.name} (à brancher).`)
-                    }
+                    onClick={() => navigate("/admin/gestion-produits/produits")}
                   >
-                    Modifier le produit
+                    Voir les produits
                   </button>
                 </div>
               </div>

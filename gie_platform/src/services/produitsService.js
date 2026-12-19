@@ -160,20 +160,317 @@ export async function importProduits(rows) {
   return handle(res, "Import impossible");
 }
 
-export async function listCategories() {
-  if (USE_MOCK_JSON) {
-    const map = new Map();
-    for (const p of readMock()) {
-      if (!p.category) continue;
-      map.set(p.category, (map.get(p.category) || 0) + 1);
-    }
-    return [...map.entries()]
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+const CATEGORIES_MOCK_KEY = "gie_product_categories_mock";
+
+function readCategoriesMock() {
+  try {
+    const raw = localStorage.getItem(CATEGORIES_MOCK_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
   }
+}
+
+function writeCategoriesMock(list) {
+  localStorage.setItem(CATEGORIES_MOCK_KEY, JSON.stringify(list));
+}
+
+function withCategoryCounts(list) {
+  const products = readMock();
+  return list.map((category) => {
+    const parent = list.find((item) => item.id === category.parentId);
+    return {
+      ...category,
+      parent: parent?.nom || "—",
+      nbProduits: products.filter(
+        (product) =>
+          product.category &&
+          product.category.toLowerCase() === String(category.nom || "").toLowerCase(),
+      ).length,
+      ordre: String(category.id).padStart(3, "0"),
+    };
+  });
+}
+
+export async function listCategories() {
+  if (USE_MOCK_JSON) return withCategoryCounts(readCategoriesMock());
   const res = await fetch(`${API_BASE_URL}/produits/categories`, {
     headers: authHeaders(),
     credentials: "include",
   });
   return handle(res, "Impossible de charger les catégories");
+}
+
+export async function getCategory(id) {
+  if (USE_MOCK_JSON) {
+    return (
+      withCategoryCounts(readCategoriesMock()).find((item) => String(item.id) === String(id)) ||
+      null
+    );
+  }
+  const res = await fetch(`${API_BASE_URL}/produits/categories/${id}`, {
+    headers: authHeaders(),
+    credentials: "include",
+  });
+  if (res.status === 404) return null;
+  return handle(res, "Catégorie introuvable");
+}
+
+export async function createCategory(payload) {
+  if (USE_MOCK_JSON) {
+    const list = readCategoriesMock();
+    const nom = String(payload.nom || "").trim();
+    if (!nom) throw new Error("Le nom de la catégorie est requis");
+    if (list.some((item) => item.nom.toLowerCase() === nom.toLowerCase())) {
+      throw new Error("Une catégorie porte déjà ce nom");
+    }
+    const created = {
+      id: list.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1,
+      nom,
+      description: payload.description || "",
+      parentId: payload.parentId || null,
+      statut: payload.statut || "Actif",
+    };
+    writeCategoriesMock([...list, created]);
+    return getCategory(created.id);
+  }
+  const res = await fetch(`${API_BASE_URL}/produits/categories`, {
+    method: "POST",
+    headers: authHeaders(),
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+  return handle(res, "Création de la catégorie impossible");
+}
+
+export async function updateCategory(id, payload) {
+  if (USE_MOCK_JSON) {
+    const list = readCategoriesMock();
+    const idx = list.findIndex((item) => String(item.id) === String(id));
+    if (idx < 0) throw new Error("Catégorie introuvable");
+    list[idx] = { ...list[idx], ...payload, id: list[idx].id };
+    writeCategoriesMock(list);
+    return getCategory(id);
+  }
+  const res = await fetch(`${API_BASE_URL}/produits/categories/${id}`, {
+    method: "PATCH",
+    headers: authHeaders(),
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+  return handle(res, "Mise à jour de la catégorie impossible");
+}
+
+export async function deleteCategory(id) {
+  if (USE_MOCK_JSON) {
+    writeCategoriesMock(readCategoriesMock().filter((item) => String(item.id) !== String(id)));
+    return { id: Number(id), deleted: true };
+  }
+  const res = await fetch(`${API_BASE_URL}/produits/categories/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+    credentials: "include",
+  });
+  return handle(res, "Suppression de la catégorie impossible");
+}
+
+const WAREHOUSES_MOCK_KEY = "gie_product_warehouses_mock";
+
+function readWarehousesMock() {
+  try {
+    const raw = localStorage.getItem(WAREHOUSES_MOCK_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeWarehousesMock(list) {
+  localStorage.setItem(WAREHOUSES_MOCK_KEY, JSON.stringify(list));
+}
+
+export async function listWarehouses() {
+  if (USE_MOCK_JSON) return readWarehousesMock();
+  const res = await fetch(`${API_BASE_URL}/produits/entrepots`, {
+    headers: authHeaders(),
+    credentials: "include",
+  });
+  return handle(res, "Impossible de charger les entrepôts");
+}
+
+export async function createWarehouse(payload) {
+  if (USE_MOCK_JSON) {
+    const list = readWarehousesMock();
+    const nom = String(payload.nom || "").trim();
+    if (!nom) throw new Error("Le nom de l'entrepôt est requis");
+    const created = {
+      id: list.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1,
+      nom,
+      type: payload.type || "Physique",
+      localisation: payload.localisation || "",
+      capacite: payload.capacite || "",
+      responsable: payload.responsable || "",
+      statut: payload.statut || "Actif",
+      nbReferences: 0,
+      quantite: 0,
+    };
+    writeWarehousesMock([created, ...list]);
+    return created;
+  }
+  const res = await fetch(`${API_BASE_URL}/produits/entrepots`, {
+    method: "POST",
+    headers: authHeaders(),
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+  return handle(res, "Création de l'entrepôt impossible");
+}
+
+export async function updateWarehouse(id, payload) {
+  if (USE_MOCK_JSON) {
+    const list = readWarehousesMock();
+    const idx = list.findIndex((item) => String(item.id) === String(id));
+    if (idx < 0) throw new Error("Entrepôt introuvable");
+    list[idx] = { ...list[idx], ...payload, id: list[idx].id };
+    writeWarehousesMock(list);
+    return list[idx];
+  }
+  const res = await fetch(`${API_BASE_URL}/produits/entrepots/${id}`, {
+    method: "PATCH",
+    headers: authHeaders(),
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+  return handle(res, "Mise à jour de l'entrepôt impossible");
+}
+
+export async function deleteWarehouse(id) {
+  if (USE_MOCK_JSON) {
+    writeWarehousesMock(readWarehousesMock().filter((item) => String(item.id) !== String(id)));
+    return { id: Number(id), deleted: true };
+  }
+  const res = await fetch(`${API_BASE_URL}/produits/entrepots/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+    credentials: "include",
+  });
+  return handle(res, "Suppression de l'entrepôt impossible");
+}
+
+export async function listWarehouseStock(id) {
+  if (USE_MOCK_JSON) return [];
+  const res = await fetch(`${API_BASE_URL}/produits/entrepots/${id}/stock`, {
+    headers: authHeaders(),
+    credentials: "include",
+  });
+  return handle(res, "Impossible de charger le stock");
+}
+
+export async function setWarehouseStock(id, payload) {
+  if (USE_MOCK_JSON) return [];
+  const res = await fetch(`${API_BASE_URL}/produits/entrepots/${id}/stock`, {
+    method: "PUT",
+    headers: authHeaders(),
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+  return handle(res, "Mise à jour du stock impossible");
+}
+
+export async function assignLooseStock(id, productId) {
+  if (USE_MOCK_JSON) return [];
+  const res = await fetch(`${API_BASE_URL}/produits/entrepots/${id}/stock/rattacher`, {
+    method: "POST",
+    headers: authHeaders(),
+    credentials: "include",
+    body: JSON.stringify({ productId }),
+  });
+  return handle(res, "Rattachement du stock impossible");
+}
+
+const MOVEMENTS_MOCK_KEY = "gie_stock_movements_mock";
+
+function readMovementsMock() {
+  try {
+    const raw = localStorage.getItem(MOVEMENTS_MOCK_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeMovementsMock(list) {
+  localStorage.setItem(MOVEMENTS_MOCK_KEY, JSON.stringify(list));
+}
+
+export async function listMovements() {
+  if (USE_MOCK_JSON) return readMovementsMock();
+  const res = await fetch(`${API_BASE_URL}/produits/mouvements`, {
+    headers: authHeaders(),
+    credentials: "include",
+  });
+  return handle(res, "Impossible de charger les mouvements");
+}
+
+export async function createMovement(payload) {
+  if (USE_MOCK_JSON) {
+    const list = readMovementsMock();
+    const created = {
+      id: list.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1,
+      at: payload.at,
+      ref: `MOV-MOCK-${String(list.length + 1).padStart(4, "0")}`,
+      product: payload.product || "Produit",
+      productId: payload.productId,
+      movementType: payload.movementType,
+      fromLoc: payload.fromLoc || "—",
+      toLoc: payload.toLoc || "—",
+      fromWarehouseId: payload.fromWarehouseId || null,
+      toWarehouseId: payload.toWarehouseId,
+      quantity: payload.quantity,
+      status: "Actif",
+    };
+    writeMovementsMock([created, ...list]);
+    return created;
+  }
+  const res = await fetch(`${API_BASE_URL}/produits/mouvements`, {
+    method: "POST",
+    headers: authHeaders(),
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+  return handle(res, "Enregistrement du mouvement impossible");
+}
+
+export async function updateMovement(id, payload) {
+  if (USE_MOCK_JSON) {
+    const list = readMovementsMock();
+    const idx = list.findIndex((item) => String(item.id) === String(id));
+    if (idx < 0) throw new Error("Mouvement introuvable");
+    list[idx] = { ...list[idx], ...payload, id: list[idx].id, ref: list[idx].ref };
+    writeMovementsMock(list);
+    return list[idx];
+  }
+  const res = await fetch(`${API_BASE_URL}/produits/mouvements/${id}`, {
+    method: "PATCH",
+    headers: authHeaders(),
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+  return handle(res, "Mise à jour du mouvement impossible");
+}
+
+export async function deleteMovement(id) {
+  if (USE_MOCK_JSON) {
+    writeMovementsMock(readMovementsMock().filter((item) => String(item.id) !== String(id)));
+    return { id: Number(id), deleted: true };
+  }
+  const res = await fetch(`${API_BASE_URL}/produits/mouvements/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+    credentials: "include",
+  });
+  return handle(res, "Suppression du mouvement impossible");
 }

@@ -1,7 +1,9 @@
 import { Router } from "express";
-import { authenticate, requireCompanyStaff } from "../middleware/auth.js";
+import { authenticate, companyActionsFor, requireCompanyStaff } from "../middleware/auth.js";
 import { requireResolvedCompanyId } from "../utils/companyScope.js";
-import { assertCompanyActive } from "../services/companiesService.js";
+import { assertCompanyActive, getEnabledModuleKeys } from "../services/companiesService.js";
+import { getCompanyUserAccess } from "../services/companyTeamService.js";
+import { ACCESS_NONE, COMPANY_USER } from "../constants/roles.js";
 import {
   getCompanyDashboardResume,
   getCompanyDashboardStats,
@@ -70,8 +72,18 @@ router.get("/resume", async (req, res) => {
     await getCompanyDashboardResume(companyId, new Date(), {
       countryCodes,
       motherId,
+      modules: await visibleModules(req.user),
+      actions: await companyActionsFor(req.user),
     }),
   );
 });
+
+/** Modules activés pour l'entreprise du compte, limités aux droits du rôle d'un gestionnaire. */
+async function visibleModules(user) {
+  const enabled = await getEnabledModuleKeys(user.companyId);
+  if (user.role !== COMPANY_USER) return enabled;
+  const { permissions } = await getCompanyUserAccess(user.sub);
+  return enabled.filter((key) => (permissions[key] || ACCESS_NONE) !== ACCESS_NONE);
+}
 
 export default router;

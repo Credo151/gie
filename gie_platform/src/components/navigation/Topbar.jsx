@@ -91,6 +91,12 @@ export default function Topbar({
   const isPlatform = Boolean(isPlatformStaff(user));
   const isCompany = Boolean(isCompanyStaff(user)) && !isPlatform;
   const employee = isEmployee(user);
+  const espace =
+    user?.role === "company_user"
+      ? user.companyRole?.description || user.companyRole?.name || ""
+      : user?.role === "rh_manager"
+        ? "Ressources Humaines"
+        : "";
 
   const serverItems = useRef([]);
 
@@ -223,7 +229,18 @@ export default function Topbar({
               <Menu size={18} aria-hidden />
             </button>
             {isCompany ? (
-              <CompanyGroupSlot />
+              <>
+                <CompanyGroupSlot />
+                {espace ? (
+                  <span
+                    className="inline-flex h-9 max-w-[16rem] shrink-0 items-center gap-1 overflow-hidden rounded-md bg-emerald-50 px-2.5 text-sm text-emerald-800 ring-1 ring-emerald-200"
+                    title={`Espace ${espace}`}
+                  >
+                    <span className="shrink-0">Espace</span>
+                    <strong className="min-w-0 truncate">{espace}</strong>
+                  </span>
+                ) : null}
+              </>
             ) : (
               <h1 className="topbar-title">{currentPage}</h1>
             )}

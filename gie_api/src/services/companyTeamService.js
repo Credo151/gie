@@ -4,6 +4,7 @@ import {
   ACCESS_NONE,
   ACCESS_READ,
   ACCESS_WRITE,
+  COMPANY_ACTION_KEYS,
   COMPANY_ADMIN,
   COMPANY_PERMISSION_KEYS,
   COMPANY_USER,
@@ -53,20 +54,48 @@ export function normalizePermissions(raw) {
   );
 }
 
-function parsePermissions(json) {
+/**
+ * Actions RH accordées. Sans accès RH, aucune. Un rôle enregistré avant les actions
+ * garde ce que son niveau RH lui donnait (lecture : salaires, modification : tout).
+ */
+export function normalizeActions(raw, permissions) {
+  const rh = permissions?.rh || ACCESS_NONE;
+  const source =
+    raw && typeof raw === "object"
+      ? raw
+      : {
+          salaires_voir: rh !== ACCESS_NONE,
+          paie_valider: rh === ACCESS_WRITE,
+          employes_supprimer: rh === ACCESS_WRITE,
+        };
+  return Object.fromEntries(
+    COMPANY_ACTION_KEYS.map((key) => [key, rh !== ACCESS_NONE && source[key] === true]),
+  );
+}
+
+function parseRoleJson(json) {
+  let raw = {};
   try {
-    return normalizePermissions(JSON.parse(json || "{}"));
+    raw = JSON.parse(json || "{}") || {};
   } catch {
-    return normalizePermissions({});
+    raw = {};
   }
+  const permissions = normalizePermissions(raw);
+  return { permissions, actions: normalizeActions(raw.actions, permissions) };
+}
+
+function parsePermissions(json) {
+  return parseRoleJson(json).permissions;
 }
 
 function mapRole(row) {
+  const { permissions, actions } = parseRoleJson(row.permissions_json);
   return {
     id: row.id,
     name: row.name,
     description: row.description || "",
-    permissions: parsePermissions(row.permissions_json),
+    permissions,
+    actions,
     usersCount: Number(row.users_count || 0),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -122,15 +151,19 @@ async function validateRolePayload(companyId, payload, exceptId = null) {
   if (duplicate && duplicate.id !== exceptId) {
     throw httpError(409, "Un rôle porte déjà ce nom");
   }
-  return { name, description, permissions };
+  const actions = normalizeActions(payload?.actions, permissions);
+  return { name, description, permissions, actions };
 }
 
 export async function createCompanyRole(companyId, payload, audit) {
-  const { name, description, permissions } = await validateRolePayload(companyId, payload);
+  const { name, description, permissions, actions } = await validateRolePayload(
+    companyId,
+    payload,
+  );
   const { id } = await run(
     `INSERT INTO company_roles (company_id, name, description, permissions_json)
      VALUES (?, ?, ?, ?)`,
-    [companyId, name, description, JSON.stringify(permissions)],
+    [companyId, name, description, JSON.stringify({ ...permissions, actions })],
   );
   await audited(audit, "company_role_created", "Rôle entreprise créé", name);
   return mapRole(await getRoleRow(companyId, id));
@@ -138,7 +171,7 @@ export async function createCompanyRole(companyId, payload, audit) {
 
 export async function updateCompanyRole(companyId, roleId, payload, audit) {
   const existing = await getRoleRow(companyId, roleId);
-  const { name, description, permissions } = await validateRolePayload(
+  const { name, description, permissions, actions } = await validateRolePayload(
     companyId,
     payload,
     existing.id,
@@ -147,7 +180,7 @@ export async function updateCompanyRole(companyId, roleId, payload, audit) {
     `UPDATE company_roles
      SET name = ?, description = ?, permissions_json = ?, updated_at = CURRENT_TIMESTAMP
      WHERE id = ? AND company_id = ?`,
-    [name, description, JSON.stringify(permissions), existing.id, companyId],
+    [name, description, JSON.stringify({ ...permissions, actions }), existing.id, companyId],
   );
   await audited(audit, "company_role_updated", "Rôle entreprise modifié", name);
   return mapRole(await getRoleRow(companyId, existing.id));
@@ -397,15 +430,18 @@ export async function deleteCompanyUser(companyId, userId, audit) {
 /** Rôle et droits d'un gestionnaire (COMPANY_USER). Sans rôle : aucun accès. */
 export async function getCompanyUserAccess(userId) {
   const row = await one(
-    `SELECT r.id, r.name, r.permissions_json
+    `SELECT r.id, r.name, r.description, r.permissions_json
      FROM users u
      JOIN company_roles r ON r.id = u.company_role_id AND r.company_id = u.company_id
      WHERE u.id = ?`,
     [Number(userId)],
   );
+  const { permissions, actions } = parseRoleJson(row?.permissions_json);
   return {
     roleId: row?.id ?? null,
     roleName: row?.name ?? null,
-    permissions: row ? parsePermissions(row.permissions_json) : normalizePermissions({}),
+    roleDescription: row?.description ?? null,
+    permissions: row ? permissions : normalizePermissions({}),
+    actions: row ? actions : normalizeActions({}, {}),
   };
 }

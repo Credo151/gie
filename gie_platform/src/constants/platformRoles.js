@@ -146,34 +146,111 @@ export const COMPANY_PERMISSION_LABELS = {
   parametres: "Paramètres",
 };
 
+/** Actions sensibles du module RH, accordées en plus du niveau d'accès au module. */
+export const COMPANY_ACTION_LABELS = {
+  salaires_voir: "Voir les salaires et la paie",
+  paie_valider: "Valider la paie",
+  employes_supprimer: "Supprimer un employé",
+};
+
+const toutesActions = (valeur) =>
+  Object.fromEntries(Object.keys(COMPANY_ACTION_LABELS).map((key) => [key, valeur]));
+
 /** Modèles proposés à la création d'un rôle (limités ensuite aux modules activés). */
 export const COMPANY_ROLE_PRESETS = [
   {
-    id: "assistant-rh",
-    name: "Assistant RH",
-    description: "Gère le personnel au quotidien (employés, congés, présences, documents).",
-    permissions: { rh: ACCESS_WRITE },
+    id: "directeur",
+    name: "Directeur",
+    description: "Pilotage : consulte tous les modules, y compris la paie, sans rien modifier.",
+    permissions: Object.fromEntries(
+      Object.keys(COMPANY_PERMISSION_LABELS).map((key) => [key, ACCESS_READ]),
+    ),
+    actions: { ...toutesActions(false), salaires_voir: true },
   },
   {
-    id: "finance",
-    name: "Finance",
-    description: "Facturation et suivi financier, consultation RH.",
+    id: "responsable-rh",
+    name: "Responsable RH",
+    description: "Gère tout le personnel : contrats, congés, paie et documents administratifs.",
+    permissions: {
+      rh: ACCESS_WRITE,
+      administrations: ACCESS_WRITE,
+      projets: ACCESS_READ,
+      statistiques: ACCESS_READ,
+      parametres: ACCESS_READ,
+    },
+    actions: toutesActions(true),
+  },
+  {
+    id: "assistant-rh",
+    name: "Assistant RH",
+    description: "Gère le personnel au quotidien (employés, congés, présences), sans voir les salaires.",
+    permissions: { rh: ACCESS_WRITE, administrations: ACCESS_READ },
+    actions: toutesActions(false),
+  },
+  {
+    id: "comptable",
+    name: "Comptable",
+    description: "Facturation, finances et écritures de paie ; consulte les salaires.",
     permissions: {
       factures: ACCESS_WRITE,
       finances: ACCESS_WRITE,
       rh: ACCESS_READ,
+      produits: ACCESS_READ,
+      statistiques: ACCESS_READ,
       parametres: ACCESS_READ,
     },
+    actions: { ...toutesActions(false), salaires_voir: true },
   },
   {
-    id: "lecture",
-    name: "Consultation",
-    description: "Accès partiel (consultation uniquement) aux modules de l'entreprise.",
-    permissions: Object.fromEntries(
-      Object.keys(COMPANY_PERMISSION_LABELS).map((key) => [key, ACCESS_READ]),
-    ),
+    id: "commercial",
+    name: "Commercial",
+    description: "Clients, devis et factures ; consulte le catalogue produits.",
+    permissions: {
+      crm: ACCESS_WRITE,
+      factures: ACCESS_WRITE,
+      produits: ACCESS_READ,
+      statistiques: ACCESS_READ,
+    },
+    actions: toutesActions(false),
+  },
+  {
+    id: "stock",
+    name: "Gestionnaire de stock",
+    description: "Produits, entrepôts et mouvements de stock ; consulte les factures.",
+    permissions: {
+      produits: ACCESS_WRITE,
+      factures: ACCESS_READ,
+      statistiques: ACCESS_READ,
+    },
+    actions: toutesActions(false),
+  },
+  {
+    id: "chef-projet",
+    name: "Chef de projet",
+    description: "Pilote les projets et les tâches ; consulte l'équipe et les clients.",
+    permissions: {
+      projets: ACCESS_WRITE,
+      rh: ACCESS_READ,
+      crm: ACCESS_READ,
+      statistiques: ACCESS_READ,
+    },
+    actions: toutesActions(false),
+  },
+  {
+    id: "support",
+    name: "Support client",
+    description: "Traite les tickets et le suivi des clients ; consulte les projets.",
+    permissions: { crm: ACCESS_WRITE, projets: ACCESS_READ },
+    actions: toutesActions(false),
   },
 ];
+
+/** Droit d'un compte entreprise sur une action sensible (admin et responsable RH : toujours). */
+export function canCompanyAction(user, actionKey) {
+  if (!user || user.role === EMPLOYEE_ROLE) return false;
+  if (user.role !== COMPANY_USER_ROLE) return true;
+  return Boolean(user.companyActions?.[actionKey]);
+}
 
 /**
  * Niveau d'accès d'un compte entreprise à un module.

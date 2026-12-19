@@ -205,6 +205,19 @@ html[data-brand="violet"] .submenu-link.active {
   overflow: hidden;
 }
 
+/* Logo d'entreprise : sans texte, étendu sur toute la largeur du menu. */
+.brand-logo--wide {
+  width: 100%;
+}
+
+.brand-logo--wide .brand-logo__mark--image {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 56px;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
 .brand-logo__img {
   width: 100%;
   height: 100%;

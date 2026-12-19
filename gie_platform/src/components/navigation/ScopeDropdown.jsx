@@ -29,6 +29,7 @@ export default function ScopeDropdown({
   onChange,
   options = [],
   placeholder = "Sélectionner",
+  displayLabel = "",
   disabled = false,
   tone = "groupe",
   "aria-label": ariaLabel,
@@ -43,7 +44,7 @@ export default function ScopeDropdown({
   const [pos, setPos] = useState({ top: 0, left: 0, width: 0 });
 
   const selected = options.find((o) => String(o.value) === String(value));
-  const displayTitle = selected?.label || placeholder;
+  const displayTitle = displayLabel || selected?.label || placeholder;
 
   const reposition = () => {
     const el = triggerRef.current;
@@ -187,10 +188,10 @@ export default function ScopeDropdown({
         <span
           className={cn(
             "scope-dropdown__value",
-            !selected && "scope-dropdown__value--placeholder",
+            !displayLabel && !selected && "scope-dropdown__value--placeholder",
           )}
         >
-          <ScopeLabel option={selected} fallback={placeholder} />
+          {displayLabel || <ScopeLabel option={selected} fallback={placeholder} />}
         </span>
         <ChevronDown
           className={cn(

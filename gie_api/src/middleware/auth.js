@@ -5,6 +5,7 @@ import {
   ACCESS_NONE,
   ACCESS_READ,
   ACCESS_WRITE,
+  COMPANY_ACTION_KEYS,
   COMPANY_STAFF_ROLES,
   COMPANY_USER,
   EMPLOYEE,
@@ -136,6 +137,22 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  */
 function moduleAllows(level, needWrite) {
   return level === ACCESS_WRITE || (!needWrite && level === ACCESS_READ);
+}
+
+/** Actions RH permises : toutes pour l'admin et le responsable RH, selon le rôle pour un gestionnaire. */
+export async function companyActionsFor(user) {
+  if (user?.role !== COMPANY_USER) {
+    return Object.fromEntries(COMPANY_ACTION_KEYS.map((key) => [key, true]));
+  }
+  return (await getCompanyUserAccess(user.sub)).actions;
+}
+
+export function requireCompanyAction(actionKey) {
+  return async (req, res, next) => {
+    const actions = await companyActionsFor(req.user);
+    if (actions[actionKey]) return next();
+    return res.status(403).json({ message: "Votre rôle ne permet pas cette action" });
+  };
 }
 
 export function requireModuleAccess(moduleKey, { openRead = false } = {}) {

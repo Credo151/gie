@@ -16,6 +16,8 @@ import {
   updateEmploye,
 } from "../../services/employesService";
 import { buildEmployesListTableColumns } from "./employesListTableColumns";
+import authService from "../../services/authService";
+import { canCompanyAction } from "../../constants/platformRoles";
 
 const FILTRES_STATUT = ["", "Actif", "Inactif", "En congé", "Suspendu"];
 const FILTRES_CONTRAT = ["", "CDI", "CDD", "Stage", "Intérim"];
@@ -144,10 +146,12 @@ export default function ListeEmployes() {
         menuOpenId,
         setMenuOpenId,
         navigate,
-        onDeleteRow: (row) => {
-          setSelectedId(row.id);
-          setDeleteOpen(true);
-        },
+        onDeleteRow: canCompanyAction(authService.getUser(), "employes_supprimer")
+          ? (row) => {
+              setSelectedId(row.id);
+              setDeleteOpen(true);
+            }
+          : null,
         onToggleStatus: async (row) => {
           const newStatus = row.statut === "Actif" ? "Inactif" : "Actif";
           try {

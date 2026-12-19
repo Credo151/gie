@@ -51,7 +51,9 @@ export default function BrandLogo({
     : "Logo entreprise";
 
   return (
-    <div className={`brand-logo ${className}`.trim()}>
+    <div
+      className={`brand-logo${logoUrl ? " brand-logo--wide" : ""} ${className}`.trim()}
+    >
       {logoUrl ? (
         <span
           className="brand-logo__mark logo-circle brand-logo__mark--image"
@@ -64,7 +66,7 @@ export default function BrandLogo({
           G
         </span>
       )}
-      {!compact ? (
+      {!compact && !logoUrl ? (
         <div className={`brand-logo__text ${titleClassName}`.trim()}>
           <span className="brand-logo__line">Gestion intégrée</span>
           <span className="brand-logo__line">des entreprises</span>

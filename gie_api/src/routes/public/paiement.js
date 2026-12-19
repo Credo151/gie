@@ -2,9 +2,8 @@ import { Router } from "express";
 import {
   confirmPaiementByToken,
   getFactureByPayToken,
+  openHostedPaymentSession,
 } from "../../services/facturesService.js";
-import { clientIpFromRequest } from "../../utils/requestMeta.js";
-
 const router = Router();
 
 function publicView(facture) {
@@ -15,6 +14,9 @@ function publicView(facture) {
     client: facture.client,
     total: facture.total,
     statut: facture.statut,
+    solde: facture.solde,
+    soldeAffiche: facture.soldeAffiche,
+    devise: facture.devise,
     paiement,
   };
 }
@@ -27,10 +29,19 @@ router.get("/paiement/:token", async (req, res) => {
   return res.json(publicView(facture));
 });
 
+router.post("/paiement/:token/session", async (req, res) => {
+  try {
+    return res.status(201).json(await openHostedPaymentSession(req.params.token));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
 router.post("/paiement/:token/confirmer", async (req, res) => {
   try {
     const facture = await confirmPaiementByToken(req.params.token, {
-      ipAddress: clientIpFromRequest(req),
+      reference: req.body?.reference || "",
+      sessionId: req.body?.sessionId || "",
     });
     return res.json(publicView(facture));
   } catch (err) {

@@ -1,4 +1,5 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
+import { subsidiaryAwareHeaders } from "./subsidiaryContext";
 import {
   formatMatricule,
   maxMatriculeSequenceForPrefix,
@@ -139,13 +140,13 @@ export async function updateEntrepriseProfile(profile) {
 }
 
 /** @returns {Promise<{ companyName: string, matriculePrefix: string, nextMatriculePreview: string }>} */
-export async function getEntrepriseSettings() {
+export async function getEntrepriseSettings({ scoped = false } = {}) {
   if (USE_MOCK_JSON) {
     return toPublicSettings(readMockSettings());
   }
 
   const res = await fetch(`${API_BASE_URL}/settings/entreprise`, {
-    headers: authHeaders(),
+    headers: scoped ? subsidiaryAwareHeaders(authHeaders()) : authHeaders(),
   });
   if (!res.ok) throw new Error("Impossible de charger la configuration entreprise");
   return res.json();

@@ -22,7 +22,7 @@ export const invoiceActions = [
   { id: "annuler", icon: XIcon, label: "Annuler la facture" },
   { id: "telecharger", icon: DownloadIcon, label: "Télécharger facture" },
   { id: "imprimer", icon: PrinterIcon, label: "Imprimer la facture" },
-  { id: "payer", icon: CoinsIcon, label: "Payer la facture" },
+  { id: "payer", icon: CoinsIcon, label: "Encaisser" },
   { id: "relanceMail", icon: MailIcon, label: "Faire une relance par mail" },
   { id: "relanceSms", icon: PhoneIcon, label: "Faire une relance par SMS" },
   { id: "supprimer", icon: TrashIcon, label: "Supprimer la facture", variant: "danger" },

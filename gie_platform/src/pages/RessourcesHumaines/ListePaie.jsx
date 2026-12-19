@@ -8,17 +8,28 @@ import ZebraDataTable from "../../components/ui/ZebraDataTable";
 import TablePagination from "../../components/ui/TablePagination";
 import BulletinPaiePreviewModal from "../../components/features/ressources-humaines/BulletinPaiePreviewModal";
 import {
-  computeMasseSalariale,
-  formatMontantFcfa,
   getBulletins,
   MOIS_LABELS,
+  recalculateBulletins,
   updateBulletinStatut,
 } from "../../services/paieService";
+import { getEntrepriseSettings } from "../../services/entrepriseService";
+import { getExchangeRates } from "../../services/exchangeRateService";
+import { SUBSIDIARY_CONTEXT_EVENT } from "../../services/subsidiaryContext";
+import { getDeviseForPays } from "../../constants/countriesCurrencies";
+import {
+  formatCurrency,
+  formatTotalsByCurrency,
+  payrollMassInCurrency,
+} from "../../utils/currency";
+import { hasPayrollBreakdown, payrollBreakdown } from "../../utils/payrollBreakdown";
 import { getEmployeById } from "../../services/employesService";
 import SystemNoticeModal from "../../components/ui/SystemNoticeModal";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import { downloadBulletinPaiePdf } from "../../utils/bulletinPaiePdf";
 import { buildPaieListTableColumns } from "./paieListTableColumns";
+import authService from "../../services/authService";
+import { canCompanyAction } from "../../constants/platformRoles";
 
 const ANNEES = [2026, 2025, 2024];
 const DEPARTEMENTS_FILTER = [
@@ -35,6 +46,7 @@ const DEPARTEMENTS_FILTER = [
 ];
 
 export default function ListePaie() {
+  const peutValider = canCompanyAction(authService.getUser(), "paie_valider");
   const [searchParams, setSearchParams] = useSearchParams();
   const employeFilterId = searchParams.get("employeId") || "";
   const now = new Date();
@@ -54,6 +66,10 @@ export default function ListePaie() {
   const [validatingId, setValidatingId] = useState(null);
   const [bulkValidateOpen, setBulkValidateOpen] = useState(false);
   const [bulkValidating, setBulkValidating] = useState(false);
+  const [recalculating, setRecalculating] = useState(false);
+  const [companyCurrency, setCompanyCurrency] = useState("XOF");
+  const [companyCountry, setCompanyCountry] = useState("");
+  const [exchange, setExchange] = useState(null);
 
   const reload = useCallback(() => {
     const filters = { departement: departement || undefined };
@@ -82,7 +98,30 @@ export default function ListePaie() {
 
   useEffect(() => {
     reload();
+    window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, reload);
+    return () => window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, reload);
   }, [reload]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadCurrency = () => {
+      Promise.all([
+        getEntrepriseSettings({ scoped: true }).catch(() => null),
+        getExchangeRates().catch(() => null),
+      ]).then(([settings, rates]) => {
+        if (cancelled) return;
+        setCompanyCurrency(getDeviseForPays(settings?.country) || "XOF");
+        setCompanyCountry(settings?.country || "");
+        setExchange(rates);
+      });
+    };
+    loadCurrency();
+    window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, loadCurrency);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, loadCurrency);
+    };
+  }, []);
 
   useEffect(() => {
     setPage(1);
@@ -94,7 +133,17 @@ export default function ListePaie() {
     return items.slice(start, start + perPage);
   }, [items, page]);
 
-  const masseSalariale = useMemo(() => computeMasseSalariale(items), [items]);
+  const masseSalariale = useMemo(
+    () => payrollMassInCurrency(items, companyCurrency, exchange),
+    [items, companyCurrency, exchange],
+  );
+  const breakdown = useMemo(
+    () =>
+      hasPayrollBreakdown(companyCountry)
+        ? payrollBreakdown(items, companyCurrency, exchange)
+        : null,
+    [companyCountry, items, companyCurrency, exchange],
+  );
   const publiesCount = useMemo(
     () => items.filter((b) => b.statut === "Validé" || b.statut === "Payé").length,
     [items],
@@ -205,16 +254,38 @@ export default function ListePaie() {
     }
   }, [pendingBulletins, reload]);
 
+  const handleRecalculate = useCallback(async () => {
+    setRecalculating(true);
+    try {
+      const payload = employeFilterId
+        ? { employeId: employeFilterId }
+        : { mois, annee };
+      const { updatedCount = 0 } = (await recalculateBulletins(payload)) || {};
+      await reload();
+      setNoticeTitle("Bulletins recalculés");
+      setNoticeMessage(
+        `${updatedCount} bulletin(s) en attente repris avec les salaires et règles fiscales actuels.`,
+      );
+      setNoticeOpen(true);
+    } catch (err) {
+      setNoticeTitle("Recalcul impossible");
+      setNoticeMessage(err.message || "Impossible de recalculer les bulletins.");
+      setNoticeOpen(true);
+    } finally {
+      setRecalculating(false);
+    }
+  }, [employeFilterId, mois, annee, reload]);
+
   const columns = useMemo(
     () =>
       buildPaieListTableColumns({
         onView: (row) => setPreviewBulletin(row),
         onSendMail: (row) => handleSendMail(row),
         onDownload: (row) => downloadBulletinPaiePdf(row),
-        onValidate: (row) => setPendingValidate(row),
+        onValidate: peutValider ? (row) => setPendingValidate(row) : null,
         validatingId,
       }),
-    [handleSendMail, validatingId],
+    [handleSendMail, validatingId, peutValider],
   );
 
   return (
@@ -257,14 +328,26 @@ export default function ListePaie() {
         actions={
           <>
             {enAttenteCount > 0 ? (
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => setBulkValidateOpen(true)}
-                disabled={bulkValidating}
-              >
-                Valider tout ({enAttenteCount})
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={handleRecalculate}
+                  disabled={recalculating || bulkValidating}
+                >
+                  {recalculating ? "Recalcul..." : "Recalculer"}
+                </button>
+                {peutValider ? (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => setBulkValidateOpen(true)}
+                    disabled={bulkValidating || recalculating}
+                  >
+                    Valider tout ({enAttenteCount})
+                  </button>
+                ) : null}
+              </>
             ) : null}
             <ExporterButton
               data={exportRows}
@@ -287,13 +370,71 @@ export default function ListePaie() {
         }
       />
 
+      {breakdown ? (
+      <div className="rh-paie-summary rh-paie-summary--breakdown">
+        <div className="rh-paie-summary__card rh-paie-summary__card--total">
+          <span className="rh-paie-summary__label">Masse salariale (brut)</span>
+          <strong className="rh-paie-summary__value">
+            {breakdown.complete ? formatCurrency(breakdown.masse, breakdown.currency) : "—"}
+          </strong>
+          <span className="rh-paie-summary__hint">
+            {periodeLabel} · {items.length} bulletin{items.length > 1 ? "s" : ""}
+            {enAttenteCount > 0 ? ` · ${enAttenteCount} en attente` : ""}
+            {breakdown.complete && breakdown.horsBrut
+              ? ` · dont ${formatCurrency(breakdown.horsBrut, breakdown.currency)} hors brut`
+              : ""}
+          </span>
+        </div>
+        {breakdown.postes.map((poste) => (
+          <div key={poste.key} className="rh-paie-summary__card">
+            <span className="rh-paie-summary__label">{poste.label}</span>
+            <strong className="rh-paie-summary__value">
+              {breakdown.complete ? formatCurrency(poste.total, breakdown.currency) : "—"}
+            </strong>
+            <span className="rh-paie-summary__hint">
+              {poste.key === "net"
+                ? "reçu par les employés"
+                : poste.arrondiBase && breakdown.complete
+                  ? `base ${formatCurrency(poste.base, breakdown.currency)} (arrondie au millier)`
+                  : poste.key.startsWith("rubrique:") || ["cnss", "its", "vps"].includes(poste.key)
+                    ? "part salarié"
+                    : "retenu sur les salaires"}
+            </span>
+          </div>
+        ))}
+        <div className="rh-paie-summary__card rh-paie-summary__card--aside">
+          <span className="rh-paie-summary__label">Charges patronales</span>
+          <strong className="rh-paie-summary__value">
+            {breakdown.complete ? formatCurrency(breakdown.chargesPatronales, breakdown.currency) : "—"}
+          </strong>
+          <span className="rh-paie-summary__hint">
+            en plus du brut · coût total{" "}
+            {breakdown.complete ? formatCurrency(breakdown.coutTotal, breakdown.currency) : "—"}
+          </span>
+        </div>
+      </div>
+      ) : (
       <div className="rh-paie-summary">
         <div className="rh-paie-summary__card">
           <span className="rh-paie-summary__label">Masse salariale</span>
+          {masseSalariale.mixed ? (
+            <span className="rh-paie-summary__breakdown">
+              {formatTotalsByCurrency(
+                Object.fromEntries(masseSalariale.entries),
+                masseSalariale.currency,
+              ).join(" · ")}
+            </span>
+          ) : null}
           <strong className="rh-paie-summary__value">
-            {formatMontantFcfa(masseSalariale)}
+            {masseSalariale.converted == null
+              ? "—"
+              : formatCurrency(masseSalariale.converted, masseSalariale.currency)}
           </strong>
-          <span className="rh-paie-summary__hint">{periodeLabel}</span>
+          <span className="rh-paie-summary__hint">
+            {masseSalariale.mixed
+              ? `${periodeLabel} · converti en ${masseSalariale.currency}`
+              : periodeLabel}
+          </span>
         </div>
         <div className="rh-paie-summary__card">
           <span className="rh-paie-summary__label">Publiés</span>
@@ -310,6 +451,7 @@ export default function ListePaie() {
           <span className="rh-paie-summary__hint">à valider avant publication</span>
         </div>
       </div>
+      )}
 
       {filtersOpen ? (
       <div id="rh-paie-filters" className="rh-list-filters rh-paie-filters">

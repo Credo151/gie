@@ -146,6 +146,7 @@ export function runMigrations(db) {
   ensurePresencesTable(db);
   ensureEvaluationsTable(db);
   ensureFacturesTables(db);
+  ensureCommercialCycleTables(db);
   ensureCodesPromoTable(db);
   ensureClientsTables(db);
   ensureProjectsTables(db);
@@ -619,6 +620,89 @@ function ensureFacturePayTokenColumn(db) {
   );
 }
 
+function ensureCommercialCycleTables(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS notes_credit (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      numero TEXT NOT NULL,
+      date TEXT,
+      client TEXT NOT NULL DEFAULT '',
+      client_id INTEGER,
+      facture_id INTEGER,
+      facture_numero TEXT,
+      motif TEXT,
+      montant_ht REAL NOT NULL DEFAULT 0,
+      montant_tva REAL NOT NULL DEFAULT 0,
+      montant_ttc REAL NOT NULL DEFAULT 0,
+      total TEXT NOT NULL DEFAULT '0',
+      devise TEXT,
+      statut TEXT NOT NULL DEFAULT 'Émise',
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (facture_id) REFERENCES factures(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_notes_credit_company
+      ON notes_credit (company_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS note_credit_lignes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      note_id INTEGER NOT NULL,
+      company_id INTEGER NOT NULL,
+      nom TEXT NOT NULL DEFAULT '',
+      quantite TEXT NOT NULL DEFAULT '',
+      prix_unitaire TEXT NOT NULL DEFAULT '',
+      tva TEXT NOT NULL DEFAULT '0',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      FOREIGN KEY (note_id) REFERENCES notes_credit(id) ON DELETE CASCADE,
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS encaissements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      facture_id INTEGER NOT NULL,
+      montant REAL NOT NULL,
+      devise TEXT,
+      mode TEXT NOT NULL,
+      reference TEXT NOT NULL,
+      statut TEXT NOT NULL DEFAULT 'confirmé',
+      provider TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (facture_id) REFERENCES factures(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_encaissements_facture
+      ON encaissements (company_id, facture_id, statut);
+
+    CREATE TABLE IF NOT EXISTS abonnements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      client TEXT NOT NULL DEFAULT '',
+      client_id INTEGER,
+      libelle TEXT NOT NULL,
+      montant TEXT NOT NULL DEFAULT '0',
+      montant_valeur REAL NOT NULL DEFAULT 0,
+      devise TEXT,
+      periodicite TEXT NOT NULL DEFAULT 'Mensuel',
+      date_debut TEXT,
+      prochaine_echeance TEXT,
+      statut TEXT NOT NULL DEFAULT 'Actif',
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_abonnements_company
+      ON abonnements (company_id, created_at);
+  `);
+}
+
 function ensureCodesPromoTable(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS codes_promo (
@@ -741,6 +825,102 @@ function ensureProduitsTable(db) {
 
     CREATE INDEX IF NOT EXISTS idx_produits_company
       ON produits (company_id, deleted_at);
+
+    CREATE TABLE IF NOT EXISTS product_categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT,
+      parent_id INTEGER,
+      status TEXT NOT NULL DEFAULT 'Actif',
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (parent_id) REFERENCES product_categories(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_product_categories_company
+      ON product_categories (company_id, deleted_at);
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_product_categories_company_name
+      ON product_categories (company_id, lower(name))
+      WHERE deleted_at IS NULL;
+
+    INSERT OR IGNORE INTO product_categories (company_id, name, status)
+    SELECT company_id, MIN(trim(category)), 'Actif'
+    FROM produits
+    WHERE deleted_at IS NULL
+      AND category IS NOT NULL
+      AND trim(category) <> ''
+    GROUP BY company_id, lower(trim(category));
+
+    CREATE TABLE IF NOT EXISTS product_warehouses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'Physique',
+      location TEXT,
+      capacity TEXT,
+      manager TEXT,
+      status TEXT NOT NULL DEFAULT 'Actif',
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_product_warehouses_company
+      ON product_warehouses (company_id, deleted_at);
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_product_warehouses_company_name
+      ON product_warehouses (company_id, lower(name))
+      WHERE deleted_at IS NULL;
+
+    CREATE TABLE IF NOT EXISTS product_stock (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      warehouse_id INTEGER NOT NULL,
+      product_id INTEGER NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (warehouse_id) REFERENCES product_warehouses(id),
+      FOREIGN KEY (product_id) REFERENCES produits(id)
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_product_stock_place
+      ON product_stock (warehouse_id, product_id);
+
+    CREATE INDEX IF NOT EXISTS idx_product_stock_company
+      ON product_stock (company_id, product_id);
+
+    CREATE TABLE IF NOT EXISTS stock_movements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      reference TEXT NOT NULL,
+      product_id INTEGER NOT NULL,
+      movement_type TEXT NOT NULL,
+      from_warehouse_id INTEGER,
+      to_warehouse_id INTEGER NOT NULL,
+      quantity INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Actif',
+      moved_at TEXT NOT NULL,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (product_id) REFERENCES produits(id),
+      FOREIGN KEY (from_warehouse_id) REFERENCES product_warehouses(id),
+      FOREIGN KEY (to_warehouse_id) REFERENCES product_warehouses(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_stock_movements_company
+      ON stock_movements (company_id, deleted_at, moved_at);
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_movements_reference
+      ON stock_movements (company_id, reference)
+      WHERE deleted_at IS NULL;
   `);
 }
 

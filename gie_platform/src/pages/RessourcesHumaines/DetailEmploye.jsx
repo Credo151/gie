@@ -15,6 +15,8 @@ import {
   buildSalaryEvolutionPoints,
   getDernierSalaireDisplay,
 } from "../../utils/salaryDisplay";
+import authService from "../../services/authService";
+import { canCompanyAction } from "../../constants/platformRoles";
 import "../../styles/rh-detail-employe.css";
 
 function formatPhone(cc, num) {
@@ -98,6 +100,7 @@ function InfoRow({ label, value }) {
 export default function DetailEmploye() {
   const { employeId } = useParams();
   const navigate = useNavigate();
+  const voitSalaires = canCompanyAction(authService.getUser(), "salaires_voir");
   const [employe, setEmploye] = useState(null);
   const [rhData, setRhData] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -305,9 +308,11 @@ export default function DetailEmploye() {
             <span>{p.email || "—"}</span>
           </p>
           <div className="rh-employe-profile-actions">
-            <button type="button" className="rh-employe-btn rh-employe-btn--primary">
-              Ajouter une prime
-            </button>
+            {voitSalaires ? (
+              <button type="button" className="rh-employe-btn rh-employe-btn--primary">
+                Ajouter une prime
+              </button>
+            ) : null}
             <button
               type="button"
               className="rh-employe-btn rh-employe-btn--outline"
@@ -315,13 +320,15 @@ export default function DetailEmploye() {
             >
               Fichier d&apos;embauche
             </button>
-            <button
-              type="button"
-              className="rh-employe-btn rh-employe-btn--outline"
-              onClick={() => navigate(`/admin/rh/paie?employeId=${employe.id}`)}
-            >
-              Liste des bulletin
-            </button>
+            {voitSalaires ? (
+              <button
+                type="button"
+                className="rh-employe-btn rh-employe-btn--outline"
+                onClick={() => navigate(`/admin/rh/paie?employeId=${employe.id}`)}
+              >
+                Liste des bulletin
+              </button>
+            ) : null}
           </div>
         </div>
       </section>
@@ -347,33 +354,37 @@ export default function DetailEmploye() {
           </div>
         </article>
 
-        <article className="rh-employe-summary-card rh-employe-summary-card--salary">
-          <div>
-            <h3 className="rh-employe-summary-card__title">Dernier salaire</h3>
-            <p className="rh-employe-summary-card__date">{lastSalary.date}</p>
-          </div>
-          <p className="rh-employe-summary-card__amount">{lastSalary.amount}</p>
-        </article>
+        {voitSalaires ? (
+          <article className="rh-employe-summary-card rh-employe-summary-card--salary">
+            <div>
+              <h3 className="rh-employe-summary-card__title">Dernier salaire</h3>
+              <p className="rh-employe-summary-card__date">{lastSalary.date}</p>
+            </div>
+            <p className="rh-employe-summary-card__amount">{lastSalary.amount}</p>
+          </article>
+        ) : null}
       </section>
 
       <section className="rh-employe-panels-row">
-        <article className="rh-employe-panel">
-          <header className="rh-employe-panel__head">
-            <h3>Evolution de salaire</h3>
-            <label className="rh-employe-panel__period">
-              <span className="visually-hidden">Période</span>
-              <select
-                className="crm-select"
-                value={chartPeriod}
-                onChange={(e) => setChartPeriod(e.target.value)}
-              >
-                <option value="mois">Ce mois</option>
-                <option value="annee">Cette année</option>
-              </select>
-            </label>
-          </header>
-          <SalaryEvolutionChart points={salaryPoints} devise={salaryDevise} />
-        </article>
+        {voitSalaires ? (
+          <article className="rh-employe-panel">
+            <header className="rh-employe-panel__head">
+              <h3>Evolution de salaire</h3>
+              <label className="rh-employe-panel__period">
+                <span className="visually-hidden">Période</span>
+                <select
+                  className="crm-select"
+                  value={chartPeriod}
+                  onChange={(e) => setChartPeriod(e.target.value)}
+                >
+                  <option value="mois">Ce mois</option>
+                  <option value="annee">Cette année</option>
+                </select>
+              </label>
+            </header>
+            <SalaryEvolutionChart points={salaryPoints} devise={salaryDevise} />
+          </article>
+        ) : null}
 
         <article className="rh-employe-panel rh-employe-panel--requests">
           <h3>Demande à valider</h3>

@@ -3,9 +3,9 @@ import authService from "../../services/authService";
 import {
   formatBulletinMoisLabel,
   formatBulletinPeriodeRange,
-  formatMontantFcfa,
   getBulletins,
 } from "../../services/paieService";
+import { bulletinCurrency, formatCurrency } from "../../utils/currency";
 import ZebraDataTable from "../../components/ui/ZebraDataTable";
 import BulletinPaiePreviewModal from "../../components/features/ressources-humaines/BulletinPaiePreviewModal";
 import { downloadBulletinPaiePdf } from "../../utils/bulletinPaiePdf";
@@ -88,7 +88,7 @@ export default function MesBulletinsRh() {
               <li key={row.id} className="employee-mobile-card">
                 <div className="employee-mobile-card__head">
                   <strong>{formatBulletinMoisLabel(row)}</strong>
-                  <span>{formatMontantFcfa(row.netAPayer)}</span>
+                  <span>{formatCurrency(row.netAPayer, bulletinCurrency(row))}</span>
                 </div>
                 <p className="employee-mobile-card__meta">
                   Période {formatBulletinPeriodeRange(row)}

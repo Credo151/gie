@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   authenticate,
+  requireCompanyAction,
   requireCompanyStaff,
   requireModuleAccess,
   requireRole,
@@ -13,12 +14,18 @@ import {
   generateBulletinsForMonth,
   getBulletinById,
   listBulletins,
+  recalculateBulletins,
   updateBulletinStatut,
 } from "../../services/paieService.js";
 
 const router = Router();
 
-router.use(authenticate, requireCompanyStaff, requireModuleAccess("rh"));
+router.use(
+  authenticate,
+  requireCompanyStaff,
+  requireModuleAccess("rh"),
+  requireCompanyAction("salaires_voir"),
+);
 
 async function getCompanyId(req, res) {
   try {
@@ -144,6 +151,27 @@ router.post("/generate", requireRole(...COMPANY_MANAGER_ROLES), async (req, res)
 });
 
 /**
+ * Recalcule les bulletins « En attente » avec les salaires et paramètres fiscaux actuels.
+ */
+router.post("/recalculate", requireRole(...COMPANY_MANAGER_ROLES), async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+
+  const { mois = null, annee = null, employeId = null } = req.body || {};
+
+  try {
+    const updatedCount = await recalculateBulletins(companyId, {
+      mois,
+      annee,
+      employeId,
+    });
+    return res.json({ updatedCount });
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
  * @openapi
  * /api/rh/paie/{id}:
  *   get:
@@ -201,7 +229,7 @@ router.get("/:id", async (req, res) => {
  *       200:
  *         description: Bulletin mis à jour
  */
-router.patch("/:id/statut", async (req, res) => {
+router.patch("/:id/statut", requireCompanyAction("paie_valider"), async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
 
