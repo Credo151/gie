@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import bcrypt from "bcryptjs";
 import { config } from "../src/config.js";
 import { closeDb, initDb, tx } from "../src/db/client.js";
+import { assertDestructiveSeedAllowed } from "../src/utils/destructiveSeedGuard.js";
 import { replaceCompanyDocuments } from "../src/services/documentsService.js";
 import { replaceCompanyDepartements } from "../src/services/departementsService.js";
 import { replaceCompanyOffres } from "../src/services/offresService.js";
@@ -386,6 +387,7 @@ async function seedAll(employes, conges) {
  * (sauf exécution CLI directe en bas de fichier).
  */
 export async function runSeed({ init = true } = {}) {
+  assertDestructiveSeedAllowed("seed");
   if (init) await initDb();
   await tx((db) => ensureDemoCompany(db));
 

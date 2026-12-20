@@ -1,5 +1,7 @@
 import { Router } from "express";
 import crypto from "crypto";
+import { config } from "../config.js";
+import { assertDestructiveSeedAllowed } from "../utils/destructiveSeedGuard.js";
 import { runSeed } from "../../scripts/seed.js";
 import { runDemoPrepare } from "../../scripts/demo-prepare.js";
 
@@ -46,6 +48,10 @@ function secretsEqual(expected, provided) {
  *         description: Échec du seed
  */
 router.post("/reset", async (req, res) => {
+  if (config.isProduction) {
+    return res.status(404).json({ message: "Route introuvable" });
+  }
+
   const expected = readConfiguredSecret();
   if (!expected) {
     return res.status(404).json({ message: "Route introuvable" });
@@ -57,6 +63,7 @@ router.post("/reset", async (req, res) => {
   }
 
   try {
+    assertDestructiveSeedAllowed("POST /api/demo/reset");
     const seedStats = await runSeed({ init: false });
     await runDemoPrepare({ init: false });
     return res.json({

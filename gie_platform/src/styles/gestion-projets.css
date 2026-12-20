@@ -362,6 +362,18 @@
   height: 48px;
 }
 
+.nouvelle-projet-modal__input[aria-invalid="true"],
+.nouvelle-projet-modal__input[aria-invalid="true"]:focus {
+  border-color: #d92d20;
+}
+
+.nouvelle-projet-modal__date-error {
+  margin: -8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #b42318;
+}
+
 .nouvelle-projet-modal__input::placeholder,
 .nouvelle-projet-modal__textarea::placeholder,
 .nouvelle-projet-modal__members-input::placeholder {
@@ -393,6 +405,26 @@
 
 .nouvelle-projet-modal__row2 .nouvelle-projet-modal__field {
   min-width: 0;
+}
+
+/* Cover + description côte à côte : la description prend la hauteur de la cover */
+.nouvelle-projet-modal__row2--cover {
+  align-items: stretch;
+}
+
+.nouvelle-projet-modal__field--grow {
+  display: flex;
+  flex-direction: column;
+}
+
+.nouvelle-projet-modal__field--grow .nouvelle-projet-modal__textarea {
+  flex: 1;
+  min-height: 140px;
+  resize: none;
+}
+
+.nouvelle-projet-modal__row2 .nouvelle-projet-modal__cover-row {
+  flex-wrap: wrap;
 }
 
 @media (max-width: 520px) {

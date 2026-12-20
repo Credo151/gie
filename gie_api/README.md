@@ -15,14 +15,24 @@ cp .env.example .env
 npm run dev
 ```
 
-### Seed (super-admin réel + comptes / données démo)
+### Données initiales (local vs production)
+
+**En développement local (SQLite, `DATABASE_URL` absent)** :
 
 ```bash
 rm -f data/gie.sqlite data/gie.sqlite-wal data/gie.sqlite-shm
-npm run demo:reset    # seed + paie / CA fictifs (préféré pour une démo)
-# ou : npm run seed && npm run demo:prepare
+npm run demo:reset    # seed + paie / CA fictifs (préféré pour le dev / démo)
+# ou : npm run seed:demo && npm run demo:prepare
 npm run dev
 ```
+
+**En production (base vierge uniquement — non destructif)** :
+
+```bash
+SUPER_ADMIN_PASSWORD="<mot-de-passe-fort>" npm run create-super-admin
+```
+
+> Garde-fous actifs : `seed`, `seed:demo`, `demo:reset`, `demo:prepare` et `purge-pg` refusent de s'exécuter si `NODE_ENV=production`, ou si `DATABASE_URL` est défini sans `ALLOW_DESTRUCTIVE_SEED=yes`. La route `/api/demo/reset` n'est jamais montée en production.
 
 Déploiement Vercel démo (reseed Postgres après push) : `gie_platform/src/docs/DEPLOY_DEMO.md`.
 

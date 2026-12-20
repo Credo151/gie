@@ -1,15 +1,21 @@
 import React, { useState } from "react";
-import { IconAttach, IconMic, IconSend, IconSmiley } from "../icons/ProjectUiIcons";
+import { IconSend } from "../icons/ProjectUiIcons";
 
-export default function ChatComposer({ onSend }) {
+export default function ChatComposer({ onSend, disabled = false }) {
   const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const t = text.trim();
-    if (!t) return;
-    onSend?.(t);
-    setText("");
+    if (!t || sending || disabled) return;
+    setSending(true);
+    try {
+      await onSend?.(t);
+      setText("");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -20,21 +26,17 @@ export default function ChatComposer({ onSend }) {
           className="chat-composer__input"
           placeholder="Tapez quelque chose..."
           value={text}
+          maxLength={4000}
+          disabled={disabled}
           onChange={(e) => setText(e.target.value)}
         />
-        <div className="chat-composer__tools">
-          <button type="button" className="chat-composer__tool" aria-label="Émojis">
-            <IconSmiley />
-          </button>
-          <button type="button" className="chat-composer__tool" aria-label="Note vocale">
-            <IconMic />
-          </button>
-          <button type="button" className="chat-composer__tool" aria-label="Pièce jointe">
-            <IconAttach />
-          </button>
-        </div>
       </div>
-      <button type="submit" className="chat-composer__send" aria-label="Envoyer">
+      <button
+        type="submit"
+        className="chat-composer__send"
+        aria-label="Envoyer"
+        disabled={disabled || sending || !text.trim()}
+      >
         <IconSend />
       </button>
     </form>

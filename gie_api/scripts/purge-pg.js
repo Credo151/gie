@@ -6,6 +6,9 @@
  */
 import "dotenv/config";
 import pg from "pg";
+import { assertDestructiveSeedAllowed } from "../src/utils/destructiveSeedGuard.js";
+
+assertDestructiveSeedAllowed("purge-pg");
 
 const url = process.env.DATABASE_URL;
 if (!url) {

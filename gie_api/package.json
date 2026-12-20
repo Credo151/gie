@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "node --watch-path=./src src/index.js",
     "start": "node src/index.js",
+    "create-super-admin": "node scripts/create-super-admin.js",
     "seed": "node scripts/seed.js",
+    "seed:demo": "node scripts/seed.js",
     "seed:minimal": "node scripts/seed.js",
     "demo:prepare": "node scripts/demo-prepare.js",
     "demo:reset": "node scripts/demo-reset.js",

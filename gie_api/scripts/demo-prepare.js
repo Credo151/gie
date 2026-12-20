@@ -13,6 +13,7 @@
 import path from "path";
 import { fileURLToPath } from "url";
 import { closeDb, initDb, many, one, run } from "../src/db/client.js";
+import { assertDestructiveSeedAllowed } from "../src/utils/destructiveSeedGuard.js";
 import { createFacture } from "../src/services/facturesService.js";
 import { getFiscalSettings, saveFiscalSettings } from "../src/services/fiscalConfigService.js";
 import { generateBulletinsForMonth } from "../src/services/paieService.js";
@@ -159,6 +160,7 @@ function previousMonths(count, from = new Date()) {
  * sauf exécution CLI directe.
  */
 export async function runDemoPrepare({ init = true } = {}) {
+  assertDestructiveSeedAllowed("demo:prepare");
   if (init) await initDb();
   await run("UPDATE companies SET country = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [
     DEMO_COUNTRY,

@@ -2,7 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import SurfaceModal from "../../components/ui/SurfaceModal";
 import StatusPill from "../../components/ui/StatusPill";
 import { getEmployes } from "../../services/employesService";
-import { computeProjectStatusFromDates } from "../../services/projetService";
+import {
+  computeProjectStatusFromDates,
+  isValidProjectDate,
+  PROJECT_DATE_MAX,
+  PROJECT_DATE_MIN,
+} from "../../services/projetService";
 import "../../styles/produits.css";
 import "../../styles/gestion-projets.css";
 
@@ -56,10 +61,24 @@ export default function NouveauProjetModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  const dateError = useMemo(() => {
+    if (dateDebut && !isValidProjectDate(dateDebut)) return "Date de début invalide.";
+    if (dateFin && !isValidProjectDate(dateFin)) return "Date de fin invalide.";
+    if (dateDebut && dateFin && dateFin < dateDebut) {
+      return "La date de fin ne peut pas être antérieure à la date de début.";
+    }
+    return "";
+  }, [dateDebut, dateFin]);
+
   const statut = useMemo(
     () => computeProjectStatusFromDates(dateDebut, dateFin),
     [dateDebut, dateFin],
   );
+
+  const onDateDebutChange = (value) => {
+    setDateDebut(value);
+    if (value && dateFin && isValidProjectDate(value) && dateFin < value) setDateFin("");
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -185,8 +204,8 @@ export default function NouveauProjetModal({
       setError("Le nom du projet est requis.");
       return;
     }
-    if (dateDebut && dateFin && dateFin < dateDebut) {
-      setError("La date de fin doit être postérieure à la date de début.");
+    if (dateError) {
+      setError(dateError);
       return;
     }
     if (!chefId) {
@@ -256,8 +275,11 @@ export default function NouveauProjetModal({
             <input
               type="date"
               value={dateDebut}
-              onChange={(e) => setDateDebut(e.target.value)}
+              min={PROJECT_DATE_MIN}
+              max={PROJECT_DATE_MAX}
+              onChange={(e) => onDateDebutChange(e.target.value)}
               className="nouvelle-projet-modal__input"
+              aria-invalid={dateError.startsWith("Date de début") || undefined}
             />
           </label>
           <label className="nouvelle-projet-modal__field">
@@ -265,21 +287,34 @@ export default function NouveauProjetModal({
             <input
               type="date"
               value={dateFin}
-              min={dateDebut || undefined}
+              min={dateDebut && isValidProjectDate(dateDebut) ? dateDebut : PROJECT_DATE_MIN}
+              max={PROJECT_DATE_MAX}
               onChange={(e) => setDateFin(e.target.value)}
               className="nouvelle-projet-modal__input"
+              aria-invalid={(dateError && !dateError.startsWith("Date de début")) || undefined}
             />
           </label>
         </div>
+        {dateError ? (
+          <p className="nouvelle-projet-modal__date-error" role="alert">{dateError}</p>
+        ) : null}
 
         <div className="nouvelle-projet-modal__field nouvelle-projet-modal__field--statut">
           <span className="nouvelle-projet-modal__label">Statut</span>
           <div className="nouvelle-projet-modal__statut-row">
-            <StatusPill status={statut} tone={statusTone(statut)} />
-            <span className="nouvelle-projet-modal__statut-hint">
-              Calculé automatiquement selon la date de début
-              {dateFin ? " et la date de fin" : ""}.
-            </span>
+            {dateError ? (
+              <span className="nouvelle-projet-modal__statut-hint">
+                Corrigez les dates pour calculer le statut.
+              </span>
+            ) : (
+              <>
+                <StatusPill status={statut} tone={statusTone(statut)} />
+                <span className="nouvelle-projet-modal__statut-hint">
+                  Calculé automatiquement selon la date de début
+                  {dateFin ? " et la date de fin" : ""}.
+                </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -362,68 +397,70 @@ export default function NouveauProjetModal({
           </div>
         ) : null}
 
-        <div className="nouvelle-projet-modal__field">
-          <span className="nouvelle-projet-modal__label">Cover</span>
-          <div className="nouvelle-projet-modal__cover">
-            {coverUrl ? (
-              <div
-                className="nouvelle-projet-modal__cover-preview"
-                style={{ backgroundImage: `url(${coverUrl})` }}
-                role="img"
-                aria-label={coverName || "Cover du projet"}
-              />
-            ) : (
-              <div className="nouvelle-projet-modal__cover-empty">
-                Aucune image sélectionnée
-              </div>
-            )}
-            <div className="nouvelle-projet-modal__cover-row">
-              <input
-                ref={coverInputRef}
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={onCoverChange}
-              />
-              <input
-                type="text"
-                readOnly
-                className="nouvelle-projet-modal__input nouvelle-projet-modal__cover-file"
-                value={coverName || ""}
-                placeholder="Aucune image sélectionnée"
-                onClick={() => coverInputRef.current?.click()}
-                aria-label="Fichier cover"
-              />
-              <button
-                type="button"
-                className="nouvelle-projet-modal__btn nouvelle-projet-modal__btn--cancel"
-                onClick={() => coverInputRef.current?.click()}
-              >
-                Choisir une image
-              </button>
+        <div className="nouvelle-projet-modal__row2 nouvelle-projet-modal__row2--cover">
+          <div className="nouvelle-projet-modal__field">
+            <span className="nouvelle-projet-modal__label">Cover</span>
+            <div className="nouvelle-projet-modal__cover">
               {coverUrl ? (
+                <div
+                  className="nouvelle-projet-modal__cover-preview"
+                  style={{ backgroundImage: `url(${coverUrl})` }}
+                  role="img"
+                  aria-label={coverName || "Cover du projet"}
+                />
+              ) : (
+                <div className="nouvelle-projet-modal__cover-empty">
+                  Aucune image sélectionnée
+                </div>
+              )}
+              <div className="nouvelle-projet-modal__cover-row">
+                <input
+                  ref={coverInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={onCoverChange}
+                />
+                <input
+                  type="text"
+                  readOnly
+                  className="nouvelle-projet-modal__input nouvelle-projet-modal__cover-file"
+                  value={coverName || ""}
+                  placeholder="Aucune image sélectionnée"
+                  onClick={() => coverInputRef.current?.click()}
+                  aria-label="Fichier cover"
+                />
                 <button
                   type="button"
-                  className="nouvelle-projet-modal__btn nouvelle-projet-modal__btn--ghost"
-                  onClick={clearCover}
+                  className="nouvelle-projet-modal__btn nouvelle-projet-modal__btn--cancel"
+                  onClick={() => coverInputRef.current?.click()}
                 >
-                  Retirer
+                  Choisir une image
                 </button>
-              ) : null}
+                {coverUrl ? (
+                  <button
+                    type="button"
+                    className="nouvelle-projet-modal__btn nouvelle-projet-modal__btn--ghost"
+                    onClick={clearCover}
+                  >
+                    Retirer
+                  </button>
+                ) : null}
+              </div>
             </div>
           </div>
-        </div>
 
-        <label className="nouvelle-projet-modal__field">
-          <span className="nouvelle-projet-modal__label">Description</span>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Objectifs, périmètre…"
-            className="nouvelle-projet-modal__textarea"
-            rows={4}
-          />
-        </label>
+          <label className="nouvelle-projet-modal__field nouvelle-projet-modal__field--grow">
+            <span className="nouvelle-projet-modal__label">Description</span>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Objectifs, périmètre…"
+              className="nouvelle-projet-modal__textarea"
+              rows={4}
+            />
+          </label>
+        </div>
 
         {error ? (
           <p className="admin-feedback" style={{ color: "#ed3c14" }}>
@@ -443,7 +480,7 @@ export default function NouveauProjetModal({
           <button
             type="submit"
             className="nouvelle-projet-modal__btn nouvelle-projet-modal__btn--save"
-            disabled={!nomProjet.trim() || saving}
+            disabled={!nomProjet.trim() || saving || Boolean(dateError)}
           >
             {saving ? "Enregistrement…" : "Enregistrer"}
           </button>

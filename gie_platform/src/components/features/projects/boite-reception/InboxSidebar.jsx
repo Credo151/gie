@@ -5,6 +5,8 @@ import InboxTaskListItem from "./InboxTaskListItem";
 
 export default function InboxSidebar({
   threads,
+  loading = false,
+  error = "",
   filter,
   onFilterChange,
   selectedThreadId,
@@ -20,6 +22,15 @@ export default function InboxSidebar({
         <InboxStatusTabs filter={filter} onChange={onFilterChange} />
       </div>
       <div className="inbox-sidebar__list">
+        {error ? <p className="inbox-sidebar__note inbox-sidebar__note--error">{error}</p> : null}
+        {!error && loading && threads.length === 0 ? (
+          <p className="inbox-sidebar__note">Chargement…</p>
+        ) : null}
+        {!error && !loading && threads.length === 0 ? (
+          <p className="inbox-sidebar__note">
+            {filter === "termine" ? "Aucun projet terminé." : "Aucun projet en cours."}
+          </p>
+        ) : null}
         {threads.map((thread) => (
           <InboxTaskListItem
             key={thread.id}

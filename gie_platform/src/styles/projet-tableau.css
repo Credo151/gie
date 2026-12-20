@@ -1,80 +1,24 @@
 /* Vue détail projet — tableau Kanban (maquette) */
 
-/* Fond bord à bord : la sidebar (z-index 55) reste au-dessus à gauche */
-.dashboard-layout:has(.projet-tableau) {
-  background: transparent;
-}
-
-/* Colonne principale : fond plein écran, y compris derrière la topbar */
-.main-content:has(.projet-tableau) {
-  background: transparent;
-  position: relative;
-}
-
-.main-content:has(.projet-tableau) > .topbar {
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: none;
-}
-
-.main-content:has(.projet-tableau) .content-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  position: relative;
-  z-index: 2;
-}
-
 .projet-tableau {
-  position: relative;
-  margin: 0;
   padding: 0 0 28px;
-  flex: 1;
-  min-height: calc(100vh - 140px);
-  border-radius: 0;
-  overflow: hidden;
-}
-
-/* Image calée sur la zone projet, sans déborder sur la sidebar */
-.projet-tableau__bg {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.projet-tableau__bg-dim {
-  position: absolute;
-  inset: 0;
-  background: rgba(15, 28, 32, 0.28);
-  z-index: 1;
-  pointer-events: none;
 }
 
 .projet-tableau__inner {
-  position: relative;
-  z-index: 2;
   max-width: 1400px;
   margin: 0 auto;
-  padding: 0 16px;
   box-sizing: border-box;
 }
 
 .projet-tableau__crumb {
   font-size: 13px;
-  color: #f5f0e8;
-  margin-bottom: 16px;
-  text-shadow: none;
+  color: rgba(30, 58, 138, 0.6);
+  margin-bottom: 12px;
 }
 
 .projet-tableau__crumb a {
   color: inherit;
   text-decoration: none;
-  opacity: 0.92;
 }
 
 .projet-tableau__crumb a:hover {
@@ -83,33 +27,62 @@
 
 .projet-tableau__crumb-sep {
   margin: 0 6px;
-  opacity: 0.75;
+  opacity: 0.6;
 }
 
 .projet-tableau__crumb-current {
-  color: #fff8e7;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
   font-weight: 600;
 }
 
-.projet-tableau__toolbar {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  align-self: stretch;
-  gap: 24px;
-  padding: 12px;
+/* Espace projet : la couverture remplit toute la zone (en-tête + colonnes), sans en sortir */
+.projet-tableau__stage {
+  position: relative;
+  padding: 16px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.2);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  margin-bottom: 22px;
+  overflow: hidden;
+  min-height: calc(100vh - 190px);
+  background-color: #1f2937;
+  box-sizing: border-box;
+}
+
+.projet-tableau__stage-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.projet-tableau__stage-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0) 30%, rgba(15, 23, 42, 0.1) 100%);
+  pointer-events: none;
+}
+
+.projet-tableau__stage > :not(.projet-tableau__stage-bg):not(.projet-tableau__stage-shade) {
+  position: relative;
+}
+
+.projet-tableau__cover {
+  display: flex;
+  align-items: flex-end;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.35);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   box-sizing: border-box;
 }
 
 .projet-tableau__toolbar-row {
+  position: relative;
   display: flex;
   flex-direction: row;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
@@ -118,14 +91,20 @@
 
 .projet-tableau__toolbar-left {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 14px;
-  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.projet-tableau__toolbar-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 
 .projet-tableau__back {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 4px;
   border: none;
   background: var(--Couleurs-Blanc, #fff);
@@ -150,32 +129,45 @@
 
 .projet-tableau__toolbar-title {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .projet-tableau__toolbar-tableau {
-  color: var(--Couleurs-Primaire-950, #1E3A8A);
-  font-size: 1.15rem;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.projet-tableau__toolbar-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 16px;
-  border-radius: 4px;
-  background: var(--Couleurs-Primaire-50, #EFF6FF);
-  color: var(--Couleurs-Primaire-950, #1E3A8A);
-  font-size: 0.95rem;
+.projet-tableau__cover-name {
+  margin: 0;
+  color: #fff;
+  font-size: 1.5rem;
   font-weight: 700;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projet-tableau__cover-meta {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.projet-tableau__sort-note {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #fff;
 }
 
 .projet-tableau__inbox {
   display: flex;
-  padding: 10px 16px 10px 12px;
+  padding: 9px 14px 9px 12px;
   justify-content: center;
   align-items: center;
   gap: 4px;
@@ -212,9 +204,9 @@
 }
 
 .projet-tableau__column {
-  background: rgba(245, 245, 245, 0.88);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: rgba(248, 250, 252, 0.72);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   border-radius: 4px;
   padding: 14px 12px 16px;
   border: 1px solid rgba(255, 255, 255, 0.5);
@@ -272,13 +264,13 @@
   justify-content: center;
   margin-bottom: 12px;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.35);
+  background: #fff;
   color: #6b635c;
   transition: background 0.15s ease;
 }
 
 .projet-tableau__add-slot:hover {
-  background: rgba(255, 255, 255, 0.55);
+  background: #eff6ff;
 }
 
 .projet-tableau__add-slot span {

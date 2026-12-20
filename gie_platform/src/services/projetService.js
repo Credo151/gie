@@ -74,6 +74,18 @@ export function normalizeProject(raw) {
 }
 
 /** Statut dérivé des dates : avant début → En attente ; après fin → Terminé ; sinon Actif. */
+export const PROJECT_DATE_MIN = "2000-01-01";
+export const PROJECT_DATE_MAX = "2100-12-31";
+
+/** Date ISO AAAA-MM-JJ réelle (pas de 31/02) et dans la plage autorisée. */
+export function isValidProjectDate(value) {
+  const s = String(value || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) return false;
+  return s >= PROJECT_DATE_MIN && s <= PROJECT_DATE_MAX;
+}
+
 export function computeProjectStatusFromDates(startDate, endDate) {
   const today = new Date().toISOString().slice(0, 10);
   const start = String(startDate || "").trim();

@@ -1,32 +1,35 @@
 import React from "react";
 
-const AVATAR_URLS = [
-  "https://i.pravatar.cc/80?img=12",
-  "https://i.pravatar.cc/80?img=32",
-  "https://i.pravatar.cc/80?img=45",
-];
+function initials(name) {
+  const parts = String(name || "?").trim().split(/\s+/).filter(Boolean);
+  return (parts[0]?.[0] || "?").concat(parts[1]?.[0] || "").toUpperCase();
+}
 
-export default function ChatMessage({ message, avatarIndex = 0 }) {
+/** Heure du jour, ou jour + heure pour un message plus ancien. */
+function formatTime(iso) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  const hour = date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  if (date.toDateString() === new Date().toDateString()) return hour;
+  return `${date.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })} ${hour}`;
+}
+
+export default function ChatMessage({ message }) {
   return (
-    <article className="chat-message">
-      <img
-        className="chat-message__avatar"
-        src={AVATAR_URLS[avatarIndex % AVATAR_URLS.length]}
-        alt=""
-      />
+    <article className={`chat-message${message.mine ? " chat-message--mine" : ""}`}>
+      <span className="chat-message__avatar" aria-hidden>
+        {initials(message.author)}
+      </span>
       <div className="chat-message__content">
         <header className="chat-message__head">
-          <span className="chat-message__author">{message.author}</span>
-          <span className="chat-message__time">{message.time}</span>
+          <span className="chat-message__author">
+            {message.mine ? "Vous" : message.author}
+          </span>
+          <time className="chat-message__time" dateTime={message.createdAt}>
+            {formatTime(message.createdAt)}
+          </time>
         </header>
         <p className="chat-message__text">{message.text}</p>
-        {message.attachments?.length > 0 ? (
-          <div className="chat-message__attachments">
-            {message.attachments.map((att) => (
-              <img key={att.id} src={att.url} alt={att.label} className="chat-message__img" />
-            ))}
-          </div>
-        ) : null}
       </div>
     </article>
   );

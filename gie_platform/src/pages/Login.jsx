@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { REGISTER } from "../constants/routes";
+import { API_BASE_URL } from "../services/dataConfig";
 import authService from "../services/authService";
 import { getHomeRouteForUser } from "../utils/authRedirect";
 import BrandLogo from "../components/navigation/BrandLogo";
@@ -11,6 +12,25 @@ import "../styles/styles.css";
 import "../styles/sidebar.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LOCAL_API = /localhost|127\.0\.0\.1/.test(API_BASE_URL);
+
+/** Raccourcis visibles uniquement quand l'API est en local. */
+const LOCAL_ACCOUNTS = LOCAL_API
+  ? [
+      {
+        id: "entreprise",
+        label: "Entreprise",
+        email: "kpgroup@kpolygone.com",
+        password: "bBWp.MfZ4dSqepf",
+      },
+      {
+        id: "employe",
+        label: "Employé",
+        email: "jvirchy@gmail.com",
+        password: "jE6nB97nuW.WQ5v",
+      },
+    ]
+  : [];
 
 export default function Login() {
   const navigate = useNavigate();
@@ -24,11 +44,10 @@ export default function Login() {
     setDocumentTitle("Connexion");
   }, []);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const connect = async (nextEmail, nextPassword) => {
     setError("");
 
-    const trimmed = email.trim().toLowerCase();
+    const trimmed = nextEmail.trim().toLowerCase();
     if (!trimmed) {
       setError("Veuillez entrer votre adresse e-mail");
       return;
@@ -38,7 +57,7 @@ export default function Login() {
       return;
     }
 
-    if (!password.trim()) {
+    if (!nextPassword.trim()) {
       setError("Veuillez entrer votre mot de passe");
       return;
     }
@@ -46,7 +65,7 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const response = await authService.login(trimmed, password);
+      const response = await authService.login(trimmed, nextPassword);
       authService.setLoginSource("production");
       navigate(getHomeRouteForUser(response.user));
     } catch (err) {
@@ -54,6 +73,17 @@ export default function Login() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    connect(email, password);
+  };
+
+  const connectAccount = (account) => {
+    setEmail(account.email);
+    setPassword(account.password);
+    connect(account.email, account.password);
   };
 
   return (
@@ -132,6 +162,22 @@ export default function Login() {
             {loading ? "Connexion..." : "Je me connecte"}
           </button>
         </div>
+
+        {LOCAL_ACCOUNTS.length ? (
+          <div className="login-quick-access" aria-label="Comptes locaux">
+            {LOCAL_ACCOUNTS.map((account) => (
+              <button
+                key={account.id}
+                type="button"
+                className={`login-quick-btn${email === account.email ? " is-active" : ""}`}
+                onClick={() => connectAccount(account)}
+                disabled={loading}
+              >
+                {account.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         <p className="login-register-hint">
           Nouvelle entreprise ?{" "}

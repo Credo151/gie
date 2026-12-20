@@ -10,7 +10,7 @@ export default function InboxTaskListItem({ thread, active, onSelect }) {
     >
       <span className="inbox-task-item__icon-wrap">
         <IconSmiley />
-        <span className="inbox-task-item__dot" aria-hidden />
+        {thread.unread > 0 ? <span className="inbox-task-item__dot" aria-hidden /> : null}
       </span>
       <span className="inbox-task-item__body">
         <span className="inbox-task-item__head">
@@ -19,7 +19,9 @@ export default function InboxTaskListItem({ thread, active, onSelect }) {
             <span className="inbox-task-item__badge">{thread.unread}</span>
           ) : null}
         </span>
-        <span className="inbox-task-item__preview">{thread.preview}</span>
+        <span className="inbox-task-item__preview">
+          {thread.preview || "Aucun message pour le moment"}
+        </span>
       </span>
     </button>
   );

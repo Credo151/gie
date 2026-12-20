@@ -8,6 +8,7 @@
  */
 import "dotenv/config";
 import { initDb, many, one, tx, closeDb } from "../src/db/client.js";
+import { assertDestructiveSeedAllowed } from "../src/utils/destructiveSeedGuard.js";
 import { reserveNextMatricule } from "../src/services/companySettingsService.js";
 import { createEmployeeUserAccount } from "../src/services/usersService.js";
 
@@ -91,6 +92,7 @@ function buildFormData(emp, matricule) {
 }
 
 async function main() {
+  assertDestructiveSeedAllowed("seed-kpolygone-employes");
   await initDb();
 
   const companies = await many(`

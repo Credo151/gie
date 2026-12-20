@@ -150,6 +150,7 @@ export function runMigrations(db) {
   ensureCodesPromoTable(db);
   ensureClientsTables(db);
   ensureProjectsTables(db);
+  ensureProjectMessagesTables(db);
   ensureProduitsTable(db);
   ensureContratsTable(db);
   ensureAgendaTable(db);
@@ -921,6 +922,33 @@ function ensureProduitsTable(db) {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_movements_reference
       ON stock_movements (company_id, reference)
       WHERE deleted_at IS NULL;
+  `);
+}
+
+/** Messagerie des projets : un fil par projet + dernier message lu par utilisateur. */
+function ensureProjectMessagesTables(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS project_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL,
+      company_id INTEGER NOT NULL,
+      author_user_id INTEGER NOT NULL,
+      author_name TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_project_messages_project
+      ON project_messages (project_id, id);
+
+    CREATE TABLE IF NOT EXISTS project_message_reads (
+      project_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      last_read_id INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (project_id, user_id),
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
   `);
 }
 

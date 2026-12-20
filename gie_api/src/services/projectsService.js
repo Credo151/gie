@@ -7,6 +7,28 @@ function httpError(status, message) {
 }
 
 const STATUSES = new Set(["Actif", "En attente", "Terminé"]);
+const DATE_MIN = "2000-01-01";
+const DATE_MAX = "2100-12-31";
+const DATE_KEYS = ["startDate", "start_date", "deadline", "endDate"];
+
+function isValidIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) return false;
+  return value >= DATE_MIN && value <= DATE_MAX;
+}
+
+function assertValidProjectDates({ startDate, deadline }) {
+  if (startDate && !isValidIsoDate(startDate)) {
+    throw httpError(400, "Date de début invalide (format AAAA-MM-JJ, entre 2000 et 2100).");
+  }
+  if (deadline && !isValidIsoDate(deadline)) {
+    throw httpError(400, "Date de fin invalide (format AAAA-MM-JJ, entre 2000 et 2100).");
+  }
+  if (startDate && deadline && deadline < startDate) {
+    throw httpError(400, "La date de fin ne peut pas être antérieure à la date de début.");
+  }
+}
 const PRIORITIES = new Set(["Élevé", "Moyen", "Faible"]);
 const COLUMNS = new Set(["todo", "doing", "done"]);
 
@@ -221,6 +243,7 @@ function projectInsertParams(companyId, fields, id = null) {
 export async function createProject(companyId, payload = {}) {
   const fields = normalizeProject(payload);
   if (!fields.name) throw httpError(400, "Le nom du projet est requis");
+  assertValidProjectDates(fields);
 
   const { id } = await run(
     `INSERT INTO projects (
@@ -251,6 +274,7 @@ export async function updateProject(id, companyId, payload = {}) {
 
   const fields = normalizeProject(payload, existing);
   if (!fields.name) throw httpError(400, "Le nom du projet est requis");
+  if (DATE_KEYS.some((k) => payload[k] !== undefined)) assertValidProjectDates(fields);
 
   await run(
     `UPDATE projects SET

@@ -347,132 +347,134 @@ export default function ProjetTableau() {
 
   return (
     <div className="projet-tableau">
-      <div className="projet-tableau__bg" style={{ backgroundImage: `url(${backgroundImageUrl})` }} aria-hidden />
-      <div className="projet-tableau__bg-dim" aria-hidden />
-
       <div className="projet-tableau__inner">
         <nav className="projet-tableau__crumb" aria-label="Fil d’Ariane">
           <Link to="/admin/gestion-projets">Gestion projets</Link>
           <span className="projet-tableau__crumb-sep">/</span>
           <Link to="/admin/gestion-projets">Listes des projets</Link>
           <span className="projet-tableau__crumb-sep">/</span>
-          <span className="projet-tableau__crumb-current">Projets {project.name}</span>
+          <span className="projet-tableau__crumb-current">{project.name}</span>
         </nav>
 
-        <header className="projet-tableau__toolbar">
-          <div className="projet-tableau__toolbar-row">
-            <div className="projet-tableau__toolbar-left">
-              <button type="button" className="projet-tableau__back" onClick={() => navigate("/admin/gestion-projets")} aria-label="Retour">
-                <IconBackArrow />
-              </button>
-              <div className="projet-tableau__toolbar-title">
-                <span className="projet-tableau__toolbar-tableau">Tableau</span>
-                <span className="projet-tableau__toolbar-pill">
-                  {project.name}
-                  {locked ? " · Verrouillé" : ""}
-                </span>
+        <div className="projet-tableau__stage">
+          <div className="projet-tableau__stage-bg" style={{ backgroundImage: `url(${backgroundImageUrl})` }} aria-hidden />
+          <div className="projet-tableau__stage-shade" aria-hidden />
+          <header className="projet-tableau__cover">
+            <div className="projet-tableau__toolbar-row">
+              <div className="projet-tableau__toolbar-left">
+                <button type="button" className="projet-tableau__back" onClick={() => navigate("/admin/gestion-projets")} aria-label="Retour">
+                  <IconBackArrow />
+                </button>
+                <div className="projet-tableau__toolbar-title">
+                  <span className="projet-tableau__toolbar-tableau">Tableau</span>
+                  <h2 className="projet-tableau__cover-name">{project.name}</h2>
+                  <span className="projet-tableau__cover-meta">
+                    {project.status || "Actif"}
+                    {locked ? " · Verrouillé" : ""}
+                    {project.nextSessionAt ? ` · Séance : ${project.nextSessionAt}` : ""}
+                  </span>
+                </div>
+              </div>
+              <div className="projet-tableau__toolbar-actions">
+                <button
+                  type="button"
+                  className="projet-tableau__inbox"
+                  onClick={async () => {
+                    try {
+                      await updateProject(project.id, { locked: !locked });
+                      reload();
+                    } catch (e) {
+                      window.alert(e?.message || "Verrouillage impossible.");
+                    }
+                  }}
+                >
+                  {locked ? "Déverrouiller" : "Verrouiller"}
+                </button>
+                <button type="button" className="projet-tableau__inbox" onClick={() => setInboxOpen(true)}>
+                  <IconInbox />
+                  Boîte de réception
+                </button>
               </div>
             </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              {project.nextSessionAt ? (
-                <span style={{ fontSize: 13, color: "var(--Couleurs-Primaire-950, #1E3A8A)" }}>
-                  Séance : {project.nextSessionAt}
-                </span>
-              ) : null}
-              <button
-                type="button"
-                className="projet-tableau__inbox"
-                onClick={async () => {
-                  try {
-                    await updateProject(project.id, { locked: !locked });
-                    reload();
-                  } catch (e) {
-                    window.alert(e?.message || "Verrouillage impossible.");
-                  }
-                }}
-              >
-                {locked ? "Déverrouiller" : "Verrouiller"}
-              </button>
-              <button type="button" className="projet-tableau__inbox" onClick={() => setInboxOpen(true)}>
-                <IconInbox />
-                Boîte de réception
-              </button>
-            </div>
+          </header>
+
+          {sortBy ? (
+            <p className="projet-tableau__sort-note">
+              Tri local : {sortBy === "priority" ? "priorité" : "titre"} (recliquer « Trier » pour changer)
+            </p>
+          ) : null}
+
+          <div className="projet-tableau__board">
+            {columns.map((col) => (
+              <section key={col.id} className="projet-tableau__column" aria-labelledby={`col-${col.id}`}>
+                <div className="projet-tableau__column-head">
+                  <div className="projet-tableau__column-title" id={`col-${col.id}`}>
+                    {col.title}
+                    <span className="projet-tableau__column-count">{col.count}</span>
+                  </div>
+                  <div className="projet-tableau__column-menu" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                    <RowActionsMenu
+                      open={colMenuId === col.id}
+                      onOpenChange={(v) => setColMenuId(v ? col.id : null)}
+                      panelClassName="gestion-projets-actions-panel"
+                      items={[
+                        { key: "rename", label: "Renommer la colonne", icon: "edit" },
+                        { key: "sort", label: "Trier les cartes", icon: "refresh" },
+                        { key: "archive", label: "Archiver la colonne", icon: "trash", danger: true },
+                      ]}
+                      onAction={(key) => handleColumnAction(key, col)}
+                    />
+                  </div>
+                </div>
+
+                <div className="projet-tableau__cards">
+                  {col.showAddSlot ? (
+                    <button
+                      type="button"
+                      className="projet-tableau__add-slot"
+                      aria-label="Ajouter une tâche"
+                      onClick={() => {
+                        if (locked) {
+                          window.alert("Projet verrouillé.");
+                          return;
+                        }
+                        setTaskFormInitial(null);
+                        setTaskFormColumn(col.id);
+                        setTaskFormOpen(true);
+                      }}
+                    >
+                      <span aria-hidden>+</span>
+                    </button>
+                  ) : null}
+                  {col.tasks.map((task) => (
+                    <KanbanTaskCard
+                      key={task.id}
+                      task={task}
+                      menuOpenId={taskMenuId}
+                      setMenuOpenId={setTaskMenuId}
+                      locked={locked}
+                      onOpen={openTask}
+                      onEdit={(t) => {
+                        setTaskFormInitial(t);
+                        setTaskFormColumn(t.columnKey);
+                        setTaskFormOpen(true);
+                      }}
+                      onMove={handleMoveTask}
+                      onDelete={handleDeleteTask}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
           </div>
-        </header>
-
-        {sortBy ? (
-          <p style={{ color: "#fff", margin: "0 0 8px", fontSize: 13 }}>
-            Tri local : {sortBy === "priority" ? "priorité" : "titre"} (recliquer « Trier » pour changer)
-          </p>
-        ) : null}
-
-        <div className="projet-tableau__board">
-          {columns.map((col) => (
-            <section key={col.id} className="projet-tableau__column" aria-labelledby={`col-${col.id}`}>
-              <div className="projet-tableau__column-head">
-                <div className="projet-tableau__column-title" id={`col-${col.id}`}>
-                  {col.title}
-                  <span className="projet-tableau__column-count">{col.count}</span>
-                </div>
-                <div className="projet-tableau__column-menu" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                  <RowActionsMenu
-                    open={colMenuId === col.id}
-                    onOpenChange={(v) => setColMenuId(v ? col.id : null)}
-                    panelClassName="gestion-projets-actions-panel"
-                    items={[
-                      { key: "rename", label: "Renommer la colonne", icon: "edit" },
-                      { key: "sort", label: "Trier les cartes", icon: "refresh" },
-                      { key: "archive", label: "Archiver la colonne", icon: "trash", danger: true },
-                    ]}
-                    onAction={(key) => handleColumnAction(key, col)}
-                  />
-                </div>
-              </div>
-
-              <div className="projet-tableau__cards">
-                {col.showAddSlot ? (
-                  <button
-                    type="button"
-                    className="projet-tableau__add-slot"
-                    aria-label="Ajouter une tâche"
-                    onClick={() => {
-                      if (locked) {
-                        window.alert("Projet verrouillé.");
-                        return;
-                      }
-                      setTaskFormInitial(null);
-                      setTaskFormColumn(col.id);
-                      setTaskFormOpen(true);
-                    }}
-                  >
-                    <span aria-hidden>+</span>
-                  </button>
-                ) : null}
-                {col.tasks.map((task) => (
-                  <KanbanTaskCard
-                    key={task.id}
-                    task={task}
-                    menuOpenId={taskMenuId}
-                    setMenuOpenId={setTaskMenuId}
-                    locked={locked}
-                    onOpen={openTask}
-                    onEdit={(t) => {
-                      setTaskFormInitial(t);
-                      setTaskFormColumn(t.columnKey);
-                      setTaskFormOpen(true);
-                    }}
-                    onMove={handleMoveTask}
-                    onDelete={handleDeleteTask}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
         </div>
       </div>
 
-      <BoiteReceptionModal open={inboxOpen} onClose={() => setInboxOpen(false)} />
+      <BoiteReceptionModal
+        open={inboxOpen}
+        onClose={() => setInboxOpen(false)}
+        projectId={project?.id ?? null}
+      />
       <TaskFormModal
         open={taskFormOpen}
         onClose={() => setTaskFormOpen(false)}

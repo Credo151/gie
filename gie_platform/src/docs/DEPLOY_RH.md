@@ -32,7 +32,10 @@ NODE_ENV=production
 JWT_SECRET=<générer: openssl rand -hex 32>
 CORS_ORIGIN=https://app.exemple.com
 APP_PUBLIC_URL=https://app.exemple.com
-DATABASE_PATH=./data/gie.sqlite
+# PostgreSQL Neon (recommandé en production) :
+DATABASE_URL=postgres://utilisateur:motdepasse@ep-xxxx.neon.tech/neondb?sslmode=require
+# Ou SQLite local sur le VPS si pas de PostgreSQL :
+# DATABASE_PATH=./data/gie.sqlite
 ```
 
 Session : le navigateur reçoit un cookie **HttpOnly + Secure** `gie_session` (illisible en JavaScript). Conditions :
@@ -45,16 +48,17 @@ En production, les erreurs 500 renvoient un message générique avec un `errorId
 
 Taux de change des factures (devise de l'entreprise → devise du client, si elles diffèrent) : `GET /api/exchange-rates` interroge `open.er-api.com` (cache 60 min). Le serveur doit avoir un accès Internet sortant ; sinon les factures utilisent les derniers taux connus ou la parité fixe XOF/XAF (655,957).
 
-### Base initiale (super-admin + démo présentation)
+### Initialisation de la base de production (non destructive)
+
+- **Base existante (ex. Neon `GIE` déjà peuplée)** : **ne lancer aucune commande d'initialisation**. Au démarrage (`pm2 start`), `initDb()` applique uniquement les éventuelles nouvelles migrations SQL sans toucher aux données.
+- **Base totalement vierge** : créer uniquement le premier compte super-admin (aucune suppression, aucun jeu de démo injecté) :
 
 ```bash
-rm -f data/gie.sqlite data/gie.sqlite-wal data/gie.sqlite-shm
-npm run seed
-# → admin.gie@k-polygone.fr (/login)
-# → admin / admin123 + employe / employe123 (/connexxionn)
+SUPER_ADMIN_PASSWORD="<mot-de-passe-fort>" npm run create-super-admin
+# → crée admin.gie@k-polygone.fr uniquement si aucun super_admin n'existe encore
 ```
 
-`seed:minimal` est un alias de `seed` (même contenu).
+> **Attention** : ne jamais lancer `npm run seed`, `npm run seed:demo` ni `npm run demo:reset` sur un serveur de production (ces commandes sont d'ailleurs bloquées par garde-fou dès que `NODE_ENV=production`).
 
 ### PM2
 

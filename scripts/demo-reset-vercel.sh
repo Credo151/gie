@@ -61,14 +61,17 @@ fi
 
 # Mode CLI
 if [[ -z "${DATABASE_URL:-}" ]]; then
-  echo "DATABASE_URL manquant. Exemple :" >&2
-  echo "  vercel env pull gie_api/.env.vercel --environment=production" >&2
-  echo "  set -a && source gie_api/.env.vercel && set +a" >&2
-  echo "  ./scripts/demo-reset-vercel.sh --cli" >&2
+  echo "DATABASE_URL manquant. Exemple (base gie-demo UNIQUEMENT, jamais la prod) :" >&2
+  echo "  ALLOW_DESTRUCTIVE_SEED=yes NODE_ENV=development DATABASE_URL=postgres://… ./scripts/demo-reset-vercel.sh --cli" >&2
+  exit 1
+fi
+
+if [[ "${ALLOW_DESTRUCTIVE_SEED:-}" != "yes" ]]; then
+  echo "Refusé : définissez ALLOW_DESTRUCTIVE_SEED=yes après avoir vérifié que DATABASE_URL pointe vers gie-demo (et non la production)." >&2
   exit 1
 fi
 
 cd "$ROOT/gie_api"
-echo "→ npm run demo:reset (PostgreSQL)"
-npm run demo:reset
-echo "OK — recharger la démo Vercel."
+echo "→ npm run demo:reset (PostgreSQL — démo)"
+NODE_ENV=development ALLOW_DESTRUCTIVE_SEED=yes npm run demo:reset
+echo "OK — recharger la démo."

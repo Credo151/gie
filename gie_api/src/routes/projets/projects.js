@@ -5,7 +5,18 @@ import {
   requireModuleAccess,
   requireRole,
 } from "../../middleware/auth.js";
-import { COMPANY_MANAGER_ROLES } from "../../constants/roles.js";
+import {
+  ACCESS_NONE,
+  COMPANY_MANAGER_ROLES,
+  COMPANY_USER,
+} from "../../constants/roles.js";
+import { getCompanyUserAccess } from "../../services/companyTeamService.js";
+import {
+  listMessages,
+  listThreads,
+  markRead,
+  postMessage,
+} from "../../services/projectMessagesService.js";
 import { requireResolvedCompanyId } from "../../utils/companyScope.js";
 import { assertCompanyActive } from "../../services/companiesService.js";
 import {
@@ -39,6 +50,61 @@ const writeProjets = [
   requireModuleAccess("projets"),
   requireRole(...COMPANY_MANAGER_ROLES),
 ];
+
+/**
+ * Messagerie : tout membre du staff qui a accès au module Projets (même en
+ * lecture seule) peut lire et écrire, y compris sur un projet verrouillé.
+ */
+async function chatAccess(req, res, next) {
+  if (req.user?.role !== COMPANY_USER) return next();
+  const access = await getCompanyUserAccess(req.user.sub);
+  if ((access.permissions.projets || ACCESS_NONE) !== ACCESS_NONE) return next();
+  return res.status(403).json({ message: "Votre rôle ne donne pas accès aux projets" });
+}
+
+function chatRoute(handler) {
+  return async (req, res) => {
+    const companyId = await getCompanyId(req, res);
+    if (companyId == null) return undefined;
+    try {
+      return res.json(await handler(req, companyId));
+    } catch (err) {
+      return res.status(err.status || 500).json({ message: err.message });
+    }
+  };
+}
+
+router.get(
+  "/inbox/threads",
+  chatAccess,
+  chatRoute((req, companyId) => listThreads(companyId, Number(req.user.sub))),
+);
+
+router.get(
+  "/:id/messages",
+  chatAccess,
+  chatRoute((req, companyId) =>
+    listMessages(req.params.id, companyId, Number(req.user.sub), {
+      afterId: req.query.after,
+    }),
+  ),
+);
+
+router.post(
+  "/:id/messages",
+  chatAccess,
+  chatRoute((req, companyId) =>
+    postMessage(req.params.id, companyId, req.user, req.body?.text),
+  ),
+);
+
+router.post(
+  "/:id/messages/read",
+  chatAccess,
+  chatRoute((req, companyId) =>
+    markRead(req.params.id, companyId, Number(req.user.sub), req.body?.upToId),
+  ),
+);
 
 /**
  * @openapi

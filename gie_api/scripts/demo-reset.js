@@ -15,10 +15,12 @@
  * Ne jamais pointer DATABASE_URL vers une vraie production.
  */
 import { closeDb, initDb } from "../src/db/client.js";
+import { assertDestructiveSeedAllowed } from "../src/utils/destructiveSeedGuard.js";
 import { runSeed } from "./seed.js";
 import { runDemoPrepare } from "./demo-prepare.js";
 
 async function main() {
+  assertDestructiveSeedAllowed("demo:reset");
   const target = process.env.DATABASE_URL
     ? "PostgreSQL (DATABASE_URL)"
     : `SQLite (${process.env.DATABASE_PATH || "data/gie.sqlite"})`;

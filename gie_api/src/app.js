@@ -175,8 +175,10 @@ export function createApp() {
     res.json({ status: "ok" });
   });
 
-  // Reseed démo (activé seulement si DEMO_RESET_SECRET est défini).
-  app.use("/api/demo", demoResetRoutes);
+  // Reseed démo : jamais monté en production (NODE_ENV=production).
+  if (!config.isProduction) {
+    app.use("/api/demo", demoResetRoutes);
+  }
 
   app.use("/api/dashboard", dashboardRoutes);
   app.use("/api/auth", authRoutes);
