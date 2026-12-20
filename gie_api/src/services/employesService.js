@@ -1,4 +1,3 @@
-import bcrypt from "bcryptjs";
 import { nomDossierDepartement, rangerContratsEmploye } from "./documentsService.js";
 import { mapEmployeRow } from "../db.js";
 import { many, one, run, tx } from "../db/client.js";
@@ -10,8 +9,6 @@ import {
 } from "./usersService.js";
 import { reserveNextMatricule } from "./companySettingsService.js";
 import { sanitizeFileName, validateDocumentSource } from "../utils/fileUpload.js";
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const EMPLOYE_DOCUMENT_KEYS = ["contrat", "identite", "diplomes", "certificatMedical"];
 
@@ -389,109 +386,35 @@ export async function createEmploye(companyId, payload) {
 }
 
 /**
- * Portail employé : change l'e-mail de la fiche + du compte de connexion.
- * Exige le mot de passe actuel. Invalide les autres sessions (token_version).
+ * Applique un changement d'e-mail déjà validé (mot de passe vérifié, adresse
+ * confirmée par lien) sur la fiche RH et le compte de connexion de l'employé.
+ * Le compte `users` lui-même (token_version, journal) est géré par l'appelant,
+ * dans la transaction `db` fournie.
  */
-export async function changeOwnEmail(
-  companyId,
-  employeId,
-  { currentPassword, newEmail, confirmEmail },
-) {
+export async function applyEmployeeEmailChange(db, { companyId, employeId, email }) {
   const empId = Number(employeId);
-  const existing = await getEmployeById(empId, companyId);
-  if (!existing) {
-    const err = new Error("Fiche employé introuvable");
-    err.status = 404;
-    throw err;
-  }
-
-  const nextEmail = String(newEmail || "").trim().toLowerCase();
-  const confirm = String(confirmEmail || "").trim().toLowerCase();
-  if (!nextEmail || !confirm || !currentPassword) {
-    const err = new Error("Tous les champs sont requis");
-    err.status = 400;
-    throw err;
-  }
-  if (!EMAIL_PATTERN.test(nextEmail)) {
-    const err = new Error("L'adresse e-mail est invalide");
-    err.status = 400;
-    throw err;
-  }
-  if (nextEmail !== confirm) {
-    const err = new Error("La confirmation ne correspond pas au nouvel e-mail");
-    err.status = 400;
-    throw err;
-  }
-
-  const user = await one(
-    `SELECT id, email, password_hash AS "passwordHash", full_name AS "fullName"
-     FROM users
-     WHERE employee_id = ? AND company_id = ? AND role = 'employee'`,
+  const row = await db.one(
+    `SELECT id, form_data AS "formData" FROM employes
+     WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
     [empId, companyId],
   );
-  if (!user) {
-    const err = new Error("Compte de connexion introuvable");
-    err.status = 404;
-    throw err;
-  }
+  if (!row) return false;
 
-  if (!bcrypt.compareSync(String(currentPassword), user.passwordHash)) {
-    const err = new Error("Le mot de passe actuel est incorrect");
-    err.status = 400;
-    err.code = "INVALID_CURRENT_PASSWORD";
-    throw err;
+  let formData = {};
+  try {
+    const parsed =
+      typeof row.formData === "string" ? JSON.parse(row.formData) : row.formData;
+    if (parsed && typeof parsed === "object") formData = parsed;
+  } catch {
+    formData = {};
   }
+  formData.personnel = { ...(formData.personnel || {}), email };
 
-  if (nextEmail === String(user.email || "").trim().toLowerCase()) {
-    const err = new Error("Le nouvel e-mail doit être différent de l'actuel");
-    err.status = 400;
-    throw err;
-  }
-
-  const taken = await one(
-    `SELECT id FROM users WHERE lower(email) = ? AND id <> ?`,
-    [nextEmail, user.id],
+  await db.run(
+    `UPDATE employes
+     SET form_data = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
+    [JSON.stringify(formData), empId, companyId],
   );
-  if (taken) {
-    const err = new Error("Un compte existe déjà avec cet e-mail");
-    err.status = 409;
-    throw err;
-  }
-
-  const formData = {
-    ...(existing.formData && typeof existing.formData === "object"
-      ? existing.formData
-      : {}),
-  };
-  formData.personnel = {
-    ...(formData.personnel || {}),
-    email: nextEmail,
-  };
-
-  await tx(async (db) => {
-    await db.run(
-      `UPDATE employes
-       SET form_data = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
-      [JSON.stringify(formData), empId, companyId],
-    );
-
-    await syncEmployeeUserAccount(db, {
-      employeId: empId,
-      email: nextEmail,
-      fullName: existing.fullName,
-      companyId,
-    });
-
-    // Autres sessions invalidées ; la session courante devra être renouvelée côté client.
-    await db.run(
-      `UPDATE users
-       SET token_version = COALESCE(token_version, 0) + 1,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = ?`,
-      [user.id],
-    );
-  });
-
-  return getEmployeById(empId, companyId);
+  return true;
 }

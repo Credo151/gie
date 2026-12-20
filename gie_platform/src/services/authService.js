@@ -205,15 +205,22 @@ class AuthService {
     return data;
   }
 
-  /** Portail employé : change l'e-mail de connexion + fiche RH. */
+  /**
+   * Tous rôles : demande de changement d'e-mail de connexion. L'API envoie un
+   * lien de confirmation à la NOUVELLE adresse (et une alerte à l'ancienne) ;
+   * l'e-mail actuel reste valable tant que le lien n'est pas ouvert.
+   * @returns {Promise<{ pendingEmail: string, message: string, confirmationUrl?: string }>}
+   */
   async changeEmail({ currentPassword, newEmail, confirmEmail }) {
     if (USE_MOCK_JSON) {
       if (newEmail !== confirmEmail) {
         throw new Error("La confirmation ne correspond pas au nouvel e-mail");
       }
-      const user = { ...this.getUser(), email: String(newEmail).trim().toLowerCase() };
-      storeSession(user);
-      return { user, message: "E-mail modifié avec succès" };
+      const pendingEmail = String(newEmail).trim().toLowerCase();
+      return {
+        pendingEmail,
+        message: `Un e-mail de confirmation a été envoyé à ${pendingEmail} (simulation).`,
+      };
     }
 
     const response = await fetch(`${API_BASE_URL}/auth/change-email`, {
@@ -224,8 +231,26 @@ class AuthService {
     if (!response.ok) {
       throw await readError(response, "Impossible de changer l'e-mail");
     }
+    return response.json();
+  }
+
+  /** Lien reçu sur la nouvelle adresse : applique le changement (sessions révoquées). */
+  async confirmEmailChange(token) {
+    if (USE_MOCK_JSON) {
+      return { ok: true, message: "Adresse e-mail confirmée (simulation)." };
+    }
+
+    const response = await fetch(`${API_BASE_URL}/auth/confirm-email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    if (!response.ok) {
+      throw await readError(response, "Impossible de confirmer l'e-mail");
+    }
     const data = await response.json();
-    storeSession(data.user);
+    // Les sessions de ce compte sont révoquées côté API : on repart d'une session propre.
+    this.clearLocalSession();
     return data;
   }
 

@@ -83,8 +83,8 @@ export default function ChangeEmailForm({ currentEmail = "", onSuccess, onCancel
   return (
     <form className="pwd-form" onSubmit={handleSubmit} noValidate>
       <p className="pwd-form__forced-hint">
-        Cet e-mail sert à la <strong>connexion</strong> et apparaît sur votre
-        fiche RH. Confirmez avec votre mot de passe actuel.
+        Cet e-mail sert à la <strong>connexion</strong>. Un lien de confirmation
+        sera envoyé à la <strong>nouvelle adresse.</strong> 
       </p>
 
       {currentEmail ? (
@@ -177,7 +177,7 @@ export default function ChangeEmailForm({ currentEmail = "", onSuccess, onCancel
           </button>
         ) : null}
         <button type="submit" className="btn-primary" disabled={loading}>
-          {loading ? "Enregistrement…" : "Changer mon e-mail"}
+          {loading ? "Envoi…" : "Envoyer le lien de confirmation"}
         </button>
       </div>
     </form>

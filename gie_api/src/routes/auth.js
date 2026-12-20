@@ -14,12 +14,14 @@ import {
   ACCESS_NONE,
   ACCESS_WRITE,
   COMPANY_USER,
-  EMPLOYEE,
   PLATFORM_ADMIN_MODULE_KEYS,
   PLATFORM_FULL_ACCESS_ROLES,
   PLATFORM_STAFF_ROLES,
 } from "../constants/roles.js";
-import { changeOwnEmail } from "../services/employesService.js";
+import {
+  confirmEmailChange,
+  requestEmailChange,
+} from "../services/accountEmailService.js";
 import {
   getPlatformSettings,
   getUserPermissionsMap,
@@ -529,46 +531,38 @@ router.post("/change-password", authenticate, passwordChangeLimiter, async (req,
 });
 
 /**
- * Portail employé : change l'e-mail de connexion + fiche RH.
- * Renouvelle la session (token_version) comme le changement de mot de passe.
+ * Demande de changement d'e-mail (tous les rôles). Rien n'est modifié tant que
+ * la nouvelle adresse n'est pas confirmée : un lien part vers cette adresse et
+ * une alerte vers l'ancienne. La session courante reste valide.
  */
 router.post("/change-email", authenticate, passwordChangeLimiter, async (req, res) => {
-  if (req.user?.role !== EMPLOYEE || !req.user?.employeeId) {
-    return res.status(403).json({
-      message: "Changement d'e-mail réservé au portail employé",
-    });
-  }
-
-  const companyId = req.user.companyId;
-  if (companyId == null) {
-    return res.status(400).json({ message: "Entreprise non résolue" });
-  }
-
   try {
-    await assertCompanyActive(companyId);
-    const employe = await changeOwnEmail(companyId, req.user.employeeId, {
+    const userRow = await findUserById(req.user.sub);
+    if (!userRow) {
+      return res.status(401).json({ message: "Session invalide ou expirée" });
+    }
+    if (userRow.company_id != null) {
+      await assertCompanyActive(userRow.company_id);
+    }
+
+    const result = await requestEmailChange(userRow, {
       currentPassword: req.body?.currentPassword,
       newEmail: req.body?.newEmail,
       confirmEmail: req.body?.confirmEmail,
     });
 
-    const userRow = await findUserById(req.user.sub);
-    if (!userRow) {
-      return res.status(401).json({ message: "Session invalide ou expirée" });
-    }
-
     await logActivity({
-      type: "email_changed",
-      label: "E-mail modifié",
-      detail: userRow.email,
+      type: "email_change_requested",
+      label: "Changement d'e-mail demandé",
+      detail: `${userRow.email} → ${result.pendingEmail}`,
       actorId: userRow.id,
       actorName: userRow.full_name || userRow.username,
       ipAddress: req.ip,
     });
 
-    return sendSession(res, userRow, {
-      message: "E-mail modifié avec succès",
-      employe,
+    return res.json({
+      ...result,
+      message: `Un e-mail de confirmation a été envoyé à ${result.pendingEmail}. Le changement sera appliqué après confirmation.`,
     });
   } catch (err) {
     if (err.code === "INVALID_CURRENT_PASSWORD") {
@@ -577,6 +571,32 @@ router.post("/change-email", authenticate, passwordChangeLimiter, async (req, re
     return res.status(err.status || 500).json({
       ...(err.code ? { code: err.code } : {}),
       message: err.message || "Impossible de changer l'e-mail",
+    });
+  }
+});
+
+/**
+ * Confirmation du changement d'e-mail via le lien reçu sur la nouvelle adresse
+ * (public : le jeton signé fait foi). Toutes les sessions du compte sont
+ * révoquées ; l'utilisateur se reconnecte avec sa nouvelle adresse.
+ */
+router.post("/confirm-email", passwordChangeLimiter, async (req, res) => {
+  const token = String(req.body?.token || "").trim();
+  if (!token) {
+    return res.status(400).json({ message: "Lien invalide" });
+  }
+  try {
+    const { email } = await confirmEmailChange(token, { ipAddress: req.ip });
+    clearSessionCookie(res);
+    return res.json({
+      ok: true,
+      email,
+      message: "Adresse e-mail confirmée. Connectez-vous avec votre nouvelle adresse.",
+    });
+  } catch (err) {
+    return res.status(err.status || 500).json({
+      ...(err.code ? { code: err.code } : {}),
+      message: err.message || "Impossible de confirmer l'e-mail",
     });
   }
 });

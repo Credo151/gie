@@ -7,6 +7,7 @@ import {
   ChevronDown,
   KeyRound,
   LogOut,
+  Mail,
   Menu,
   Palette,
   UserRound,
@@ -26,6 +27,7 @@ import {
 } from "../../services/employeePortalService";
 import ProfileModal from "../features/profile/ProfileModal";
 import ChangePasswordModal from "../features/account/ChangePasswordModal";
+import ChangeEmailModal from "../features/account/ChangeEmailModal";
 import NotificationsPanel from "./NotificationsPanel";
 import { Avatar, DropdownMenu } from "../ui";
 import {
@@ -76,6 +78,7 @@ export default function Topbar({
   const [paletteSpinning, setPaletteSpinning] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isPasswordOpen, setIsPasswordOpen] = useState(false);
+  const [isEmailOpen, setIsEmailOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const employeePortal = isEmployee(authService.getUser());
   const [notifications, setNotifications] = useState(() =>
@@ -197,6 +200,11 @@ export default function Topbar({
       label: "Mon compte",
       onClick: () => setIsProfileOpen(true),
       icon: <UserRound size={16} aria-hidden />,
+    },
+    {
+      label: "Changer mon e-mail",
+      onClick: () => setIsEmailOpen(true),
+      icon: <Mail size={16} aria-hidden />,
     },
     {
       label: "Changer mon mot de passe",
@@ -358,6 +366,11 @@ export default function Topbar({
         <ChangePasswordModal
           isOpen={isPasswordOpen}
           onClose={() => setIsPasswordOpen(false)}
+        />
+        <ChangeEmailModal
+          isOpen={isEmailOpen}
+          onClose={() => setIsEmailOpen(false)}
+          currentEmail={user?.email || ""}
         />
       </div>
     </>

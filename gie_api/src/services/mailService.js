@@ -843,3 +843,98 @@ export async function sendAgendaNoticeEmail({
   });
   return deliverMail({ to, subject, text, html, label: `Agenda ${kind}` });
 }
+
+/**
+ * Changement d'e-mail — lien de confirmation envoyé à la NOUVELLE adresse.
+ * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}
+ */
+export async function sendEmailChangeConfirmationEmail({
+  to,
+  fullName,
+  currentEmail,
+  confirmUrl,
+}) {
+  const subject = "Confirmez votre nouvelle adresse e-mail GIE";
+  const text = `Bonjour ${fullName || ""},
+
+Une demande de changement de l'e-mail de connexion de votre compte GIE a été faite :
+- Ancienne adresse : ${currentEmail}
+- Nouvelle adresse : ${to}
+
+Confirmez que cette adresse est bien la vôtre : ${confirmUrl}
+
+Le lien est valable 24 heures. Tant qu'il n'est pas utilisé, votre ancienne adresse reste valable pour vous connecter.
+Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail.
+
+Cordialement,
+L'équipe GIE`;
+
+  const html = buildBrandedHtml({
+    title: "Confirmez votre nouvelle adresse e-mail",
+    greeting: `Bonjour ${fullName || ""},`,
+    introHtml:
+      "<p style=\"margin:0;\">Une demande de changement de l'e-mail de connexion de votre compte GIE a été faite. Cliquez sur le bouton ci-dessous pour confirmer que cette adresse est bien la vôtre.</p>",
+    credentials: [
+      { label: "Ancienne adresse", value: currentEmail },
+      { label: "Nouvelle adresse", value: to },
+    ],
+    ctaLabel: "Confirmer mon adresse e-mail",
+    ctaUrl: confirmUrl,
+    note: "Le lien est valable 24 heures. Tant qu'il n'est pas utilisé, votre ancienne adresse reste valable pour vous connecter. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.",
+  });
+
+  return deliverMail({
+    to,
+    subject,
+    text,
+    html,
+    label: "Confirmation changement d'e-mail",
+  });
+}
+
+/**
+ * Changement d'e-mail — alerte envoyée à l'ANCIENNE adresse
+ * (`phase` : "requested" à la demande, "applied" une fois confirmé).
+ * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}
+ */
+export async function sendEmailChangeNoticeEmail({
+  to,
+  fullName,
+  newEmail,
+  phase = "requested",
+}) {
+  const applied = phase === "applied";
+  const subject = applied
+    ? "L'e-mail de connexion de votre compte GIE a été modifié"
+    : "Demande de changement d'e-mail sur votre compte GIE";
+  const intro = applied
+    ? `L'e-mail de connexion de votre compte GIE est désormais ${newEmail}. Cette adresse (${to}) ne permet plus de se connecter.`
+    : `Une demande de changement de l'e-mail de connexion de votre compte GIE vers ${newEmail} a été faite. Elle ne sera appliquée que si la nouvelle adresse est confirmée.`;
+  const warning =
+    "Si vous n'êtes pas à l'origine de cette opération, changez immédiatement votre mot de passe et contactez votre administrateur.";
+  const text = `Bonjour ${fullName || ""},
+
+${intro}
+
+${warning}
+
+Cordialement,
+L'équipe GIE`;
+
+  const html = buildBrandedHtml({
+    title: applied ? "E-mail de connexion modifié" : "Demande de changement d'e-mail",
+    greeting: `Bonjour ${fullName || ""},`,
+    introHtml: `<p style="margin:0;">${escapeHtml(intro)}</p>`,
+    credentials: [{ label: "Nouvelle adresse", value: newEmail }],
+    showCta: false,
+    note: escapeHtml(warning),
+  });
+
+  return deliverMail({
+    to,
+    subject,
+    text,
+    html,
+    label: applied ? "E-mail modifié (ancienne adresse)" : "Alerte changement d'e-mail",
+  });
+}

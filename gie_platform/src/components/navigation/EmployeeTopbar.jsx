@@ -4,6 +4,8 @@ import BrandLogo from "./BrandLogo";
 import authService from "../../services/authService";
 import ProfileModal from "../features/profile/ProfileModal";
 import ChangePasswordModal from "../features/account/ChangePasswordModal";
+import ChangeEmailModal from "../features/account/ChangeEmailModal";
+import { Mail } from "lucide-react";
 import { KeyIcon } from "../icons/KeyIcon";
 import { Avatar, DropdownMenu } from "../ui";
 import { BellIcon } from "../icons/BellIcon";
@@ -47,6 +49,7 @@ export default function EmployeeTopbar() {
   const user = authService.getUser();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isPasswordOpen, setIsPasswordOpen] = useState(false);
+  const [isEmailOpen, setIsEmailOpen] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState(
     () => localStorage.getItem("profileAvatar") || null,
   );
@@ -103,6 +106,11 @@ export default function EmployeeTopbar() {
           <circle cx="12" cy="7" r="4" />
         </svg>
       ),
+    },
+    {
+      label: "Changer mon e-mail",
+      onClick: () => setIsEmailOpen(true),
+      icon: <Mail size={16} aria-hidden />,
     },
     {
       label: "Changer mon mot de passe",
@@ -231,6 +239,11 @@ export default function EmployeeTopbar() {
       <ChangePasswordModal
         isOpen={isPasswordOpen}
         onClose={() => setIsPasswordOpen(false)}
+      />
+      <ChangeEmailModal
+        isOpen={isEmailOpen}
+        onClose={() => setIsEmailOpen(false)}
+        currentEmail={user?.email || ""}
       />
     </>
   );

@@ -633,3 +633,96 @@ describe("anti brute-force login", () => {
     await loginToken(ACCOUNTS.rhA);
   });
 });
+
+describe("changement d'e-mail de connexion", () => {
+  let superToken;
+  let companyId;
+  let account;
+  let session;
+
+  before(async () => {
+    superToken = await loginToken(ACCOUNTS.superAdmin);
+    const company = await createTestCompany(superToken, "ChangeMail");
+    companyId = company.companyId;
+    account = company.account;
+    const first = await loginToken(account);
+    ({ session } = await changePassword(first, account.password, NEW_PASSWORD));
+  });
+
+  after(async () => {
+    if (companyId) {
+      await request(`/admin/companies/${companyId}`, {
+        method: "DELETE",
+        token: superToken,
+      });
+    }
+  });
+
+  test("tous rôles : demande → confirmation par lien → e-mail appliqué, sessions révoquées", async () => {
+    const newEmail = `nouveau.${Date.now()}@example.com`;
+    const body = {
+      currentPassword: NEW_PASSWORD,
+      newEmail,
+      confirmEmail: newEmail,
+    };
+
+    const wrong = await request("/auth/change-email", {
+      method: "POST",
+      token: session,
+      body: { ...body, currentPassword: "Mauvais@Pass2026" },
+    });
+    assert.equal(wrong.status, 400);
+
+    const mismatch = await request("/auth/change-email", {
+      method: "POST",
+      token: session,
+      body: { ...body, confirmEmail: "autre@example.com" },
+    });
+    assert.equal(mismatch.status, 400);
+
+    const asked = await request("/auth/change-email", {
+      method: "POST",
+      token: session,
+      body,
+    });
+    assert.equal(asked.status, 200, JSON.stringify(asked.data));
+    assert.equal(asked.data.pendingEmail, newEmail);
+
+    // Rien n'est appliqué avant la confirmation : l'ancienne adresse reste valable.
+    const me = await request("/auth/me", { token: session });
+    assert.equal(me.status, 200);
+    assert.equal(me.data.user.email, account.username);
+
+    // Hors production sans messagerie, le lien est renvoyé pour les tests.
+    const url = asked.data.confirmationUrl;
+    if (!url) return;
+    const token = new URL(url).searchParams.get("token");
+    assert.ok(token);
+
+    const bad = await request("/auth/confirm-email", {
+      method: "POST",
+      body: { token: `${token}x` },
+    });
+    assert.equal(bad.status, 400);
+
+    const confirmed = await request("/auth/confirm-email", {
+      method: "POST",
+      body: { token },
+    });
+    assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data));
+    assert.equal(confirmed.data.email, newEmail);
+
+    // Ancienne session révoquée, nouvelle adresse utilisable, lien à usage unique.
+    const revoked = await request("/auth/me", { token: session });
+    assert.equal(revoked.status, 401);
+
+    const relogin = await login({ username: newEmail, password: NEW_PASSWORD });
+    assert.equal(relogin.user.email, newEmail);
+
+    const reused = await request("/auth/confirm-email", {
+      method: "POST",
+      body: { token },
+    });
+    assert.equal(reused.status, 400);
+  });
+});

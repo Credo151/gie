@@ -58,6 +58,9 @@ export const CHANGE_PASSWORD = "/changer-mot-de-passe";
 /** Définition du mot de passe depuis le lien e-mail (invitation). */
 export const SET_PASSWORD = "/definir-mot-de-passe";
 
+/** Confirmation d'un changement d'e-mail depuis le lien reçu sur la nouvelle adresse. */
+export const CONFIRM_EMAIL = "/confirmer-email";
+
 /** Page commerciale publique */
 export const ACCUEIL = "/accueil";
 
