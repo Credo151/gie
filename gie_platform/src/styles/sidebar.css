@@ -199,6 +199,24 @@ html[data-brand="violet"] .submenu-link.active {
   min-width: 0;
 }
 
+.brand-logo__mark--kp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 56px;
+  height: 44px;
+  padding: 8px 9px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.brand-logo__kp {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 .brand-logo__mark--image {
   background: #fff;
   padding: 2px;

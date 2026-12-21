@@ -3,9 +3,10 @@ import {
   COMPANY_LOGO_EVENT,
   getCompanyBrand,
 } from "../../services/companyBrand";
+import kpLogo from "../../assets/kp-logo.png";
 
 /**
- * Marque GIE (cercle + G) ou logo entreprise si `preferCompanyLogo`
+ * Marque GIE (logo KP) ou logo entreprise si `preferCompanyLogo`
  * et qu'un logo est enregistré dans les paramètres.
  */
 export default function BrandLogo({
@@ -62,8 +63,8 @@ export default function BrandLogo({
           <img className="brand-logo__img" src={logoUrl} alt={alt} />
         </span>
       ) : (
-        <span className="brand-logo__mark logo-circle" aria-hidden="true">
-          G
+        <span className="brand-logo__mark brand-logo__mark--kp" aria-hidden="true">
+          <img className="brand-logo__kp" src={kpLogo} alt="" />
         </span>
       )}
       {!compact && !logoUrl ? (
