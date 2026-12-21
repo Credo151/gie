@@ -95,6 +95,10 @@
   font-size: 20px;
 }
 
+.employee-topbar .brand-logo__mark--kp {
+  width: 52px;
+}
+
 .employee-topbar .brand-logo__line {
   font-size: 13px;
 }
