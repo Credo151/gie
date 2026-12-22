@@ -95,8 +95,9 @@ export const DEFAULT_COMPANY_MODULES = [
 /**
  * Modules réservés à l'offre « GIE + Quitus ».
  * Sans Quitus, ils restent absents du catalogue client et des routes API.
+ * Facturation et produits restent disponibles en « GIE seul ».
  */
-export const QUITUS_DEPENDENT_MODULES = ["factures", "produits", "finances"];
+export const QUITUS_DEPENDENT_MODULES = ["finances"];
 
 /**
  * Modules toujours inclus dès que l'entreprise a Quitus

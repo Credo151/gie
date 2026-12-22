@@ -1183,6 +1183,20 @@ function ensureBulletinsPaieTable(db) {
       FOREIGN KEY (company_id) REFERENCES companies(id),
       FOREIGN KEY (employe_id) REFERENCES employes(id)
     );
+
+    CREATE TABLE IF NOT EXISTS quitus_outbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      ref_id TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(company_id, kind, ref_id),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
   `);
 }
 
