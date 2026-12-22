@@ -1,5 +1,3 @@
-import { IS_LOCAL_API } from "../services/dataConfig";
-
 /** Portail super-admin GIE (toutes ses pages vivent sous /super-admin/…). */
 export const SUPER_ADMIN_BASE = "/super-admin";
 
@@ -43,14 +41,13 @@ export const LOGIN = "/login";
 export const LOGIN_DEMO = "/connexxionn";
 
 /**
- * Déploiement de démonstration (VITE_DEMO_MODE=true au build) : l'entrée du site,
- * les liens « Connexion » et les retours après déconnexion mènent à /connexxionn.
- * En local (API sur localhost), on reste sur /login.
+ * Mode démonstration (VITE_DEMO_MODE=true au build).
+ * L'entrée par défaut reste /login ; la route interne /connexxionn demeure accessible directement.
  */
 export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
 
-/** Page de connexion proposée par défaut. */
-export const LOGIN_ENTRY = IS_LOCAL_API || !DEMO_MODE ? LOGIN : LOGIN_DEMO;
+/** Page de connexion proposée par défaut (/login partout). */
+export const LOGIN_ENTRY = LOGIN;
 
 /** Changement de mot de passe imposé à la première connexion. */
 export const CHANGE_PASSWORD = "/changer-mot-de-passe";

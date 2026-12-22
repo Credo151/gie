@@ -360,6 +360,10 @@
   gap: 18px;
 }
 
+.login-page.login-entry .login-demo-banner {
+  margin: 0;
+}
+
 .login-entry__heading {
   display: flex;
   flex-direction: column;

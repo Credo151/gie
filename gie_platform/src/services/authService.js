@@ -1,7 +1,7 @@
 // Service d'authentification — mock JSON ou API backend
 
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { ALL_MODULE_KEYS, DEMO_MODE, LOGIN, LOGIN_DEMO } from "../constants/routes";
+import { ALL_MODULE_KEYS, LOGIN, LOGIN_DEMO } from "../constants/routes";
 import { IS_LOCAL_API } from "./dataConfig";
 import { resolveUserModules } from "../constants/sidebarModules";
 import { clearCompanyScopedCaches } from "./sessionCleanup";
@@ -305,7 +305,7 @@ class AuthService {
   /** Route de retour après déconnexion / session expirée. */
   getLoginPath() {
     if (IS_LOCAL_API) return LOGIN;
-    return DEMO_MODE || this.isDemoLoginSession() ? LOGIN_DEMO : LOGIN;
+    return this.isDemoLoginSession() ? LOGIN_DEMO : LOGIN;
   }
 
   /** Message affiché une fois sur la page de connexion (compte d'une entreprise supprimée). */
