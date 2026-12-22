@@ -13,6 +13,7 @@ import authService from "../../services/authService";
 import { isStrictSuperAdmin } from "../../utils/authRedirect";
 import RejectApplicationModal from "../../components/features/super-admin/RejectApplicationModal";
 import { REJECTION_REASON_LABELS } from "../../constants/applicationReasons";
+import { formatEffectif } from "../../constants/companyEffectifs";
 import {
   approveApplication,
   getApplicationById,
@@ -24,13 +25,6 @@ const STATUTS = {
   pending: { label: "En examen", ton: "attention" },
   approved: { label: "Approuvée", ton: "ok" },
   rejected: { label: "Refusée", ton: "danger" },
-};
-
-const EFFECTIFS = {
-  "1-10": "1 à 10",
-  "11-50": "11 à 50",
-  "51-200": "51 à 200",
-  "200+": "Plus de 200",
 };
 
 const CHAMP =
@@ -266,7 +260,7 @@ export default function DetailDemande() {
           <Ligne label="Adresse">{application.address}</Ligne>
           <Ligne label="Téléphone">{application.companyPhone}</Ligne>
           <Ligne label="Site web">{application.website}</Ligne>
-          <Ligne label="Effectif">{EFFECTIFS[application.employeeCount] || application.employeeCount}</Ligne>
+          <Ligne label="Effectif">{formatEffectif(application.employeeCount)}</Ligne>
           <Ligne label="NIF / IFU">{application.taxId}</Ligne>
           <Ligne label="Offre">
             {application.withQuitus ? "GIE + Quitus" : "GIE uniquement"}

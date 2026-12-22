@@ -184,8 +184,11 @@ export default function LoginEntryShell({
             </div>
 
             <div className="login-entry__heading">
-              <h1>Connexion</h1>
-              <p>Heureux de vous revoir. Accédez à votre espace avec vos identifiants.</p>
+              <p className="login-entry__heading-eyebrow">Espace sécurisé</p>
+              <h1>Connectez-vous</h1>
+              <p className="login-entry__heading-lead">
+                Accédez à votre espace GIE avec vos identifiants.
+              </p>
             </div>
 
             {banner ? (

@@ -18,6 +18,7 @@ import {
 import { submitCompanyApplication } from "../services/applicationsService";
 import { serializeKycDocuments } from "../utils/companyKycFiles";
 import CompanyKycDocumentsField from "../components/features/entreprise/CompanyKycDocumentsField";
+import { EFFECTIF_LABELS, formatEffectif } from "../constants/companyEffectifs";
 import "../styles/accueil.css";
 import "../styles/company-kyc.css";
 
@@ -42,14 +43,6 @@ const EMPTY = {
 };
 
 const PUBLIC_TYPES = [STANDALONE, HOLDING];
-
-const EFFECTIFS = {
-  "": "À préciser",
-  "1-10": "1 à 10",
-  "11-50": "11 à 50",
-  "51-200": "51 à 200",
-  "200+": "Plus de 200",
-};
 
 const ETAPES = [
   { titre: "Dossier", texte: "Identité de la société et personne de contact." },
@@ -278,7 +271,12 @@ export default function Inscription() {
   const setOffer = (withQuitus) => {
     setForm((current) => {
       const modules = withQuitus
-        ? current.requestedModules
+        ? [
+            ...current.requestedModules,
+            ...QUITUS_DEPENDENT_MODULES.filter(
+              (key) => !current.requestedModules.includes(key),
+            ),
+          ]
         : current.requestedModules.filter(
             (key) => !QUITUS_DEPENDENT_MODULES.includes(key),
           );
@@ -559,14 +557,18 @@ export default function Inscription() {
                     autoComplete="url"
                   />
                 </Champ>
-                <Champ label="Effectif approximatif">
+                <Champ label="Effectif approximatif" requis>
                   <select
                     className={`${CHAMP} app-native-select`}
                     name="employeeCount"
                     value={form.employeeCount}
                     onChange={handleChange}
+                    required
                   >
-                    {Object.entries(EFFECTIFS).map(([valeur, libelle]) => (
+                    <option value="" disabled>
+                      Sélectionnez une tranche
+                    </option>
+                    {Object.entries(EFFECTIF_LABELS).map(([valeur, libelle]) => (
                       <option key={valeur} value={valeur}>
                         {libelle}
                       </option>
@@ -836,6 +838,7 @@ export default function Inscription() {
                 ) : null}
                 {etape < DERNIERE_ETAPE ? (
                   <button
+                    key="suivant"
                     type="button"
                     className={BOUTON_PRINCIPAL}
                     onClick={etapeSuivante}
@@ -843,7 +846,7 @@ export default function Inscription() {
                     Suivant
                   </button>
                 ) : (
-                  <button type="submit" className={BOUTON_PRINCIPAL}>
+                  <button key="verifier" type="submit" className={BOUTON_PRINCIPAL}>
                     Vérifier le dossier
                   </button>
                 )}
@@ -879,7 +882,7 @@ export default function Inscription() {
               ["Adresse", form.address],
               ["Téléphone", form.companyPhone],
               ["Site web", form.website],
-              ["Effectif", EFFECTIFS[form.employeeCount]],
+              ["Effectif", formatEffectif(form.employeeCount)],
               ["NIF / IFU", form.taxId],
               ["Offre", offreLabel],
             ]}

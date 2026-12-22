@@ -17,6 +17,7 @@ import {
 import { notifyCompanyLogoChanged } from "../../../services/companyBrand";
 import { getLienQuitus } from "../../../services/quitusLinkService";
 import EntrepriseMatriculeFields from "./EntrepriseMatriculeFields";
+import { formatEffectif } from "../../../constants/companyEffectifs";
 import "../../../styles/produits.css";
 
 const fieldLabelClass =
@@ -343,7 +344,7 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
           {[
             ["Téléphone entreprise", profile.companyPhone],
             ["Site web", profile.website],
-            ["Effectif", profile.employeeCount],
+            ["Effectif", formatEffectif(profile.employeeCount)],
             ["NIF / IFU", profile.taxId],
             ["Fonction du contact", profile.contactRole],
             ["Besoin", profile.message],
