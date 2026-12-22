@@ -18,7 +18,8 @@ import {
   sendApplicationReceivedStaffEmail,
   sendApplicationRejectedEmail,
 } from "./mailService.js";
-import { getQuitusGieStatus, listQuitusSocietes } from "./quitusClient.js";
+import { compactTelephone, getQuitusGieStatus, listQuitusSocietes } from "./quitusClient.js";
+import { transmettreDemandeQuitus } from "./quitusTiersSync.js";
 import { SUPER_ADMIN } from "../constants/roles.js";
 
 export const APPLICATION_STATUSES = ["pending", "approved", "rejected"];
@@ -726,6 +727,26 @@ export async function approveApplication(
     }
   }
 
+  // « Quitus + GIE » choisi à l'inscription mais société pas encore reliée à Quitus :
+  // on envoie la demande à Quitus (file d'inscriptions). Le lien revient à l'approbation Quitus.
+  // Ne bloque jamais l'approbation GIE.
+  let quitusDemande = null;
+  if (withQuitus && !existing.quitusSocieteId) {
+    quitusDemande = await transmettreDemandeQuitus(result.company.id, {
+      gieCompanyId: String(result.company.id),
+      companyName: existing.companyName,
+      companyType: existing.companyType || "",
+      country: existing.country || "",
+      city: existing.city || "",
+      companyPhone: compactTelephone(existing.companyPhone),
+      contactPhone: compactTelephone(existing.contactPhone),
+      taxId: existing.taxId || "",
+      contactName: existing.contactName || existing.companyName,
+      contactEmail: existing.contactEmail,
+      gieModules: grantedModules,
+    });
+  }
+
   const candidateMessage = clip(message, 1500);
   await run(
       `UPDATE company_applications SET
@@ -771,6 +792,7 @@ export async function approveApplication(
   return {
     application: await getApplicationById(id),
     company: result.company,
+    quitusDemande,
     adminAccount: {
       ...adminAccount,
       // Mot de passe affiché au super-admin seulement si l'e-mail n'est pas parti.

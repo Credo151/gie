@@ -1,21 +1,28 @@
 /**
- * Client HTTP vers Quitus (étape 1 — récupération des données comptables).
+ * Client HTTP vers Quitus.
  *
  * Idée à retenir pour expliquer aux collègues :
  * - Quitus = source de vérité comptable
- * - GIE n'écrit RIEN dans Quitus : lecture seule
  * - Le chef se connecte à GIE ; c'est le SERVEUR GIE qui parle à Quitus
- *   avec un compte technique (QUITUS_EMAIL / QUITUS_PASSWORD)
+ * - Lecture : compte technique (QUITUS_EMAIL / QUITUS_PASSWORD)
+ * - Envoi des tiers et factures : secret partagé QUITUS_INGEST_SECRET
+ *   (header X-Gie-Quitus-Ingest-Secret), jamais exposé au navigateur
  *
- * Flux :
+ * Lecture :
  * 1) POST /api/common/sessions  → token Bearer
  * 2) GET  /api/plateforme/societes
  * 3) GET  /api/comptabilite/societes/{id}/resume-gie
  * 4) GET  /api/comptabilite/societes/{id}/resume-gie-tiers
+ * 5) GET  /api/comptabilite/societes/{id}/tiers
  * Si 401 → on refait le login une fois, puis on réessaie.
+ *
+ * Envoi (docs Quitus : passation-gie-tiers.md) :
+ * - POST /api/comptabilite/internal/gie/tiers
+ * - POST /api/comptabilite/internal/gie/factures
  */
 
 import { config } from "../config.js";
+import { countryToIso2 } from "../utils/countryNames.js";
 
 /** Cache mémoire du token Quitus (process Node). Suffisant en local / un serveur. */
 let cachedToken = null;
@@ -155,4 +162,173 @@ export async function getResumeGie(societeId) {
 export async function getResumeGieTiers(societeId) {
   const id = encodeURIComponent(String(societeId));
   return quitusFetch(`/api/comptabilite/societes/${id}/resume-gie-tiers`);
+}
+
+/**
+ * Fiches tiers Quitus. Chaque ligne porte `origine` :
+ * "quitus" → affichage seul dans GIE ; "gie" → modifiable dans GIE.
+ * @param {string|number} societeId
+ */
+export async function getQuitusTiers(societeId) {
+  const id = encodeURIComponent(String(societeId));
+  return quitusFetch(`/api/comptabilite/societes/${id}/tiers`);
+}
+
+// --- Envoi GIE → Quitus (secret partagé) ---
+
+const INGEST_HEADER = "X-Gie-Quitus-Ingest-Secret";
+
+/** Statuts Quitus à rejouer plus tard (file d'attente côté GIE). */
+const STATUTS_REJOUABLES = new Set([409, 503]);
+
+function assertIngestConfigured() {
+  if (!config.quitus.apiUrl || !config.quitusIngestSecret) {
+    const err = new Error(
+      "Envoi vers Quitus non configuré : définir QUITUS_API_URL et QUITUS_INGEST_SECRET dans gie_api/.env",
+    );
+    err.status = 503;
+    err.retryable = true;
+    throw err;
+  }
+}
+
+/**
+ * POST authentifié par le secret partagé. Pas de retry automatique :
+ * l'appelant décide de mettre en file selon `err.retryable`.
+ */
+async function quitusIngestFetch(path, payload) {
+  assertIngestConfigured();
+  let res;
+  try {
+    res = await fetch(`${config.quitus.apiUrl}${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        [INGEST_HEADER]: config.quitusIngestSecret,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (cause) {
+    const err = new Error(`Quitus injoignable (${path})`);
+    err.status = 503;
+    err.retryable = true;
+    err.cause = cause;
+    throw err;
+  }
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = typeof body.detail === "string" ? body.detail : null;
+    const err = new Error(body.message || detail || `Quitus ${path} → ${res.status}`);
+    err.status = res.status;
+    err.payload = body;
+    err.retryable = STATUTS_REJOUABLES.has(res.status);
+    throw err;
+  }
+  return body;
+}
+
+/** Vrai si l'envoi doit rester en file d'attente et être relancé plus tard. */
+export function isQuitusErreurRejouable(err) {
+  return Boolean(err?.retryable);
+}
+
+/**
+ * Forme attendue par Quitus : "+" puis 8 à 15 chiffres, sans espaces.
+ * "+229 01 66 65 86 81" → "+2290166658681". Renvoie "" si vide.
+ */
+export function compactTelephone(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return "";
+  return raw.startsWith("+") || raw.startsWith("00")
+    ? `+${raw.startsWith("00") ? digits.slice(2) : digits}`
+    : `+${digits}`;
+}
+
+function texte(value) {
+  return value == null ? "" : String(value).trim();
+}
+
+/**
+ * Crée ou met à jour un client / fournisseur dans Quitus.
+ * Ne pas envoyer de numéro de compte ni de compte collectif : Quitus les gère.
+ * `pays` accepte un code ISO2 ou un libellé (« Bénin » → "BJ") ; un pays
+ * non reconnu part vide, car Quitus refuse toute la fiche sur un pays invalide.
+ * @param {{
+ *   quitusSocieteId: string, gieId: string, type: "client"|"fournisseur",
+ *   nom: string, email?: string, telephone?: string, adresse?: string,
+ *   ville?: string, region?: string, pays?: string, nif?: string,
+ * }} tiers
+ * @returns {Promise<{ etat: "cree"|"mis_a_jour"|"en_attente", tiersId?: string, code: string|null }>}
+ */
+export async function enregistrerTiersQuitus(tiers) {
+  return quitusIngestFetch("/api/comptabilite/internal/gie/tiers", {
+    quitusSocieteId: texte(tiers.quitusSocieteId),
+    gieId: texte(tiers.gieId),
+    type: tiers.type,
+    nom: texte(tiers.nom),
+    email: texte(tiers.email),
+    telephone: compactTelephone(tiers.telephone),
+    adresse: texte(tiers.adresse),
+    ville: texte(tiers.ville),
+    region: texte(tiers.region),
+    pays: countryToIso2(tiers.pays),
+    nif: texte(tiers.nif),
+    action: "enregistrer",
+  });
+}
+
+/**
+ * Met le tiers en sommeil dans Quitus (ou vide sa file d'attente).
+ * @param {{ quitusSocieteId: string, gieId: string }} tiers
+ * @returns {Promise<{ etat: "retire" }>}
+ */
+export async function retirerTiersQuitus({ quitusSocieteId, gieId }) {
+  return quitusIngestFetch("/api/comptabilite/internal/gie/tiers", {
+    quitusSocieteId: texte(quitusSocieteId),
+    gieId: texte(gieId),
+    action: "retirer",
+  });
+}
+
+/**
+ * GIE → Quitus : demande « Quitus + GIE » après approbation côté GIE.
+ * Quitus la place dans sa file d'inscriptions ; la société est reliée (lien) à l'approbation Quitus.
+ * Réponse : { etat: "creee" | "deja_connue", demandeId }.
+ */
+export async function demanderSocieteQuitus(demande) {
+  return quitusIngestFetch("/api/plateforme/internal/gie/demandes", demande);
+}
+
+/**
+ * Envoie une facture émise (vente) ou reçue (achat). Quitus crée l'écriture en brouillon.
+ * Idempotent sur `gieFactureId` : un renvoi répond `deja_importe`.
+ * Envoyer le tiers avant sa facture.
+ * @param {{
+ *   quitusSocieteId: string, gieFactureId: string, sens: "vente"|"achat",
+ *   numero: string, dateEmission: string, dateEcheance?: string,
+ *   tiersCode?: string, tiersNom: string,
+ *   totalHt: number, totalTva: number, totalTtc: number, libelle?: string,
+ * }} facture
+ * @returns {Promise<{ etat: "cree"|"deja_importe", journalCode?: string, journalCree?: boolean, periodeId?: string, lignesCreees?: number }>}
+ */
+export async function envoyerFactureQuitus(facture) {
+  const payload = {
+    quitusSocieteId: texte(facture.quitusSocieteId),
+    gieFactureId: texte(facture.gieFactureId),
+    sens: facture.sens,
+    numero: texte(facture.numero),
+    dateEmission: texte(facture.dateEmission),
+    tiersNom: texte(facture.tiersNom),
+    totalHt: Number(facture.totalHt),
+    totalTva: Number(facture.totalTva),
+    totalTtc: Number(facture.totalTtc),
+  };
+  if (texte(facture.dateEcheance)) payload.dateEcheance = texte(facture.dateEcheance);
+  if (texte(facture.tiersCode)) payload.tiersCode = texte(facture.tiersCode);
+  if (texte(facture.libelle)) payload.libelle = texte(facture.libelle);
+  return quitusIngestFetch("/api/comptabilite/internal/gie/factures", payload);
 }

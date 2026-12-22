@@ -432,7 +432,7 @@ test("login par e-mail sans mot de passe désactivé", async () => {
   assert.equal(data?.token, undefined);
 });
 
-test("inscription : withQuitus filtre Factures/Produits/Finance", async () => {
+test("inscription : withQuitus filtre Finance, Factures/Produits restent en GIE seul", async () => {
   const stamp = Date.now();
   const solo = await request("/public/applications", {
     method: "POST",
@@ -450,8 +450,9 @@ test("inscription : withQuitus filtre Factures/Produits/Finance", async () => {
   });
   assert.equal(solo.status, 201, JSON.stringify(solo.data));
   assert.equal(solo.data.withQuitus, false);
-  assert.ok(!solo.data.requestedModules?.includes("factures"));
-  assert.ok(!solo.data.requestedModules?.includes("produits"));
+  assert.ok(solo.data.requestedModules?.includes("factures"));
+  assert.ok(solo.data.requestedModules?.includes("produits"));
+  assert.ok(!solo.data.requestedModules?.includes("finances"));
   assert.ok(solo.data.requestedModules?.includes("crm"));
 
   const withQ = await request("/public/applications", {

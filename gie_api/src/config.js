@@ -222,14 +222,14 @@ export const config = {
     "data",
     "projets.json",
   ),
-  // --- Intégration Quitus (lecture seule) ---
-  // Le serveur GIE se connecte à Quitus avec un compte technique.
+  // --- Intégration Quitus ---
+  // Le serveur GIE lit Quitus avec un compte technique.
   // Le chef GIE n'utilise jamais ces identifiants dans le navigateur.
   quitus: {
     apiUrl: String(process.env.QUITUS_API_URL || "").replace(/\/+$/, ""),
     email: process.env.QUITUS_EMAIL || "",
     password: process.env.QUITUS_PASSWORD || "",
   },
-  /** Secret partagé Quitus → GIE (header X-Gie-Quitus-Ingest-Secret). */
+  /** Secret partagé Quitus ↔ GIE (header X-Gie-Quitus-Ingest-Secret), dans les deux sens. */
   quitusIngestSecret: String(process.env.QUITUS_INGEST_SECRET || "").trim(),
 };

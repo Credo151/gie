@@ -16,6 +16,7 @@ import {
   listClients,
   updateClient,
 } from "../../services/clientsService.js";
+import { synchroniserTiersQuitus } from "../../services/quitusTiersSync.js";
 
 const router = Router();
 
@@ -72,7 +73,8 @@ router.post("/", ...writeCrm, async (req, res) => {
   if (companyId == null) return undefined;
   try {
     const client = await createClient(companyId, req.body || {});
-    return res.status(201).json(client);
+    const quitusSync = await synchroniserTiersQuitus(companyId, client, "enregistrer");
+    return res.status(201).json({ ...client, quitusSync });
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
@@ -154,7 +156,8 @@ router.patch("/:id", ...writeCrm, async (req, res) => {
   if (companyId == null) return undefined;
   try {
     const client = await updateClient(req.params.id, companyId, req.body || {});
-    return res.json(client);
+    const quitusSync = await synchroniserTiersQuitus(companyId, client, "enregistrer");
+    return res.json({ ...client, quitusSync });
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
@@ -164,7 +167,9 @@ router.delete("/:id", ...writeCrm, async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   try {
-    return res.json(await deleteClient(req.params.id, companyId));
+    const supprime = await deleteClient(req.params.id, companyId);
+    const quitusSync = await synchroniserTiersQuitus(companyId, { id: supprime.id }, "retirer");
+    return res.json({ ...supprime, quitusSync });
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

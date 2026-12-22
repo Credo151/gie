@@ -13,6 +13,11 @@ import {
   GROUPS_UPDATED_EVENT,
 } from "../../services/crmClientGroupsService";
 import { COUNTRIES_FOR_SELECT, getCountryLabelFr } from "../../utils/countryIso";
+import {
+  DIAL_CODE_OPTIONS,
+  DIAL_CODES_DESC,
+  getDialCodeForCountry,
+} from "../../utils/phoneDialCodes";
 
 const TABS = [
   { id: "billing", label: "Adresse de facturation" },
@@ -64,11 +69,7 @@ const emptyShipping = () => ({
   boiteLettre: "",
 });
 
-const CC_OPTIONS = [
-  { value: "+229", label: "🇧🇯 +229" },
-  { value: "+33", label: "🇫🇷 +33" },
-  { value: "+225", label: "🇨🇮 +225" },
-];
+const CC_OPTIONS = DIAL_CODE_OPTIONS;
 
 function billingToShippingCore(b) {
   return {
@@ -85,10 +86,9 @@ function billingToShippingCore(b) {
 
 function parseTelephone(telephone) {
   const t = (telephone || "").replace(/\s+/g, " ").trim();
-  const sorted = [...CC_OPTIONS].sort((a, b) => b.value.length - a.value.length);
-  for (const o of sorted) {
-    if (t.startsWith(o.value)) {
-      return { phoneCountry: o.value, phone: t.slice(o.value.length).trim() };
+  for (const code of DIAL_CODES_DESC) {
+    if (t.startsWith(code)) {
+      return { phoneCountry: code, phone: t.slice(code.length).trim() };
     }
   }
   const m = t.match(/^(\+\d{1,4})\s*(.*)$/);
@@ -540,7 +540,15 @@ export default function NouveauClient() {
                 id="crm-bill-pays"
                 className="crm-select"
                 value={billing.countryIso}
-                onChange={(e) => setBilling((s) => ({ ...s, countryIso: e.target.value }))}
+                onChange={(e) => {
+                  const nextIso = e.target.value;
+                  const dial = getDialCodeForCountry(nextIso);
+                  setBilling((s) => ({
+                    ...s,
+                    countryIso: nextIso,
+                    ...(dial ? { phoneCountry: dial } : {}),
+                  }));
+                }}
               >
                 <option value="">Sélectionner un pays</option>
                 {COUNTRIES_FOR_SELECT.map((c) => (
@@ -664,7 +672,14 @@ export default function NouveauClient() {
                   className="crm-select"
                   value={shipping.countryIso}
                   disabled={sameAsBilling}
-                  onChange={(e) => setShip({ countryIso: e.target.value })}
+                  onChange={(e) => {
+                    const nextIso = e.target.value;
+                    const dial = getDialCodeForCountry(nextIso);
+                    setShip({
+                      countryIso: nextIso,
+                      ...(dial ? { phoneCountry: dial } : {}),
+                    });
+                  }}
                 >
                   <option value="">Sélectionner un pays</option>
                   {COUNTRIES_FOR_SELECT.map((c) => (

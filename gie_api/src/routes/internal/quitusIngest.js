@@ -6,7 +6,11 @@
 import { Router } from "express";
 import { config } from "../../config.js";
 import { createApplicationFromQuitus } from "../../services/applicationsService.js";
-import { archiveCompaniesByQuitusIds } from "../../services/companiesService.js";
+import {
+  archiveCompaniesByQuitusIds,
+  getCompanyQuitusLink,
+  setCompanyQuitusLink,
+} from "../../services/companiesService.js";
 
 const router = Router();
 const HEADER = "x-gie-quitus-ingest-secret";
@@ -76,6 +80,45 @@ router.post("/companies/archive", requireIngestSecret, async (req, res) => {
       ipAddress: req.ip,
     });
     return res.json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * Quitus → GIE : relie l'entreprise GIE à la société Quitus créée à l'approbation d'une demande « Quitus + GIE ».
+ * Idempotent : un lien identique répond `deja_relie`. Un lien différent répond 409.
+ */
+router.post("/companies/link", requireIngestSecret, async (req, res) => {
+  try {
+    const gieCompanyId = Number(req.body?.gieCompanyId);
+    const quitusSocieteId = String(req.body?.quitusSocieteId || "").trim();
+    if (!Number.isInteger(gieCompanyId) || gieCompanyId <= 0 || !quitusSocieteId) {
+      return res.status(400).json({ message: "gieCompanyId et quitusSocieteId sont requis" });
+    }
+
+    const actuel = await getCompanyQuitusLink(gieCompanyId);
+    if (actuel.societeId && String(actuel.societeId) === quitusSocieteId) {
+      return res.json({ etat: "deja_relie", gieCompanyId });
+    }
+    if (actuel.societeId) {
+      return res.status(409).json({
+        message: "Cette entreprise GIE est déjà reliée à une autre société Quitus",
+      });
+    }
+
+    const companyName = String(req.body?.companyName || "").trim();
+    await setCompanyQuitusLink(
+      gieCompanyId,
+      {
+        societeId: quitusSocieteId,
+        legalName: companyName,
+        countryCode: String(req.body?.countryCode || "").trim(),
+        groupeLibelle: companyName,
+      },
+      { actorName: "Quitus", ipAddress: req.ip },
+    );
+    return res.status(201).json({ etat: "relie", gieCompanyId });
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
