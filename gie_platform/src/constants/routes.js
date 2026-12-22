@@ -67,8 +67,8 @@ export const ACCUEIL = "/accueil";
 /** Inscription entreprise (demande à examiner par le super-admin) */
 export const REGISTER = "/inscription";
 
-/** Présentation publique de Quitus (comptabilité) — page à créer. */
-export const QUITUS_PRESENTATION = "/quitus";
+/** Site public de Quitus (logiciel comptable associé à GIE). */
+export const QUITUS_PRESENTATION = "https://kp-quitus.com/";
 
 export const MODULE_LABELS = {
   rh: "Ressources Humaines",

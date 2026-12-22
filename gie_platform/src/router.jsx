@@ -137,10 +137,6 @@ import GestionContrats from "./pages/Administrations/GestionContrats";
 import AgendasRendezVous from "./pages/Administrations/AgendasRendezVous";
 import GestionDocumentsInternes from "./pages/Administrations/GestionDocumentsInternes";
 import ModuleBientot from "./pages/ModuleBientot";
-import ImpotsIndex from "./pages/Impots/index";
-import ChargesSociales from "./pages/Impots/ChargesSociales";
-import ImpotsSalaires from "./pages/Impots/ImpotsSalaires";
-import ImpotsBientot from "./pages/Impots/ImpotsBientot";
 import ComptabiliteIndex from "./pages/Comptabilite/index";
 import TableauDeBordCompta from "./pages/Comptabilite/TableauDeBordCompta";
 import ClientsQuitus from "./pages/Comptabilite/ClientsQuitus";
@@ -154,7 +150,6 @@ const MODULES_ENTREPRISE = [
   "gestion-factures",
   "crm",
   "rh",
-  "impots",
   "comptabilite",
   "statistiques",
   "administrations",
@@ -418,22 +413,6 @@ export default function Router() {
             path="developpement/*"
             element={<Navigate to="/admin/rh/developpement" replace />}
           />
-        </Route>
-
-        <Route path="/admin/impots" element={<ImpotsIndex />}>
-          <Route index element={<Navigate to="charges-sociales" replace />} />
-          <Route path="charges-sociales" element={<ChargesSociales />} />
-          <Route path="impots-salaires" element={<ImpotsSalaires />} />
-          {[
-            "tableau-de-bord",
-            "taxes-ventes",
-            "autres-impots",
-            "declarations",
-            "paiements",
-            "echeancier",
-          ].map((path) => (
-            <Route key={path} path={path} element={<ImpotsBientot />} />
-          ))}
         </Route>
 
         {/* Comptabilité ← Quitus (lecture seule) : dropdown comme RH */}
