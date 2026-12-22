@@ -61,7 +61,7 @@ export const SET_PASSWORD = "/definir-mot-de-passe";
 /** Confirmation d'un changement d'e-mail depuis le lien reçu sur la nouvelle adresse. */
 export const CONFIRM_EMAIL = "/confirmer-email";
 
-/** Page commerciale publique */
+/** Ancienne page commerciale publique, désormais redirigée vers la connexion. */
 export const ACCUEIL = "/accueil";
 
 /** Inscription entreprise (demande à examiner par le super-admin) */

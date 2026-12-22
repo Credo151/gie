@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { Link } from "react-router-dom";
 import BrandLogo from "../components/navigation/BrandLogo";
-import { ACCUEIL, REGISTER } from "../constants/routes";
+import { LOGIN_ENTRY, REGISTER } from "../constants/routes";
 import "../styles/accueil.css";
 
 /**
@@ -19,7 +19,7 @@ export default function PresentationQuitus() {
     <div className="accueil-page">
       <header className="accueil-header">
         <div className="accueil-shell accueil-header__inner">
-          <Link to={ACCUEIL} className="accueil-header__brand">
+          <Link to={LOGIN_ENTRY} className="accueil-header__brand">
             <BrandLogo />
           </Link>
         </div>

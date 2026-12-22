@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { Building2, FileText, Layers, UserRound } from "lucide-react";
 import BrandLogo from "../components/navigation/BrandLogo";
 import {
-  ACCUEIL,
   LOGIN_ENTRY,
   MODULE_LABELS,
   MODULES_SANS_QUITUS,
@@ -373,16 +372,10 @@ export default function Inscription() {
     <div className="accueil-page">
       <header className="accueil-header">
         <div className="accueil-shell accueil-header__inner">
-          <Link to={ACCUEIL} className="accueil-header__brand">
+          <Link to={LOGIN_ENTRY} className="accueil-header__brand">
             <BrandLogo />
           </Link>
           <nav className="flex items-center gap-3 sm:gap-5" aria-label="Navigation">
-            <Link
-              to={ACCUEIL}
-              className="hidden min-h-11 items-center rounded-[10px] bg-[#E5EAE9] px-4 text-sm font-semibold text-black! transition hover:bg-[#d5dedf] sm:inline-flex"
-            >
-              Retour à l'accueil
-            </Link>
             <Link to={LOGIN_ENTRY} className="accueil-btn accueil-btn--ghost">
               Se connecter
             </Link>
@@ -827,7 +820,7 @@ export default function Inscription() {
               <button
                 type="button"
                 className={BOUTON_SECONDAIRE}
-                onClick={() => navigate(ACCUEIL)}
+                onClick={() => navigate(LOGIN_ENTRY)}
               >
                 Annuler
               </button>
@@ -975,9 +968,9 @@ export default function Inscription() {
             <button
               type="button"
               className="accueil-btn accueil-btn--outline w-full min-w-40 sm:w-auto"
-              onClick={() => navigate(ACCUEIL)}
+              onClick={() => navigate(LOGIN_ENTRY)}
             >
-              Accueil
+              Se connecter
             </button>
             <button
               type="button"

@@ -5,12 +5,11 @@ import {
   COMPANY_ADMIN_BASE,
   DASHBOARD_ADMIN,
   DASHBOARD_SUPER_ADMIN,
-  DEMO_MODE,
   LEGACY_ADMIN_BASE,
   LEGACY_DASHBOARD_ADMIN,
   LEGACY_DASHBOARD_SUPER_ADMIN,
   LOGIN,
-  LOGIN_DEMO,
+  LOGIN_ENTRY,
   SUPER_ADMIN_BASE,
 } from "./constants/routes";
 import { IS_LOCAL_API } from "./services/dataConfig";
@@ -19,7 +18,6 @@ import LoginDemo from "./pages/LoginDemo";
 import ChangerMotDePasse from "./pages/ChangerMotDePasse";
 import DefinirMotDePasse from "./pages/DefinirMotDePasse";
 import ConfirmerEmail from "./pages/ConfirmerEmail";
-import Accueil from "./pages/Accueil";
 import Inscription from "./pages/Inscription";
 import PresentationQuitus from "./pages/PresentationQuitus";
 import Dashboard from "./pages/Dashboard";
@@ -139,6 +137,10 @@ import GestionContrats from "./pages/Administrations/GestionContrats";
 import AgendasRendezVous from "./pages/Administrations/AgendasRendezVous";
 import GestionDocumentsInternes from "./pages/Administrations/GestionDocumentsInternes";
 import ModuleBientot from "./pages/ModuleBientot";
+import ImpotsIndex from "./pages/Impots/index";
+import ChargesSociales from "./pages/Impots/ChargesSociales";
+import ImpotsSalaires from "./pages/Impots/ImpotsSalaires";
+import ImpotsBientot from "./pages/Impots/ImpotsBientot";
 import ComptabiliteIndex from "./pages/Comptabilite/index";
 import TableauDeBordCompta from "./pages/Comptabilite/TableauDeBordCompta";
 import ClientsQuitus from "./pages/Comptabilite/ClientsQuitus";
@@ -152,6 +154,7 @@ const MODULES_ENTREPRISE = [
   "gestion-factures",
   "crm",
   "rh",
+  "impots",
   "comptabilite",
   "statistiques",
   "administrations",
@@ -190,10 +193,7 @@ function RedirectVueGroupeDetailToParametres() {
 export default function Router() {
   return (
     <Routes>
-      <Route
-        path="/"
-        element={<Navigate to={IS_LOCAL_API || !DEMO_MODE ? ACCUEIL : LOGIN_DEMO} replace />}
-      />
+      <Route path="/" element={<Navigate to={LOGIN_ENTRY} replace />} />
       <Route path={`${LEGACY_ADMIN_BASE}/*`} element={<RedirectionAncienAdmin />} />
       {MODULES_ENTREPRISE.map((module) => (
         <Route
@@ -217,7 +217,7 @@ export default function Router() {
         path={`${LEGACY_DASHBOARD_ADMIN}/*`}
         element={<Navigate to={DASHBOARD_ADMIN} replace />}
       />
-      <Route path="/accueil" element={<Accueil />} />
+      <Route path={ACCUEIL} element={<Navigate to={LOGIN_ENTRY} replace />} />
       <Route path="/inscription" element={<Inscription />} />
       <Route path="/quitus" element={<PresentationQuitus />} />
       <Route path="/login" element={<Login />} />
@@ -418,6 +418,22 @@ export default function Router() {
             path="developpement/*"
             element={<Navigate to="/admin/rh/developpement" replace />}
           />
+        </Route>
+
+        <Route path="/admin/impots" element={<ImpotsIndex />}>
+          <Route index element={<Navigate to="charges-sociales" replace />} />
+          <Route path="charges-sociales" element={<ChargesSociales />} />
+          <Route path="impots-salaires" element={<ImpotsSalaires />} />
+          {[
+            "tableau-de-bord",
+            "taxes-ventes",
+            "autres-impots",
+            "declarations",
+            "paiements",
+            "echeancier",
+          ].map((path) => (
+            <Route key={path} path={path} element={<ImpotsBientot />} />
+          ))}
         </Route>
 
         {/* Comptabilité ← Quitus (lecture seule) : dropdown comme RH */}

@@ -1,0 +1,272 @@
+/* Page d'entrée /login : panneau de présentation + formulaire */
+
+.login-page.login-entry {
+  display: grid;
+  grid-template-columns: minmax(380px, 46%) 1fr;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  height: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: visible;
+  background-color: #ffffff;
+}
+
+/* Panneau de présentation */
+.login-entry__aside {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 40px 48px;
+  overflow: hidden;
+  color: #ffffff;
+  background:
+    radial-gradient(
+      120% 80% at 100% 0%,
+      var(--brand-wave-3, #60a5fa) 0%,
+      transparent 55%
+    ),
+    linear-gradient(
+      160deg,
+      var(--brand-secondary, #1e3a8a) 0%,
+      var(--brand-wave-1, #1d4ed8) 100%
+    );
+}
+
+.login-entry__aside::after {
+  content: "";
+  position: absolute;
+  right: -120px;
+  bottom: -120px;
+  width: 360px;
+  height: 360px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.login-entry__aside > * {
+  position: relative;
+  z-index: 1;
+}
+
+.login-page.login-entry .login-entry__aside .brand-logo__line {
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.login-entry__pitch {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 480px;
+}
+
+.login-entry__eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.login-entry__headline {
+  margin: 0;
+  font-size: clamp(28px, 2.6vw, 38px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.login-entry__lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.login-entry__features {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.login-entry__feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.login-entry__feature-icon {
+  display: inline-flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.login-entry__feature-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.login-entry__feature-text strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.login-entry__legal {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Zone formulaire */
+.login-entry__main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  background-color: #ffffff;
+}
+
+.login-page.login-entry .login-entry__form {
+  max-width: 400px;
+  padding: 0;
+  gap: 18px;
+  border: 0;
+  background: transparent;
+}
+
+.login-page.login-entry .form-field,
+.login-page.login-entry .button-row,
+.login-page.login-entry .login-quick-access {
+  padding: 0;
+}
+
+.login-page.login-entry .form-body {
+  gap: 16px;
+}
+
+.login-page.login-entry .input-container {
+  height: 44px;
+  border-color: #d4d9e1;
+  transition: border-color 0.15s ease;
+}
+
+.login-page.login-entry .input-container:focus-within {
+  border-color: var(--brand-primary, #2563eb);
+}
+
+.login-page.login-entry .input-icon {
+  flex: 0 0 28px;
+  color: #94a3b8;
+}
+
+.login-page.login-entry .button-row {
+  margin-top: 4px;
+}
+
+.login-page.login-entry .button-row .btn-primary {
+  min-height: 44px;
+  font-weight: 600;
+  background: var(--brand-primary, #2563eb);
+  color: #ffffff;
+}
+
+.login-page.login-entry .button-row .btn-primary:hover:not(:disabled) {
+  background: var(--brand-secondary-mid, #1e40af);
+}
+
+.login-entry__mobile-brand {
+  display: none;
+}
+
+.login-entry__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.login-page.login-entry .login-entry__heading h1 {
+  font-size: 26px;
+  color: #0f172a;
+}
+
+.login-entry__heading p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.login-entry__register {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px solid #e5e7eb;
+  font-size: 14px;
+  text-align: center;
+  color: #64748b;
+}
+
+.login-entry__register-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--brand-primary, #2563eb);
+}
+
+.login-entry__register-link:hover {
+  text-decoration: underline;
+}
+
+/* Tablette / mobile : formulaire seul, panneau masqué */
+@media (max-width: 900px) {
+  .login-page.login-entry {
+    grid-template-columns: 1fr;
+    background-color: var(--Couleurs-Primaire-50, #eff6ff);
+  }
+
+  .login-entry__aside {
+    display: none;
+  }
+
+  .login-entry__main {
+    padding: 24px 16px;
+    background-color: transparent;
+  }
+
+  .login-page.login-entry .login-entry__form {
+    padding: 28px 24px;
+    border: 1px solid var(--Couleurs-Primaire-Principale-200, #bfdbfe);
+    border-radius: 4px;
+    background: #ffffff;
+  }
+
+  .login-entry__mobile-brand {
+    display: flex;
+  }
+}
