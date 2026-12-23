@@ -15,6 +15,7 @@ import {
 import BrandLogo from "./BrandLogo";
 import SidebarItem from "./SidebarItem";
 import Submenu from "./Submenu";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const SUBMENU_GAP = 10;
 const PANEL_EDGE = 12;
@@ -31,9 +32,10 @@ function formatBadgeCount(n) {
 export default function AdminSidebar() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { tr } = useLanguage();
   const path = location.pathname;
   const user = authService.getUser();
-  const roleLabel = GIE_ROLE_LABELS[user?.role] || "Staff GIE";
+  const roleLabel = tr(GIE_ROLE_LABELS[user?.role] || "Staff GIE");
 
   const [openSubmenu, setOpenSubmenu] = useState(null);
   const [panelPos, setPanelPos] = useState({
@@ -232,7 +234,7 @@ export default function AdminSidebar() {
                   key={item.id}
                   itemRef={itemRefs.current[item.id]}
                   icon={item.icon}
-                  label={item.label}
+                  label={tr(item.label)}
                   badge={menuBadges[item.id] || null}
                   isActive={menuOuvert ? openSubmenu === item.id : item.match(path)}
                   hasSubmenu={hasSubmenu}

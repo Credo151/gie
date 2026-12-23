@@ -76,6 +76,16 @@
   cursor: default;
 }
 
+.pf-locked-notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(30, 58, 138, 0.05);
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(30, 58, 138, 0.8);
+}
+
 @media (max-width: 720px) {
   .pf-form-grid {
     grid-template-columns: 1fr;

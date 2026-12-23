@@ -215,6 +215,9 @@ export default function DetailConge() {
                 value={`${conge.nbJours} jour${conge.nbJours > 1 ? "s" : ""}`}
               />
               <InfoField label="Demi-journée" value={conge.demiJournee || "Non"} />
+              {conge.deduireCongeAnnuel ? (
+                <InfoField label="Congé annuel" value="Déduit du solde annuel" />
+              ) : null}
             </div>
 
             <InfoField label="Statut" className="rh-conge-detail__field--block">

@@ -22,9 +22,12 @@ import { listQuitusSocietes } from "./quitusClient.js";
 import { suggestMatriculePrefix } from "../utils/matricule.js";
 import { nomPays } from "../utils/countryNames.js";
 import { logActivity } from "./activityService.js";
+import { countEmployees, getEmployeeUsage } from "./headcountService.js";
 import {
   ensureCompanySettings,
   getCompanySettings,
+  mergeSettingsDocuments,
+  updateCompanyProfile,
 } from "./companySettingsService.js";
 
 function normalizeMereName(name) {
@@ -290,11 +293,7 @@ async function aggregateSubsidiaryStats(subsidiaryIds) {
   if (subsidiaryIds.length > 0) {
     const placeholders = subsidiaryIds.map(() => "?").join(", ");
 
-    const employesRow = await one(
-      `SELECT COUNT(*) AS n FROM employes WHERE company_id IN (${placeholders})`,
-      subsidiaryIds,
-    );
-    totalEmployes = employesRow?.n ?? 0;
+    totalEmployes = await countEmployees(subsidiaryIds);
 
     const congesRow = await one(
       `SELECT COUNT(*) AS n FROM conges WHERE company_id IN (${placeholders}) AND statut = 'En attente'`,
@@ -383,6 +382,7 @@ export async function getGroupOverview(holdingId) {
         mothersTotal: 0,
         ...stats,
       },
+      billing: await getEmployeeUsage(root.id),
       subsidiaries: subsidiaries.map((s) => ({
         ...s,
         companyType: SUBSIDIARY,
@@ -451,6 +451,7 @@ export async function getGroupOverview(holdingId) {
       mothersTotal: mothers.length,
       ...stats,
     },
+    billing: await getEmployeeUsage(root.id),
     subsidiaries,
   };
 }
@@ -770,15 +771,24 @@ export async function getSubsidiaryDetail(holdingId, subsidiaryId) {
   const settings = await getCompanySettings(targetId);
   return {
     ...company,
+    country: settings?.country || company?.country || "",
     city: settings?.city || "",
     address: settings?.address || "",
     phone: settings?.phone || "",
+    companyPhone: settings?.companyPhone || settings?.phone || "",
     email: settings?.email || "",
+    website: settings?.website || "",
+    employeeCount: settings?.employeeCount || "",
+    taxId: settings?.taxId || "",
+    contactRole: settings?.contactRole || "",
+    message: settings?.message || "",
+    documents: settings?.documents || [],
+    logoUrl: settings?.logoUrl || null,
   };
 }
 
 /**
- * Met à jour les infos d'une filiale (nom, pays, coordonnées).
+ * Met à jour les infos d'une filiale ou de l'entité opératrice elle-même.
  */
 export async function updateSubsidiaryProfile(
   holdingId,
@@ -793,13 +803,33 @@ export async function updateSubsidiaryProfile(
     err.status = 403;
     throw err;
   }
-  if (!(await isSubsidiaryOf(holdingId, subsidiaryId))) {
+
+  const operatorId = Number(holdingId);
+  const id = Number(subsidiaryId);
+  const isSelf = operatorId === id;
+
+  if (!isSelf && !(await isSubsidiaryOf(holdingId, subsidiaryId))) {
     const err = new Error("Filiale introuvable pour ce siège");
     err.status = 404;
     throw err;
   }
 
-  const id = Number(subsidiaryId);
+  // Si l'admin modifie sa propre entité (ex. siège), on passe par updateCompanyProfile
+  // (le nom légal du siège reste réservé au super-admin).
+  if (isSelf) {
+    await updateCompanyProfile(id, payload);
+    await logActivity({
+      type: "company_profile_updated",
+      label: "Fiche entreprise mise à jour",
+      detail: `Entreprise #${id}`,
+      actorId: audit.actorId,
+      actorName: audit.actorName,
+      ipAddress: audit.ipAddress,
+    });
+    return getSubsidiaryDetail(holdingId, id);
+  }
+
+  const hasKey = (key) => Object.prototype.hasOwnProperty.call(payload || {}, key);
   const name = String(payload.name || "").trim().slice(0, 160);
   if (!name) {
     const err = new Error("Le nom de la filiale est requis");
@@ -809,7 +839,8 @@ export async function updateSubsidiaryProfile(
   const country = String(payload.country || "").trim().slice(0, 120);
   const city = String(payload.city || "").trim().slice(0, 120);
   const address = String(payload.address || "").trim().slice(0, 255);
-  const phone = String(payload.phone || "").trim().slice(0, 60);
+  const phone = String(payload.phone ?? payload.companyPhone ?? "").trim().slice(0, 60);
+  const companyPhone = String(payload.companyPhone ?? payload.phone ?? "").trim().slice(0, 60);
   const email = String(payload.email || "").trim().toLowerCase().slice(0, 160);
 
   const previous = await one("SELECT name, country FROM companies WHERE id = ?", [
@@ -823,13 +854,51 @@ export async function updateSubsidiaryProfile(
        WHERE id = ?`,
       [name, country || null, id],
     );
-    await ensureCompanySettings(db, id);
+    const current = await ensureCompanySettings(db, id);
+    const website = hasKey("website")
+      ? String(payload.website || "").trim().slice(0, 200)
+      : String(current?.website || "").trim();
+    // L'effectif déclaré ne change que par une demande validée par l'équipe GIE.
+    const employeeCount = String(current?.employeeCount || "").trim();
+    const taxId = hasKey("taxId")
+      ? String(payload.taxId || "").trim().slice(0, 80)
+      : String(current?.taxId || "").trim();
+    const contactRole = hasKey("contactRole")
+      ? String(payload.contactRole || "").trim().slice(0, 120)
+      : String(current?.contactRole || "").trim();
+    const message = hasKey("message")
+      ? String(payload.message || "").trim().slice(0, 2000)
+      : String(current?.message || "").trim();
+    const documentsJson = mergeSettingsDocuments(
+      current?.documentsJson,
+      payload?.documents,
+    );
+
     await db.run(
       `UPDATE company_settings
-       SET company_name = ?, country = ?, city = ?, address = ?, phone = ?, email = ?,
+       SET company_name = ?, country = ?, city = ?, address = ?,
+           phone = ?, company_phone = ?, email = ?,
+           website = ?, employee_count = ?, tax_id = ?,
+           contact_role = ?, message = ?, documents_json = ?,
            updated_at = CURRENT_TIMESTAMP
        WHERE company_id = ? OR (company_id IS NULL AND id = ?)`,
-      [name, country, city, address, phone, email, id, id],
+      [
+        name,
+        country,
+        city,
+        address,
+        phone,
+        companyPhone,
+        email,
+        website,
+        employeeCount,
+        taxId,
+        contactRole,
+        message,
+        documentsJson,
+        id,
+        id,
+      ],
     );
   });
 

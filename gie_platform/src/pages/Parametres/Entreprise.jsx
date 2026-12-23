@@ -4,6 +4,7 @@ import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import { ENTREPRISE_TABS } from "./entreprise/entrepriseMockData";
 import EntrepriseInfoTab from "./entreprise/EntrepriseInfoTab";
 import EntrepriseLocalisationTab from "./entreprise/EntrepriseLocalisationTab";
+import EntrepriseCongesTab from "./entreprise/EntrepriseCongesTab";
 import EntrepriseQuitusTab from "./entreprise/EntrepriseQuitusTab";
 import EntrepriseUtilisateursTab from "./entreprise/EntrepriseUtilisateursTab";
 import EntrepriseRolesTab from "./entreprise/EntrepriseRolesTab";
@@ -79,6 +80,7 @@ export default function Entreprise() {
           />
         )}
         {activeTab === "localisation" && <EntrepriseLocalisationTab />}
+        {activeTab === "conges" && <EntrepriseCongesTab />}
         {canManageTeam && activeTab === "quitus" && <EntrepriseQuitusTab />}
         {canManageTeam && activeTab === "utilisateurs" && <EntrepriseUtilisateursTab />}
         {canManageTeam && activeTab === "roles" && <EntrepriseRolesTab />}

@@ -24,6 +24,7 @@ import {
   getSubmenuConfig,
   resolveNavModule,
 } from "../../constants/navigationConfig";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const SUBMENU_GAP = 10;
 const PANEL_EDGE = 12;
@@ -41,6 +42,7 @@ function formatBadgeCount(n) {
 export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { tr } = useLanguage();
   const user = authService.getUser();
 
   const menuItems = getNavigationMenuItems(
@@ -299,7 +301,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
                   key={item.id}
                   itemRef={itemRefs.current[item.id]}
                   icon={item.icon}
-                  label={item.label}
+                  label={tr(item.label)}
                   badge={item.id === "rh" ? congesBadge : null}
                   isActive={isModuleActive}
                   hasSubmenu={item.hasSubmenu}

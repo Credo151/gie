@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -26,8 +26,11 @@ import {
   GroupScreen,
 } from "../components/features/accueil/tourScreens";
 import useCountUp from "../hooks/useCountUp";
+import LanguageSwitcher from "../components/ui/LanguageSwitcher";
+import { useLanguage } from "../i18n/LanguageContext";
 import { LOGIN_ENTRY, REGISTER } from "../constants/routes";
 import { submitCompanyApplication } from "../services/applicationsService";
+import PricingSection from "../components/features/pricing/PricingSection";
 import "../styles/accueil.css";
 
 const NAV_LINKS = [
@@ -238,6 +241,7 @@ const EMPTY_FORM = {
 };
 
 export default function Accueil() {
+  const { t } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [announce, setAnnounce] = useState(true);
@@ -249,6 +253,11 @@ export default function Accueil() {
   const countersRef = useRef(null);
   const countersSeen = useSeenOnce(countersRef);
   const nameInputRef = useRef(null);
+  const [hasPricing, setHasPricing] = useState(false);
+  const handlePricingLoaded = useCallback((plans) => setHasPricing(plans.length > 0), []);
+  const navLinks = hasPricing
+    ? [...NAV_LINKS.slice(0, -2), { href: "#tarifs", label: "Tarifs" }, ...NAV_LINKS.slice(-2)]
+    : NAV_LINKS;
 
   useReveal();
 
@@ -358,18 +367,19 @@ export default function Accueil() {
             aria-label="Navigation principale"
           >
             <div className="accueil-nav__links">
-              {NAV_LINKS.map((link) => (
+              {navLinks.map((link) => (
                 <a key={link.href} href={link.href} onClick={closeMenu}>
                   {link.label}
                 </a>
               ))}
             </div>
             <div className="accueil-nav__actions">
+              <LanguageSwitcher />
               <Link to={LOGIN_ENTRY} className="accueil-btn accueil-btn--ghost" onClick={closeMenu}>
-                Se connecter
+                {t("common.login")}
               </Link>
               <Link to={REGISTER} className="accueil-btn accueil-btn--primary" onClick={closeMenu}>
-                Démarrer maintenant
+                {t("home.start")}
               </Link>
             </div>
           </nav>
@@ -579,6 +589,19 @@ export default function Accueil() {
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        <section id="tarifs" className="lp-section" hidden={!hasPricing}>
+          <div className="accueil-shell">
+            <header className="lp-head lp-head--center is-visible">
+              <p className="lp-kicker">Tarifs</p>
+              <h2>Une offre adaptée à chaque entreprise</h2>
+              <p className="lp-head__text">
+                Des tarifs clairs, et la possibilité de changer d’offre à mesure que vous grandissez.
+              </p>
+            </header>
+            <PricingSection onLoaded={handlePricingLoaded} />
           </div>
         </section>
 

@@ -11,15 +11,18 @@ import {
   LOGIN,
   LOGIN_ENTRY,
   SUPER_ADMIN_BASE,
+  TARIFS,
 } from "./constants/routes";
 import { IS_LOCAL_API } from "./services/dataConfig";
 import Login from "./pages/Login";
 import LoginDemo from "./pages/LoginDemo";
 import ChangerMotDePasse from "./pages/ChangerMotDePasse";
 import DefinirMotDePasse from "./pages/DefinirMotDePasse";
+import MotDePasseOublie from "./pages/MotDePasseOublie";
 import ConfirmerEmail from "./pages/ConfirmerEmail";
 import Inscription from "./pages/Inscription";
 import PresentationQuitus from "./pages/PresentationQuitus";
+import Tarifs from "./pages/Tarifs";
 import Dashboard from "./pages/Dashboard";
 import MainLayout from "./layouts/MainLayout";
 import EmployeeLayout from "./layouts/EmployeeLayout";
@@ -82,6 +85,7 @@ import {
 } from "./pages/SuperAdmin/DetailUtilisateurGie";
 import JournalActivite from "./pages/SuperAdmin/JournalActivite";
 import ParametresPlateforme from "./pages/SuperAdmin/ParametresPlateforme";
+import OffresTarifs from "./pages/SuperAdmin/OffresTarifs";
 import FinancesAdmin from "./pages/SuperAdmin/FinancesAdmin";
 import FinancesContrats from "./pages/SuperAdmin/finances/FinancesContrats";
 import FinancesFactures from "./pages/SuperAdmin/finances/FinancesFactures";
@@ -137,6 +141,10 @@ import GestionContrats from "./pages/Administrations/GestionContrats";
 import AgendasRendezVous from "./pages/Administrations/AgendasRendezVous";
 import GestionDocumentsInternes from "./pages/Administrations/GestionDocumentsInternes";
 import ModuleBientot from "./pages/ModuleBientot";
+import ImpotsIndex from "./pages/Impots/index";
+import ChargesSociales from "./pages/Impots/ChargesSociales";
+import ImpotsSalaires from "./pages/Impots/ImpotsSalaires";
+import ImpotsBientot from "./pages/Impots/ImpotsBientot";
 import ComptabiliteIndex from "./pages/Comptabilite/index";
 import TableauDeBordCompta from "./pages/Comptabilite/TableauDeBordCompta";
 import ClientsQuitus from "./pages/Comptabilite/ClientsQuitus";
@@ -150,6 +158,7 @@ const MODULES_ENTREPRISE = [
   "gestion-factures",
   "crm",
   "rh",
+  "impots",
   "comptabilite",
   "statistiques",
   "administrations",
@@ -215,6 +224,7 @@ export default function Router() {
       <Route path={ACCUEIL} element={<Navigate to={LOGIN_ENTRY} replace />} />
       <Route path="/inscription" element={<Inscription />} />
       <Route path="/quitus" element={<PresentationQuitus />} />
+      <Route path={TARIFS} element={<Tarifs />} />
       <Route path="/login" element={<Login />} />
       <Route
         path="/connexxionn"
@@ -222,6 +232,7 @@ export default function Router() {
       />
       <Route path="/changer-mot-de-passe" element={<ChangerMotDePasse />} />
       <Route path="/definir-mot-de-passe" element={<DefinirMotDePasse />} />
+      <Route path="/mot-de-passe-oublie" element={<MotDePasseOublie />} />
       <Route path="/confirmer-email" element={<ConfirmerEmail />} />
       <Route path="/paiement/:token" element={<PaiementFacture />} />
 
@@ -283,6 +294,7 @@ export default function Router() {
           />
           <Route path="utilisateurs-gie" element={<UtilisateursGie />} />
           <Route path="journal" element={<JournalActivite />} />
+          <Route path="offres" element={<OffresTarifs />} />
           <Route path="parametres" element={<ParametresPlateforme />} />
         </Route>
       </Route>
@@ -413,6 +425,22 @@ export default function Router() {
             path="developpement/*"
             element={<Navigate to="/admin/rh/developpement" replace />}
           />
+        </Route>
+
+        <Route path="/admin/impots" element={<ImpotsIndex />}>
+          <Route index element={<Navigate to="charges-sociales" replace />} />
+          <Route path="charges-sociales" element={<ChargesSociales />} />
+          <Route path="impots-salaires" element={<ImpotsSalaires />} />
+          {[
+            "tableau-de-bord",
+            "taxes-ventes",
+            "autres-impots",
+            "declarations",
+            "paiements",
+            "echeancier",
+          ].map((path) => (
+            <Route key={path} path={path} element={<ImpotsBientot />} />
+          ))}
         </Route>
 
         {/* Comptabilité ← Quitus (lecture seule) : dropdown comme RH */}

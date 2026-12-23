@@ -6,6 +6,7 @@ import {
   markAllAsRead,
   markAsRead,
 } from "../../services/notificationsService";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 function formatRelative(iso) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -28,6 +29,7 @@ export default function NotificationsPanel({
 }) {
   const panelRef = useRef(null);
   const navigate = useNavigate();
+  const { tr } = useLanguage();
   const list = items ?? listNotifications();
   const unread = list.filter((n) => !n.read).length;
 
@@ -76,13 +78,15 @@ export default function NotificationsPanel({
       ref={panelRef}
       className="notif-panel"
       role="dialog"
-      aria-label="Notifications"
+      aria-label={tr("Notifications")}
     >
       <div className="notif-panel__head">
         <div>
-          <p className="notif-panel__title">Notifications</p>
+          <p className="notif-panel__title">{tr("Notifications")}</p>
           <p className="notif-panel__meta">
-            {unread > 0 ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Tout est à jour"}
+            {unread > 0
+              ? tr(`${unread} non lue${unread > 1 ? "s" : ""}`)
+              : tr("Tout est à jour")}
           </p>
         </div>
         {unread > 0 ? (
@@ -92,14 +96,14 @@ export default function NotificationsPanel({
             onClick={handleMarkAll}
           >
             <CheckCheck size={14} aria-hidden />
-            Tout lire
+            {tr("Tout lire")}
           </button>
         ) : null}
       </div>
 
       <ul className="notif-panel__list">
         {list.length === 0 ? (
-          <li className="notif-panel__empty">Aucune activité</li>
+          <li className="notif-panel__empty">{tr("Aucune activité")}</li>
         ) : (
           list.map((n) => (
             <li key={n.id}>
@@ -108,10 +112,10 @@ export default function NotificationsPanel({
                 className={`notif-panel__item${n.read ? "" : " is-unread"}`}
                 onClick={() => handleOpen(n)}
               >
-                <span className="notif-panel__item-title">{n.title}</span>
-                <span className="notif-panel__item-body">{n.body}</span>
+                <span className="notif-panel__item-title">{tr(n.title)}</span>
+                <span className="notif-panel__item-body">{tr(n.body)}</span>
                 <span className="notif-panel__item-time">
-                  {formatRelative(n.createdAt)}
+                  {tr(formatRelative(n.createdAt))}
                 </span>
               </button>
             </li>

@@ -20,6 +20,13 @@ import {
   updateKppaySettings,
   updatePlatformSettings,
 } from "../../services/adminPlatformService.js";
+import {
+  createPricingPlan,
+  deletePricingPlan,
+  listPricingPlans,
+  reorderPricingPlans,
+  updatePricingPlan,
+} from "../../services/pricingPlansService.js";
 import { auditFromRequest } from "../../utils/requestMeta.js";
 
 const router = Router();
@@ -258,6 +265,96 @@ router.get("/kppay", async (_req, res) => {
 router.put("/kppay", requireSuperAdmin, async (req, res) => {
   try {
     return res.json(await updateKppaySettings(req.body || {}));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/admin/platform/pricing-plans:
+ *   get:
+ *     tags: [Paramètres plateforme]
+ *     summary: Offres de la page des tarifs (brouillons compris)
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Offres dans l'ordre d'affichage
+ *   post:
+ *     tags: [Paramètres plateforme]
+ *     summary: Créer une offre (super-admin)
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       201:
+ *         description: Offre créée
+ * /api/admin/platform/pricing-plans/order:
+ *   put:
+ *     tags: [Paramètres plateforme]
+ *     summary: Réordonner les offres (ids dans l'ordre voulu)
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Offres réordonnées
+ * /api/admin/platform/pricing-plans/{id}:
+ *   put:
+ *     tags: [Paramètres plateforme]
+ *     summary: Modifier, publier ou dépublier une offre (super-admin)
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Offre mise à jour
+ *   delete:
+ *     tags: [Paramètres plateforme]
+ *     summary: Supprimer une offre (super-admin)
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Offre supprimée
+ */
+router.get("/pricing-plans", async (_req, res) => {
+  try {
+    return res.json(await listPricingPlans());
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.post("/pricing-plans", requireSuperAdmin, async (req, res) => {
+  try {
+    return res
+      .status(201)
+      .json(await createPricingPlan(req.body || {}, await auditFromRequest(req)));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.put("/pricing-plans/order", requireSuperAdmin, async (req, res) => {
+  try {
+    return res.json(await reorderPricingPlans(req.body?.ids, await auditFromRequest(req)));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.put("/pricing-plans/:id", requireSuperAdmin, async (req, res) => {
+  try {
+    return res.json(
+      await updatePricingPlan(req.params.id, req.body || {}, await auditFromRequest(req)),
+    );
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.delete("/pricing-plans/:id", requireSuperAdmin, async (req, res) => {
+  try {
+    return res.json(await deletePricingPlan(req.params.id, await auditFromRequest(req)));
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

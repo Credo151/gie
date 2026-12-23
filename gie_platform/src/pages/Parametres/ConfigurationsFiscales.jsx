@@ -176,15 +176,7 @@ export default function ConfigurationsFiscales() {
   );
 
   const applyPreset = (preset) => {
-    const general = configRef.current.general;
-    updateConfig({
-      cotisations: preset.cotisations,
-      general: {
-        ...general,
-        devise: preset.devise || general.devise,
-        arrondi: preset.arrondi || general.arrondi,
-      },
-    });
+    updateConfig({ cotisations: preset.cotisations });
   };
 
   const handleTaxesChange = useCallback(
@@ -272,10 +264,7 @@ export default function ConfigurationsFiscales() {
 
       <div className="pp-tab-panel">
         {activeTab === "general" ? (
-          <FiscalGeneralTab
-            value={config.general}
-            onChange={(value) => updateSection("general", value)}
-          />
+          <FiscalGeneralTab value={config.general} />
         ) : null}
 
         {activeTab === "facturation" ? (
@@ -420,9 +409,7 @@ export default function ConfigurationsFiscales() {
           pendingPreset
             ? `Les rubriques de paie actuelles seront remplacées par celles du modèle ${pendingPreset.country} (${pendingPreset.cotisations
                 .map((c) => c.nom)
-                .join(", ")}), avec la devise ${pendingPreset.devise || config.general.devise} et l'arrondi ${
-                pendingPreset.arrondi === "2decimales" ? "à 2 décimales" : "à l'entier"
-              }. Les taux sont ceux du droit commun : à faire valider par votre comptable. Les bulletins en attente seront recalculés.`
+                .join(", ")}). Les taux sont ceux du droit commun : à faire valider par votre comptable. Les bulletins en attente seront recalculés.`
             : ""
         }
         confirmLabel="Appliquer"

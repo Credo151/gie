@@ -7,7 +7,8 @@ import {
   IconRhLeave,
   IconRhPayroll,
 } from "../../components/features/ressources-humaines/RhDashboardIcons";
-import { getEmployes } from "../../services/employesService";
+import { getEmployes, getEmployeQuota } from "../../services/employesService";
+import EmployeeQuotaBanner from "../../components/features/ressources-humaines/EmployeeQuotaBanner";
 import {
   getBulletins,
   formatMontantFcfa,
@@ -28,6 +29,14 @@ export default function TableauDeBordRh() {
     loading: true,
     error: null,
   });
+
+  const [quota, setQuota] = useState(null);
+
+  useEffect(() => {
+    getEmployeQuota()
+      .then(setQuota)
+      .catch(() => setQuota(null));
+  }, []);
 
   useEffect(() => {
     const loadDashboardData = async () => {
@@ -89,6 +98,8 @@ export default function TableauDeBordRh() {
           { label: "Tableau de bord RH", current: true },
         ]}
       />
+
+      <EmployeeQuotaBanner usage={quota} className="mb-3" />
 
       <div className="rh-dashboard__stats">
         {voitSalaires ? (

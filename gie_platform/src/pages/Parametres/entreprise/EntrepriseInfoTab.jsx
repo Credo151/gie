@@ -1,24 +1,49 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ImagePlus, Trash2, X } from "lucide-react";
+import { Download, FileText, ImagePlus, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import AppToast from "../../../components/ui/AppToast";
 import LoadingState from "../../../components/ui/LoadingState";
 import SurfaceModal from "../../../components/ui/SurfaceModal";
 import RowActionsMenu from "../../../components/ui/RowActionsMenu";
 import ConfirmDangerModal from "../../../components/ui/ConfirmDangerModal";
+import CompanyKycDocumentsField from "../../../components/features/entreprise/CompanyKycDocumentsField";
+import EmployeeCountRequestModal from "../../../components/features/entreprise/EmployeeCountRequestModal";
+import authService from "../../../services/authService";
+import { isCompanyAdmin } from "../../../utils/authRedirect";
 import {
+  getEntrepriseKycDocument,
   getEntrepriseProfile,
   updateEntrepriseProfile,
 } from "../../../services/entrepriseService";
 import {
   deleteSubsidiary,
+  GROUP_CHANGED_EVENT,
   updateSubsidiaryStatus,
 } from "../../../services/groupService";
 import { notifyCompanyLogoChanged } from "../../../services/companyBrand";
 import { getLienQuitus } from "../../../services/quitusLinkService";
 import EntrepriseMatriculeFields from "./EntrepriseMatriculeFields";
 import { formatEffectif } from "../../../constants/companyEffectifs";
+import { COUNTRY_CURRENCY_OPTIONS } from "../../../constants/countriesCurrencies";
+import { serializeKycDocuments } from "../../../utils/companyKycFiles";
 import "../../../styles/produits.css";
+import "../../../styles/company-kyc.css";
+
+const CONTACT_ROLE_OPTIONS = ["Direction", "RH", "Finance", "IT", "Autre"];
+
+function documentsArrayToMap(docs) {
+  if (!docs) return {};
+  if (Array.isArray(docs)) {
+    const out = {};
+    for (const doc of docs) {
+      if (doc?.key && doc?.fileName) out[doc.key] = { ...doc };
+    }
+    return out;
+  }
+  if (typeof docs === "object") return { ...docs };
+  return {};
+}
 
 const fieldLabelClass =
   "mb-1 block text-left text-xs font-semibold text-[var(--Couleurs-Primaire-950,#1E3A8A)]";
@@ -94,18 +119,23 @@ function CompanyLogo({
   );
 }
 
-export default function EntrepriseInfoTab({ onGoToQuitus }) {
+export default function EntrepriseInfoTab() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [lien, setLien] = useState(() => getLienQuitus());
   const [editOpen, setEditOpen] = useState(false);
   const [draft, setDraft] = useState({});
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [toast, setToast] = useState({ open: false, message: "", tone: "success" });
+  const [downloadingDocKey, setDownloadingDocKey] = useState("");
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [statusTarget, setStatusTarget] = useState(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteUpdating, setDeleteUpdating] = useState(false);
+  const [effectifRequestOpen, setEffectifRequestOpen] = useState(false);
+  const canRequestEffectif = isCompanyAdmin(authService.getUser());
   const logoInputRef = useRef(null);
 
   const loadProfile = useCallback(() => {
@@ -122,8 +152,35 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
   }, [loadProfile]);
 
   const openEdit = () => {
-    setDraft({ ...profile });
+    setSaveError("");
+    setDraft({
+      ...profile,
+      companyPhone: profile.companyPhone || profile.phone || "",
+      documentsMap: documentsArrayToMap(profile.documents),
+    });
     setEditOpen(true);
+  };
+
+  const handleDownloadKyc = async (doc) => {
+    if (!doc?.key || downloadingDocKey) return;
+    setDownloadingDocKey(doc.key);
+    try {
+      const data = await getEntrepriseKycDocument(doc.key);
+      const link = document.createElement("a");
+      link.href = data.url;
+      link.download = data.fileName || doc.fileName || `${doc.key}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      setToast({
+        open: true,
+        message: err.message || "Impossible d'ouvrir ce document.",
+        tone: "error",
+      });
+    } finally {
+      setDownloadingDocKey("");
+    }
   };
 
   const handleLogoFile = (e) => {
@@ -153,21 +210,38 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
+    setSaveError("");
     try {
+      const companyPhone = String(draft.companyPhone || "").trim();
       const payload = {
-        ...draft,
         // Le nom n'est pas modifiable ici (super-admin uniquement).
         companyName: profile.companyName,
-        country: draft.country || profile.country || "",
-        city: draft.city || "",
+        country: String(draft.country || "").trim(),
+        city: String(draft.city || "").trim(),
+        address: String(draft.address || "").trim(),
+        phone: companyPhone,
+        companyPhone,
+        email: String(draft.email || "").trim(),
+        website: String(draft.website || "").trim(),
+        taxId: String(draft.taxId || "").trim(),
+        contactRole: String(draft.contactRole || "").trim(),
+        message: String(draft.message || "").trim(),
+        logoUrl: draft.logoUrl ?? null,
+        documents: serializeKycDocuments(draft.documentsMap || {}),
       };
       const updated = await updateEntrepriseProfile(payload);
       setProfile(updated);
       notifyCompanyLogoChanged(updated?.logoUrl, updated?.companyName);
+      window.dispatchEvent(new CustomEvent(GROUP_CHANGED_EVENT));
       setLien(getLienQuitus());
       setEditOpen(false);
+      setToast({
+        open: true,
+        message: "Informations de l'entreprise enregistrées.",
+        tone: "success",
+      });
     } catch (err) {
-      window.alert(err.message || "Erreur lors de l'enregistrement.");
+      setSaveError(err.message || "Erreur lors de l'enregistrement.");
     } finally {
       setSaving(false);
     }
@@ -224,7 +298,7 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
             nom: profile.companyName || "",
             groupe: groupeGie || "",
             filiale: filialeGie || "",
-            phone: profile.phone || "",
+            phone: profile.companyPhone || profile.phone || "",
             email: profile.email || "",
             companyType: profile.companyType || "",
             status: "active",
@@ -237,6 +311,10 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
       return;
     }
     if (key === "edit") {
+      if (String(ligne.id) === selfId) {
+        openEdit();
+        return;
+      }
       navigate(`/admin/parametres/entreprise/${ligne.id}/modify`);
       return;
     }
@@ -278,10 +356,16 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
     }
   };
 
-  const manquantsOps = [profile.companyName, profile.phone, profile.email, profile.address].filter(
-    (valeur) => !affichage(valeur),
-  ).length;
+  const manquantsOps = [
+    profile.companyName,
+    profile.companyPhone || profile.phone,
+    profile.email,
+    profile.address,
+  ].filter((valeur) => !affichage(valeur)).length;
   const ficheOpsIncomplete = manquantsOps >= 2;
+  const localisationResume = [affichage(profile.city), affichage(profile.country)]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <>
@@ -342,9 +426,10 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
 
         <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
           {[
-            ["Téléphone entreprise", profile.companyPhone],
+            ["Téléphone entreprise", profile.companyPhone || profile.phone],
             ["Site web", profile.website],
-            ["Effectif", formatEffectif(profile.employeeCount)],
+            ["Localisation", localisationResume],
+            ["Adresse", profile.address],
             ["NIF / IFU", profile.taxId],
             ["Fonction du contact", profile.contactRole],
             ["Besoin", profile.message],
@@ -356,12 +441,58 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
               </dd>
             </div>
           ))}
+          <div className="min-w-0">
+            <dt className="text-xs font-semibold text-slate-500">Effectif déclaré</dt>
+            <dd className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-slate-900">
+              <span>{formatEffectif(profile.employeeCount) || "—"}</span>
+              {profile.employeeCountRequest ? (
+                <span className="rounded-[4px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                  Demande en attente : {formatEffectif(profile.employeeCountRequest.value)}
+                </span>
+              ) : canRequestEffectif ? (
+                <button
+                  type="button"
+                  className="cursor-pointer !border-0 !bg-transparent !p-0 text-xs font-semibold text-[#3f6377] underline-offset-2 hover:underline"
+                  onClick={() => setEffectifRequestOpen(true)}
+                >
+                  Demander un changement
+                </button>
+              ) : null}
+            </dd>
+          </div>
           <div className="min-w-0 sm:col-span-2">
             <dt className="text-xs font-semibold text-slate-500">Documents KYC</dt>
-            <dd className="m-0 text-sm font-semibold text-slate-900">
-              {Array.isArray(profile.documents) && profile.documents.length
-                ? profile.documents.map((doc) => doc.label || doc.fileName).join(", ")
-                : "—"}
+            <dd className="m-0 mt-1 text-sm font-semibold text-slate-900">
+              {Array.isArray(profile.documents) && profile.documents.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {profile.documents.map((doc) =>
+                    doc.hasData ? (
+                      <button
+                        key={doc.key || doc.fileName}
+                        type="button"
+                        disabled={downloadingDocKey === doc.key}
+                        onClick={() => handleDownloadKyc(doc)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 transition-colors hover:border-[#557C91]/50 hover:bg-[#eef3f6] disabled:opacity-60"
+                        title={`Télécharger ${doc.fileName}`}
+                      >
+                        <FileText className="size-3.5 text-[#557C91]" aria-hidden />
+                        <span>{doc.label || doc.fileName}</span>
+                        <Download className="size-3 text-slate-400" aria-hidden />
+                      </button>
+                    ) : (
+                      <span
+                        key={doc.key || doc.fileName}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700"
+                      >
+                        <FileText className="size-3.5 text-slate-400" aria-hidden />
+                        <span>{doc.label || doc.fileName}</span>
+                      </span>
+                    ),
+                  )}
+                </div>
+              ) : (
+                "—"
+              )}
             </dd>
           </div>
         </dl>
@@ -519,12 +650,12 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
               Modifier l&apos;entreprise
             </h3>
             <p className="m-0 truncate text-[11px] text-slate-500">
-              Structure GIE · contacts et adresse modifiables ici
+              Coordonnées, informations légales et pièces KYC de l&apos;entreprise
             </p>
           </div>
           <button
             type="button"
-            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md !p-0 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
             onClick={() => setEditOpen(false)}
             aria-label="Fermer"
           >
@@ -536,7 +667,13 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
           className="flex min-h-0 flex-1 flex-col text-left"
           onSubmit={handleSave}
         >
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-3">
+            {saveError ? (
+              <p className="m-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                {saveError}
+              </p>
+            ) : null}
+
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
               <QuitusBadge tone="groupe" value={groupeGie || "Groupe"} />
               {filialeGie ? (
@@ -606,17 +743,64 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="block text-left">
-                <span className={fieldLabelClass}>Téléphone</span>
+                <span className={fieldLabelClass}>Pays</span>
+                <select
+                  className={`${fieldInputClass} app-native-select`}
+                  value={draft.country || ""}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, country: e.target.value }))
+                  }
+                >
+                  <option value="">— Choisir —</option>
+                  {draft.country &&
+                  !COUNTRY_CURRENCY_OPTIONS.some((o) => o.pays === draft.country) ? (
+                    <option value={draft.country}>{draft.country}</option>
+                  ) : null}
+                  {COUNTRY_CURRENCY_OPTIONS.map((opt) => (
+                    <option key={opt.pays} value={opt.pays}>
+                      {opt.pays}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-left">
+                <span className={fieldLabelClass}>Ville</span>
+                <input
+                  className={fieldInputClass}
+                  value={draft.city || ""}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, city: e.target.value }))
+                  }
+                  placeholder="Paris, Cotonou, Abidjan…"
+                />
+              </label>
+
+              <label className="block text-left sm:col-span-2">
+                <span className={fieldLabelClass}>Adresse du site</span>
+                <input
+                  className={fieldInputClass}
+                  value={draft.address || ""}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, address: e.target.value }))
+                  }
+                  placeholder="Adresse opérationnelle"
+                />
+              </label>
+
+              <label className="block text-left">
+                <span className={fieldLabelClass}>Téléphone entreprise</span>
                 <input
                   className={fieldInputClass}
                   type="tel"
-                  value={draft.phone || ""}
+                  value={draft.companyPhone || ""}
                   onChange={(e) =>
-                    setDraft((d) => ({ ...d, phone: e.target.value }))
+                    setDraft((d) => ({ ...d, companyPhone: e.target.value }))
                   }
-                  placeholder="+229 …"
+                  placeholder="+33 1 … / +229 …"
                 />
               </label>
+
               <label className="block text-left">
                 <span className={fieldLabelClass}>E-mail</span>
                 <input
@@ -629,19 +813,102 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
                   placeholder="contact@entreprise.com"
                 />
               </label>
+
+              <label className="block text-left">
+                <span className={fieldLabelClass}>Site web</span>
+                <input
+                  className={fieldInputClass}
+                  value={draft.website || ""}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, website: e.target.value }))
+                  }
+                  placeholder="https://entreprise.com"
+                />
+              </label>
+
+              <div className="block text-left">
+                <span className={fieldLabelClass}>Effectif déclaré</span>
+                <div className="flex min-h-[38px] items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                  <span className="font-semibold">
+                    {formatEffectif(profile.employeeCount) || "Non renseigné"}
+                  </span>
+                  {profile.employeeCountRequest ? (
+                    <span className="text-[11px] font-semibold text-amber-700">
+                      Demande en attente
+                    </span>
+                  ) : canRequestEffectif ? (
+                    <button
+                      type="button"
+                      className="cursor-pointer !border-0 !bg-transparent !p-0 text-xs font-semibold text-[#3f6377] hover:underline"
+                      onClick={() => setEffectifRequestOpen(true)}
+                    >
+                      Demander un changement
+                    </button>
+                  ) : null}
+                </div>
+                <span className="mt-1 block text-[11px] text-slate-500">
+                  Lié à votre contrat : modifiable par l&apos;équipe GIE sur demande.
+                </span>
+              </div>
+
+              <label className="block text-left">
+                <span className={fieldLabelClass}>NIF / IFU</span>
+                <input
+                  className={fieldInputClass}
+                  value={draft.taxId || ""}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, taxId: e.target.value }))
+                  }
+                  placeholder="Identifiant fiscal"
+                />
+              </label>
+
+              <label className="block text-left">
+                <span className={fieldLabelClass}>Fonction du contact</span>
+                <select
+                  className={`${fieldInputClass} app-native-select`}
+                  value={draft.contactRole || ""}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, contactRole: e.target.value }))
+                  }
+                >
+                  <option value="">— Sélectionner —</option>
+                  {draft.contactRole &&
+                  !CONTACT_ROLE_OPTIONS.includes(draft.contactRole) ? (
+                    <option value={draft.contactRole}>{draft.contactRole}</option>
+                  ) : null}
+                  {CONTACT_ROLE_OPTIONS.map((role) => (
+                    <option key={role} value={role}>
+                      {role}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-left sm:col-span-2">
+                <span className={fieldLabelClass}>Besoin / informations complémentaires</span>
+                <textarea
+                  rows={2}
+                  className={fieldInputClass}
+                  value={draft.message || ""}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, message: e.target.value }))
+                  }
+                  placeholder="Précisions sur l'activité ou le besoin…"
+                />
+              </label>
             </div>
 
-            <label className="block text-left">
-              <span className={fieldLabelClass}>Adresse du site</span>
-              <input
-                className={fieldInputClass}
-                value={draft.address || ""}
-                onChange={(e) =>
-                  setDraft((d) => ({ ...d, address: e.target.value }))
+            <div className="pt-1">
+              <span className={fieldLabelClass}>Documents KYC</span>
+              <CompanyKycDocumentsField
+                dense
+                value={draft.documentsMap || {}}
+                onChange={(documentsMap) =>
+                  setDraft((d) => ({ ...d, documentsMap }))
                 }
-                placeholder="Adresse opérationnelle"
               />
-            </label>
+            </div>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
@@ -662,6 +929,33 @@ export default function EntrepriseInfoTab({ onGoToQuitus }) {
           </div>
         </form>
       </SurfaceModal>
+
+      <EmployeeCountRequestModal
+        open={effectifRequestOpen}
+        onClose={() => setEffectifRequestOpen(false)}
+        currentValue={profile.employeeCount}
+        onSent={(result) => {
+          setEffectifRequestOpen(false);
+          setProfile((p) => ({
+            ...p,
+            employeeCountRequest: result?.request
+              ? { value: result.request.value, requestedAt: result.request.requestedAt }
+              : null,
+          }));
+          setToast({
+            open: true,
+            message: "Demande envoyée à l'équipe GIE. Vous serez notifié de sa décision.",
+            tone: "success",
+          });
+        }}
+      />
+
+      <AppToast
+        open={toast.open}
+        message={toast.message}
+        tone={toast.tone}
+        onClose={() => setToast((t) => ({ ...t, open: false }))}
+      />
     </>
   );
 }

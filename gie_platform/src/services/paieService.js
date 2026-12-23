@@ -274,9 +274,7 @@ export async function getBulletins(filters = {}) {
 
   if (isEmployeePortal()) {
     const qs = filters.disponibleOnly ? "?disponibleOnly=1" : "";
-    const res = await fetch(`${API_BASE_URL}/employee/bulletins${qs}`, {
-      headers: authHeaders(),
-    });
+    const res = await fetch(`${API_BASE_URL}/employee/bulletins${qs}`);
     const data = await handleResponse(res, "Impossible de charger les bulletins");
     return (Array.isArray(data) ? data : []).map(enrichBulletin);
   }

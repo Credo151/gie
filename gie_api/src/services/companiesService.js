@@ -3,6 +3,8 @@ import { many, one, run, tx } from "../db/client.js";
 import {
   DEFAULT_COMPANY_MODULES,
   COMPANY_ADMIN,
+  COMPANY_ADMIN_ROLES,
+  COMPANY_STAFF_ROLES,
   PLATFORM_STAFF_ROLES,
   QUITUS_DEPENDENT_MODULES,
   QUITUS_INCLUDED_MODULES,
@@ -27,8 +29,15 @@ import { logActivity } from "./activityService.js";
 import { getPlatformSettings } from "./adminPlatformService.js";
 import { getQuitusGieStatus } from "./quitusClient.js";
 import {
+  countPlatformEmployees,
+  employeesCountSql,
+  recordHeadcount,
+  resolveBillingRootId,
+} from "./headcountService.js";
+import {
   sendApplicationReceivedApplicantEmail,
   sendCompanyAdminCredentialsEmail,
+  sendStaffCredentialsEmail,
   scheduleDelayedTask,
 } from "./mailService.js";
 import { config } from "../config.js";
@@ -109,7 +118,9 @@ function mapCompanyRow(row, modules = [], extras = {}) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     modules,
-    employesCount: row.employesCount ?? 0,
+    employesCount: Number(row.employesCount ?? 0),
+    billableEmployesCount: Number(row.billableEmployesCount ?? 0),
+    employeeQuota: row.employee_quota ?? null,
     usersCount: row.usersCount ?? 0,
     ...extras,
   };
@@ -146,12 +157,15 @@ async function getParentInfo(db, parentId) {
   };
 }
 
+const COMPANY_COUNTERS_SQL = `
+      ${employeesCountSql("c.id")} AS "employesCount",
+      ${employeesCountSql("c.id", { billable: true })} AS "billableEmployesCount",
+      (SELECT COUNT(*) FROM users u WHERE u.company_id = c.id) AS "usersCount"`;
+
 function listChildren(db, parentId, companyType) {
   return db.many(
     `
-    SELECT c.*,
-      (SELECT COUNT(*) FROM employes e WHERE e.company_id = c.id) AS "employesCount",
-      (SELECT COUNT(*) FROM users u WHERE u.company_id = c.id) AS "usersCount"
+    SELECT c.*,${COMPANY_COUNTERS_SQL}
     FROM companies c
     WHERE c.parent_id = ? AND c.company_type = ?
       AND c.deleted_at IS NULL
@@ -259,9 +273,7 @@ export async function listCompanies(filters = {}) {
   const { parentId, companyType, topLevel } = filters;
 
   let sql = `
-    SELECT c.*,
-      (SELECT COUNT(*) FROM employes e WHERE e.company_id = c.id) AS "employesCount",
-      (SELECT COUNT(*) FROM users u WHERE u.company_id = c.id) AS "usersCount"
+    SELECT c.*,${COMPANY_COUNTERS_SQL}
     FROM companies c
     WHERE c.deleted_at IS NULL
   `;
@@ -307,9 +319,7 @@ export async function listCompanies(filters = {}) {
 export async function getCompanyById(id, db = sharedClient) {
   const row = await db.one(
     `
-    SELECT c.*,
-      (SELECT COUNT(*) FROM employes e WHERE e.company_id = c.id) AS "employesCount",
-      (SELECT COUNT(*) FROM users u WHERE u.company_id = c.id) AS "usersCount"
+    SELECT c.*,${COMPANY_COUNTERS_SQL}
     FROM companies c WHERE c.id = ? AND c.deleted_at IS NULL
   `,
     [Number(id)],
@@ -319,7 +329,8 @@ export async function getCompanyById(id, db = sharedClient) {
 
   const settings = await getCompanySettings(row.id, db);
   const adminUser = await db.one(
-    `SELECT id, username, email, full_name AS "fullName", role, created_at AS "createdAt"
+    `SELECT id, username, email, full_name AS "fullName", role, created_at AS "createdAt",
+            COALESCE(must_change_password, 0) AS "mustChangePassword"
      FROM users WHERE company_id = ? AND role IN ('company_admin', 'admin')
      ORDER BY id ASC LIMIT 1`,
     [row.id],
@@ -345,6 +356,7 @@ export async function getCompanyById(id, db = sharedClient) {
           fullName: adminUser.fullName,
           role: adminUser.role,
           createdAt: adminUser.createdAt,
+          mustChangePassword: Boolean(Number(adminUser.mustChangePassword)),
         }
       : null,
   };
@@ -412,7 +424,7 @@ export async function getPlatformStats() {
     `SELECT COUNT(*) AS n FROM companies WHERE ${topLevel}`,
     [SUBSIDIARY, MOTHER],
   );
-  const employes = await countRows("SELECT COUNT(*) AS n FROM employes");
+  const employes = await countPlatformEmployees();
   const users = await countRows(
     "SELECT COUNT(*) AS n FROM users WHERE role != 'super_admin'",
   );
@@ -826,6 +838,115 @@ export async function createCompany(payload, audit = {}, options = {}) {
   return result;
 }
 
+/**
+ * Renvoie l'e-mail d'accès d'un compte entreprise (admin par défaut) qui n'a
+ * pas encore défini son mot de passe. Nouveau mot de passe temporaire et
+ * nouvelle version de jeton : les anciens liens deviennent invalides.
+ * @param {number|string} companyId
+ * @param {{ userId?: number|string }} [payload]
+ * @param {object} [audit]
+ */
+export async function resendCompanyCredentials(companyId, payload = {}, audit = {}) {
+  const company = await getCompanyRecord(companyId);
+  if (!company || company.deleted_at) {
+    const err = new Error("Entreprise introuvable");
+    err.status = 404;
+    throw err;
+  }
+
+  const roles = payload.userId ? COMPANY_STAFF_ROLES : COMPANY_ADMIN_ROLES;
+  const placeholders = roles.map(() => "?").join(", ");
+  const user = await one(
+    `SELECT u.id, u.username, u.email, u.full_name, u.role,
+            COALESCE(u.status, 'active') AS status,
+            COALESCE(u.must_change_password, 0) AS must_change_password,
+            r.name AS role_name
+     FROM users u
+     LEFT JOIN company_roles r ON r.id = u.company_role_id
+     WHERE u.company_id = ? AND u.role IN (${placeholders})
+       ${payload.userId ? "AND u.id = ?" : ""}
+     ORDER BY u.id ASC LIMIT 1`,
+    [company.id, ...roles, ...(payload.userId ? [Number(payload.userId)] : [])],
+  );
+
+  if (!user) {
+    const err = new Error(
+      payload.userId
+        ? "Compte introuvable pour cette entreprise"
+        : "Aucun compte administrateur pour cette entreprise",
+    );
+    err.status = 404;
+    throw err;
+  }
+  if (user.status === "disabled") {
+    const err = new Error("Ce compte est désactivé");
+    err.status = 409;
+    throw err;
+  }
+  if (!Number(user.must_change_password)) {
+    const err = new Error(
+      "Ce compte a déjà défini son mot de passe : l'utilisateur peut se connecter normalement.",
+    );
+    err.status = 409;
+    throw err;
+  }
+  if (!user.email) {
+    const err = new Error("Ce compte n'a pas d'adresse e-mail");
+    err.status = 400;
+    throw err;
+  }
+
+  const temporaryPassword = generateTemporaryPassword();
+  await run(
+    `UPDATE users SET password_hash = ?, must_change_password = 1,
+       token_version = COALESCE(token_version, 0) + 1, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ?`,
+    [bcrypt.hashSync(temporaryPassword, 10), user.id],
+  );
+  const { token_version: tokenVersion } = await one(
+    "SELECT COALESCE(token_version, 0) AS token_version FROM users WHERE id = ?",
+    [user.id],
+  );
+
+  const isAdmin = COMPANY_ADMIN_ROLES.includes(user.role);
+  const mailPayload = {
+    to: user.email,
+    fullName: user.full_name,
+    username: user.username,
+    temporaryPassword,
+    companyName: company.name,
+    userId: user.id,
+    tokenVersion: Number(tokenVersion || 0),
+  };
+  const mail = isAdmin
+    ? await sendCompanyAdminCredentialsEmail({
+        ...mailPayload,
+        companyType: company.company_type,
+      })
+    : await sendStaffCredentialsEmail({
+        ...mailPayload,
+        roleName: user.role_name || (user.role === "rh_manager" ? "Gestionnaire RH" : null),
+      });
+
+  await logActivity({
+    type: "credentials_resent",
+    label: "E-mail d'accès renvoyé",
+    detail: `${user.full_name || user.email} — ${company.name}`,
+    actorId: audit.actorId,
+    actorName: audit.actorName,
+    ipAddress: audit.ipAddress,
+  });
+
+  return {
+    userId: String(user.id),
+    email: user.email,
+    fullName: user.full_name,
+    // Transmis au super-admin uniquement si l'e-mail n'est pas parti.
+    ...(mail.sent ? {} : { temporaryPassword }),
+    ...mailOutcome(mail),
+  };
+}
+
 async function assertCompanyExists(id) {
   const existing = await one(
     "SELECT id FROM companies WHERE id = ? AND deleted_at IS NULL",
@@ -892,6 +1013,7 @@ export async function updateCompanyName(companyId, name, audit = {}) {
 export async function deleteCompany(companyId) {
   const id = Number(companyId);
   await assertCompanyExists(id);
+  const billingRootId = await resolveBillingRootId(id);
 
   const children = await many(
     `SELECT id FROM companies WHERE parent_id = ? AND deleted_at IS NULL`,
@@ -922,6 +1044,10 @@ export async function deleteCompany(companyId) {
      WHERE company_id IN (${placeholders})`,
     ids,
   );
+
+  if (billingRootId !== id) {
+    await recordHeadcount(billingRootId);
+  }
 
   return { id: String(id), deleted: true };
 }

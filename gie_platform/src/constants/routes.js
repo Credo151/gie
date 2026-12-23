@@ -55,6 +55,9 @@ export const CHANGE_PASSWORD = "/changer-mot-de-passe";
 /** Définition du mot de passe depuis le lien e-mail (invitation). */
 export const SET_PASSWORD = "/definir-mot-de-passe";
 
+/** Mot de passe oublié : e-mail → code à 4 chiffres (ou lien) → nouveau mot de passe. */
+export const FORGOT_PASSWORD = "/mot-de-passe-oublie";
+
 /** Confirmation d'un changement d'e-mail depuis le lien reçu sur la nouvelle adresse. */
 export const CONFIRM_EMAIL = "/confirmer-email";
 
@@ -63,6 +66,9 @@ export const ACCUEIL = "/accueil";
 
 /** Inscription entreprise (demande à examiner par le super-admin) */
 export const REGISTER = "/inscription";
+
+/** Page publique des offres, alimentée par l'espace super-admin « Offres & tarifs ». */
+export const TARIFS = "/tarifs";
 
 /** Site public de Quitus (logiciel comptable associé à GIE). */
 export const QUITUS_PRESENTATION = "https://kp-quitus.com/";

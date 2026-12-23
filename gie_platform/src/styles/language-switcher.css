@@ -1,0 +1,89 @@
+.lang-switcher {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.lang-switcher__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #d5dcdb;
+  background: #ffffff;
+  color: #1c2b2a;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.lang-switcher__btn:hover {
+  border-color: var(--brand-secondary, #2a5c60);
+}
+
+.lang-switcher__btn:focus-visible,
+.lang-switcher__btn.is-open {
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-secondary, #2a5c60) 25%, transparent);
+}
+
+.lang-switcher__caret {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+}
+
+.lang-switcher__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1400;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 64px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 12px;
+  border: 1px solid #c9d1d0;
+  background: #ffffff;
+  box-shadow: 0 12px 32px rgba(38, 55, 70, 0.18);
+}
+
+.lang-switcher__option {
+  display: block;
+  width: 100%;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--brand-secondary, #2a5c60);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+}
+
+.lang-switcher__option:hover {
+  background: color-mix(in srgb, var(--brand-secondary, #2a5c60) 10%, transparent);
+}
+
+.lang-switcher__option.is-active {
+  background: var(--brand-secondary, #2a5c60);
+  color: #ffffff;
+}
+
+/* Page de connexion : coin supérieur droit de la zone formulaire */
+.login-entry__lang {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  z-index: 5;
+}

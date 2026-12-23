@@ -1,11 +1,12 @@
 // Page de connexion production — sans comptes démo
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { API_BASE_URL } from "../services/dataConfig";
 import authService from "../services/authService";
 import { getHomeRouteForUser } from "../utils/authRedirect";
 import LoginEntryShell from "../components/auth/LoginEntryShell";
 import { setDocumentTitle } from "../utils/documentTitle";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOCAL_API = /localhost|127\.0\.0\.1/.test(API_BASE_URL);
@@ -29,8 +30,11 @@ const LOCAL_ACCOUNTS = LOCAL_API
   : [];
 
 export default function Login() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const location = useLocation();
+  const resetNotice = location.state?.resetNotice || "";
+  const [email, setEmail] = useState(() => location.state?.email || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -45,16 +49,16 @@ export default function Login() {
 
     const trimmed = nextEmail.trim().toLowerCase();
     if (!trimmed) {
-      setError("Veuillez entrer votre adresse e-mail");
+      setError(t("login.error.emailRequired"));
       return;
     }
     if (!EMAIL_RE.test(trimmed)) {
-      setError("Adresse e-mail invalide");
+      setError(t("login.error.emailInvalid"));
       return;
     }
 
     if (!nextPassword.trim()) {
-      setError("Veuillez entrer votre mot de passe");
+      setError(t("login.error.passwordRequired"));
       return;
     }
 
@@ -93,10 +97,11 @@ export default function Login() {
       onTogglePassword={() => setShowPassword((v) => !v)}
       loading={loading}
       error={error}
+      notice={resetNotice}
       onSubmit={handleSubmit}
       quickAccounts={LOCAL_ACCOUNTS}
-      quickAccountsTitle="Accès rapide (local)"
-      quickAccountsAriaLabel="Comptes locaux"
+      quickAccountsTitle={t("login.quickAccessLocal")}
+      quickAccountsAriaLabel={t("login.localAccounts")}
       onSelectQuickAccount={connectAccount}
     />
   );

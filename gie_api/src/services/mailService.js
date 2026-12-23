@@ -68,6 +68,7 @@ function buildBrandedHtml({
   greeting,
   introHtml,
   credentials,
+  credentialsTitle = "Identifiants de connexion",
   ctaLabel = "Se connecter",
   ctaUrl,
   showCta = true,
@@ -97,7 +98,7 @@ function buildBrandedHtml({
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;border:1px solid ${BRAND.border};border-radius:6px;overflow:hidden;background:${BRAND.white};">
         <tr>
           <td colspan="2" style="padding:12px 14px;background:${BRAND.surface};border-bottom:1px solid ${BRAND.border};font-size:13px;font-weight:800;color:${BRAND.primary};">
-            Identifiants de connexion
+            ${escapeHtml(credentialsTitle)}
           </td>
         </tr>
         ${credRows}
@@ -117,18 +118,15 @@ function buildBrandedHtml({
 
   const ctaBlock = showCta
     ? `
-              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0;">
+              <table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:24px auto 0;">
                 <tr>
-                  <td style="border-radius:6px;background:${BRAND.accent};">
+                  <td align="center" style="border-radius:6px;background:${BRAND.accent};">
                     <a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:700;color:${BRAND.white};text-decoration:none;">
                       ${escapeHtml(ctaLabel)}
                     </a>
                   </td>
                 </tr>
-              </table>
-              <p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:${BRAND.muted};word-break:break-all;">
-                Ou ouvrez : <a href="${escapeHtml(url)}" style="color:${BRAND.accent};">${escapeHtml(url)}</a>
-              </p>`
+              </table>`
     : "";
 
   return `<!DOCTYPE html>
@@ -848,6 +846,41 @@ export async function sendAgendaNoticeEmail({
  * Changement d'e-mail — lien de confirmation envoyé à la NOUVELLE adresse.
  * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}
  */
+/**
+ * Mot de passe oublié — code à 4 chiffres + lien direct de réinitialisation.
+ * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}
+ */
+export async function sendPasswordResetEmail({ to, fullName, code, resetUrl, expiresInMinutes }) {
+  const subject = "Réinitialisation de votre mot de passe GIE";
+  const text = `Bonjour ${fullName || ""},
+
+Une demande de réinitialisation du mot de passe de votre compte GIE a été faite.
+
+Votre code de vérification : ${code}
+
+Vous pouvez aussi réinitialiser directement votre mot de passe via ce lien : ${resetUrl}
+
+Le code est valable ${expiresInMinutes} minutes et ne peut servir qu'une fois.
+Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe actuel reste inchangé.
+
+Cordialement,
+L'équipe GIE`;
+
+  const html = buildBrandedHtml({
+    title: "Réinitialisez votre mot de passe",
+    greeting: `Bonjour ${fullName || ""},`,
+    introHtml:
+      '<p style="margin:0;">Une demande de réinitialisation du mot de passe de votre compte GIE a été faite. Saisissez le code ci-dessous sur la page de récupération, ou cliquez sur le bouton pour choisir directement un nouveau mot de passe.</p>',
+    credentials: [{ label: "Code de vérification", value: code }],
+    credentialsTitle: "Code de vérification",
+    ctaLabel: "Réinitialiser mon mot de passe",
+    ctaUrl: resetUrl,
+    note: `Le code est valable ${expiresInMinutes} minutes et ne peut servir qu'une fois. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe actuel reste inchangé.`,
+  });
+
+  return deliverMail({ to, subject, text, html, label: "Réinitialisation mot de passe" });
+}
+
 export async function sendEmailChangeConfirmationEmail({
   to,
   fullName,
@@ -937,4 +970,175 @@ L'équipe GIE`;
     html,
     label: applied ? "E-mail modifié (ancienne adresse)" : "Alerte changement d'e-mail",
   });
+}
+
+const QUOTA_ALERT_SUBJECT = {
+  near: "Vous approchez du plafond de votre offre GIE",
+  reached: "Le quota d'employés de votre offre GIE est atteint",
+  tolerance: "Le quota d'employés de votre offre GIE est dépassé",
+  blocked: "Limite d'employés atteinte : les ajouts sont bloqués",
+};
+
+function appUrl(path) {
+  return `${config.appPublicUrl.replace(/\/$/, "")}${path}`;
+}
+
+/**
+ * Prévient l'entreprise que son quota d'employés est proche, atteint, dépassé ou bloquant.
+ * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}
+ */
+export async function sendEmployeeQuotaAlertEmail({
+  to,
+  recipientName,
+  companyName,
+  level,
+  message,
+  current,
+  quota,
+  hardLimit,
+}) {
+  const subject = QUOTA_ALERT_SUBJECT[level] || "Quota d'employés de votre offre GIE";
+  const withTolerance = hardLimit > quota;
+  const text = [
+    recipientName ? `Bonjour ${recipientName},` : "Bonjour,",
+    "",
+    message,
+    "",
+    `Employés facturables : ${current}`,
+    `Quota inclus : ${quota}`,
+    ...(withTolerance ? [`Plafond avec tolérance : ${hardLimit}`] : []),
+    "",
+    "Pour augmenter votre plafond ou passer à l'offre supérieure, utilisez « Demander un changement d'offre » dans la liste des employés, ou contactez le support GIE.",
+    "",
+    "Cordialement,",
+    "L'équipe GIE",
+  ].join("\n");
+  const html = buildBrandedHtml({
+    title: subject,
+    greeting: recipientName ? `Bonjour ${recipientName},` : "Bonjour,",
+    introHtml: `<p style="margin:0;">${escapeHtml(message)}</p>`,
+    credentials: [
+      { label: "Entreprise", value: companyName },
+      { label: "Employés facturables", value: String(current) },
+      { label: "Quota inclus", value: String(quota) },
+      ...(withTolerance ? [{ label: "Plafond avec tolérance", value: String(hardLimit) }] : []),
+    ],
+    ctaLabel: "Voir mes employés",
+    ctaUrl: appUrl("/admin/rh/employes"),
+    note: "Pour augmenter votre plafond ou passer à l'offre supérieure, utilisez « Demander un changement d'offre » dans la liste des employés, ou contactez le support GIE.",
+  });
+  return deliverMail({ to, subject, text, html, label: `Quota employés (${level})` });
+}
+
+/**
+ * Prévient l'équipe GIE : un client approche du plafond, ou demande un changement d'offre.
+ * @param {{ kind?: "alert" | "upgrade_request" }} input
+ * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}
+ */
+export async function sendEmployeeQuotaStaffEmail({
+  to,
+  kind = "alert",
+  companyId,
+  companyName,
+  level,
+  message,
+  current,
+  quota,
+  hardLimit,
+  requesterName,
+  requestMessage,
+}) {
+  const isRequest = kind === "upgrade_request";
+  const blocked = level === "blocked";
+  const withTolerance = hardLimit > quota;
+  const subject = isRequest
+    ? `Demande de changement d'offre — ${companyName}`
+    : `Quota d'employés ${blocked ? "bloquant" : "atteint"} — ${companyName}`;
+  const url = appUrl(`/super-admin/entreprises/${companyId}`);
+  const intro = isRequest
+    ? `${requesterName || "Un utilisateur"} de ${companyName} demande à augmenter son plafond d'employés ou à passer à l'offre supérieure.`
+    : `${companyName} a un quota d'employés ${blocked ? "bloquant" : "atteint ou dépassé"}.`;
+  const text = [
+    "Bonjour,",
+    "",
+    intro,
+    ...(message ? ["", message] : []),
+    ...(requestMessage ? ["", `Message du client : ${requestMessage}`] : []),
+    "",
+    `Employés facturables : ${current} / quota ${quota}${withTolerance ? ` (plafond ${hardLimit})` : ""}`,
+    `Fiche entreprise : ${url}`,
+    "",
+    "Cordialement,",
+    "GIE Platform",
+  ].join("\n");
+  const html = buildBrandedHtml({
+    title: subject,
+    greeting: "Bonjour,",
+    introHtml: `<p style="margin:0 0 10px;">${escapeHtml(intro)}</p>${
+      requestMessage
+        ? `<p style="margin:0;"><strong>Message du client :</strong> ${escapeHtml(requestMessage)}</p>`
+        : ""
+    }`,
+    credentials: [
+      { label: "Entreprise", value: companyName },
+      { label: "Employés facturables", value: String(current) },
+      { label: "Quota inclus", value: String(quota) },
+      ...(withTolerance ? [{ label: "Plafond avec tolérance", value: String(hardLimit) }] : []),
+    ],
+    ctaLabel: "Ouvrir la fiche entreprise",
+    ctaUrl: url,
+  });
+  return deliverMail({
+    to,
+    subject,
+    text,
+    html,
+    label: isRequest ? "Demande changement d'offre" : "Alerte quota (staff)",
+  });
+}
+
+/** Équipe GIE : une entreprise demande à changer son effectif déclaré. */
+export async function sendEmployeeCountRequestEmail({
+  to,
+  companyId,
+  companyName,
+  currentLabel,
+  requestedLabel,
+  billableCount,
+  requesterName,
+  requestMessage,
+}) {
+  const subject = `Demande de changement d'effectif — ${companyName}`;
+  const url = appUrl(`/super-admin/entreprises/${companyId}`);
+  const intro = `${requesterName || "Un administrateur"} de ${companyName} demande à changer son effectif déclaré : ${currentLabel || "non renseigné"} → ${requestedLabel}.`;
+  const text = [
+    "Bonjour,",
+    "",
+    intro,
+    ...(requestMessage ? ["", `Message du client : ${requestMessage}`] : []),
+    "",
+    `Employés facturables aujourd'hui : ${billableCount}`,
+    `Accepter ou refuser depuis la fiche entreprise : ${url}`,
+    "",
+    "Cordialement,",
+    "GIE Platform",
+  ].join("\n");
+  const html = buildBrandedHtml({
+    title: subject,
+    greeting: "Bonjour,",
+    introHtml: `<p style="margin:0 0 10px;">${escapeHtml(intro)}</p>${
+      requestMessage
+        ? `<p style="margin:0;"><strong>Message du client :</strong> ${escapeHtml(requestMessage)}</p>`
+        : ""
+    }`,
+    credentials: [
+      { label: "Entreprise", value: companyName },
+      { label: "Effectif déclaré", value: currentLabel || "Non renseigné" },
+      { label: "Effectif demandé", value: requestedLabel },
+      { label: "Employés facturables", value: String(billableCount) },
+    ],
+    ctaLabel: "Traiter la demande",
+    ctaUrl: url,
+  });
+  return deliverMail({ to, subject, text, html, label: "Demande changement d'effectif" });
 }

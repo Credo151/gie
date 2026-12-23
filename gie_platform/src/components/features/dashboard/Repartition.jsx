@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 const COULEURS = ["#263746", "#557C91", "#8fb0c0", "#c3d4dc", "#dfe7ec"];
 
@@ -15,11 +16,12 @@ export default function Repartition({
   variante = "anneau",
   vide = "Aucune donnée pour le moment.",
 }) {
+  const { tr } = useLanguage();
   const [actif, setActif] = useState(null);
   const total = donnees.reduce((somme, d) => somme + d.valeur, 0);
 
   if (total === 0) {
-    return <p className="m-0 py-8 text-center text-[12px] text-slate-500">{vide}</p>;
+    return <p className="m-0 py-8 text-center text-[12px] text-slate-500">{tr(vide)}</p>;
   }
 
   const couleur = (d, i) => d.couleur || COULEURS[i % COULEURS.length];
@@ -60,7 +62,7 @@ export default function Repartition({
               {courant ? courant.valeur : total}
             </span>
             <span className="mt-1 max-w-full truncate text-[11px] font-semibold text-slate-500">
-              {courant ? courant.nom : unite}
+              {courant ? tr(courant.nom) : tr(unite)}
             </span>
           </div>
         </div>
@@ -93,7 +95,7 @@ export default function Repartition({
                     className="size-2 shrink-0 rounded-full"
                     style={{ background: couleur(d, i) }}
                   />
-                  <span className="truncate">{d.nom}</span>
+                  <span className="truncate">{tr(d.nom)}</span>
                 </span>
                 <span className="shrink-0 font-bold tabular-nums text-slate-800">
                   {d.valeur}

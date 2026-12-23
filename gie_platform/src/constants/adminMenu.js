@@ -11,6 +11,7 @@ import {
   FileText,
   Receipt,
   TrendingUp,
+  BadgeDollarSign,
 } from "lucide-react";
 import { ADMIN_BASE, DASHBOARD_SUPER_ADMIN } from "./routes";
 
@@ -62,6 +63,13 @@ export const ADMIN_MENU_ITEMS = [
     ],
   },
   {
+    id: "offres",
+    label: "Offres & tarifs",
+    icon: BadgeDollarSign,
+    to: `${ADMIN_BASE}/offres`,
+    match: (path) => path.startsWith(`${ADMIN_BASE}/offres`),
+  },
+  {
     id: "utilisateurs-gie",
     label: "Utilisateurs et Rôles",
     icon: Users,
@@ -108,6 +116,7 @@ export function getAdminPageLabel(pathname) {
   if (pathname.startsWith(`${ADMIN_BASE}/finances/factures`)) return "Factures";
   if (pathname.startsWith(`${ADMIN_BASE}/finances/revenus`)) return "Revenus & évolution";
   if (pathname.startsWith(`${ADMIN_BASE}/finances`)) return "Finances";
+  if (pathname.startsWith(`${ADMIN_BASE}/offres`)) return "Offres & tarifs";
   if (pathname.includes("/utilisateurs-gie/new")) return "Nouvel utilisateur";
   if (pathname.includes("/utilisateurs-gie/") && pathname.includes("/modifier")) {
     return "Modifier l'utilisateur";

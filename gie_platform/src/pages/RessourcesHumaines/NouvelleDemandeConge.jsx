@@ -11,15 +11,17 @@ import {
   DEMI_JOURNEES,
   getCongeById,
   getConges,
-  TYPE_CONGE_AUTRE,
-  TYPES_CONGE,
-  resolveTypeConge,
 } from "../../services/congesService";
+import { getActiveLeaveTypes } from "../../services/leaveTypesService";
 import { readDocumentDataUrl } from "../../utils/documentUpload";
 import { getEmployes } from "../../services/employesService";
 import {
-  computeCongesSummary,
-  isCongeSurSolde,
+  computeLeaveBalances,
+  congeYear,
+  findAnnualLeaveType,
+  findLeaveType,
+  isDeductibleLeaveType,
+  isUnlimitedLeaveType,
   validateCongeAgainstSolde,
 } from "../../services/congesSolde";
 
@@ -30,11 +32,11 @@ const emptyForm = () => ({
   decision: "En attente",
   nbJours: "",
   typeConge: "",
-  typeLibre: "",
   dateDebut: "",
   dateFin: "",
   demiJournee: "Non",
   commentaires: "",
+  deduireCongeAnnuel: false,
 });
 
 function diffDays(start, end) {
@@ -63,12 +65,14 @@ export default function NouvelleDemandeConge() {
   const [fichierActuel, setFichierActuel] = useState("");
   const [employes, setEmployes] = useState([]);
   const [employeConges, setEmployeConges] = useState([]);
+  const [leaveTypes, setLeaveTypes] = useState([]);
   const [loading, setLoading] = useState(isEdit);
   const [nbJoursManual, setNbJoursManual] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
   useEffect(() => {
     getEmployes().then(setEmployes).catch(() => setEmployes([]));
+    getActiveLeaveTypes().then(setLeaveTypes).catch(() => setLeaveTypes([]));
   }, []);
 
   useEffect(() => {
@@ -86,12 +90,12 @@ export default function NouvelleDemandeConge() {
           departement: c.departement || "",
           decision: c.statut || "En attente",
           nbJours: c.nbJours ? String(c.nbJours) : "",
-          typeConge: !c.typeConge || TYPES_CONGE.includes(c.typeConge) ? c.typeConge || "" : TYPE_CONGE_AUTRE,
-          typeLibre: c.typeConge && !TYPES_CONGE.includes(c.typeConge) ? c.typeConge : "",
+          typeConge: c.typeConge || "",
           dateDebut: c.dateDebut || "",
           dateFin: c.dateFin || "",
           demiJournee: c.demiJournee === "Oui" ? "Oui" : "Non",
           commentaires: c.motif || c.commentaireRh || "",
+          deduireCongeAnnuel: c.deduireCongeAnnuel === true,
         });
         setFichier(null);
         setFichierActuel(c.justificatif?.filename || "");
@@ -110,25 +114,43 @@ export default function NouvelleDemandeConge() {
       .catch(() => setEmployeConges([]));
   }, [form.employeId]);
 
-  const congesSummary = useMemo(
-    () =>
-      form.employeId
-        ? computeCongesSummary(employeConges, form.employeId)
-        : null,
-    [employeConges, form.employeId],
-  );
+  const typeEffectif = form.typeConge;
+  const selectedType = findLeaveType(leaveTypes, typeEffectif);
+  const deductible = isDeductibleLeaveType(selectedType);
+  const deduire = deductible && form.deduireCongeAnnuel;
+  const soldeType =
+    selectedType && !isUnlimitedLeaveType(selectedType)
+      ? selectedType
+      : deduire
+        ? findAnnualLeaveType(leaveTypes)
+        : null;
+  const surSolde = Boolean(soldeType);
 
-  const typeEffectif = resolveTypeConge(form);
+  const typeBalance = useMemo(() => {
+    if (!form.employeId || !soldeType) return null;
+    return (
+      computeLeaveBalances({
+        types: leaveTypes,
+        conges: employeConges,
+        employeId: form.employeId,
+        year: congeYear({ dateDebut: form.dateDebut }),
+      }).find((b) => b.label === soldeType.label) || null
+    );
+  }, [form.employeId, soldeType, leaveTypes, employeConges, form.dateDebut]);
 
   const soldePreview = useMemo(() => {
-    if (!form.employeId || !typeEffectif || !form.nbJours) return { ok: true };
+    if (!form.employeId || !surSolde || !form.nbJours) return { ok: true };
     return validateCongeAgainstSolde({
+      types: leaveTypes,
       employeId: form.employeId,
       nbJours: Number(form.nbJours),
       typeConge: typeEffectif,
+      dateDebut: form.dateDebut,
+      deduireCongeAnnuel: deduire,
       conges: employeConges,
+      allowInactive: isEdit,
     });
-  }, [form.employeId, typeEffectif, form.nbJours, employeConges]);
+  }, [form.employeId, surSolde, form.nbJours, leaveTypes, typeEffectif, form.dateDebut, deduire, employeConges, isEdit]);
 
   const patch = (patchObj) => {
     setSubmitError("");
@@ -165,13 +187,13 @@ export default function NouvelleDemandeConge() {
     []
   );
 
-  const typeOptions = useMemo(
-    () => [
-      ...TYPES_CONGE.map((t) => ({ value: t, label: t })),
-      { value: TYPE_CONGE_AUTRE, label: "Autre" },
-    ],
-    []
-  );
+  const typeOptions = useMemo(() => {
+    const options = leaveTypes.map((t) => ({ value: t.label, label: t.label }));
+    if (form.typeConge && !findLeaveType(leaveTypes, form.typeConge)) {
+      options.push({ value: form.typeConge, label: form.typeConge });
+    }
+    return options;
+  }, [leaveTypes, form.typeConge]);
 
   const demiOptions = useMemo(
     () => DEMI_JOURNEES.map((value) => ({ value, label: value })),
@@ -182,10 +204,6 @@ export default function NouvelleDemandeConge() {
     e.preventDefault();
     setSubmitError("");
 
-    if (form.typeConge === TYPE_CONGE_AUTRE && !form.typeLibre.trim()) {
-      setSubmitError("Indiquez le type de congé souhaité.");
-      return;
-    }
     if (!String(form.commentaires || "").trim()) {
       setSubmitError("Indiquez le motif de la demande.");
       return;
@@ -200,7 +218,7 @@ export default function NouvelleDemandeConge() {
         return;
       }
     }
-    const payload = congeFromForm({ ...form, justificatif });
+    const payload = congeFromForm({ ...form, deduireCongeAnnuel: deduire, justificatif });
     if (!payload.typeConge) {
       setSubmitError("Indiquez le type de congé souhaité.");
       return;
@@ -241,14 +259,18 @@ export default function NouvelleDemandeConge() {
         </header>
 
         <div className="rh-nouvelle-demande-conge__body">
-          {congesSummary ? (
+          {typeBalance ? (
             <p className="rh-conge-solde-inline">
-              Solde restant pour cet employé :{" "}
-              <strong>{congesSummary.remaining} jour(s)</strong> sur{" "}
-              {congesSummary.total}
-              {congesSummary.reserved > 0
-                ? ` (${congesSummary.reserved} jour(s) en attente)`
+              {typeBalance.label} — solde restant pour cet employé :{" "}
+              <strong>{typeBalance.remaining} jour(s)</strong> sur{" "}
+              {typeBalance.available}
+              {typeBalance.pending > 0
+                ? ` (${typeBalance.pending} jour(s) en attente)`
                 : ""}
+            </p>
+          ) : selectedType && form.employeId ? (
+            <p className="rh-conge-solde-inline">
+              {selectedType.label} : pas de quota annuel.
             </p>
           ) : null}
 
@@ -283,33 +305,20 @@ export default function NouvelleDemandeConge() {
                 required
               />
             </Field>
-            {form.typeConge === TYPE_CONGE_AUTRE ? (
-              <Field id="rh-conge-type-libre" label="Type de congé souhaité">
-                <input
-                  id="rh-conge-type-libre"
-                  value={form.typeLibre}
-                  onChange={(e) => patch({ typeLibre: e.target.value })}
-                  placeholder="Ex. Congé pour examen"
-                  maxLength={80}
-                  required
-                />
-              </Field>
-            ) : (
-              <Field id="rh-conge-jours" label="Nombre de jour ouvrés">
-                <input
-                  id="rh-conge-jours"
-                  type="number"
-                  min="1"
-                  placeholder="Ex. 5"
-                  value={form.nbJours}
-                  onChange={(e) => {
-                    setNbJoursManual(true);
-                    patch({ nbJours: e.target.value });
-                  }}
-                  required
-                />
-              </Field>
-            )}
+            <Field id="rh-conge-jours" label="Nombre de jour ouvrés">
+              <input
+                id="rh-conge-jours"
+                type="number"
+                min="1"
+                placeholder="Ex. 5"
+                value={form.nbJours}
+                onChange={(e) => {
+                  setNbJoursManual(true);
+                  patch({ nbJours: e.target.value });
+                }}
+                required
+              />
+            </Field>
             <Field id="rh-conge-debut" label="Date de début">
               <RhDatePicker
                 id="rh-conge-debut"
@@ -328,21 +337,24 @@ export default function NouvelleDemandeConge() {
                 required
               />
             </Field>
-            {form.typeConge === TYPE_CONGE_AUTRE ? (
-              <Field id="rh-conge-jours" label="Nombre de jour ouvrés">
-                <input
-                  id="rh-conge-jours"
-                  type="number"
-                  min="1"
-                  placeholder="Ex. 5"
-                  value={form.nbJours}
-                  onChange={(e) => {
-                    setNbJoursManual(true);
-                    patch({ nbJours: e.target.value });
-                  }}
-                  required
-                />
-              </Field>
+            {deductible ? (
+              <div className="rh-field rh-field--full">
+                <label className="rh-conge-deduct" htmlFor="rh-conge-deduire-form">
+                  <input
+                    id="rh-conge-deduire-form"
+                    type="checkbox"
+                    checked={form.deduireCongeAnnuel}
+                    onChange={(e) => patch({ deduireCongeAnnuel: e.target.checked })}
+                  />
+                  <span>
+                    Déduire du congé annuel
+                    <small>
+                      {selectedType.label} sans quota : cochez pour imputer ces jours sur le
+                      congé annuel de l'employé.
+                    </small>
+                  </span>
+                </label>
+              </div>
             ) : null}
             <Field id="rh-conge-demi" label="Demi-journée" className="rh-field--full">
               <RhSelect
@@ -380,7 +392,7 @@ export default function NouvelleDemandeConge() {
             </Field>
           </div>
 
-          {typeEffectif && isCongeSurSolde(typeEffectif) && form.nbJours && !soldePreview.ok ? (
+          {surSolde && form.nbJours && !soldePreview.ok ? (
             <p className="rh-conge-solde-error">{soldePreview.message}</p>
           ) : null}
           {submitError ? <p className="rh-conge-solde-error">{submitError}</p> : null}
@@ -397,7 +409,7 @@ export default function NouvelleDemandeConge() {
           <button
             type="submit"
             className="rh-conge-btn rh-conge-btn--primary"
-            disabled={isCongeSurSolde(typeEffectif) && form.nbJours && !soldePreview.ok}
+            disabled={Boolean(surSolde && form.nbJours && !soldePreview.ok)}
           >
             Enregistrer
           </button>

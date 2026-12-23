@@ -37,6 +37,12 @@ import {
   Building,
   SlidersHorizontal,
   Landmark,
+  Scale,
+  HandCoins,
+  Percent,
+  FileCheck,
+  Banknote,
+  CalendarClock,
 } from "lucide-react";
 import { canShowGroupView } from "./companyTypes";
 import { canCompanyAction } from "./platformRoles";
@@ -204,6 +210,37 @@ export const NAVIGATION_MODULES = [
       { to: "documents-rh", label: "Documents RH", icon: FileStack },
       { to: "performances", label: "Performances", icon: TrendingUp },
       { to: "developpement", label: "Développement", icon: SlidersHorizontal },
+    ],
+  },
+  {
+    id: "impots",
+    label: "Impôts",
+    icon: Scale,
+    basePath: "/admin/impots",
+    children: [
+      {
+        to: "tableau-de-bord",
+        label: "Tableau de bord",
+        title: "Tableau de bord fiscal",
+        icon: LayoutDashboard,
+      },
+      {
+        to: "charges-sociales",
+        label: "Charges sociales",
+        icon: HandCoins,
+        requireAction: "salaires_voir",
+      },
+      {
+        to: "impots-salaires",
+        label: "Impôts sur salaires",
+        icon: Wallet,
+        requireAction: "salaires_voir",
+      },
+      { to: "taxes-ventes", label: "Taxes sur les ventes", icon: Percent },
+      { to: "autres-impots", label: "Autres impôts et taxes", icon: Landmark },
+      { to: "declarations", label: "Déclarations", icon: FileCheck },
+      { to: "paiements", label: "Paiements", icon: Banknote },
+      { to: "echeancier", label: "Échéancier", icon: CalendarClock },
     ],
   },
   {

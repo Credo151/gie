@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, useLocation } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const NESTED_GAP = 12;
 const PANEL_EDGE = 12;
@@ -99,6 +100,7 @@ export default function Submenu({
   badges = {},
 }) {
   const location = useLocation();
+  const { tr } = useLanguage();
   const [activeNested, setActiveNested] = useState(null);
   const itemRefs = useRef({});
   const closeTimerRef = useRef(null);
@@ -227,7 +229,7 @@ export default function Submenu({
                   aria-haspopup="menu"
                 >
                   <SubmenuIcon icon={it.icon} />
-                  <span className="submenu-label">{it.label}</span>
+                  <span className="submenu-label">{tr(it.label)}</span>
                   <SubmenuBadge count={badge} />
                   <ChevronRight
                     className="submenu-link__chevron"
@@ -246,13 +248,13 @@ export default function Submenu({
                   role="menuitem"
                   aria-label={
                     badge
-                      ? `${it.label}, ${badge} notification${badge === "1" ? "" : "s"}`
+                      ? `${tr(it.label)}, ${badge}`
                       : undefined
                   }
                   onClick={handleNavigate}
                 >
                   <SubmenuIcon icon={it.icon} />
-                  <span className="submenu-label">{it.label}</span>
+                  <span className="submenu-label">{tr(it.label)}</span>
                   <SubmenuBadge count={badge} />
                 </NavLink>
               )}
@@ -284,7 +286,7 @@ export default function Submenu({
                     role="menuitem"
                     onClick={handleNavigate}
                   >
-                    <span className="submenu-label">{subIt.label}</span>
+                    <span className="submenu-label">{tr(subIt.label)}</span>
                   </NavLink>
                 </li>
               ))}

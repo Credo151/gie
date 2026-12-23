@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Building2, FileText, Layers, UserRound } from "lucide-react";
 import BrandLogo from "../components/navigation/BrandLogo";
+import LanguageSwitcher from "../components/ui/LanguageSwitcher";
+import { useLanguage } from "../i18n/LanguageContext";
 import {
   LOGIN_ENTRY,
   MODULE_LABELS,
@@ -231,6 +233,7 @@ function Resume({ titre, lignes, className = "" }) {
 
 export default function Inscription() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [form, setForm] = useState(EMPTY);
   const [etape, setEtape] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -374,8 +377,9 @@ export default function Inscription() {
             <BrandLogo />
           </Link>
           <nav className="flex items-center gap-3 sm:gap-5" aria-label="Navigation">
+            <LanguageSwitcher />
             <Link to={LOGIN_ENTRY} className="accueil-btn accueil-btn--ghost">
-              Se connecter
+              {t("common.login")}
             </Link>
           </nav>
         </div>
@@ -432,7 +436,7 @@ export default function Inscription() {
               <span className="font-bold text-red-600" aria-hidden="true">
                 *
               </span>{" "}
-              Champs obligatoires — étape {etape + 1} sur {ONGLETS.length}
+              Champs obligatoires - étape {etape + 1} sur {ONGLETS.length}
             </p>
 
             {etape === 0 ? (

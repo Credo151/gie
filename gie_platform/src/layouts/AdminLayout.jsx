@@ -5,6 +5,7 @@ import { getAdminPageLabel } from "../constants/adminMenu";
 import AdminSidebar from "../components/navigation/AdminSidebar";
 import Topbar from "../components/navigation/Topbar";
 import { setDocumentTitle } from "../utils/documentTitle";
+import { useLanguage } from "../i18n/LanguageContext";
 import "../styles/dashboard.css";
 import "../styles/sidebar.css";
 import "../styles/topbar.css";
@@ -13,8 +14,9 @@ import "../styles/super-admin.css";
 export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { tr } = useLanguage();
   const user = authService.getUser();
-  const pageLabel = getAdminPageLabel(location.pathname);
+  const pageLabel = tr(getAdminPageLabel(location.pathname));
 
   useEffect(() => {
     setDocumentTitle(pageLabel);

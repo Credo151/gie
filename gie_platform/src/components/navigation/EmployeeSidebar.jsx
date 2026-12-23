@@ -10,6 +10,7 @@ import {
 import BrandLogo from "./BrandLogo";
 import SidebarItem from "./SidebarItem";
 import { EMPLOYEE_MENU_ITEMS } from "../../constants/employeeMenu";
+import { useLanguage } from "../../i18n/LanguageContext";
 
 const ICONS = {
   accueil: Home,
@@ -29,26 +30,27 @@ function isItemActive(pathname, item) {
 export default function EmployeeSidebar({ mobileOpen = false }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { tr } = useLanguage();
 
   return (
     <aside
       className={`sidebar sidebar--employee${mobileOpen ? " is-mobile-open" : ""}`}
-      aria-label="Menu collaborateur"
+      aria-label={tr("Menu collaborateur")}
     >
       <div className="sidebar-brand">
         <BrandLogo className="sidebar-brand__logo" preferCompanyLogo />
       </div>
 
       <div className="sidebar-scroll-area">
-        <p className="sidebar-section-label">Mon espace</p>
-        <nav className="sidebar-nav" aria-label="Navigation portail collaborateur">
+        <p className="sidebar-section-label">{tr("Mon espace")}</p>
+        <nav className="sidebar-nav" aria-label={tr("Navigation portail collaborateur")}>
           {EMPLOYEE_MENU_ITEMS.map((item) => {
             const Icone = ICONS[item.id] || Home;
             return (
               <SidebarItem
                 key={item.id}
                 icon={Icone}
-                label={item.label}
+                label={tr(item.label)}
                 isActive={isItemActive(location.pathname, item)}
                 onClick={() => navigate(item.path)}
               />

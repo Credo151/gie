@@ -16,18 +16,69 @@ import {
   createCompany,
   deleteCompany,
   getCompanyById,
+  getCompanyRecord,
   getPlatformStats,
   listCompanies,
+  resendCompanyCredentials,
   updateCompanyModules,
   updateCompanyName,
   updateCompanyQuitusOffer,
   updateCompanyStatus,
 } from "../../services/companiesService.js";
+import { getEmployeeUsage, setEmployeeQuota } from "../../services/headcountService.js";
 import { auditFromRequest } from "../../utils/requestMeta.js";
+import { listQuotaAlerts } from "../../services/quotaAlertService.js";
+import {
+  getDeclaredHeadcount,
+  listEmployeeCountRequests,
+  rejectEmployeeCountRequest,
+  setDeclaredHeadcount,
+} from "../../services/employeeCountService.js";
 
 const router = Router();
 
 router.use(authenticate, requirePlatformStaff);
+
+/**
+ * @openapi
+ * /api/admin/companies/quota-alerts:
+ *   get:
+ *     tags: [Entreprises]
+ *     summary: Clients proches de leur plafond d'employés, ou qui l'ont atteint ou dépassé
+ *     description: Niveaux near, reached, tolerance ou blocked, les plus graves d'abord.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Liste des entreprises concernées avec effectif, quota et surplus
+ */
+router.get("/quota-alerts", async (_req, res) => {
+  try {
+    return res.json(await listQuotaAlerts());
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/admin/companies/employee-count-requests:
+ *   get:
+ *     tags: [Entreprises]
+ *     summary: Demandes de changement d'effectif déclaré en attente
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Entreprises concernées, tranche actuelle et demandée, employés facturables
+ */
+router.get("/employee-count-requests", async (_req, res) => {
+  try {
+    return res.json(await listEmployeeCountRequests());
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
 
 /**
  * @openapi
@@ -237,6 +288,52 @@ router.patch("/:id/name", requireSuperAdmin, async (req, res) => {
 
 /**
  * @openapi
+ * /api/admin/companies/{id}/resend-credentials:
+ *   post:
+ *     tags: [Entreprises]
+ *     summary: Renvoyer l'e-mail d'accès (mot de passe pas encore défini)
+ *     description: |
+ *       Génère un nouveau lien « Définir mon mot de passe » (les anciens liens sont invalidés).
+ *       Sans userId, cible le compte administrateur de l'entreprise.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               userId: { type: integer }
+ *     responses:
+ *       200:
+ *         description: "{ email, emailSent, emailSimulated, emailError, temporaryPassword? }"
+ *       404:
+ *         description: Entreprise ou compte introuvable
+ *       409:
+ *         description: Compte désactivé ou mot de passe déjà défini
+ */
+router.post(
+  "/:id/resend-credentials",
+  requireRole(...PLATFORM_FULL_ACCESS_ROLES),
+  async (req, res) => {
+    try {
+      return res.json(
+        await resendCompanyCredentials(
+          req.params.id,
+          req.body || {},
+          await auditFromRequest(req),
+        ),
+      );
+    } catch (err) {
+      return res.status(err.status || 500).json({ message: err.message });
+    }
+  },
+);
+
+/**
+ * @openapi
  * /api/admin/companies/{id}/modules:
  *   put:
  *     tags: [Entreprises]
@@ -337,6 +434,147 @@ router.put("/:id/quitus-offer", requireRole(...PLATFORM_FULL_ACCESS_ROLES), asyn
 router.delete("/:id", requireSuperAdmin, async (req, res) => {
   try {
     return res.json(await deleteCompany(req.params.id));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/admin/companies/{id}/employee-usage:
+ *   get:
+ *     tags: [Entreprises]
+ *     summary: Quota d'employés du groupe et utilisation (pic du mois, surplus)
+ *     description: Pour une mère ou une filiale, renvoie le quota du siège, qui couvre tout le groupe.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *     responses:
+ *       200:
+ *         description: Effectif facturable, pic, quota, tolérance, surplus, statut
+ *       404:
+ *         description: Entreprise introuvable
+ *   put:
+ *     tags: [Entreprises]
+ *     summary: Définir le quota d'employés (siège ou entreprise autonome)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               quota: { type: integer, nullable: true, description: "null = illimité" }
+ *     responses:
+ *       200:
+ *         description: Utilisation recalculée
+ *       400:
+ *         description: Quota invalide, ou entité rattachée à un siège
+ */
+router.get("/:id/employee-usage", async (req, res) => {
+  try {
+    const company = await getCompanyRecord(req.params.id);
+    if (!company || company.deleted_at) {
+      return res.status(404).json({ message: "Entreprise introuvable" });
+    }
+    return res.json(await getEmployeeUsage(company.id));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.put(
+  "/:id/employee-usage",
+  requireRole(...PLATFORM_FULL_ACCESS_ROLES, GIE_FINANCE),
+  async (req, res) => {
+    try {
+      return res.json(
+        await setEmployeeQuota(req.params.id, req.body?.quota, await auditFromRequest(req)),
+      );
+    } catch (err) {
+      return res.status(err.status || 500).json({ message: err.message });
+    }
+  },
+);
+
+/**
+ * @openapi
+ * /api/admin/companies/{id}/declared-headcount:
+ *   get:
+ *     tags: [Entreprises]
+ *     summary: Effectif déclaré, comparé aux employés facturables, et demande en attente
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *     responses:
+ *       200:
+ *         description: Tranche déclarée, effectif réel, écart, demande en attente
+ *   put:
+ *     tags: [Entreprises]
+ *     summary: Fixer l'effectif déclaré (accepte la demande en attente le cas échéant)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [employeeCount]
+ *             properties:
+ *               employeeCount: { type: string, enum: ["1-10", "11-50", "51-200", "200+"] }
+ *     responses:
+ *       200:
+ *         description: Effectif déclaré mis à jour
+ * /api/admin/companies/{id}/declared-headcount/request:
+ *   delete:
+ *     tags: [Entreprises]
+ *     summary: Refuser la demande de changement d'effectif
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *     responses:
+ *       200:
+ *         description: Demande refusée, effectif inchangé
+ *       404:
+ *         description: Aucune demande en attente
+ */
+router.get("/:id/declared-headcount", async (req, res) => {
+  try {
+    return res.json(await getDeclaredHeadcount(req.params.id));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+const requireHeadcountWriter = requireRole(...PLATFORM_FULL_ACCESS_ROLES, GIE_FINANCE);
+
+router.put("/:id/declared-headcount", requireHeadcountWriter, async (req, res) => {
+  try {
+    return res.json(
+      await setDeclaredHeadcount(
+        req.params.id,
+        req.body?.employeeCount,
+        await auditFromRequest(req),
+      ),
+    );
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.delete("/:id/declared-headcount/request", requireHeadcountWriter, async (req, res) => {
+  try {
+    return res.json(await rejectEmployeeCountRequest(req.params.id, await auditFromRequest(req)));
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

@@ -4,6 +4,7 @@ import BreadcrumbTrail from "../../../components/ui/BreadcrumbTrail";
 import LoadingState from "../../../components/ui/LoadingState";
 import StatusPill from "../../../components/ui/StatusPill";
 import { COMPANY_TYPE_LABELS } from "../../../constants/companyTypes";
+import { formatEffectif } from "../../../constants/companyEffectifs";
 import {
   ALL_MODULE_KEYS,
   MODULE_LABELS,
@@ -183,8 +184,21 @@ export default function EntrepriseFiche() {
           <Champ label="Pays" value={company.country} />
           <Champ label="Ville" value={company.city} />
           <Champ label="Adresse" value={company.address} />
-          <Champ label="Téléphone" value={company.phone} />
+          <Champ label="Téléphone" value={company.companyPhone || company.phone} />
           <Champ label="E-mail" value={company.email} />
+          <Champ label="Site web" value={company.website} />
+          <Champ label="Effectif" value={formatEffectif(company.employeeCount)} />
+          <Champ label="NIF / IFU" value={company.taxId} />
+          <Champ label="Fonction du contact" value={company.contactRole} />
+          <Champ label="Besoin" value={company.message} />
+          <Champ
+            label="Documents KYC"
+            value={
+              Array.isArray(company.documents) && company.documents.length
+                ? company.documents.map((d) => d.label || d.fileName).join(", ")
+                : ""
+            }
+          />
         </dl>
       </article>
 

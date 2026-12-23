@@ -10,8 +10,10 @@ import {
   appendEmploye,
   employeFromWizardForm,
   getEmployeById,
+  getEmployeQuota,
   updateEmploye,
 } from "../../services/employesService";
+import EmployeeQuotaBanner from "../../components/features/ressources-humaines/EmployeeQuotaBanner";
 import { getEntrepriseSettings } from "../../services/entrepriseService";
 import {
   getDepartements,
@@ -180,6 +182,7 @@ export default function NouvelEmploye() {
   const [departements, setDepartements] = useState([]);
   const [nextPath, setNextPath] = useState("/admin/rh/employes");
   const [successTitle, setSuccessTitle] = useState("");
+  const [quotaWarning, setQuotaWarning] = useState("");
 
   const isFirst = step === 0;
   const isLast = step === STEPS.length - 1;
@@ -223,6 +226,9 @@ export default function NouvelEmploye() {
       }
       try {
         const result = await appendEmploye(payload);
+        setQuotaWarning(
+          result.quota?.status === "tolerance" ? result.quota.message || "" : "",
+        );
         if (result.account) {
           setCreatedAccount(result.account);
           setCreatedEmployeName(payload.fullName || "");
@@ -253,6 +259,15 @@ export default function NouvelEmploye() {
   const pro = form.professionnel;
   const fin = form.financier;
   const doc = form.documents;
+
+  const [quotaUsage, setQuotaUsage] = useState(null);
+
+  useEffect(() => {
+    if (isEdit) return;
+    getEmployeQuota()
+      .then(setQuotaUsage)
+      .catch(() => setQuotaUsage(null));
+  }, [isEdit]);
 
   useEffect(() => {
     if (isEdit) return;
@@ -354,6 +369,8 @@ export default function NouvelEmploye() {
           {isEdit ? "Modifier un employé" : "Ajouter un employé"}
         </h1>
       </header>
+
+      {isEdit ? null : <EmployeeQuotaBanner usage={quotaUsage} className="mb-3" />}
 
       <div className="rh-nouvel-employe__card">
         <div
@@ -926,6 +943,7 @@ export default function NouvelEmploye() {
         }}
         account={createdAccount}
         employeName={createdEmployeName}
+        warning={quotaWarning}
       />
       <SuccessFeedbackModal
         open={successOpen}
@@ -934,6 +952,7 @@ export default function NouvelEmploye() {
           navigate(nextPath, { state: { reload: true } });
         }}
         title={successTitle}
+        warning={quotaWarning}
         ariaLabel="Opération réussie"
       />
     </div>

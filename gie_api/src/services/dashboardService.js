@@ -2,6 +2,7 @@ import { many, one } from "../db/client.js";
 import { HOLDING, MOTHER, SUBSIDIARY } from "../constants/companyTypes.js";
 import { countryToIso2 } from "../utils/countryNames.js";
 import { getCompanyRecord } from "./companiesService.js";
+import { countEmployees } from "./headcountService.js";
 import { listClients } from "./clientsService.js";
 import { listProjects } from "./projectsService.js";
 import { listTickets } from "./supportTicketsService.js";
@@ -233,19 +234,8 @@ async function getFinancialSummary(companies, now = new Date()) {
   };
 }
 
-async function countActiveEmployes(companyIds) {
-  const ids = (Array.isArray(companyIds) ? companyIds : [companyIds]).filter(
-    (id) => id != null,
-  );
-  if (ids.length === 0) return 0;
-  const row = await one(
-    `SELECT COUNT(*) AS n FROM employes
-     WHERE company_id IN (${placeholders(ids)})
-       AND deleted_at IS NULL
-       AND statut = 'Actif'`,
-    ids,
-  );
-  return row?.n ?? 0;
+function countActiveEmployes(companyIds) {
+  return countEmployees(companyIds, { statuses: ["Actif"] });
 }
 
 /** Filiales actives du périmètre (groupe ou mère). */

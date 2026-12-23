@@ -282,6 +282,8 @@ async function seedAll(employes, conges) {
     await db.run(deleteFactures);
     await db.run(deleteCodesPromo);
     await db.run(deleteEmployes);
+    await db.run("DELETE FROM employee_headcount_peaks");
+    await db.run("DELETE FROM employee_quota_alerts");
     await db.run(deleteUsers);
 
     const superExists = await db.one("SELECT id FROM users WHERE role = 'super_admin' LIMIT 1");

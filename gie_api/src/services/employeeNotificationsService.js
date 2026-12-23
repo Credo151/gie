@@ -1,6 +1,14 @@
 import { COMPANY_STAFF_ROLES } from "../constants/roles.js";
 import { many, one, run } from "../db/client.js";
 
+function toIsoUtc(value) {
+  const text = String(value || "").trim();
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text)) {
+    return `${text.replace(" ", "T")}Z`;
+  }
+  return text;
+}
+
 function mapNotification(row) {
   if (!row) return null;
   return {
@@ -9,7 +17,7 @@ function mapNotification(row) {
     body: row.body,
     href: row.href || "",
     read: Boolean(row.read_at),
-    createdAt: row.created_at,
+    createdAt: toIsoUtc(row.created_at),
   };
 }
 
@@ -21,34 +29,58 @@ function congeRange(conge) {
   return "";
 }
 
+async function notifyEmployeeUsers(companyId, employeId, { title, body, href }) {
+  const users = await many(
+    `SELECT id FROM users
+     WHERE company_id = ? AND employee_id = ? AND role = 'employee' AND status = 'active'`,
+    [companyId, Number(employeId)],
+  );
+  if (!users.length) return;
+
+  for (const user of users) {
+    await run(
+      `INSERT INTO notifications (company_id, user_id, title, body, href, created_at)
+       VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+      [companyId, user.id, title, body, href],
+    );
+  }
+}
+
 /**
  * Préviens chaque compte employé lié à la fiche quand le congé est accepté.
  * N'envoie rien s'il n'y a pas de compte portail.
  */
 export async function notifyCongeAccepted(companyId, conge) {
-  const users = await many(
-    `SELECT id FROM users
-     WHERE company_id = ? AND employee_id = ? AND role = 'employee' AND status = 'active'`,
-    [companyId, Number(conge.employeId)],
-  );
-  if (!users.length) return;
-
   const type = String(conge.typeConge || "").trim();
   const range = congeRange(conge);
   const title = "Demande de congé acceptée";
   const body = `Votre demande de congé${type ? ` « ${type} »` : ""}${
     range ? ` ${range}` : ""
   } a été acceptée.`;
-  const href = `/mon-espace/conges/${conge.id}`;
-  const createdAt = new Date().toISOString();
+  await notifyEmployeeUsers(companyId, conge.employeId, {
+    title,
+    body,
+    href: `/mon-espace/conges/${conge.id}`,
+  });
+}
 
-  for (const user of users) {
-    await run(
-      `INSERT INTO notifications (company_id, user_id, title, body, href, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [companyId, user.id, title, body, href, createdAt],
-    );
-  }
+/**
+ * Préviens chaque compte employé lié à la fiche quand le congé est refusé.
+ */
+export async function notifyCongeRefused(companyId, conge) {
+  const type = String(conge.typeConge || "").trim();
+  const range = congeRange(conge);
+  const comment = String(conge.commentaireRh || "").trim();
+  const title = "Demande de congé refusée";
+  const base = `Votre demande de congé${type ? ` « ${type} »` : ""}${
+    range ? ` ${range}` : ""
+  } a été refusée.`;
+  const body = comment ? `${base} Motif : ${comment}` : base;
+  await notifyEmployeeUsers(companyId, conge.employeId, {
+    title,
+    body,
+    href: `/mon-espace/conges/${conge.id}`,
+  });
 }
 
 function normalizeName(value) {
@@ -159,7 +191,6 @@ export async function notifySuperiorOfCongeRequest(companyId, conge) {
   const body = `${who} a envoyé une demande de congé${type ? ` « ${type} »` : ""}${
     range ? ` ${range}` : ""
   }.`;
-  const createdAt = new Date().toISOString();
 
   for (const user of recipients) {
     const href = COMPANY_STAFF_ROLES.includes(user.role)
@@ -167,28 +198,28 @@ export async function notifySuperiorOfCongeRequest(companyId, conge) {
       : "";
     await run(
       `INSERT INTO notifications (company_id, user_id, title, body, href, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [companyId, user.id, title, body, href, createdAt],
+       VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+      [companyId, user.id, title, body, href],
     );
   }
 }
 
-export async function listNotificationsForUser(_companyId, userId) {
+export async function listNotificationsForUser(companyId, userId) {
   const rows = await many(
     `SELECT id, title, body, href, read_at, created_at
      FROM notifications
-     WHERE user_id = ?
-     ORDER BY datetime(created_at) DESC, id DESC
+     WHERE user_id = ? AND company_id = ?
+     ORDER BY created_at DESC, id DESC
      LIMIT 30`,
-    [Number(userId)],
+    [Number(userId), Number(companyId)],
   );
   return rows.map(mapNotification);
 }
 
 export async function markNotificationRead(companyId, userId, id) {
   const existing = await one(
-    `SELECT id FROM notifications WHERE id = ? AND user_id = ?`,
-    [Number(id), Number(userId)],
+    `SELECT id FROM notifications WHERE id = ? AND user_id = ? AND company_id = ?`,
+    [Number(id), Number(userId), Number(companyId)],
   );
   if (!existing) {
     const err = new Error("Notification introuvable");
@@ -197,8 +228,8 @@ export async function markNotificationRead(companyId, userId, id) {
   }
   await run(
     `UPDATE notifications SET read_at = ?
-     WHERE id = ? AND user_id = ? AND read_at IS NULL`,
-    [new Date().toISOString(), Number(id), Number(userId)],
+     WHERE id = ? AND user_id = ? AND company_id = ? AND read_at IS NULL`,
+    [new Date().toISOString(), Number(id), Number(userId), Number(companyId)],
   );
   return listNotificationsForUser(companyId, userId);
 }
@@ -206,8 +237,8 @@ export async function markNotificationRead(companyId, userId, id) {
 export async function markAllNotificationsRead(companyId, userId) {
   await run(
     `UPDATE notifications SET read_at = ?
-     WHERE user_id = ? AND read_at IS NULL`,
-    [new Date().toISOString(), Number(userId)],
+     WHERE user_id = ? AND company_id = ? AND read_at IS NULL`,
+    [new Date().toISOString(), Number(userId), Number(companyId)],
   );
   return listNotificationsForUser(companyId, userId);
 }

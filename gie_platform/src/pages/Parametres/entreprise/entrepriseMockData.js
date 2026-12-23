@@ -65,6 +65,7 @@ export const MOCK_LOCATIONS = [
 export const ENTREPRISE_TABS = [
   { id: "info", label: "Info entreprise" },
   { id: "localisation", label: "Localisation" },
+  { id: "conges", label: "Congés" },
   { id: "quitus", label: "Quitus" },
   { id: "utilisateurs", label: "Gestion Utilisateurs" },
   { id: "roles", label: "Gestion des rôles" },

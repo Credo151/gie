@@ -1,0 +1,245 @@
+/* Cartes d'offres : apparition, survol 3D, halo, prix animé. */
+
+@keyframes pc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pc-fade-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pc-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes pc-shine {
+  from {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
+@keyframes pc-badge-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes pc-price-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.pc-grid {
+  perspective: 1200px;
+}
+
+.pc-card-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  animation: pc-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--pc-i, 0) * 110ms);
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+/* Les autres cartes s'estompent légèrement quand on en survole une. */
+@media (hover: hover) {
+  .pc-grid:hover .pc-card-wrap:not(:hover) {
+    opacity: 0.72;
+    filter: saturate(0.85);
+  }
+}
+
+.pc-card {
+  --pc-mx: 50%;
+  --pc-my: 0%;
+  --pc-rx: 0deg;
+  --pc-ry: 0deg;
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  transform: rotateX(var(--pc-rx)) rotateY(var(--pc-ry)) translateY(0);
+  transform-style: preserve-3d;
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s ease,
+    border-color 0.35s ease;
+  will-change: transform;
+}
+
+.pc-card:hover,
+.pc-card:focus-within {
+  transform: rotateX(var(--pc-rx)) rotateY(var(--pc-ry)) translateY(-8px);
+  border-color: #557c91;
+  box-shadow: 0 28px 50px -22px rgba(38, 55, 70, 0.5);
+}
+
+/* Halo qui suit le curseur. */
+.pc-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    420px circle at var(--pc-mx) var(--pc-my),
+    rgba(85, 124, 145, 0.14),
+    transparent 45%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.pc-card:hover::before {
+  opacity: 1;
+}
+
+/* Liseré lumineux autour de l'offre mise en avant. */
+.pc-card--highlight::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -2;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, #557c91, #9bb4c2 40%, #263746 70%, #557c91);
+  background-size: 200% 200%;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: pc-glow 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.pc-badge {
+  animation: pc-badge-float 3s ease-in-out infinite;
+}
+
+.pc-price {
+  display: inline-block;
+  animation: pc-price-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-feature {
+  animation: pc-fade-in 0.45s ease both;
+  animation-delay: calc(var(--pc-i, 0) * 110ms + 300ms + var(--pc-f, 0) * 60ms);
+}
+
+.pc-feature-check {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s ease, color 0.3s ease;
+}
+
+.pc-card:hover .pc-feature-check {
+  transform: scale(1.12);
+  background-color: #557c91;
+  color: #fff;
+}
+
+.pc-card:hover .pc-feature:nth-child(2) .pc-feature-check { transition-delay: 40ms; }
+.pc-card:hover .pc-feature:nth-child(3) .pc-feature-check { transition-delay: 80ms; }
+.pc-card:hover .pc-feature:nth-child(4) .pc-feature-check { transition-delay: 120ms; }
+.pc-card:hover .pc-feature:nth-child(5) .pc-feature-check { transition-delay: 160ms; }
+.pc-card:hover .pc-feature:nth-child(n + 6) .pc-feature-check { transition-delay: 200ms; }
+
+.pc-cta {
+  position: relative;
+  overflow: hidden;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    transform 0.2s ease,
+    box-shadow 0.25s ease;
+}
+
+.pc-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+  pointer-events: none;
+}
+
+.pc-card:hover .pc-cta::after {
+  animation: pc-shine 0.9s ease;
+}
+
+.pc-cta:active {
+  transform: scale(0.98);
+}
+
+.pc-cta-arrow {
+  transition: transform 0.25s ease;
+}
+
+.pc-card:hover .pc-cta-arrow {
+  transform: translateX(4px);
+}
+
+/* Sélecteur Mensuel / Annuel : pastille glissante. */
+.pc-toggle-pill {
+  transition:
+    left 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-card-wrap,
+  .pc-feature,
+  .pc-price,
+  .pc-badge,
+  .pc-card--highlight::after {
+    animation: none !important;
+  }
+  .pc-card,
+  .pc-card:hover,
+  .pc-card:focus-within {
+    transform: none !important;
+  }
+  .pc-card:hover .pc-cta::after {
+    animation: none;
+  }
+  .pc-toggle-pill {
+    transition: none;
+  }
+}

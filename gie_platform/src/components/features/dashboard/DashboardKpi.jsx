@@ -1,78 +1,80 @@
 import React from "react";
-import {
-  Building2,
-  CalendarDays,
-  ChevronRight,
-  FileClock,
-  FileText,
-  FolderKanban,
-  Handshake,
-  Landmark,
-  TrendingUp,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import useCountUp from "../../../hooks/useCountUp";
+import { useLanguage } from "../../../i18n/LanguageContext";
+import iconeBulletinsAValider from "../../../assets/dashboard/bulletins-a-valider.png";
+import iconeChiffreAffaires from "../../../assets/dashboard/chiffre-affaires.png";
+import iconeClients from "../../../assets/dashboard/clients.png";
+import iconeConges from "../../../assets/dashboard/conges.png";
+import iconeContrats from "../../../assets/dashboard/contrats.png";
+import iconeEmployes from "../../../assets/dashboard/employes.png";
+import iconeEntreprises from "../../../assets/dashboard/entreprises.png";
+import iconeMasseSalariale from "../../../assets/dashboard/masse-salariale.png";
+import iconeProjets from "../../../assets/dashboard/projets.png";
 
-/** Classes écrites en entier pour que Tailwind les détecte. */
+/**
+ * Classes écrites en entier pour que Tailwind les détecte.
+ * `image` : icône fournie, rendue en blanc sur la pastille colorée.
+ * `Icone` : icône Lucide blanche sur pastille colorée.
+ */
 const TONES = {
   ca: {
-    Icone: TrendingUp,
+    image: iconeChiffreAffaires,
     pastille: "bg-linear-to-br from-[#6b97ad] to-[#3f6377] shadow-[#557C91]/40",
     halo: "bg-[#557C91]",
     barre: "bg-linear-to-r from-[#6b97ad] to-[#3f6377]",
   },
   clients: {
-    Icone: Handshake,
+    image: iconeClients,
     pastille: "bg-linear-to-br from-teal-400 to-cyan-600 shadow-teal-500/40",
     halo: "bg-teal-500",
     barre: "bg-linear-to-r from-teal-400 to-cyan-600",
   },
   employees: {
-    Icone: Users,
+    image: iconeEmployes,
     pastille: "bg-linear-to-br from-sky-400 to-indigo-500 shadow-sky-500/40",
     halo: "bg-sky-500",
     barre: "bg-linear-to-r from-sky-400 to-indigo-500",
   },
   conges: {
-    Icone: CalendarDays,
+    image: iconeConges,
     pastille: "bg-linear-to-br from-amber-400 to-orange-500 shadow-amber-500/40",
     halo: "bg-amber-500",
     barre: "bg-linear-to-r from-amber-400 to-orange-500",
   },
   paie: {
-    Icone: FileText,
+    image: iconeBulletinsAValider,
     pastille: "bg-linear-to-br from-emerald-400 to-emerald-600 shadow-emerald-500/40",
     halo: "bg-emerald-500",
     barre: "bg-linear-to-r from-emerald-400 to-emerald-600",
   },
   masse: {
-    Icone: Wallet,
+    image: iconeMasseSalariale,
     pastille: "bg-linear-to-br from-[#6b97ad] to-[#3f6377] shadow-[#557C91]/40",
     halo: "bg-[#557C91]",
     barre: "bg-linear-to-r from-[#6b97ad] to-[#3f6377]",
   },
   contrats: {
-    Icone: FileClock,
+    image: iconeContrats,
     pastille: "bg-linear-to-br from-rose-400 to-rose-600 shadow-rose-500/40",
     halo: "bg-rose-500",
     barre: "bg-linear-to-r from-rose-400 to-rose-600",
   },
   projets: {
-    Icone: FolderKanban,
+    image: iconeProjets,
     pastille: "bg-linear-to-br from-violet-400 to-violet-600 shadow-violet-500/40",
     halo: "bg-violet-500",
     barre: "bg-linear-to-r from-violet-400 to-violet-600",
   },
   filiales: {
-    Icone: Building2,
+    image: iconeEntreprises,
     pastille: "bg-linear-to-br from-slate-500 to-slate-700 shadow-slate-500/40",
     halo: "bg-slate-500",
     barre: "bg-linear-to-r from-slate-500 to-slate-700",
   },
   meres: {
-    Icone: Landmark,
+    image: iconeEntreprises,
     pastille: "bg-linear-to-br from-slate-500 to-slate-700 shadow-slate-500/40",
     halo: "bg-slate-500",
     barre: "bg-linear-to-r from-slate-500 to-slate-700",
@@ -103,12 +105,13 @@ function decouper(valeur) {
  * unité en petit et explication sur une ligne. Cliquable si `onClick` est fourni.
  */
 export default function DashboardKpi({ stat, index = 0, onClick }) {
+  const { tr, locale } = useLanguage();
   const tone = TONES[cleDeStat(stat)];
-  const { Icone } = tone;
+  const { Icone, image } = tone;
   const { nombre, unite, cible } = decouper(stat.value);
   const anime = useCountUp(cible);
   const nombreAffiche = Number.isFinite(cible)
-    ? Math.round(anime).toLocaleString("fr-FR")
+    ? Math.round(anime).toLocaleString(locale)
     : nombre;
 
   // Un <div role="button"> et non un <button> : le CSS global des boutons (fond gris,
@@ -153,10 +156,20 @@ export default function DashboardKpi({ stat, index = 0, onClick }) {
             tone.pastille,
           )}
         >
-          <Icone size={18} aria-hidden />
+          {image ? (
+            <img
+              src={image}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="size-5 object-contain brightness-0 invert"
+            />
+          ) : (
+            <Icone size={18} aria-hidden />
+          )}
         </span>
         <h3 className="m-0 min-w-0 flex-1 truncate text-[12px] font-semibold text-slate-600">
-          {stat.title}
+          {tr(stat.title)}
         </h3>
         {onClick ? (
           <ChevronRight
@@ -177,7 +190,7 @@ export default function DashboardKpi({ stat, index = 0, onClick }) {
       </div>
 
       <p className="relative m-0 text-[11px] leading-snug text-slate-500">
-        {stat.subtitle}
+        {tr(stat.subtitle)}
       </p>
 
       <span

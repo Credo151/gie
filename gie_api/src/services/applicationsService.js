@@ -211,7 +211,7 @@ function splitEmails(raw) {
  * Destinataires staff pour l'accusé / alerte nouvelle demande :
  * notifyEmail (paramètres), supportEmail, e-mails des super-admins.
  */
-async function resolveApplicationStaffNotifyEmails(settings) {
+export async function resolveApplicationStaffNotifyEmails(settings) {
   const set = new Set();
   for (const email of splitEmails(settings?.extras?.notifyEmail)) {
     set.add(email);

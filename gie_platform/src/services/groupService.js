@@ -299,13 +299,21 @@ export async function updateSubsidiaryProfile(subsidiaryId, payload) {
   if (USE_MOCK_JSON) {
     const found = findMockSubsidiary(subsidiaryId);
     if (!found) throw new Error("Filiale introuvable");
+    const phoneVal = String(payload?.companyPhone ?? payload?.phone ?? "").trim();
     const next = {
-      name: String(payload?.name || found.name || "").trim(),
-      country: String(payload?.country || "").trim(),
-      city: String(payload?.city || "").trim(),
-      address: String(payload?.address || "").trim(),
-      phone: String(payload?.phone || "").trim(),
-      email: String(payload?.email || "").trim().toLowerCase(),
+      name: String(payload?.name || found.item?.name || "").trim(),
+      country: String(payload?.country ?? "").trim(),
+      city: String(payload?.city ?? "").trim(),
+      address: String(payload?.address ?? "").trim(),
+      phone: phoneVal,
+      companyPhone: phoneVal,
+      email: String(payload?.email ?? "").trim().toLowerCase(),
+      website: String(payload?.website ?? "").trim(),
+      employeeCount: String(payload?.employeeCount ?? "").trim(),
+      taxId: String(payload?.taxId ?? "").trim(),
+      contactRole: String(payload?.contactRole ?? "").trim(),
+      message: String(payload?.message ?? "").trim(),
+      ...(payload?.documents !== undefined ? { documents: payload.documents } : {}),
     };
     if (!next.name) throw new Error("Le nom de la filiale est requis");
     const updated = writeMockSubsidiary(found, next);

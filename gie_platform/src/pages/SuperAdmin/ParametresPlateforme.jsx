@@ -39,6 +39,8 @@ const DEFAULT_EXTRAS = {
     "La plateforme est temporairement en maintenance. Réessayez plus tard.",
   sessionTimeoutMinutes: 480,
   requireStrongPasswords: true,
+  employeeQuotaTolerancePct: 10,
+  employeeQuotaWarnPct: 80,
 };
 
 const TIMEZONES = [
@@ -477,6 +479,42 @@ export default function ParametresPlateforme() {
                       updateExtra(
                         "sessionTimeoutMinutes",
                         Number(e.target.value) || 480,
+                      )
+                    }
+                    disabled={!canManage}
+                  />
+                </label>
+                <label className="admin-field">
+                  <span>Tolérance de dépassement du quota d’employés (%)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    className="crm-input"
+                    value={extras.employeeQuotaTolerancePct}
+                    onChange={(e) =>
+                      updateExtra(
+                        "employeeQuotaTolerancePct",
+                        Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0))),
+                      )
+                    }
+                    disabled={!canManage}
+                  />
+                </label>
+                <label className="admin-field">
+                  <span>Alerte « proche du plafond » à partir de (% du quota)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={99}
+                    step={1}
+                    className="crm-input"
+                    value={extras.employeeQuotaWarnPct}
+                    onChange={(e) =>
+                      updateExtra(
+                        "employeeQuotaWarnPct",
+                        Math.min(99, Math.max(1, Math.round(Number(e.target.value) || 80))),
                       )
                     }
                     disabled={!canManage}

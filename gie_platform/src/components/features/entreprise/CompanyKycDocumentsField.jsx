@@ -59,7 +59,7 @@ export default function CompanyKycDocumentsField({
  <div className={`kyc-docs ${dense ? "kyc-docs--dense" : ""} ${className}`.trim()}>
       <p className="kyc-docs__intro">
  Ces pièces KYC sont facultatives : vous pouvez les joindre maintenant ou
- les ajouter plus tard. Formats PDF ou image —{" "}
+ les ajouter plus tard. Formats PDF ou image -{" "}
  {formatKycFileSize(KYC_MAX_FILE_BYTES)} max. par fichier.
  </p>
 

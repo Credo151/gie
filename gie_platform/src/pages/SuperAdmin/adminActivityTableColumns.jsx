@@ -2,7 +2,15 @@ import React from "react";
 
 const TYPE_LABELS = {
   company_created: "Entreprise",
+  company_profile_updated: "Entreprise",
+  subsidiary_updated: "Entreprise",
+  subsidiary_deleted: "Entreprise",
+  subsidiary_modules_updated: "Entreprise",
+  group_subsidiaries_synced: "Entreprise",
   account_created: "Compte",
+  credentials_resent: "Compte",
+  password_reset_requested: "Compte",
+  password_reset: "Compte",
   application_submitted: "Inscription",
   application_approved: "Demande",
   application_rejected: "Demande",

@@ -84,10 +84,10 @@ export default function AccueilRh() {
   const displayName = user?.fullName || "Collaborateur";
 
   const summary = data?.congesSummary || {
-    remaining: 30,
+    remaining: 0,
     pending: 0,
     used: 0,
-    total: 30,
+    total: 0,
     reserved: 0,
   };
   const pro = data?.sections?.professionnel || {};
@@ -100,7 +100,7 @@ export default function AccueilRh() {
       id: "employees",
       title: "Solde de congés",
       value: String(summary.remaining ?? 0),
-      subtitle: `${summary.used ?? 0} pris · ${summary.total ?? 30} au total`,
+      subtitle: `${summary.used ?? 0} pris · ${summary.total ?? 0} au total`,
     },
     {
       id: "projets",
@@ -121,7 +121,7 @@ export default function AccueilRh() {
       id: "filiales",
       title: "Jours validés",
       value: `${summary.used ?? 0}`,
-      subtitle: `Sur ${summary.total ?? 30} jours annuels`,
+      subtitle: `Sur ${summary.total ?? 0} jours annuels`,
     },
   ];
 
@@ -136,6 +136,9 @@ export default function AccueilRh() {
           </p>
           <h1 className="employee-home-hero__title">{displayName}</h1>
           <p className="employee-home-hero__meta">
+            {user?.companyName ? (
+              <span className="employee-home-chip">{user.companyName}</span>
+            ) : null}
             <span className="employee-home-chip">{poste}</span>
             <span className="employee-home-chip employee-home-chip--soft">
               {departement}
@@ -151,7 +154,9 @@ export default function AccueilRh() {
           </div>
         </div>
         <div className="employee-home-hero__aside employee-home-hero__aside--admin">
-          <p className="employee-home-hero__aside-kicker">Solde annuel</p>
+          <p className="employee-home-hero__aside-kicker">
+            Solde annuel {summary.year ?? now.getFullYear()}
+          </p>
           <p className="employee-home-hero__aside-value">
             {loading ? "…" : summary.remaining}
             <span> jours restants</span>
@@ -159,7 +164,7 @@ export default function AccueilRh() {
           <p className="employee-home-hero__aside-text">
             {loading
               ? "Chargement…"
-              : `${summary.used} jour${summary.used > 1 ? "s" : ""} pris · ${summary.reserved} en réserve`}
+              : `${summary.used} jour${summary.used > 1 ? "s" : ""} pris · ${summary.reserved} en attente`}
           </p>
           <Link to="/mon-espace/conges" className="employee-home-inline-link">
             Gérer mes congés

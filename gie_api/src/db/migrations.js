@@ -154,14 +154,197 @@ export function runMigrations(db) {
   ensureProduitsTable(db);
   ensureContratsTable(db);
   ensureAgendaTable(db);
+  ensureImpotsTables(db);
   ensureCompanyApplicationsTable(db);
   ensureCompanyRegistrationColumns(db);
   ensureActivityLogsTable(db);
   ensureNotificationsTable(db);
+  ensurePasswordResetsTable(db);
+  ensureLeaveTypesTable(db);
+  ensureHeadcountBilling(db);
+  ensureEmployeeCountRequestColumns(db);
+  ensurePricingPlansTable(db);
 
   ensureDefaultCompany(db);
   backfillCompanyIds(db);
   ensureCompanyModuleCatalog(db);
+}
+
+/**
+ * Quota d'employés (porté par le siège ou l'entreprise autonome, NULL = illimité)
+ * et pic mensuel d'employés facturables par groupe.
+ */
+function ensureHeadcountBilling(db) {
+  if (!hasColumn(db, "companies", "employee_quota")) {
+    db.exec("ALTER TABLE companies ADD COLUMN employee_quota INTEGER");
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS employee_headcount_peaks (
+      root_company_id INTEGER NOT NULL,
+      period TEXT NOT NULL,
+      peak_count INTEGER NOT NULL DEFAULT 0,
+      last_count INTEGER NOT NULL DEFAULT 0,
+      peak_at TEXT,
+      updated_at TEXT DEFAULT (datetime('now')),
+      PRIMARY KEY (root_company_id, period),
+      FOREIGN KEY (root_company_id) REFERENCES companies(id)
+    );
+    -- Alertes de quota déjà envoyées (une par niveau et par mois) et demandes d'offre (une par jour).
+    -- period : AAAA-MM pour les alertes, AAAA-MM-JJ pour level = 'upgrade_request'.
+    CREATE TABLE IF NOT EXISTS employee_quota_alerts (
+      root_company_id INTEGER NOT NULL,
+      period TEXT NOT NULL,
+      level TEXT NOT NULL,
+      sent_at TEXT,
+      PRIMARY KEY (root_company_id, period, level),
+      FOREIGN KEY (root_company_id) REFERENCES companies(id)
+    );
+  `);
+}
+
+/**
+ * Effectif déclaré (tranche) : l'entreprise ne le modifie plus elle-même, elle demande
+ * un changement que l'équipe GIE accepte ou refuse.
+ */
+function ensureEmployeeCountRequestColumns(db) {
+  const columns = [
+    "employee_count_request",
+    "employee_count_request_message",
+    "employee_count_requested_at",
+    "employee_count_requested_by",
+  ];
+  for (const name of columns) {
+    if (!hasColumn(db, "company_settings", name)) {
+      db.exec(`ALTER TABLE company_settings ADD COLUMN ${name} TEXT`);
+    }
+  }
+}
+
+/** Offres affichées sur la page publique des tarifs, gérées par le super-admin. */
+function ensurePricingPlansTable(db) {
+  const existed = Boolean(
+    db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pricing_plans'").get(),
+  );
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS pricing_plans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      tagline TEXT,
+      badge TEXT,
+      highlighted INTEGER NOT NULL DEFAULT 0,
+      price_monthly REAL,
+      price_yearly REAL,
+      currency TEXT NOT NULL DEFAULT 'XOF',
+      price_label TEXT,
+      price_caption TEXT,
+      max_employees INTEGER,
+      features_json TEXT NOT NULL DEFAULT '[]',
+      cta_label TEXT,
+      cta_url TEXT,
+      status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+  if (!existed) {
+    const insert = db.prepare(`
+      INSERT INTO pricing_plans
+        (name, tagline, badge, highlighted, price_monthly, price_yearly, currency,
+         price_label, price_caption, max_employees, features_json, cta_label, status, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?, 'XOF', ?, ?, ?, ?, ?, 'draft', ?)
+    `);
+    for (const plan of DEFAULT_PRICING_PLANS) {
+      insert.run(
+        plan.name,
+        plan.tagline,
+        plan.badge,
+        plan.highlighted ? 1 : 0,
+        plan.priceMonthly,
+        plan.priceYearly,
+        plan.priceLabel,
+        plan.priceCaption,
+        plan.maxEmployees,
+        JSON.stringify(plan.features),
+        plan.ctaLabel,
+        plan.sortOrder,
+      );
+    }
+  }
+}
+
+/** Modèles de départ, en brouillon : rien n'est visible publiquement avant publication. */
+const DEFAULT_PRICING_PLANS = [
+  {
+    name: "Business",
+    tagline: "Pour structurer la gestion d'une entreprise en croissance.",
+    badge: null,
+    highlighted: false,
+    priceMonthly: 150000,
+    priceYearly: 1500000,
+    priceLabel: null,
+    priceCaption: "HT, par entreprise",
+    maxEmployees: 50,
+    features: ["RH, congés et paie", "Portail collaborateur", "1 admin + 3 gestionnaires", "Support par e-mail"],
+    ctaLabel: "Commencer",
+    sortOrder: 1,
+  },
+  {
+    name: "Scale",
+    tagline: "Tous les modules pour les entreprises établies.",
+    badge: "Recommandé",
+    highlighted: true,
+    priceMonthly: 350000,
+    priceYearly: 3500000,
+    priceLabel: null,
+    priceCaption: "HT, par entreprise",
+    maxEmployees: 300,
+    features: ["Tous les modules", "Facturation et CRM", "Gestionnaires illimités", "Support prioritaire"],
+    ctaLabel: "Choisir Scale",
+    sortOrder: 2,
+  },
+  {
+    name: "Enterprise",
+    tagline: "Pour les groupes : siège, entreprises mères et filiales.",
+    badge: null,
+    highlighted: false,
+    priceMonthly: null,
+    priceYearly: null,
+    priceLabel: "Sur devis",
+    priceCaption: "Tarif adapté à votre groupe",
+    maxEmployees: null,
+    features: ["Multi-entités et multi-devises", "Quota consolidé au niveau du groupe", "Accompagnement dédié", "Engagement de service"],
+    ctaLabel: "Nous contacter",
+    sortOrder: 3,
+  },
+];
+
+/** Types de congés par entreprise ; annual_days NULL = hors quota (non décompté). */
+function ensureLeaveTypesTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS leave_types (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      label TEXT NOT NULL,
+      annual_days REAL,
+      carry_over_max REAL NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_leave_types_company_label
+      ON leave_types (company_id, lower(label));
+  `);
+  if (!hasColumn(db, "leave_types", "deductible_from_annual")) {
+    db.exec(`
+      ALTER TABLE leave_types ADD COLUMN deductible_from_annual INTEGER NOT NULL DEFAULT 0;
+      UPDATE leave_types SET annual_days = NULL, carry_over_max = 0, deductible_from_annual = 1
+        WHERE lower(trim(label)) = 'permission';
+    `);
+  }
 }
 
 function ensureNotificationsTable(db) {
@@ -185,6 +368,23 @@ function ensureNotificationsTable(db) {
     );
     CREATE INDEX IF NOT EXISTS notifications_user_idx
       ON notifications(user_id, created_at);
+  `);
+}
+
+function ensurePasswordResetsTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      code_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS password_resets_user_idx
+      ON password_resets(user_id, created_at);
   `);
 }
 
@@ -1115,6 +1315,76 @@ function ensureAgendaTable(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_agenda_evenements_company
       ON agenda_evenements (company_id, jour);
+  `);
+}
+
+/**
+ * Module Impôts, indépendant du pays : une obligation décrit ce qu'on paie, à qui,
+ * comment on le calcule et quand ; les déclarations et paiements en découlent.
+ */
+function ensureImpotsTables(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS tax_obligations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      code TEXT,
+      label TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'autre',
+      authority TEXT,
+      source_type TEXT NOT NULL DEFAULT 'manuel',
+      source_ref TEXT,
+      rate REAL,
+      fixed_amount REAL,
+      periodicity TEXT NOT NULL DEFAULT 'mensuelle',
+      due_rule_json TEXT,
+      currency TEXT,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_tax_obligations_company
+      ON tax_obligations (company_id, active);
+
+    CREATE TABLE IF NOT EXISTS tax_declarations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      obligation_id INTEGER NOT NULL,
+      period_start TEXT NOT NULL,
+      period_end TEXT NOT NULL,
+      base_amount REAL NOT NULL DEFAULT 0,
+      amount_due REAL NOT NULL DEFAULT 0,
+      currency TEXT,
+      due_date TEXT,
+      status TEXT NOT NULL DEFAULT 'a_preparer',
+      filed_at TEXT,
+      reference TEXT,
+      notes TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (obligation_id) REFERENCES tax_obligations(id) ON DELETE CASCADE,
+      UNIQUE (obligation_id, period_start, period_end)
+    );
+    CREATE INDEX IF NOT EXISTS idx_tax_declarations_company
+      ON tax_declarations (company_id, due_date);
+
+    CREATE TABLE IF NOT EXISTS tax_payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      declaration_id INTEGER NOT NULL,
+      amount REAL NOT NULL DEFAULT 0,
+      currency TEXT,
+      paid_at TEXT NOT NULL,
+      method TEXT,
+      reference TEXT,
+      proof_json TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (declaration_id) REFERENCES tax_declarations(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_tax_payments_declaration
+      ON tax_payments (declaration_id);
   `);
 }
 

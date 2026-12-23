@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 const MOIS_COMPLETS = [
   "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
@@ -26,7 +27,7 @@ function entier(valeur) {
     .replace(/\u202f/g, "\u00a0");
 }
 
-function InfoBulle({ active, payload, label, mois, unite }) {
+function InfoBulle({ active, payload, label, mois, unite, tr }) {
   if (!active || !payload?.length) return null;
   const index = mois.findIndex((m) => m.mois === label);
   const ligne = mois[index];
@@ -35,13 +36,13 @@ function InfoBulle({ active, payload, label, mois, unite }) {
   return (
     <div className="min-w-[190px] rounded-xl border border-slate-200/80 bg-white/95 p-3 text-[12px] shadow-[0_12px_32px_-8px_rgba(16,24,40,0.25)] backdrop-blur">
       <p className="m-0 mb-2 text-[12px] font-bold text-[var(--Couleurs-Primaire-950,#263746)]">
-        {MOIS_COMPLETS[index] ?? label}
+        {MOIS_COMPLETS[index] ? tr(MOIS_COMPLETS[index]) : label}
       </p>
       <ul className="m-0 list-none space-y-1.5 p-0">
         <li className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-2 text-slate-600">
             <span className="size-2 rounded-full bg-[#557C91]" />
-            Facturé
+            {tr("Facturé")}
           </span>
           <strong className="tabular-nums text-slate-800">
             {entier(ligne?.facture)} {unite}
@@ -50,7 +51,7 @@ function InfoBulle({ active, payload, label, mois, unite }) {
         <li className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-2 text-slate-600">
             <span className="size-2 rounded-full bg-emerald-500" />
-            Encaissé
+            {tr("Encaissé")}
           </span>
           <strong className="tabular-nums text-slate-800">
             {entier(ligne?.encaisse)} {unite}
@@ -59,7 +60,7 @@ function InfoBulle({ active, payload, label, mois, unite }) {
       </ul>
       {taux !== null ? (
         <p className="m-0 mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
-          <strong className="text-emerald-600">{taux} %</strong> du montant facturé est encaissé.
+          <strong className="text-emerald-600">{taux} %</strong>
         </p>
       ) : null}
     </div>
@@ -68,7 +69,12 @@ function InfoBulle({ active, payload, label, mois, unite }) {
 
 /** Facturé (histogramme) et encaissé (courbe) mois par mois, en HT. */
 export default function CaMensuelChart({ mois, unite }) {
+  const { tr } = useLanguage();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const moisTraduits = useMemo(
+    () => mois.map((m) => ({ ...m, mois: tr(m.mois) })),
+    [mois, tr],
+  );
   const totaux = useMemo(
     () => ({
       facture: mois.reduce((somme, m) => somme + m.facture, 0),
@@ -80,7 +86,7 @@ export default function CaMensuelChart({ mois, unite }) {
   if (totaux.facture === 0) {
     return (
       <p className="m-0 py-10 text-center text-[12px] text-slate-500">
-        Aucune facture émise cette année.
+        {tr("Aucune facture émise cette année.")}
       </p>
     );
   }
@@ -91,7 +97,7 @@ export default function CaMensuelChart({ mois, unite }) {
         <div className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3 py-2">
           <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
             <span className="size-2 rounded-full bg-[#557C91]" />
-            Facturé sur l'année
+            {tr("Facturé sur l'année")}
           </span>
           <span className="text-[15px] font-extrabold leading-tight tabular-nums text-[var(--Couleurs-Primaire-950,#263746)]">
             {entier(totaux.facture)}{" "}
@@ -101,7 +107,7 @@ export default function CaMensuelChart({ mois, unite }) {
         <div className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3 py-2">
           <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
             <span className="size-2 rounded-full bg-emerald-500" />
-            Encaissé sur l'année
+            {tr("Encaissé sur l'année")}
           </span>
           <span className="text-[15px] font-extrabold leading-tight tabular-nums text-[var(--Couleurs-Primaire-950,#263746)]">
             {entier(totaux.encaisse)}{" "}
@@ -112,7 +118,7 @@ export default function CaMensuelChart({ mois, unite }) {
 
       <div className="min-h-56 flex-1">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={mois} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <ComposedChart data={moisTraduits} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id={`${uid}-facture`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#6b97ad" />
@@ -139,11 +145,11 @@ export default function CaMensuelChart({ mois, unite }) {
             />
             <Tooltip
               cursor={{ fill: "rgba(85,124,145,0.08)", radius: 6 }}
-              content={<InfoBulle mois={mois} unite={unite} />}
+              content={<InfoBulle mois={moisTraduits} unite={unite} tr={tr} />}
             />
             <Bar
               dataKey="facture"
-              name="Facturé"
+              name={tr("Facturé")}
               fill={`url(#${uid}-facture)`}
               radius={[5, 5, 0, 0]}
               maxBarSize={22}
@@ -152,7 +158,7 @@ export default function CaMensuelChart({ mois, unite }) {
             <Area
               type="monotone"
               dataKey="encaisse"
-              name="Encaissé"
+              name={tr("Encaissé")}
               stroke="#10b981"
               strokeWidth={2.5}
               fill={`url(#${uid}-encaisse)`}

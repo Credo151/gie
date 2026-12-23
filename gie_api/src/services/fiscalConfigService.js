@@ -127,9 +127,17 @@ export async function getFiscalSettings(companyId, db = sharedClient) {
   };
 }
 
-export async function saveFiscalSettings(companyId, raw) {
+/**
+ * @param {{ keepGeneral?: boolean }} [options] `keepGeneral` : la section « Général »
+ *   (pays, devise, arrondis, identifiants) reste celle en base — elle est fixée à la
+ *   création de l'entreprise et seule la plateforme peut la corriger.
+ */
+export async function saveFiscalSettings(companyId, raw, { keepGeneral = false } = {}) {
   const config = normalizeConfig(raw || {});
   return tx(async (db) => {
+    if (keepGeneral) {
+      config.general = (await getFiscalSettings(companyId, db)).config.general;
+    }
     await ensureCompanySettings(db, companyId);
     await db.run(
       "UPDATE company_settings SET fiscal_json = ?, updated_at = CURRENT_TIMESTAMP WHERE company_id = ?",

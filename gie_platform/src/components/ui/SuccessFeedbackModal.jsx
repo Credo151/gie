@@ -10,6 +10,7 @@ export default function SuccessFeedbackModal({
   title = "Supprimer avec succès",
   buttonLabel = "Fermer",
   ariaLabel,
+  warning = "",
 }) {
   return (
     <SurfaceModal
@@ -22,6 +23,11 @@ export default function SuccessFeedbackModal({
         <img className="product-success-icon-img" src={DELETE_SUCCESS_SRC} alt="" width={80} height={80} />
       </div>
       <h3 className="product-success-title">{title}</h3>
+      {warning ? (
+        <p className="mx-auto mb-3 mt-0 max-w-[360px] rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-medium leading-snug text-amber-950">
+          {warning}
+        </p>
+      ) : null}
       <button type="button" className="product-success-btn" onClick={onClose}>
         {buttonLabel}
       </button>

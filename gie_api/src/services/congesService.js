@@ -1,10 +1,16 @@
 import { mapCongeRow } from "../db.js";
 import { many, one, run } from "../db/client.js";
-import { validateCongeAgainstSolde } from "../domain/congesSolde.js";
+import {
+  findLeaveType,
+  isDeductibleLeaveType,
+  validateCongeAgainstSolde,
+} from "../domain/congesSolde.js";
 import { sanitizeFileName, validateDocumentSource } from "../utils/fileUpload.js";
 import { syncEmployeStatutFromConges } from "./employesService.js";
+import { listLeaveTypes } from "./leaveTypesService.js";
 import {
   notifyCongeAccepted,
+  notifyCongeRefused,
   notifySuperiorOfCongeRequest,
 } from "./employeeNotificationsService.js";
 
@@ -66,12 +72,18 @@ export function getCongesForEmploye(companyId, employeId) {
 
 export async function createConge(companyId, payload) {
   const employeId = Number(payload.employeId);
-  const allForEmploye = await getCongesForEmploye(companyId, employeId);
+  const [allForEmploye, types] = await Promise.all([
+    getCongesForEmploye(companyId, employeId),
+    listLeaveTypes(companyId),
+  ]);
 
   const check = validateCongeAgainstSolde({
+    types,
     employeId,
     nbJours: payload.nbJours,
     typeConge: payload.typeConge,
+    dateDebut: payload.dateDebut,
+    deduireCongeAnnuel: payload.deduireCongeAnnuel === true,
     conges: allForEmploye,
   });
 
@@ -89,6 +101,7 @@ export async function createConge(companyId, payload) {
   if (payload.chronologie) extra.chronologie = payload.chronologie;
   if (justificatif) extra.justificatif = justificatif;
   extra.demiJournee = demiJournee;
+  if (check.deduireCongeAnnuel) extra.deduireCongeAnnuel = true;
 
   const { id } = await run(
     `
@@ -108,7 +121,7 @@ export async function createConge(companyId, payload) {
       employeId,
       fullName: payload.fullName || null,
       departement: payload.departement || null,
-      typeConge: payload.typeConge,
+      typeConge: check.type.label,
       dateDebut: payload.dateDebut || null,
       dateFin: payload.dateFin || null,
       dateDebutLabel: payload.dateDebutLabel || null,
@@ -135,7 +148,15 @@ export async function createConge(companyId, payload) {
   return created;
 }
 
-export async function updateCongeStatut(companyId, id, { statut, validePar, commentaireRh }) {
+/**
+ * `deduireCongeAnnuel` (facultatif) : le valideur décide d'imputer ou non la demande
+ * sur le congé annuel ; ignoré pour les types non déductibles.
+ */
+export async function updateCongeStatut(
+  companyId,
+  id,
+  { statut, validePar, commentaireRh, deduireCongeAnnuel },
+) {
   const existing = await getCongeById(id, companyId);
   if (!existing) {
     const err = new Error("Demande de congé introuvable");
@@ -143,14 +164,39 @@ export async function updateCongeStatut(companyId, id, { statut, validePar, comm
     throw err;
   }
 
+  const row = await one("SELECT extra_data FROM conges WHERE id = ? AND company_id = ?", [
+    Number(id),
+    companyId,
+  ]);
+  let extra = {};
+  try {
+    extra = row?.extra_data ? JSON.parse(row.extra_data) : {};
+  } catch {
+    extra = {};
+  }
+  let deduct = existing.deduireCongeAnnuel;
+  if (typeof deduireCongeAnnuel === "boolean") {
+    const types = await listLeaveTypes(companyId);
+    deduct = deduireCongeAnnuel && isDeductibleLeaveType(findLeaveType(types, existing.typeConge));
+  }
+  if (deduct) extra.deduireCongeAnnuel = true;
+  else delete extra.deduireCongeAnnuel;
+
   if (statut === "Validé") {
-    const all = await listConges(companyId, { employeId: existing.employeId });
+    const [all, types] = await Promise.all([
+      listConges(companyId, { employeId: existing.employeId }),
+      listLeaveTypes(companyId),
+    ]);
     const check = validateCongeAgainstSolde({
+      types,
       employeId: existing.employeId,
       nbJours: existing.nbJours,
       typeConge: existing.typeConge,
+      dateDebut: existing.dateDebut || existing.dateDebutLabel,
+      deduireCongeAnnuel: deduct,
       conges: all,
       excludeCongeId: id,
+      allowInactive: true,
     });
     if (!check.ok) {
       const err = new Error(check.message);
@@ -166,6 +212,7 @@ export async function updateCongeStatut(companyId, id, { statut, validePar, comm
       statut = @statut,
       valide_par = @validePar,
       commentaire_rh = @commentaireRh,
+      extra_data = @extraData,
       updated_at = CURRENT_TIMESTAMP
     WHERE id = @id AND company_id = @companyId
   `,
@@ -175,20 +222,29 @@ export async function updateCongeStatut(companyId, id, { statut, validePar, comm
       statut,
       validePar: validePar || existing.validePar,
       commentaireRh: commentaireRh ?? existing.commentaireRh,
+      extraData: Object.keys(extra).length ? JSON.stringify(extra) : null,
     },
   );
 
   await syncEmployeStatutFromConges(companyId, existing.employeId);
 
+  const updated = await getCongeById(id, companyId);
+
   if (existing.statut !== "Validé" && statut === "Validé") {
     try {
-      await notifyCongeAccepted(companyId, existing);
+      await notifyCongeAccepted(companyId, updated);
     } catch (err) {
       console.error("Notification congé accepté :", err.message);
     }
+  } else if (existing.statut !== "Refusé" && statut === "Refusé") {
+    try {
+      await notifyCongeRefused(companyId, updated);
+    } catch (err) {
+      console.error("Notification congé refusé :", err.message);
+    }
   }
 
-  return getCongeById(id, companyId);
+  return updated;
 }
 
 /** Annulation par l'employé — uniquement si la demande est encore en attente. */

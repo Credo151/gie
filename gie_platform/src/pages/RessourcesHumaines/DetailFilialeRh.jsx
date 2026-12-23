@@ -1,14 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Building2, MapPin, Phone, Save, UserRound } from "lucide-react";
+import {
+  Building2,
+  Briefcase,
+  FileCheck,
+  Globe,
+  MapPin,
+  Phone,
+  Save,
+  UserRound,
+  Users,
+} from "lucide-react";
 import authService from "../../services/authService";
-import { canShowGroupView } from "../../constants/companyTypes";
+import { canShowGroupView, COMPANY_TYPE_LABELS } from "../../constants/companyTypes";
 import { COUNTRY_CURRENCY_OPTIONS } from "../../constants/countriesCurrencies";
+import { formatEffectif } from "../../constants/companyEffectifs";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ListPageHeader from "../../components/ui/ListPageHeader";
 import StatusPill from "../../components/ui/StatusPill";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
+import CompanyKycDocumentsField from "../../components/features/entreprise/CompanyKycDocumentsField";
 import SubsidiaryModulesPanel from "../../components/features/ressources-humaines/SubsidiaryModulesPanel";
 import SubsidiaryQuitusLinkPanel from "../../components/features/ressources-humaines/SubsidiaryQuitusLinkPanel";
 import {
@@ -21,10 +33,26 @@ import {
   clearSubsidiaryContext,
   getSubsidiaryContext,
 } from "../../services/subsidiaryContext";
+import { serializeKycDocuments } from "../../utils/companyKycFiles";
 import "../../styles/ressources-humaines.css";
 import "../../styles/rh-group.css";
+import "../../styles/company-kyc.css";
 
 const PARAM_ENTREPRISE = "/admin/parametres/entreprise";
+const CONTACT_ROLE_OPTIONS = ["Direction", "RH", "Finance", "IT", "Autre"];
+
+function documentsArrayToMap(docs) {
+  if (!docs) return {};
+  if (Array.isArray(docs)) {
+    const out = {};
+    for (const doc of docs) {
+      if (doc?.key && doc?.fileName) out[doc.key] = { ...doc };
+    }
+    return out;
+  }
+  if (typeof docs === "object") return { ...docs };
+  return {};
+}
 
 function formFromFiliale(filiale) {
   return {
@@ -32,8 +60,14 @@ function formFromFiliale(filiale) {
     country: filiale?.country || "",
     city: filiale?.city || "",
     address: filiale?.address || "",
-    phone: filiale?.phone || "",
+    phone: filiale?.companyPhone || filiale?.phone || "",
     email: filiale?.email || "",
+    website: filiale?.website || "",
+    employeeCount: filiale?.employeeCount || "",
+    taxId: filiale?.taxId || "",
+    contactRole: filiale?.contactRole || "",
+    message: filiale?.message || "",
+    documentsMap: documentsArrayToMap(filiale?.documents),
   };
 }
 
@@ -91,13 +125,44 @@ export default function DetailFilialeRh() {
   }, [reloadFiliale]);
 
   const isActive = filiale?.status === "active";
+  const isOwnCompany =
+    Boolean(filiale?.id) &&
+    String(filiale.id) === String(authService.getUser()?.companyId ?? "");
 
   const dirty = useMemo(() => {
     if (!filiale) return false;
     const initial = formFromFiliale(filiale);
-    return Object.keys(initial).some(
-      (key) => String(form[key] || "") !== String(initial[key] || ""),
-    );
+    const scalarKeys = [
+      "name",
+      "country",
+      "city",
+      "address",
+      "phone",
+      "email",
+      "website",
+      "taxId",
+      "contactRole",
+      "message",
+    ];
+    if (
+      scalarKeys.some(
+        (key) => String(form[key] || "") !== String(initial[key] || ""),
+      )
+    ) {
+      return true;
+    }
+    const initDocs = initial.documentsMap || {};
+    const curDocs = form.documentsMap || {};
+    const allKeys = new Set([...Object.keys(initDocs), ...Object.keys(curDocs)]);
+    for (const k of allKeys) {
+      if (
+        (initDocs[k]?.fileName || "") !== (curDocs[k]?.fileName || "") ||
+        Boolean(curDocs[k]?.dataUrl)
+      ) {
+        return true;
+      }
+    }
+    return false;
   }, [filiale, form]);
 
   const setField = (key, value) => {
@@ -108,24 +173,35 @@ export default function DetailFilialeRh() {
   const saveInfos = async (e) => {
     e.preventDefault();
     if (!filiale || savingInfo) return;
-    if (!form.name.trim()) {
-      setInfoError("Le nom de la filiale est requis.");
+    if (!isOwnCompany && !form.name.trim()) {
+      setInfoError("Le nom de l'entreprise est requis.");
       return;
     }
     setSavingInfo(true);
     setInfoError("");
     try {
+      const phone = form.phone.trim();
       const updated = await updateSubsidiaryProfile(filiale.id, {
-        name: form.name.trim(),
+        name: isOwnCompany ? filiale.name : form.name.trim(),
         country: form.country.trim(),
         city: form.city.trim(),
         address: form.address.trim(),
-        phone: form.phone.trim(),
+        phone,
+        companyPhone: phone,
         email: form.email.trim(),
+        website: form.website.trim(),
+        taxId: form.taxId.trim(),
+        contactRole: form.contactRole.trim(),
+        message: form.message.trim(),
+        documents: serializeKycDocuments(form.documentsMap || {}),
       });
       setFiliale(updated);
       setForm(formFromFiliale(updated));
-      setSuccessMessage("Informations de la filiale enregistrées.");
+      setSuccessMessage(
+        isOwnCompany
+          ? "Informations de l'entreprise enregistrées."
+          : "Informations de la filiale enregistrées.",
+      );
       setSuccessOpen(true);
     } catch (err) {
       setInfoError(err.message || "Impossible d’enregistrer les informations.");
@@ -234,15 +310,17 @@ export default function DetailFilialeRh() {
               status={statusLabel}
               tone={isActive ? "active" : "inactive"}
             />
-            <button
-              type="button"
-              className={
-                isActive ? "btn-outline btn-outline--danger" : "btn-primary"
-              }
-              onClick={() => setStatusModalOpen(true)}
-            >
-              {isActive ? "Suspendre" : "Réactiver"}
-            </button>
+            {!isOwnCompany ? (
+              <button
+                type="button"
+                className={
+                  isActive ? "btn-outline btn-outline--danger" : "btn-primary"
+                }
+                onClick={() => setStatusModalOpen(true)}
+              >
+                {isActive ? "Suspendre" : "Réactiver"}
+              </button>
+            ) : null}
             <Link
               to={`${PARAM_ENTREPRISE}/${companyId}`}
               className="btn-outline"
@@ -266,7 +344,11 @@ export default function DetailFilialeRh() {
               ) : null}
             </div>
             <ul className="rh-group-detail-hero__chips">
-              <li>Filiale de {holdingName}</li>
+              <li>
+                {isOwnCompany
+                  ? COMPANY_TYPE_LABELS[filiale.companyType] || "Siège"
+                  : `Filiale de ${holdingName}`}
+              </li>
               {filiale.country ? <li>{filiale.country}</li> : null}
               <li>{offreLabel}</li>
             </ul>
@@ -284,6 +366,38 @@ export default function DetailFilialeRh() {
         </dl>
       </header>
 
+      {!isOwnCompany ? (
+        <div className="rh-group-detail-split">
+          <SubsidiaryModulesPanel
+            filiale={filiale}
+            holdingModules={holdingModules}
+            holdingWithQuitus={holdingWithQuitus}
+            onSaved={(updated) => {
+              if (updated) {
+                setFiliale((current) => ({ ...current, ...updated }));
+              }
+              reloadFiliale();
+            }}
+          />
+
+          <SubsidiaryQuitusLinkPanel
+            filiale={filiale}
+            holdingWithQuitus={holdingWithQuitus}
+            onSaved={(nextLien) => {
+              setFiliale((current) =>
+                current
+                  ? {
+                      ...current,
+                      quitusSocieteId: nextLien?.societeId || "",
+                    }
+                  : current,
+              );
+              reloadFiliale();
+            }}
+          />
+        </div>
+      ) : null}
+
       <form
         className="rh-group-detail-card rh-group-detail-card--form"
         onSubmit={saveInfos}
@@ -295,7 +409,9 @@ export default function DetailFilialeRh() {
               Informations
             </h2>
             <p className="rh-group-detail-card__hint">
-              Modifiez l’identité et les coordonnées de cette filiale.
+              {isOwnCompany
+                ? "Modifiez les coordonnées, les informations légales et les pièces KYC de votre entreprise."
+                : "Modifiez l’identité, les coordonnées et les pièces KYC de cette filiale."}
             </p>
           </div>
           <button
@@ -313,14 +429,21 @@ export default function DetailFilialeRh() {
         <div className="rh-group-form__grid rh-group-detail-form-grid">
           <label className="rh-group-form__field">
             <span>
-              <Building2 size={14} aria-hidden /> Nom de la filiale
+              <Building2 size={14} aria-hidden />{" "}
+              {isOwnCompany ? "Nom de l'entreprise" : "Nom de la filiale"}
             </span>
             <input
               type="text"
               value={form.name}
               onChange={(e) => setField("name", e.target.value)}
-              required
-              disabled={!isActive && false}
+              required={!isOwnCompany}
+              readOnly={isOwnCompany}
+              disabled={isOwnCompany}
+              title={
+                isOwnCompany
+                  ? "Le changement de raison sociale du siège est réservé à l'équipe GIE."
+                  : undefined
+              }
             />
           </label>
           <label className="rh-group-form__field">
@@ -351,18 +474,18 @@ export default function DetailFilialeRh() {
               type="text"
               value={form.city}
               onChange={(e) => setField("city", e.target.value)}
-              placeholder="Abidjan, Cotonou…"
+              placeholder="Abidjan, Cotonou, Paris…"
             />
           </label>
           <label className="rh-group-form__field">
             <span>
-              <Phone size={14} aria-hidden /> Téléphone
+              <Phone size={14} aria-hidden /> Téléphone entreprise
             </span>
             <input
               type="tel"
               value={form.phone}
               onChange={(e) => setField("phone", e.target.value)}
-              placeholder="+229 …"
+              placeholder="+33 1 … / +229 …"
             />
           </label>
           <label className="rh-group-form__field">
@@ -384,9 +507,80 @@ export default function DetailFilialeRh() {
               type="email"
               value={form.email}
               onChange={(e) => setField("email", e.target.value)}
-              placeholder="contact@filiale.com"
+              placeholder="contact@entreprise.com"
             />
           </label>
+          <label className="rh-group-form__field">
+            <span>
+              <Globe size={14} aria-hidden /> Site web
+            </span>
+            <input
+              type="text"
+              value={form.website}
+              onChange={(e) => setField("website", e.target.value)}
+              placeholder="https://entreprise.com"
+            />
+          </label>
+          <label className="rh-group-form__field">
+            <span>
+              <Users size={14} aria-hidden /> Effectif
+            </span>
+            <input
+              type="text"
+              value={formatEffectif(form.employeeCount) || "Non renseigné"}
+              readOnly
+              disabled
+              title="Lié au contrat : modifiable par l'équipe GIE sur demande"
+            />
+          </label>
+          <label className="rh-group-form__field">
+            <span>
+              <FileCheck size={14} aria-hidden /> NIF / IFU
+            </span>
+            <input
+              type="text"
+              value={form.taxId}
+              onChange={(e) => setField("taxId", e.target.value)}
+              placeholder="Identifiant fiscal"
+            />
+          </label>
+          <label className="rh-group-form__field">
+            <span>
+              <Briefcase size={14} aria-hidden /> Fonction du contact
+            </span>
+            <select
+              value={form.contactRole}
+              onChange={(e) => setField("contactRole", e.target.value)}
+            >
+              <option value="">— Sélectionner —</option>
+              {form.contactRole &&
+              !CONTACT_ROLE_OPTIONS.includes(form.contactRole) ? (
+                <option value={form.contactRole}>{form.contactRole}</option>
+              ) : null}
+              {CONTACT_ROLE_OPTIONS.map((role) => (
+                <option key={role} value={role}>
+                  {role}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="rh-group-form__field" style={{ gridColumn: "1 / -1" }}>
+            <span>Besoin / informations complémentaires</span>
+            <input
+              type="text"
+              value={form.message}
+              onChange={(e) => setField("message", e.target.value)}
+              placeholder="Précisions sur l'activité ou le besoin…"
+            />
+          </label>
+        </div>
+
+        <div style={{ marginTop: 16 }}>
+          <CompanyKycDocumentsField
+            dense
+            value={form.documentsMap || {}}
+            onChange={(documentsMap) => setField("documentsMap", documentsMap)}
+          />
         </div>
 
         <dl className="rh-group-detail-meta-row">
@@ -409,36 +603,6 @@ export default function DetailFilialeRh() {
           </div>
         </dl>
       </form>
-
-      <div className="rh-group-detail-split">
-        <SubsidiaryModulesPanel
-          filiale={filiale}
-          holdingModules={holdingModules}
-          holdingWithQuitus={holdingWithQuitus}
-          onSaved={(updated) => {
-            if (updated) {
-              setFiliale((current) => ({ ...current, ...updated }));
-            }
-            reloadFiliale();
-          }}
-        />
-
-        <SubsidiaryQuitusLinkPanel
-          filiale={filiale}
-          holdingWithQuitus={holdingWithQuitus}
-          onSaved={(nextLien) => {
-            setFiliale((current) =>
-              current
-                ? {
-                    ...current,
-                    quitusSocieteId: nextLien?.societeId || "",
-                  }
-                : current,
-            );
-            reloadFiliale();
-          }}
-        />
-      </div>
     </div>
   );
 }

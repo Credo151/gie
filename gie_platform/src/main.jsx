@@ -13,6 +13,7 @@ import "./styles/form-selects.css";
 import "./styles/global-overrides.css";
 import "./styles/form-layouts.css";
 import { applyBrandFavicon } from "./services/brandFavicon";
+import { LanguageProvider } from "./i18n/LanguageContext";
 
 try {
   const storedBrand = localStorage.getItem("gie_brand_palette");
@@ -55,9 +56,11 @@ if (DATA_CONFIG_ERROR) {
   authService.refreshSession().finally(() => {
     root.render(
       <React.StrictMode>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <LanguageProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </LanguageProvider>
       </React.StrictMode>,
     );
   });

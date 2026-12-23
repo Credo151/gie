@@ -4,6 +4,7 @@ import ExporterButton from "../../components/shared/ExporterButton";
 import ImporterButton from "../../components/shared/ImporterButton";
 import PlusIcon from "../../components/icons/PlusIcon";
 import ListPageHeader from "../../components/ui/ListPageHeader";
+import EmployeeQuotaBanner from "../../components/features/ressources-humaines/EmployeeQuotaBanner";
 import RhListFilterToggle from "../../components/features/ressources-humaines/RhListFilterToggle";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ZebraDataTable from "../../components/ui/ZebraDataTable";
@@ -13,6 +14,7 @@ import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
 import {
   deleteEmploye,
   getEmployes,
+  getEmployeQuota,
   updateEmploye,
 } from "../../services/employesService";
 import { buildEmployesListTableColumns } from "./employesListTableColumns";
@@ -38,10 +40,15 @@ export default function ListeEmployes() {
   const [selectedId, setSelectedId] = useState(null);
   const [highlightedId, setHighlightedId] = useState(null);
 
+  const [quota, setQuota] = useState(null);
+
   const reload = useCallback(() => {
     getEmployes()
       .then(setItems)
       .catch(() => setItems([]));
+    getEmployeQuota()
+      .then(setQuota)
+      .catch(() => setQuota(null));
   }, []);
 
   useEffect(() => {
@@ -258,6 +265,8 @@ export default function ListeEmployes() {
           </>
         }
       />
+
+      <EmployeeQuotaBanner usage={quota} className="mb-3" />
 
       {filtersOpen ? (
         <div id="rh-employes-filters" className="rh-list-filters rh-employes-filters">

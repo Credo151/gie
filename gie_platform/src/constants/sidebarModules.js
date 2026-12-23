@@ -28,6 +28,8 @@ export const SIDEBAR_MODULE_KEY = {
   administrations: "administrations",
   rh: "rh",
   "ressources-humaines": "rh",
+  // Alimenté par la paie : visible dès que le module RH est actif.
+  impots: "rh",
   parametres: "parametres",
 };
 
@@ -48,7 +50,10 @@ export const NON_RH_BUSINESS_MODULES = [
  * un écran « Disponible bientôt » (voir ComingSoonNotice / ModuleBientot).
  * Clés = id menu principal ou `to` de sous-menu.
  */
-export const DEMO_HIDDEN_SIDEBAR_IDS = new Set();
+export const DEMO_HIDDEN_SIDEBAR_IDS = new Set([
+  // Module Impôts en construction : masqué du menu (retirer cette ligne pour le réafficher).
+  "impots",
+]);
 
 export const DEMO_HIDDEN_SUBMENU_TOS = new Set(["clients-partenaires"]);
 

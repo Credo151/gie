@@ -2,7 +2,8 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/gie-favicon.svg" id="gie-favicon" />
+    <link rel="icon" type="image/png" href="/kp-favicon.png" id="gie-favicon" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,17 +17,6 @@
         var b = localStorage.getItem("gie_brand_palette");
         var brand = b === "violet" ? "violet" : "blue";
         document.documentElement.setAttribute("data-brand", brand);
-        /* Favicon immédiat au chargement (sans délai) */
-        var fill = brand === "violet" ? "#0ab39c" : "#557C91";
-        var svg =
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="16" fill="' +
-          fill +
-          '"/><text x="16" y="22" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">G</text></svg>';
-        var icon = document.getElementById("gie-favicon");
-        if (icon) {
-          icon.href =
-            "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-        }
       } catch (e) {
         document.documentElement.setAttribute("data-brand", "blue");
       }

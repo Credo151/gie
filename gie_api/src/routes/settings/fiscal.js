@@ -47,6 +47,8 @@ async function getCompanyId(req, res) {
  *       Cotisation `taux` : partSalariale / partPatronale en %. Cotisation `bareme` :
  *       tranches [{ jusqua, taux }] (dernière tranche jusqua = null), assiette `brut`
  *       ou `brut_moins_cotisations`. Les bulletins « En attente » sont recalculés.
+ *       La section `general` est ignorée : elle est fixée à la création de l'entreprise
+ *       et seul le super-admin peut la corriger.
  *     security:
  *       - bearerAuth: []
  *     responses:
@@ -66,7 +68,7 @@ router.put("/", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
   if (companyId == null) return undefined;
 
   try {
-    const settings = await saveFiscalSettings(companyId, req.body || {});
+    const settings = await saveFiscalSettings(companyId, req.body || {}, { keepGeneral: true });
     const bulletinsRecalcules = await recalculateBulletins(companyId);
     return res.json({ ...settings, bulletinsRecalcules });
   } catch (err) {

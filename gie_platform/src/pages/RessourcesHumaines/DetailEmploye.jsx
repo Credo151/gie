@@ -5,8 +5,8 @@ import ImagePreviewStub from "../../components/ui/ImagePreviewStub";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import { IconBackArrow } from "../../components/features/projects/icons/ProjectUiIcons";
 import { deleteEmploye, getEmployeById } from "../../services/employesService";
+import LeaveBalancesList from "../../components/features/ressources-humaines/LeaveBalancesList";
 import {
-  CONGES_PAYES_TOTAL,
   getEmployeRhData,
   getSalaireBaseFromEmploye,
 } from "../../services/rhSharedService";
@@ -147,7 +147,7 @@ export default function DetailEmploye() {
   const solde = useMemo(() => {
     const summary = rhData?.congesSummary;
     const used = summary?.used ?? 0;
-    const total = summary?.total ?? CONGES_PAYES_TOTAL;
+    const total = summary?.total ?? 0;
     const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
     return { used, total, pct, remaining: summary?.remaining ?? total };
   }, [rhData]);
@@ -335,7 +335,7 @@ export default function DetailEmploye() {
 
       <section className="rh-employe-summary-row" aria-label="Synthèse">
         <article className="rh-employe-summary-card">
-          <h3 className="rh-employe-summary-card__title">Solde congés payés</h3>
+          <h3 className="rh-employe-summary-card__title">Solde de congés</h3>
           <div className="rh-employe-leave-bar" aria-hidden>
             <div
               className="rh-employe-leave-bar__fill"
@@ -364,6 +364,12 @@ export default function DetailEmploye() {
           </article>
         ) : null}
       </section>
+
+      <LeaveBalancesList
+        balances={rhData?.congesSummary?.balances}
+        year={rhData?.congesSummary?.year}
+        title="Soldes de congés par type"
+      />
 
       <section className="rh-employe-panels-row">
         {voitSalaires ? (

@@ -58,6 +58,17 @@ export const passwordChangeLimiter = rateLimit({
   },
 });
 
+/** Mot de passe oublié (demande de code, vérification, nouveau mot de passe), par IP. */
+export const passwordResetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: isDev ? 100 : 15,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    message: "Trop de tentatives. Réessayez dans quelques minutes.",
+  },
+});
+
 /** Formulaires publics (inscription / demande de démo). */
 export const publicFormLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,

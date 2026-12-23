@@ -1,4 +1,5 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
+import authService from "./authService";
 import { subsidiaryAwareHeaders } from "./subsidiaryContext";
 import {
   formatMatricule,
@@ -16,7 +17,14 @@ const DEFAULT_SETTINGS = {
   city: "",
   address: "",
   phone: "",
+  companyPhone: "",
   email: "",
+  website: "",
+  employeeCount: "",
+  taxId: "",
+  contactRole: "",
+  message: "",
+  documents: [],
   matriculePrefix: "",
   matriculeNextSeq: 1,
   logoUrl: null,
@@ -70,8 +78,19 @@ function toPublicSettings(settings) {
     country,
     city: settings.city || "",
     address: settings.address || "",
-    phone: settings.phone || "",
+    phone: settings.phone || settings.companyPhone || "",
+    companyPhone: settings.companyPhone || settings.phone || "",
     email: settings.email || "",
+    website: settings.website || "",
+    employeeCount: settings.employeeCount || "",
+    taxId: settings.taxId || "",
+    contactRole: settings.contactRole || "",
+    message: settings.message || "",
+    documents: Array.isArray(settings.documents)
+      ? settings.documents
+      : settings.documents && typeof settings.documents === "object"
+        ? Object.values(settings.documents).filter((d) => d?.fileName)
+        : [],
     logoUrl: settings.logoUrl || null,
     matriculePrefix: prefix,
     nextMatriculePreview: formatMatricule(prefix, settings.matriculeNextSeq || 1),
@@ -84,7 +103,7 @@ function toPublicSettings(settings) {
           nom: companyName,
           groupe,
           filiale,
-          phone: base.phone,
+          phone: base.companyPhone || base.phone,
           email: base.email,
           address: base.address,
         },
@@ -104,19 +123,33 @@ export async function updateEntrepriseProfile(profile) {
     const prefix = normalizeMatriculePrefix(
       profile.matriculePrefix || current.matriculePrefix,
     );
+    const companyPhone = String(
+      profile.companyPhone ?? profile.phone ?? current.companyPhone ?? "",
+    ).trim();
+    const phone = String(
+      profile.phone ?? profile.companyPhone ?? current.phone ?? "",
+    ).trim();
     const next = {
       ...current,
-      companyName: String(profile.companyName || "").trim(),
-      country: String(profile.country || "").trim(),
-      city: String(profile.city || "").trim(),
-      address: String(profile.address || "").trim(),
-      phone: String(profile.phone || "").trim(),
-      email: String(profile.email || "").trim(),
+      companyName: String(profile.companyName || current.companyName || "").trim(),
+      country: String(profile.country ?? current.country ?? "").trim(),
+      city: String(profile.city ?? current.city ?? "").trim(),
+      address: String(profile.address ?? current.address ?? "").trim(),
+      phone,
+      companyPhone,
+      email: String(profile.email ?? current.email ?? "").trim(),
+      website: String(profile.website ?? current.website ?? "").trim(),
+      employeeCount: String(profile.employeeCount ?? current.employeeCount ?? "").trim(),
+      taxId: String(profile.taxId ?? current.taxId ?? "").trim(),
+      contactRole: String(profile.contactRole ?? current.contactRole ?? "").trim(),
+      message: String(profile.message ?? current.message ?? "").trim(),
+      documents:
+        profile.documents !== undefined ? profile.documents : current.documents,
       matriculePrefix: prefix,
       logoUrl:
         profile.logoUrl === null || profile.logoUrl === ""
           ? null
-          : profile.logoUrl,
+          : profile.logoUrl ?? current.logoUrl ?? null,
     };
     writeMockSettings(next);
     return toPublicSettings(next);
@@ -139,10 +172,54 @@ export async function updateEntrepriseProfile(profile) {
   return res.json();
 }
 
+/** Demande à l'équipe GIE de changer l'effectif déclaré (non modifiable directement). */
+export async function requestEmployeeCountChange(employeeCount, message = "") {
+  const res = await fetch(`${API_BASE_URL}/settings/entreprise/employee-count-request`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify({ employeeCount, message }),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: "Demande impossible" }));
+    throw new Error(error.message || "Demande impossible");
+  }
+  return res.json();
+}
+
+/** Récupère une pièce KYC (avec `url` en data URL) pour consultation / téléchargement. */
+export async function getEntrepriseKycDocument(docKey, { companyId } = {}) {
+  if (USE_MOCK_JSON) {
+    const settings = readMockSettings();
+    const docs = settings.documents;
+    const found = Array.isArray(docs)
+      ? docs.find((d) => d?.key === docKey)
+      : docs?.[docKey];
+    if (!found?.dataUrl) throw new Error("Document introuvable");
+    return { ...found, url: found.dataUrl };
+  }
+
+  const qs = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
+  const res = await fetch(
+    `${API_BASE_URL}/settings/entreprise/documents/${encodeURIComponent(docKey)}${qs}`,
+    { headers: authHeaders() },
+  );
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: "Document introuvable" }));
+    throw new Error(error.message || "Document introuvable");
+  }
+  return res.json();
+}
+
 /** @returns {Promise<{ companyName: string, matriculePrefix: string, nextMatriculePreview: string }>} */
 export async function getEntrepriseSettings({ scoped = false } = {}) {
   if (USE_MOCK_JSON) {
     return toPublicSettings(readMockSettings());
+  }
+
+  if (authService.getUser()?.role === "employee") {
+    const res = await fetch(`${API_BASE_URL}/employee/entreprise`);
+    if (!res.ok) throw new Error("Impossible de charger la configuration entreprise");
+    return res.json();
   }
 
   const res = await fetch(`${API_BASE_URL}/settings/entreprise`, {

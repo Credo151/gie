@@ -13,6 +13,12 @@ import {
   SUPER_ADMIN,
   defaultPermissionsForRole,
 } from "../constants/roles.js";
+import {
+  DEFAULT_QUOTA_TOLERANCE_PCT,
+  DEFAULT_QUOTA_WARN_PCT,
+  normalizeTolerancePct,
+  normalizeWarnPct,
+} from "../domain/headcount.js";
 import { generateTemporaryPassword } from "../utils/password.js";
 import { listActivityLogs, logActivity } from "./activityService.js";
 import { sendStaffCredentialsEmail } from "./mailService.js";
@@ -159,6 +165,8 @@ export async function listCompanyAccounts() {
     `
       SELECT u.id, u.username, u.email, u.role, u.full_name AS "fullName",
              u.company_id AS "companyId", u.created_at AS "createdAt",
+             COALESCE(u.must_change_password, 0) AS "mustChangePassword",
+             COALESCE(u.status, 'active') AS status,
              c.name AS "companyName", c.status AS "companyStatus"
       FROM users u
       LEFT JOIN companies c ON c.id = u.company_id
@@ -177,6 +185,8 @@ export async function listCompanyAccounts() {
     companyId: r.companyId,
     companyName: r.companyName || "—",
     companyStatus: r.companyStatus,
+    status: r.status,
+    mustChangePassword: Boolean(Number(r.mustChangePassword)),
     createdAt: r.createdAt,
   }));
 }
@@ -507,6 +517,8 @@ export const DEFAULT_PLATFORM_EXTRAS = {
     "La plateforme est temporairement en maintenance. Réessayez plus tard.",
   sessionTimeoutMinutes: 480,
   requireStrongPasswords: true,
+  employeeQuotaTolerancePct: DEFAULT_QUOTA_TOLERANCE_PCT,
+  employeeQuotaWarnPct: DEFAULT_QUOTA_WARN_PCT,
 };
 
 export function normalizePlatformExtras(raw) {
@@ -537,6 +549,10 @@ export function normalizePlatformExtras(raw) {
       ? Math.min(10080, Math.max(15, Math.round(timeout)))
       : DEFAULT_PLATFORM_EXTRAS.sessionTimeoutMinutes,
     requireStrongPasswords: src.requireStrongPasswords !== false,
+    employeeQuotaTolerancePct: normalizeTolerancePct(
+      src.employeeQuotaTolerancePct ?? DEFAULT_QUOTA_TOLERANCE_PCT,
+    ),
+    employeeQuotaWarnPct: normalizeWarnPct(src.employeeQuotaWarnPct ?? DEFAULT_QUOTA_WARN_PCT),
   };
 }
 

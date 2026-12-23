@@ -1242,3 +1242,18 @@
   font-size: 0.88rem;
   font-weight: 600;
 }
+
+.pe-leave-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--Couleurs-Neutre-700, #334155);
+  cursor: pointer;
+}
+
+.pe-leave-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}

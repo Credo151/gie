@@ -75,6 +75,7 @@ export default function EmployeAccountCreatedModal({
   employeName,
   title = "Employé et compte créés",
   introPrefix = "Le compte portail de",
+  warning = "",
 }) {
   const [copiedAll, setCopiedAll] = useState(false);
 
@@ -149,6 +150,11 @@ export default function EmployeAccountCreatedModal({
       </div>
 
       <div className="min-h-0 space-y-2 overflow-y-auto px-4 py-2.5">
+        {warning ? (
+          <p className="m-0 rounded-md border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-orange-950">
+            {warning}
+          </p>
+        ) : null}
         {account.temporaryPassword ? (
           <p className="m-0 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium leading-snug text-amber-950">
             À communiquer maintenant. Le mot de passe disparaît à la fermeture.

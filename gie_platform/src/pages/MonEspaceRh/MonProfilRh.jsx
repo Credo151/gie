@@ -4,6 +4,8 @@ import authService from "../../services/authService";
 import { getEmployeRhDataPortal } from "../../services/rhSharedService";
 import ImagePreviewStub from "../../components/ui/ImagePreviewStub";
 import SalaryEvolutionChart from "../../components/features/ressources-humaines/SalaryEvolutionChart";
+import LeaveBalancesList from "../../components/features/ressources-humaines/LeaveBalancesList";
+import EmployeeHiringDocsModal from "../../components/features/ressources-humaines/EmployeeHiringDocsModal";
 import ChangePasswordModal from "../../components/features/account/ChangePasswordModal";
 import ChangeEmailModal from "../../components/features/account/ChangeEmailModal";
 import {
@@ -103,6 +105,7 @@ export default function MonProfilRh() {
   const [chartPeriod, setChartPeriod] = useState("mois");
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
+  const [docsOpen, setDocsOpen] = useState(false);
 
   const reloadProfile = () => {
     if (!user?.employeeId) return;
@@ -165,7 +168,7 @@ export default function MonProfilRh() {
   const doc = form?.documents || {};
   const congesSummary = rhData.congesSummary;
   const usedDays = congesSummary?.used ?? 0;
-  const totalDays = congesSummary?.total ?? 30;
+  const totalDays = congesSummary?.total ?? 0;
   const usedPercentage =
     totalDays > 0 ? Math.min(100, Math.round((usedDays / totalDays) * 100)) : 0;
   const contactUrgence = [p.urgenceNom, p.urgencePrenoms]
@@ -199,7 +202,9 @@ export default function MonProfilRh() {
               </span>
             </div>
             <p className="rh-employe-profile-poste">
-              {employe.poste || pro.poste || "—"}
+              {[employe.poste || pro.poste, user?.companyName]
+                .filter(Boolean)
+                .join(" · ") || "—"}
             </p>
             <p className="rh-employe-profile-contrat">
               {formatContractLine(pro, employe)}
@@ -232,7 +237,7 @@ export default function MonProfilRh() {
 
       <section className="rh-employe-summary-row" aria-label="Synthèse">
         <article className="rh-employe-summary-card">
-          <h3 className="rh-employe-summary-card__title">Solde congés payés</h3>
+          <h3 className="rh-employe-summary-card__title">Solde de congés</h3>
           <div className="rh-employe-leave-bar" aria-hidden>
             <div
               className="rh-employe-leave-bar__fill"
@@ -261,6 +266,12 @@ export default function MonProfilRh() {
           <p className="rh-employe-summary-card__amount">{lastSalary.amount}</p>
         </article>
       </section>
+
+      <LeaveBalancesList
+        balances={congesSummary?.balances}
+        year={congesSummary?.year}
+        title="Mes soldes par type"
+      />
 
       <section className="rh-employe-panels-row">
         <article className="rh-employe-panel">
@@ -360,12 +371,13 @@ export default function MonProfilRh() {
               "Consultez votre dossier d’embauche et vos pièces jointes."}
           </p>
         </div>
-        <Link
-          to="/mon-espace/profil"
+        <button
+          type="button"
           className="rh-employe-btn rh-employe-btn--outline"
+          onClick={() => setDocsOpen(true)}
         >
           Consulter
-        </Link>
+        </button>
       </section>
 
       <section className="rh-employe-doc-card" aria-label="Sécurité du compte">
@@ -394,6 +406,11 @@ export default function MonProfilRh() {
         </div>
       </section>
 
+      <EmployeeHiringDocsModal
+        open={docsOpen}
+        employe={employe}
+        onClose={() => setDocsOpen(false)}
+      />
       <ChangePasswordModal
         isOpen={passwordOpen}
         onClose={() => setPasswordOpen(false)}

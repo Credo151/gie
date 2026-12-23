@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
+  ArrowUpRight,
   Building2,
+  ChevronRight,
   LayoutGrid,
+  Mail,
   Network,
   PauseCircle,
   Pencil,
@@ -24,6 +27,7 @@ import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SurfaceModal from "../../components/ui/SurfaceModal";
 import {
   getCompanyById,
+  resendCompanyCredentials,
   updateCompanyModules,
   updateCompanyName,
   updateCompanyQuitusOffer,
@@ -31,7 +35,13 @@ import {
 } from "../../services/companiesService";
 import { getCompanyAccounts } from "../../services/adminPlatformService";
 import TvaControlSection from "../../components/features/super-admin/TvaControlSection";
-import { COMPANY_TYPE_LABELS, HOLDING, MOTHER } from "../../constants/companyTypes";
+import EmployeeQuotaPanel from "../../components/features/super-admin/EmployeeQuotaPanel";
+import ManualAccessModal from "../../components/features/super-admin/ManualAccessModal";
+import {
+  COMPANY_TYPE_LABELS,
+  HOLDING,
+  MOTHER,
+} from "../../constants/companyTypes";
 import Badge from "./dashboard/Badge";
 import Panel from "./dashboard/Panel";
 import StatTile from "./dashboard/StatTile";
@@ -71,7 +81,9 @@ function LigneFiliale({ filiale }) {
       className="flex items-center justify-between gap-3 border-t border-slate-100 bg-white px-3 py-2.5 no-underline transition-colors hover:bg-slate-50"
     >
       <span className="min-w-0">
-        <strong className="block truncate text-[13px] text-slate-800">{filiale.name}</strong>
+        <strong className="block truncate text-[13px] text-slate-800">
+          {filiale.name}
+        </strong>
         <span className="text-[11px] text-slate-400">
           {filiale.country || "Filiale"}
         </span>
@@ -92,7 +104,11 @@ function formatDate(value) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+  return date.toLocaleDateString("fr-FR", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export default function DetailEntreprise() {
@@ -106,11 +122,43 @@ export default function DetailEntreprise() {
   const [savingOffer, setSavingOffer] = useState(false);
   const [rechercheCompte, setRechercheCompte] = useState("");
   const [filtreRole, setFiltreRole] = useState("");
-  const [toast, setToast] = useState({ open: false, message: "", tone: "success" });
+  const [toast, setToast] = useState({
+    open: false,
+    message: "",
+    tone: "success",
+  });
   const [confirmStatut, setConfirmStatut] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
   const [renaming, setRenaming] = useState(false);
+  const [renvoiCible, setRenvoiCible] = useState(null);
+  const [renvoiEnCours, setRenvoiEnCours] = useState(null);
+  const [accesManuel, setAccesManuel] = useState(null);
+  const [comptesNode, setComptesNode] = useState(null);
+  const [comptesHeight, setComptesHeight] = useState(0);
+  const [meresOuvertes, setMeresOuvertes] = useState(() => new Set());
+
+  const basculerMere = (id) => {
+    setMeresOuvertes((actuel) => {
+      const suivant = new Set(actuel);
+      const cle = String(id);
+      if (suivant.has(cle)) suivant.delete(cle);
+      else suivant.add(cle);
+      return suivant;
+    });
+  };
+
+  // Mères repliées : Filiales a la hauteur de Comptes. Dépliées : elle s'allonge (plafonnée) et défile.
+  useEffect(() => {
+    if (!comptesNode) return undefined;
+    const mesurer = () =>
+      setComptesHeight(Math.round(comptesNode.getBoundingClientRect().height));
+    mesurer();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(mesurer);
+    observer.observe(comptesNode);
+    return () => observer.disconnect();
+  }, [comptesNode]);
 
   const fermerToast = useCallback(() => {
     setToast((actuel) => ({ ...actuel, open: false }));
@@ -122,14 +170,23 @@ export default function DetailEntreprise() {
 
   const reload = useCallback(() => {
     setLoading(true);
-    Promise.all([getCompanyById(companyId), getCompanyAccounts().catch(() => [])])
+    Promise.all([
+      getCompanyById(companyId),
+      getCompanyAccounts().catch(() => []),
+    ])
       .then(([data, list]) => {
         setCompany(data);
-        const enabled = (data.modules || []).filter((m) => m.enabled).map((m) => m.moduleKey);
+        const enabled = (data.modules || [])
+          .filter((m) => m.enabled)
+          .map((m) => m.moduleKey);
         setModules(enabled.length ? enabled : ["rh"]);
         setWithQuitus(Boolean(data.withQuitus));
         const rows = Array.isArray(list) ? list : [];
-        setAccounts(rows.filter((account) => String(account.companyId) === String(data.id)));
+        setAccounts(
+          rows.filter(
+            (account) => String(account.companyId) === String(data.id),
+          ),
+        );
       })
       .catch(() => {
         setCompany(null);
@@ -144,7 +201,9 @@ export default function DetailEntreprise() {
 
   const toggleModule = (key) => {
     if (!withQuitus && QUITUS_DEPENDENT_MODULES.includes(key)) return;
-    setModules((prev) => (prev.includes(key) ? prev.filter((m) => m !== key) : [...prev, key]));
+    setModules((prev) =>
+      prev.includes(key) ? prev.filter((m) => m !== key) : [...prev, key],
+    );
   };
 
   const handleToggleQuitusOffer = async () => {
@@ -153,7 +212,9 @@ export default function DetailEntreprise() {
     if (company?.demo) {
       setWithQuitus(next);
       if (!next) {
-        setModules((prev) => prev.filter((k) => !QUITUS_DEPENDENT_MODULES.includes(k)));
+        setModules((prev) =>
+          prev.filter((k) => !QUITUS_DEPENDENT_MODULES.includes(k)),
+        );
       }
       setCompany((actuel) => ({ ...actuel, withQuitus: next }));
       notifier(next ? "Offre GIE + Quitus activée." : "Offre Quitus retirée.");
@@ -170,7 +231,10 @@ export default function DetailEntreprise() {
       setModules(enabled.length ? enabled : ["rh"]);
       notifier(next ? "Offre GIE + Quitus activée." : "Offre Quitus retirée.");
     } catch (err) {
-      notifier(err.message || "Impossible de modifier l'offre Quitus.", "error");
+      notifier(
+        err.message || "Impossible de modifier l'offre Quitus.",
+        "error",
+      );
     } finally {
       setSavingOffer(false);
     }
@@ -203,7 +267,8 @@ export default function DetailEntreprise() {
 
   const handleToggleStatus = async () => {
     const next = company.status === "active" ? "suspended" : "active";
-    const texte = next === "active" ? "Entreprise réactivée." : "Entreprise suspendue.";
+    const texte =
+      next === "active" ? "Entreprise réactivée." : "Entreprise suspendue.";
     if (company.demo) {
       setCompany((actuel) => ({ ...actuel, status: next }));
       notifier(texte);
@@ -215,6 +280,34 @@ export default function DetailEntreprise() {
       notifier(texte);
     } catch (err) {
       notifier(err.message || "Impossible de changer le statut.", "error");
+    }
+  };
+
+  const handleRenvoiAcces = async (cible) => {
+    if (company?.demo) {
+      notifier(`E-mail d'accès renvoyé à ${cible.email}.`);
+      return;
+    }
+    setRenvoiEnCours(cible.id || "admin");
+    try {
+      const result = await resendCompanyCredentials(companyId, cible.id);
+      if (result.emailSent) {
+        notifier(`E-mail d'accès renvoyé à ${result.email}.`);
+      } else if (result.temporaryPassword) {
+        setAccesManuel(result);
+      } else {
+        notifier(
+          result.emailError || "L'e-mail n'a pas pu être envoyé.",
+          "error",
+        );
+      }
+    } catch (err) {
+      notifier(
+        err.message || "Impossible de renvoyer l'e-mail d'accès.",
+        "error",
+      );
+    } finally {
+      setRenvoiEnCours(null);
     }
   };
 
@@ -260,7 +353,8 @@ export default function DetailEntreprise() {
           account.email?.toLowerCase().includes(q),
       );
     }
-    if (filtreRole) list = list.filter((account) => account.role === filtreRole);
+    if (filtreRole)
+      list = list.filter((account) => account.role === filtreRole);
     return list;
   }, [accounts, rechercheCompte, filtreRole]);
 
@@ -270,7 +364,10 @@ export default function DetailEntreprise() {
         <div className="h-8 w-48 animate-pulse rounded-lg bg-slate-100" />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-[76px] animate-pulse rounded-xl bg-white ring-1 ring-slate-100" />
+            <div
+              key={i}
+              className="h-[76px] animate-pulse rounded-xl bg-white ring-1 ring-slate-100"
+            />
           ))}
         </div>
       </div>
@@ -280,7 +377,9 @@ export default function DetailEntreprise() {
   if (!company) {
     return (
       <div className="admin-page flex flex-col items-start gap-3">
-        <p className="m-0 text-[13px] font-semibold text-slate-700">Entreprise introuvable.</p>
+        <p className="m-0 text-[13px] font-semibold text-slate-700">
+          Entreprise introuvable.
+        </p>
         <Link
           to={`${ADMIN_BASE}/entreprises`}
           className="text-[12px] font-semibold text-[#3f6377] no-underline hover:underline"
@@ -296,7 +395,9 @@ export default function DetailEntreprise() {
   const estMere = company.companyType === MOTHER;
   const estGroupe = estSiege || estMere;
   const meres = Array.isArray(company.mothers) ? company.mothers : [];
-  const filiales = Array.isArray(company.subsidiaries) ? company.subsidiaries : [];
+  const filiales = Array.isArray(company.subsidiaries)
+    ? company.subsidiaries
+    : [];
   const nombreMeres = company.mothersCount ?? meres.length;
   const nombreFiliales = company.subsidiariesCount ?? filiales.length;
   const filialesDirectes = filiales.filter((filiale) => !filiale.motherId);
@@ -327,7 +428,9 @@ export default function DetailEntreprise() {
             </button>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Badge ton={actif ? "ok" : "danger"}>{actif ? "Active" : "Suspendue"}</Badge>
+            <Badge ton={actif ? "ok" : "danger"}>
+              {actif ? "Active" : "Suspendue"}
+            </Badge>
             <Badge ton={TON_TYPE[company.companyType] || "neutre"}>
               {COMPANY_TYPE_LABELS[company.companyType] || "Autonome"}
             </Badge>
@@ -336,28 +439,49 @@ export default function DetailEntreprise() {
               <span className="text-[12px] text-slate-400">{company.slug}</span>
             ) : null}
             {company.country ? (
-              <span className="text-[12px] text-slate-400">{company.country}</span>
+              <span className="text-[12px] text-slate-400">
+                {company.country}
+              </span>
             ) : null}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setConfirmStatut(true)}
-          className={cn(
-            "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold shadow-sm transition-colors",
-            actif
-              ? "!border-rose-200 !bg-white !text-rose-600 hover:!bg-rose-50"
-              : "!border-emerald-200 !bg-white !text-emerald-700 hover:!bg-emerald-50",
-          )}
-        >
-          {actif ? <PauseCircle size={14} aria-hidden /> : <Power size={14} aria-hidden />}
-          {actif ? "Suspendre l'entreprise" : "Réactiver l'entreprise"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {company.adminAccount?.mustChangePassword ? (
+            <button
+              type="button"
+              disabled={Boolean(renvoiEnCours)}
+              onClick={() => setRenvoiCible(company.adminAccount)}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border !border-[#557C91]/40 !bg-white px-3 text-xs font-semibold !text-[#3f6377] shadow-sm transition-colors hover:!bg-[#eef3f6] disabled:cursor-wait disabled:opacity-60"
+            >
+              <Mail size={14} aria-hidden />
+              {renvoiEnCours ? "Envoi…" : "Renvoyer les identifiants"}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setConfirmStatut(true)}
+            className={cn(
+              "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold shadow-sm transition-colors",
+              actif
+                ? "!border-rose-200 !bg-white !text-rose-600 hover:!bg-rose-50"
+                : "!border-emerald-200 !bg-white !text-emerald-700 hover:!bg-emerald-50",
+            )}
+          >
+            {actif ? (
+              <PauseCircle size={14} aria-hidden />
+            ) : (
+              <Power size={14} aria-hidden />
+            )}
+            {actif ? "Suspendre l'entreprise" : "Réactiver l'entreprise"}
+          </button>
+        </div>
       </header>
 
       {company.parent ? (
         <p className="m-0 text-[12px] text-slate-500">
-          {estMere ? "Cette entreprise mère est rattachée à " : "Cette filiale est rattachée à "}
+          {estMere
+            ? "Cette entreprise mère est rattachée à "
+            : "Cette filiale est rattachée à "}
           <Link
             to={`${ADMIN_BASE}/entreprises/${company.parent.id}`}
             className="font-semibold text-[#3f6377] no-underline hover:underline"
@@ -407,6 +531,13 @@ export default function DetailEntreprise() {
           delay={240}
         />
       </div>
+
+      <EmployeeQuotaPanel
+        companyId={company.id}
+        demo={Boolean(company.demo)}
+        onNotify={notifier}
+        delay={250}
+      />
 
       <Panel
         title="Offre Quitus"
@@ -496,180 +627,264 @@ export default function DetailEntreprise() {
           estGroupe ? "lg:grid-cols-2 lg:items-start" : "grid-cols-1",
         )}
       >
-        <Panel
-          title="Comptes"
-          delay={340}
-          className="min-w-0"
-          bodyClassName="px-0 pb-2"
-          action={
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-              {accounts.length}
-            </span>
-          }
-        >
-          {accounts.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-3 px-4 pb-3">
-              <label className="relative block min-w-[160px] flex-1">
-                <span className="sr-only">Rechercher un compte</span>
-                <Search
-                  size={15}
-                  aria-hidden
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
-                  type="search"
-                  value={rechercheCompte}
-                  onChange={(e) => setRechercheCompte(e.target.value)}
-                  placeholder="Nom, identifiant ou e-mail…"
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/60 pl-9 pr-3 text-[13px] text-slate-800 outline-none focus:border-[#557C91] focus:bg-white focus:ring-2 focus:ring-[#557C91]/15"
-                />
-              </label>
-              <select
-                value={filtreRole}
-                onChange={(e) => setFiltreRole(e.target.value)}
-                aria-label="Filtrer par rôle"
-                className="h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#557C91]"
-              >
-                {FILTRE_ROLES.map((opt) => (
-                  <option key={opt.value || "tous"} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : null}
-
-          {filteredAccounts.length === 0 ? (
-            <p className="mx-4 mb-3 mt-0 text-[12px] text-slate-400">
-              {accounts.length === 0
-                ? "Aucun compte n'est encore rattaché à cette entreprise."
-                : "Aucun compte ne correspond à votre recherche."}
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] border-collapse text-left text-[14px]">
-                <thead>
-                  <tr className="bg-slate-50 text-[12px] font-bold uppercase tracking-wide text-slate-600">
-                    <th className="px-4 py-2.5">Utilisateur</th>
-                    <th className="px-3 py-2.5">Rôle</th>
-                    <th className="px-3 py-2.5">Créé le</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredAccounts.map((compte) => (
-                    <tr key={compte.id} className="border-t border-slate-100">
-                      <td className="px-4 py-3">
-                        <strong className="block text-[15px] font-bold text-slate-900">
-                          {compte.fullName || compte.username}
-                        </strong>
-                        <span className="text-[13px] text-slate-600">
-                          {compte.email || compte.username}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3">
-                        <Badge
-                          ton={compte.role === "rh_manager" ? "info" : "groupe"}
-                          className="text-[13px]"
-                        >
-                          {ROLES[compte.role] || compte.role}
-                        </Badge>
-                      </td>
-                      <td className="px-3 py-3 text-[14px] text-slate-700">
-                        {formatDate(compte.createdAt)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
-
-        {estGroupe ? (
+        <div ref={setComptesNode} className="min-w-0">
           <Panel
-            title="Filiales"
-            delay={400}
+            title="Comptes"
+            delay={340}
             className="min-w-0"
+            bodyClassName="px-0 pb-2"
             action={
-              <span className="flex flex-wrap items-center justify-end gap-1.5">
-                {estSiege ? (
-                  <span className="rounded-full bg-[#eef3f6] px-2 py-0.5 text-[11px] font-semibold text-[#3f6377]">
-                    {libelleCompte(nombreMeres, "mère", "mères")}
-                  </span>
-                ) : null}
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                  {libelleCompte(nombreFiliales, "filiale", "filiales")}
-                </span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                {accounts.length}
               </span>
             }
           >
-            {meres.length === 0 && filiales.length === 0 ? (
-              <p className="m-0 text-[12px] text-slate-400">
-                {estSiege
-                  ? "Ce siège peut créer des entreprises mères et des filiales. Aucune n'est encore rattachée."
-                  : "Cette mère peut créer des filiales. Aucune n'est encore rattachée."}
+            {accounts.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-3 px-4 pb-3">
+                <label className="relative block min-w-[160px] flex-1">
+                  <span className="sr-only">Rechercher un compte</span>
+                  <Search
+                    size={15}
+                    aria-hidden
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    type="search"
+                    value={rechercheCompte}
+                    onChange={(e) => setRechercheCompte(e.target.value)}
+                    placeholder="Nom, identifiant ou e-mail…"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/60 pl-9 pr-3 text-[13px] text-slate-800 outline-none focus:border-[#557C91] focus:bg-white focus:ring-2 focus:ring-[#557C91]/15"
+                  />
+                </label>
+                <select
+                  value={filtreRole}
+                  onChange={(e) => setFiltreRole(e.target.value)}
+                  aria-label="Filtrer par rôle"
+                  className="h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#557C91]"
+                >
+                  {FILTRE_ROLES.map((opt) => (
+                    <option key={opt.value || "tous"} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {filteredAccounts.length === 0 ? (
+              <p className="mx-4 mb-3 mt-0 text-[12px] text-slate-400">
+                {accounts.length === 0
+                  ? "Aucun compte n'est encore rattaché à cette entreprise."
+                  : "Aucun compte ne correspond à votre recherche."}
               </p>
             ) : (
-              <div className="flex flex-col gap-3">
-                {meres.map((mere) => {
-                  const enfants = Array.isArray(mere.subsidiaries)
-                    ? mere.subsidiaries
-                    : filiales.filter((filiale) => String(filiale.motherId) === String(mere.id));
-                  return (
-                    <div
-                      key={mere.id}
-                      className="overflow-hidden rounded-xl border border-slate-200"
-                    >
-                      <Link
-                        to={`${ADMIN_BASE}/entreprises/${mere.id}`}
-                        className="flex items-center justify-between gap-3 bg-slate-50 px-3 py-2.5 no-underline transition-colors hover:bg-[#eef3f6]"
-                      >
-                        <span className="min-w-0">
-                          <strong className="block truncate text-[13px] text-slate-800">
-                            {mere.name}
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[420px] border-collapse text-left text-[14px]">
+                  <thead>
+                    <tr className="bg-slate-50 text-[12px] font-bold uppercase tracking-wide text-slate-600">
+                      <th className="px-4 py-2.5">Utilisateur</th>
+                      <th className="px-3 py-2.5">Rôle</th>
+                      <th className="px-3 py-2.5">Créé le</th>
+                      <th className="px-3 py-2.5 text-right">Accès</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredAccounts.map((compte) => (
+                      <tr key={compte.id} className="border-t border-slate-100">
+                        <td className="px-4 py-3">
+                          <strong className="block text-[15px] font-bold text-slate-900">
+                            {compte.fullName || compte.username}
                           </strong>
-                          <span className="text-[11px] text-slate-400">Entreprise mère</span>
-                        </span>
-                        <span className="flex shrink-0 items-center gap-2">
-                          <span className="text-[12px] font-semibold text-slate-600">
-                            {libelleCompte(enfants.length, "filiale", "filiales")}
+                          <span className="text-[13px] text-slate-600">
+                            {compte.email || compte.username}
                           </span>
-                          <Badge ton={mere.status === "active" ? "ok" : "danger"}>
-                            {mere.status === "active" ? "Active" : "Suspendue"}
+                        </td>
+                        <td className="px-3 py-3">
+                          <Badge
+                            ton={
+                              compte.role === "rh_manager" ? "info" : "groupe"
+                            }
+                            className="text-[13px]"
+                          >
+                            {ROLES[compte.role] || compte.role}
                           </Badge>
-                        </span>
-                      </Link>
-                      {enfants.length === 0 ? (
-                        <p className="m-0 border-t border-slate-100 px-3 py-2 text-[12px] text-slate-400">
-                          Aucune filiale rattachée à cette mère.
-                        </p>
-                      ) : (
-                        <div className="flex flex-col">
-                          {enfants.map((filiale) => (
-                            <LigneFiliale key={filiale.id} filiale={filiale} />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                {filialesDirectes.length > 0 ? (
-                  <div className="overflow-hidden rounded-xl border border-slate-200">
-                    {estSiege ? (
-                      <p className="m-0 bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Rattachées directement au siège
-                      </p>
-                    ) : null}
-                    <div className="flex flex-col">
-                      {filialesDirectes.map((filiale) => (
-                        <LigneFiliale key={filiale.id} filiale={filiale} />
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
+                        </td>
+                        <td className="px-3 py-3 text-[14px] text-slate-700">
+                          {formatDate(compte.createdAt)}
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          {compte.status === "disabled" ? (
+                            <span className="text-[12px] text-slate-400">
+                              Désactivé
+                            </span>
+                          ) : compte.mustChangePassword ? (
+                            <button
+                              type="button"
+                              disabled={Boolean(renvoiEnCours)}
+                              onClick={() => setRenvoiCible(compte)}
+                              title="Renvoyer l'e-mail d'accès"
+                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border !border-[#557C91]/40 !bg-white px-2 text-[11px] font-semibold !text-[#3f6377] hover:!bg-[#eef3f6] disabled:cursor-wait disabled:opacity-60"
+                            >
+                              <Mail size={12} aria-hidden />
+                              {renvoiEnCours === compte.id
+                                ? "Envoi…"
+                                : "Renvoyer"}
+                            </button>
+                          ) : (
+                            <span className="text-[12px] font-semibold text-emerald-600">
+                              Activé
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </Panel>
+        </div>
+
+        {estGroupe ? (
+          <div
+            className="flex min-w-0 flex-col"
+            style={
+              !comptesHeight
+                ? undefined
+                : meresOuvertes.size === 0
+                  ? { height: comptesHeight }
+                  : { minHeight: comptesHeight, maxHeight: Math.max(comptesHeight * 2, 480) }
+            }
+          >
+            <Panel
+              title="Filiales"
+              delay={400}
+              className="min-h-0 min-w-0 flex-1"
+              bodyClassName="overflow-y-auto"
+              action={
+                <span className="flex flex-wrap items-center justify-end gap-1.5">
+                  {estSiege ? (
+                    <span className="rounded-full bg-[#eef3f6] px-2 py-0.5 text-[11px] font-semibold text-[#3f6377]">
+                      {libelleCompte(nombreMeres, "mère", "mères")}
+                    </span>
+                  ) : null}
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                    {libelleCompte(nombreFiliales, "filiale", "filiales")}
+                  </span>
+                </span>
+              }
+            >
+              {meres.length === 0 && filiales.length === 0 ? (
+                <p className="m-0 text-[12px] text-slate-400">
+                  {estSiege
+                    ? "Ce siège peut créer des entreprises mères et des filiales. Aucune n'est encore rattachée."
+                    : "Cette mère peut créer des filiales. Aucune n'est encore rattachée."}
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {meres.map((mere) => {
+                    const enfants = Array.isArray(mere.subsidiaries)
+                      ? mere.subsidiaries
+                      : filiales.filter(
+                          (filiale) =>
+                            String(filiale.motherId) === String(mere.id),
+                        );
+                    const ouverte = meresOuvertes.has(String(mere.id));
+                    const listeId = `filiales-mere-${mere.id}`;
+                    return (
+                      <div
+                        key={mere.id}
+                        className="overflow-hidden rounded-xl border border-slate-200"
+                      >
+                        <div className="flex items-center gap-2 bg-slate-50 pr-3 transition-colors hover:bg-[#eef3f6]">
+                          <button
+                            type="button"
+                            onClick={() => basculerMere(mere.id)}
+                            aria-expanded={ouverte}
+                            aria-controls={listeId}
+                            title={ouverte ? "Replier les filiales" : "Déplier les filiales"}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 !border-0 !bg-transparent py-2.5 pl-3 text-left !shadow-none"
+                          >
+                            <ChevronRight
+                              size={16}
+                              aria-hidden
+                              className={cn(
+                                "shrink-0 text-slate-400 transition-transform duration-200",
+                                ouverte && "rotate-90 text-[#3f6377]",
+                              )}
+                            />
+                            <span className="min-w-0">
+                              <strong className="block truncate text-[13px] text-slate-800">
+                                {mere.name}
+                              </strong>
+                              <span className="text-[11px] text-slate-400">
+                                Entreprise mère
+                              </span>
+                            </span>
+                          </button>
+                          <span className="flex shrink-0 items-center gap-2">
+                            <span className="text-[12px] font-semibold text-slate-600">
+                              {libelleCompte(
+                                enfants.length,
+                                "filiale",
+                                "filiales",
+                              )}
+                            </span>
+                            <Badge
+                              ton={mere.status === "active" ? "ok" : "danger"}
+                            >
+                              {mere.status === "active"
+                                ? "Active"
+                                : "Suspendue"}
+                            </Badge>
+                            <Link
+                              to={`${ADMIN_BASE}/entreprises/${mere.id}`}
+                              title="Ouvrir la fiche de l'entreprise mère"
+                              aria-label={`Ouvrir la fiche de ${mere.name}`}
+                              className="grid size-7 place-items-center rounded-md text-slate-500 no-underline transition-colors hover:bg-white hover:text-[#3f6377]"
+                            >
+                              <ArrowUpRight size={15} aria-hidden />
+                            </Link>
+                          </span>
+                        </div>
+                        {!ouverte ? null : enfants.length === 0 ? (
+                          <p
+                            id={listeId}
+                            className="m-0 border-t border-slate-100 px-3 py-2 text-[12px] text-slate-400"
+                          >
+                            Aucune filiale rattachée à cette mère.
+                          </p>
+                        ) : (
+                          <div id={listeId} className="flex flex-col">
+                            {enfants.map((filiale) => (
+                              <LigneFiliale
+                                key={filiale.id}
+                                filiale={filiale}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {filialesDirectes.length > 0 ? (
+                    <div className="overflow-hidden rounded-xl border border-slate-200">
+                      {estSiege ? (
+                        <p className="m-0 bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                          Rattachées directement au siège
+                        </p>
+                      ) : null}
+                      <div className="flex flex-col">
+                        {filialesDirectes.map((filiale) => (
+                          <LigneFiliale key={filiale.id} filiale={filiale} />
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </Panel>
+          </div>
         ) : null}
       </div>
 
@@ -684,13 +899,39 @@ export default function DetailEntreprise() {
         }}
         showIcon={false}
         confirmDanger={company.status === "active"}
-        title={company.status === "active" ? "Suspendre cette entreprise ?" : "Réactiver cette entreprise ?"}
+        title={
+          company.status === "active"
+            ? "Suspendre cette entreprise ?"
+            : "Réactiver cette entreprise ?"
+        }
         message={
           company.status === "active"
             ? `Les accès de « ${company.name} » seront bloqués.`
             : `Les accès de « ${company.name} » seront de nouveau ouverts.`
         }
         confirmLabel={company.status === "active" ? "Suspendre" : "Réactiver"}
+      />
+
+      <ConfirmDangerModal
+        open={Boolean(renvoiCible)}
+        onCancel={() => setRenvoiCible(null)}
+        onConfirm={() => {
+          const cible = renvoiCible;
+          setRenvoiCible(null);
+          handleRenvoiAcces(cible);
+        }}
+        showIcon={false}
+        confirmDanger={false}
+        title="Renvoyer l'e-mail d'accès ?"
+        message={`Un nouveau lien « Définir mon mot de passe » sera envoyé à ${
+          renvoiCible?.email || "ce compte"
+        }. Les liens envoyés précédemment ne fonctionneront plus.`}
+        confirmLabel="Renvoyer"
+      />
+
+      <ManualAccessModal
+        access={accesManuel}
+        onClose={() => setAccesManuel(null)}
       />
 
       <SurfaceModal
@@ -730,7 +971,8 @@ export default function DetailEntreprise() {
               />
             </label>
             <p className="m-0 text-[11px] text-slate-500">
-              Ce nom apparaît dans le portail RH, les bulletins et la plateforme GIE.
+              Ce nom apparaît dans le portail RH, les bulletins et la plateforme
+              GIE.
             </p>
           </div>
           <div className="flex justify-end gap-2 border-t border-slate-200 px-4 py-3">

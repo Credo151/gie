@@ -1,28 +1,11 @@
 import { Router } from "express";
 import { authenticate, requireEmployee } from "../../middleware/auth.js";
-import { requireResolvedCompanyId } from "../../utils/companyScope.js";
-import { assertCompanyActive } from "../../services/companiesService.js";
 import { listBulletins } from "../../services/paieService.js";
+import { resolveEmployeeContext } from "./context.js";
 
 const router = Router();
 
 router.use(authenticate, requireEmployee);
-
-async function resolveEmployeeContext(req, res) {
-  try {
-    const companyId = await requireResolvedCompanyId(req);
-    await assertCompanyActive(companyId);
-    const employeeId = Number(req.user.employeeId);
-    if (!employeeId || Number.isNaN(employeeId)) {
-      res.status(403).json({ message: "Fiche employé non liée au compte" });
-      return null;
-    }
-    return { companyId, employeeId };
-  } catch (err) {
-    res.status(err.status || 400).json({ message: err.message });
-    return null;
-  }
-}
 
 /**
  * @openapi

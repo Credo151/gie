@@ -3,7 +3,13 @@ import pg from "pg";
 import { migratePg } from "./migrate.js";
 
 /** Tables sans colonne `id` : pas de `RETURNING id` sur leurs INSERT. */
-const TABLES_WITHOUT_ID = new Set(["company_modules", "platform_user_permissions", "schema_migrations"]);
+const TABLES_WITHOUT_ID = new Set([
+  "company_modules",
+  "platform_user_permissions",
+  "schema_migrations",
+  "employee_headcount_peaks",
+  "employee_quota_alerts",
+]);
 // Verrou de toutes les transactions : une écriture transactionnelle à la fois, comme SQLite.
 // Les services lisent puis écrivent (numéros de facture, matricules, soldes de congés).
 const WRITE_LOCK_KEY = 4712027;

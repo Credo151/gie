@@ -4,6 +4,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Bell,
+  Building2,
   ChevronDown,
   KeyRound,
   LogOut,
@@ -30,6 +31,8 @@ import ChangePasswordModal from "../features/account/ChangePasswordModal";
 import ChangeEmailModal from "../features/account/ChangeEmailModal";
 import NotificationsPanel from "./NotificationsPanel";
 import { Avatar, DropdownMenu } from "../ui";
+import LanguageSwitcher from "../ui/LanguageSwitcher";
+import { useLanguage } from "../../i18n/LanguageContext";
 import {
   getUnreadCount,
   listNotifications,
@@ -74,6 +77,7 @@ export default function Topbar({
   onMobileMenuOpen,
 }) {
   const navigate = useNavigate();
+  const { t, tr } = useLanguage();
   const [brand, setBrand] = useState(readStoredBrand);
   const [paletteSpinning, setPaletteSpinning] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -197,23 +201,23 @@ export default function Topbar({
 
   const menuItems = [
     {
-      label: "Mon compte",
+      label: t("topbar.myAccount"),
       onClick: () => setIsProfileOpen(true),
       icon: <UserRound size={16} aria-hidden />,
     },
     {
-      label: "Changer mon e-mail",
+      label: t("topbar.changeEmail"),
       onClick: () => setIsEmailOpen(true),
       icon: <Mail size={16} aria-hidden />,
     },
     {
-      label: "Changer mon mot de passe",
+      label: t("topbar.changePassword"),
       onClick: () => setIsPasswordOpen(true),
       icon: <KeyRound size={16} aria-hidden />,
     },
     { type: "separator" },
     {
-      label: "Déconnexion",
+      label: t("topbar.logout"),
       onClick: handleLogout,
       danger: true,
       icon: <LogOut size={16} aria-hidden />,
@@ -231,7 +235,7 @@ export default function Topbar({
               type="button"
               className="topbar-icon-btn topbar-icon-btn--menu"
               onClick={onMobileMenuOpen}
-              aria-label="Ouvrir le menu"
+              aria-label={t("topbar.openMenu")}
               aria-controls="app-sidebar"
             >
               <Menu size={18} aria-hidden />
@@ -242,24 +246,38 @@ export default function Topbar({
                 {espace ? (
                   <span
                     className="inline-flex h-9 max-w-[16rem] shrink-0 items-center gap-1 overflow-hidden rounded-md bg-emerald-50 px-2.5 text-sm text-emerald-800 ring-1 ring-emerald-200"
-                    title={`Espace ${espace}`}
+                    title={`${tr("Espace")} ${tr(espace)}`}
                   >
-                    <span className="shrink-0">Espace</span>
-                    <strong className="min-w-0 truncate">{espace}</strong>
+                    <span className="shrink-0">{tr("Espace")}</span>
+                    <strong className="min-w-0 truncate">{tr(espace)}</strong>
                   </span>
                 ) : null}
               </>
             ) : (
-              <h1 className="topbar-title">{currentPage}</h1>
+              <h1 className="topbar-title">{tr(currentPage)}</h1>
             )}
           </div>
 
           {isCompany ? (
-            <h1 className="topbar-title min-w-0 flex-1 truncate">{currentPage}</h1>
+            <h1 className="topbar-title min-w-0 flex-1 truncate">{tr(currentPage)}</h1>
           ) : null}
 
           <div className="topbar-right">
+            <LanguageSwitcher />
             {isCompany ? <CompanyFilialeSlot /> : null}
+            {employee && user?.companyName ? (
+              <span
+                className="hidden sm:inline-flex h-9 max-w-[16rem] shrink-0 items-center gap-1.5 overflow-hidden rounded-[4px] border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700"
+                title={
+                  user.parentCompanyName
+                    ? `${user.companyName} · ${user.parentCompanyName}`
+                    : user.companyName
+                }
+              >
+                <Building2 size={14} className="shrink-0 text-slate-500" aria-hidden />
+                <span className="min-w-0 truncate">{user.companyName}</span>
+              </span>
+            ) : null}
             <button
               type="button"
               className={`topbar-icon-btn topbar-icon-btn--palette${
@@ -269,8 +287,8 @@ export default function Topbar({
               disabled={paletteSpinning}
               aria-label={
                 isViolet
-                  ? "Passer au thème ardoise"
-                  : "Passer au thème Quitus (teal)"
+                  ? tr("Passer au thème ardoise")
+                  : tr("Passer au thème Quitus (teal)")
               }
               aria-pressed={isViolet}
             >
@@ -285,8 +303,8 @@ export default function Topbar({
                 }`}
                 aria-label={
                   unread > 0
-                    ? `Notifications, ${unread} non lues`
-                    : "Notifications"
+                    ? `${t("topbar.notifications")} (${unread})`
+                    : t("topbar.notifications")
                 }
                 aria-expanded={notifOpen}
                 aria-haspopup="dialog"
@@ -338,7 +356,7 @@ export default function Topbar({
                 <button
                   type="button"
                   className="topbar-user-btn"
-                  aria-label="Menu utilisateur"
+                  aria-label={t("topbar.userMenu")}
                 >
                   <Avatar
                     src={avatarUrl || user?.avatarUrl}

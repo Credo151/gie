@@ -1,5 +1,6 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import { validateCongeAgainstSolde } from "./congesSolde";
+import { getActiveLeaveTypes } from "./leaveTypesService";
 import authService from "./authService";
 import {
   createMyConge,
@@ -11,25 +12,6 @@ import { subsidiaryAwareHeaders } from "./subsidiaryContext";
 
 const CONGES_URL = "/data/conges.json";
 const STORAGE_KEY = "gie_rh_conges_created";
-
-export const TYPES_CONGE = [
-  "Congé annuel",
-  "Congé maladie",
-  "Permission",
-  "Congé sans solde",
-  "Congé maternité",
-  "Congé paternité",
-];
-
-/** Valeur du menu quand le type souhaité n'est pas dans la liste. */
-export const TYPE_CONGE_AUTRE = "Autre";
-
-export function resolveTypeConge(form) {
-  if (form?.typeConge === TYPE_CONGE_AUTRE) {
-    return String(form.typeLibre || "").trim();
-  }
-  return String(form?.typeConge || "").trim();
-}
 
 export const DECISIONS_CONGE = ["En attente", "Validé", "Refusé"];
 
@@ -256,13 +238,13 @@ export async function getCongeById(id) {
 export function congeFromForm(form) {
   const nbJoursCalc = diffDays(form.dateDebut, form.dateFin);
   const nbJours = form.nbJours ? Number(form.nbJours) : nbJoursCalc;
-  const typeConge = resolveTypeConge(form);
+  const typeConge = String(form.typeConge || "").trim();
   return {
     reference: form.reference || `CG-${Date.now()}`,
     employeId: form.employeId ? Number(form.employeId) : null,
     fullName: String(form.fullName || "").trim(),
     departement: String(form.departement || "").trim(),
-    typeConge: typeConge || (form.typeConge === TYPE_CONGE_AUTRE ? "" : "Congé annuel"),
+    typeConge,
     dateDebut: form.dateDebut,
     dateFin: form.dateFin,
     dateDebutLabel: formatDateLabel(form.dateDebut),
@@ -275,6 +257,7 @@ export function congeFromForm(form) {
     commentaireRh: form.commentaireRh || "",
     avatarUrl: null,
     demiJournee: form.demiJournee === "Oui" ? "Oui" : "Non",
+    deduireCongeAnnuel: form.deduireCongeAnnuel === true,
     ...(form.justificatif?.url
       ? {
           justificatif: {
@@ -294,9 +277,12 @@ export function congeFromForm(form) {
 export async function appendConge(conge) {
   const runSoldeCheck = async (congesList) => {
     const check = validateCongeAgainstSolde({
+      types: await getActiveLeaveTypes(),
       employeId: conge.employeId,
       nbJours: conge.nbJours,
       typeConge: conge.typeConge,
+      dateDebut: conge.dateDebut,
+      deduireCongeAnnuel: conge.deduireCongeAnnuel === true,
       conges: congesList,
     });
     if (!check.ok) {
@@ -349,18 +335,22 @@ export async function appendConge(conge) {
   return created;
 }
 
-export async function updateCongeStatut(id, { statut, validePar, commentaireRh }) {
+export async function updateCongeStatut(id, { statut, validePar, commentaireRh, deduireCongeAnnuel }) {
   if (USE_MOCK_JSON) {
     if (statut === "Validé") {
       const all = await getConges();
       const conge = all.find((c) => String(c.id) === String(id));
       if (conge) {
         const check = validateCongeAgainstSolde({
+          types: await getActiveLeaveTypes(),
           employeId: conge.employeId,
           nbJours: conge.nbJours,
           typeConge: conge.typeConge,
+          dateDebut: conge.dateDebut,
+          deduireCongeAnnuel: deduireCongeAnnuel ?? conge.deduireCongeAnnuel === true,
           conges: all,
           excludeCongeId: id,
+          allowInactive: true,
         });
         if (!check.ok) {
           const err = new Error(check.message);
@@ -378,6 +368,7 @@ export async function updateCongeStatut(id, { statut, validePar, commentaireRh }
         statut,
         validePar: validePar || list[idx].validePar,
         commentaireRh: commentaireRh ?? list[idx].commentaireRh,
+        ...(typeof deduireCongeAnnuel === "boolean" ? { deduireCongeAnnuel } : {}),
       };
       writeCreated(list);
       return list[idx];
@@ -391,7 +382,7 @@ export async function updateCongeStatut(id, { statut, validePar, commentaireRh }
       "Content-Type": "application/json",
       ...authHeaders(),
     },
-    body: JSON.stringify({ statut, validePar, commentaireRh }),
+    body: JSON.stringify({ statut, validePar, commentaireRh, deduireCongeAnnuel }),
   });
 
   if (!res.ok) {

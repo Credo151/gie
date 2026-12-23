@@ -7,6 +7,8 @@ import { getCompanies, getPlatformStats } from "../../services/companiesService"
 import authService from "../../services/authService";
 import { isStrictSuperAdmin } from "../../utils/authRedirect";
 import VuePlateforme from "./dashboard/VuePlateforme";
+import QuotaAlertsPanel from "../../components/features/super-admin/QuotaAlertsPanel";
+import EmployeeCountRequestsPanel from "../../components/features/super-admin/EmployeeCountRequestsPanel";
 
 class DashboardErrorBoundary extends Component {
   constructor(props) {
@@ -161,6 +163,9 @@ export default function AdminDashboard() {
           </Link>
         ) : null}
       </header>
+
+      <QuotaAlertsPanel />
+      <EmployeeCountRequestsPanel />
 
       {loading ? (
         <DashboardSkeleton />

@@ -20,10 +20,21 @@ export default function BulletinPaiePreviewModal({
   onClose,
   fiscalConfigOverride = null,
 }) {
-  const fiscalConfig = useMemo(
-    () => fiscalConfigOverride || getFiscalConfig(),
-    [open, bulletin?.id, fiscalConfigOverride],
-  );
+  const [entreprise, setEntreprise] = useState(null);
+
+  const fiscalConfig = useMemo(() => {
+    if (fiscalConfigOverride) return fiscalConfigOverride;
+    const base = getFiscalConfig();
+    if (!entreprise?.fiscalGeneral) return base;
+    return {
+      ...base,
+      general: { ...base.general, ...entreprise.fiscalGeneral },
+      mentions: {
+        ...base.mentions,
+        ...(entreprise.mentionsBulletin ? { bulletin: entreprise.mentionsBulletin } : {}),
+      },
+    };
+  }, [open, bulletin?.id, fiscalConfigOverride, entreprise]);
   const template = useMemo(
     () => resolveBulletinTemplate({ bulletin, fiscalConfig }),
     [bulletin, fiscalConfig],
@@ -32,7 +43,6 @@ export default function BulletinPaiePreviewModal({
     () => (bulletin ? buildPayslip(bulletin, { variant: template.variant }) : null),
     [bulletin, template.variant],
   );
-  const [entreprise, setEntreprise] = useState(null);
 
   useEffect(() => {
     if (!open) return undefined;

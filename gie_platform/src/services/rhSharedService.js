@@ -5,25 +5,8 @@ import { getEmployeById } from "./employesService";
 import { getCongesForEmploye } from "./congesService";
 import { getBulletinsForEmploye, formatMontantFcfa } from "./paieService";
 import { getEmployeSections } from "../utils/employeDisplay";
-import {
-  CONGES_PAYES_TOTAL,
-  CONGES_HORS_SOLDE,
-  CONGES_SUR_SOLDE,
-  computeCongesSummary,
-  getSoldeDisponible,
-  isCongeSurSolde,
-  validateCongeAgainstSolde,
-} from "./congesSolde";
-
-export {
-  CONGES_PAYES_TOTAL,
-  CONGES_HORS_SOLDE,
-  CONGES_SUR_SOLDE,
-  computeCongesSummary,
-  getSoldeDisponible,
-  isCongeSurSolde,
-  validateCongeAgainstSolde,
-};
+import { computeCongesSummary } from "./congesSolde";
+import { getActiveLeaveTypes } from "./leaveTypesService";
 
 /** Extrait le salaire de base depuis la fiche employé (admin = portail). */
 export function getSalaireBaseFromEmploye(employe) {
@@ -39,10 +22,11 @@ export function getSalaireBaseFromEmploye(employe) {
  * Données RH complètes d'un employé (vue admin — tous les bulletins).
  */
 export async function getEmployeRhData(employeId) {
-  const [employe, conges, bulletins] = await Promise.all([
+  const [employe, conges, bulletins, leaveTypes] = await Promise.all([
     getEmployeById(employeId),
     getCongesForEmploye(employeId),
     getBulletinsForEmploye(employeId).catch(() => []),
+    getActiveLeaveTypes().catch(() => []),
   ]);
 
   if (!employe) {
@@ -51,7 +35,7 @@ export async function getEmployeRhData(employeId) {
 
   const sections = getEmployeSections(employe);
   const salaire = getSalaireBaseFromEmploye(employe);
-  const congesSummary = computeCongesSummary(conges, employeId);
+  const congesSummary = computeCongesSummary(conges, employeId, leaveTypes);
 
   return {
     employe,

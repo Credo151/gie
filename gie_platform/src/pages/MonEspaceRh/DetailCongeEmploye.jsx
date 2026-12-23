@@ -182,6 +182,9 @@ export default function DetailCongeEmploye() {
                 value={`${conge.nbJours} jour${conge.nbJours > 1 ? "s" : ""}`}
               />
               <InfoField label="Demi-journée" value={conge.demiJournee || "Non"} />
+              {conge.deduireCongeAnnuel ? (
+                <InfoField label="Congé annuel" value="Déduit du solde annuel" />
+              ) : null}
               <InfoField
                 label={traiteParLabel}
                 value={conge.validePar && conge.validePar !== "—" ? conge.validePar : "—"}

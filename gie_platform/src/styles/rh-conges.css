@@ -959,3 +959,125 @@
     justify-content: space-between;
   }
 }
+
+/* ---------- Soldes par type de congé ---------- */
+.leave-balances {
+  margin-bottom: 20px;
+}
+
+.leave-balances__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.leave-balances__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--Couleurs-Neutre-900, #0f172a);
+}
+
+.leave-balances__year {
+  font-size: 12px;
+  color: var(--Couleurs-Neutre-500, #64748b);
+}
+
+.leave-balances__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leave-balances__card {
+  padding: 14px 16px;
+  border: 1px solid var(--Couleurs-Neutre-200, #e2e8f0);
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+.leave-balances__label {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--Couleurs-Neutre-600, #475569);
+}
+
+.leave-balances__value {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--Couleurs-Neutre-900, #0f172a);
+}
+
+.leave-balances__value span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--Couleurs-Neutre-500, #64748b);
+}
+
+.leave-balances__bar {
+  display: flex;
+  height: 6px;
+  margin: 10px 0 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--Couleurs-Neutre-100, #f1f5f9);
+}
+
+.leave-balances__bar-used {
+  background: var(--brand-primary, #2563eb);
+}
+
+.leave-balances__bar-pending {
+  background: color-mix(in srgb, var(--brand-primary, #2563eb) 35%, #ffffff);
+}
+
+.leave-balances__meta {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--Couleurs-Neutre-500, #64748b);
+}
+
+.rh-conge-solde-modal__empty {
+  margin: 0;
+  padding: 16px;
+  font-size: 13px;
+  color: var(--Couleurs-Neutre-500, #64748b);
+}
+
+/* Case « Déduire du congé annuel » (types déductibles, ex. Permission). */
+.rh-conge-deduct {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: #f8fafc;
+  cursor: pointer;
+  font-size: 14px;
+  color: #1e293b;
+}
+
+.rh-conge-deduct input {
+  margin-top: 3px;
+  accent-color: #557c91;
+}
+
+.rh-conge-deduct span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rh-conge-deduct small {
+  font-size: 12px;
+  color: #64748b;
+}

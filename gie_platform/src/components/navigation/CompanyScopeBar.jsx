@@ -20,6 +20,7 @@ import {
 } from "../../services/quitusLinkService";
 import { countryShortLabel, countryToIso2 } from "../../utils/countryFlag";
 import ScopeDropdown from "./ScopeDropdown";
+import { useLanguage } from "../../i18n/LanguageContext";
 import "../../styles/scope-dropdown.css";
 
 const ScopeContext = createContext(null);
@@ -442,6 +443,7 @@ export function CompanyScopeProvider({ children }) {
 
 /** Gauche : le groupe, puis les mères une fois l'une d'elles choisie. */
 export function CompanyGroupSlot() {
+  const { tr } = useLanguage();
   const {
     estSiege,
     groupe,
@@ -451,7 +453,7 @@ export function CompanyGroupSlot() {
     choisirGauche,
   } = useScope();
 
-  const libelleGroupe = chargement ? "Chargement…" : groupe || "Groupe";
+  const libelleGroupe = chargement ? tr("Chargement…") : groupe || tr("Groupe");
 
   if (!estSiege) {
     return (
@@ -468,7 +470,7 @@ export function CompanyGroupSlot() {
   if (!mereActive) {
     return (
       <span className="scope-dropdown" title={libelleGroupe}>
-        <span className="scope-dropdown__trigger" style={{ cursor: "default" }} aria-label="Groupe">
+        <span className="scope-dropdown__trigger" style={{ cursor: "default" }} aria-label={tr("Groupe")}>
           <span className="scope-dropdown__value">{libelleGroupe}</span>
         </span>
       </span>
@@ -478,7 +480,7 @@ export function CompanyGroupSlot() {
   return (
     <ScopeDropdown
       tone="groupe"
-      aria-label="Entreprise mère"
+      aria-label={tr("Entreprise mère")}
       value={mereActive.id}
       disabled={chargement}
       options={meres.map((m) => ({ value: m.id, label: m.name }))}
@@ -494,6 +496,7 @@ export function CompanyGroupSlot() {
  * - vue mère → filiales de cette mère
  */
 export function CompanyFilialeSlot() {
+  const { tr, translateCountry } = useLanguage();
   const {
     estSiege,
     chargement,
@@ -509,31 +512,40 @@ export function CompanyFilialeSlot() {
   const surGroupe = niveauGauche === LEFT_GROUP;
   const listeMeres = surGroupe && meres.length > 0;
   const placeholder = listeMeres
-    ? "Choisir une entreprise mère"
-    : "Choisir une filiale";
+    ? tr("Choisir une entreprise mère")
+    : tr("Choisir une filiale");
   const vide = chargement
-    ? "Chargement…"
+    ? tr("Chargement…")
     : listeMeres
-      ? "Aucune entreprise mère"
-      : "Aucune filiale";
+      ? tr("Aucune entreprise mère")
+      : tr("Aucune filiale");
 
   const libelleVide = optionsDroite.length ? placeholder : vide;
   const options = [
     ...(listeMeres ? [] : [{ value: "", label: libelleVide }]),
-    ...optionsDroite.map((o) => ({
-      value: o.id,
-      label: o.label,
-      // Pays tronqué · nom filiale toujours lisible.
-      ...(o.country && o.companyName
-        ? { leading: o.country, trailing: o.companyName }
-        : {}),
-    })),
+    ...optionsDroite.map((o) => {
+      const countryTranslated = o.country ? translateCountry(o.country) : "";
+      const labelTranslated =
+        o.country && o.companyName
+          ? `${countryTranslated} · ${o.companyName}`
+          : o.country
+            ? countryTranslated
+            : o.label;
+      return {
+        value: o.id,
+        label: labelTranslated,
+        // Pays tronqué · nom filiale toujours lisible.
+        ...(o.country && o.companyName
+          ? { leading: countryTranslated, trailing: o.companyName }
+          : {}),
+      };
+    }),
   ];
 
   return (
     <ScopeDropdown
       tone="filiale"
-      aria-label={listeMeres ? "Entreprise mère" : "Choisir une filiale"}
+      aria-label={listeMeres ? tr("Entreprise mère") : tr("Choisir une filiale")}
       value={valeurDroite}
       disabled={chargement || optionsDroite.length === 0}
       options={options}

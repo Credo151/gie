@@ -9,6 +9,7 @@ import {
   ChevronsUpDown,
   Eye,
   LayoutGrid,
+  Mail,
   PauseCircle,
   Plus,
   Power,
@@ -23,9 +24,11 @@ import { ADMIN_BASE } from "../../constants/routes";
 import { COMPANY_TYPE_LABELS } from "../../constants/companyTypes";
 import AppToast from "../../components/ui/AppToast";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
+import ManualAccessModal from "../../components/features/super-admin/ManualAccessModal";
 import {
   deleteCompany,
   getCompanies,
+  resendCompanyCredentials,
   updateCompanyStatus,
 } from "../../services/companiesService";
 import authService from "../../services/authService";
@@ -149,6 +152,7 @@ function Squelette() {
 export default function ListeEntreprises() {
   const navigate = useNavigate();
   const canManage = isStrictSuperAdmin(authService.getUser());
+  const canResend = ["super_admin", "gie_support"].includes(authService.getUser()?.role);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [recherche, setRecherche] = useState("");
@@ -159,6 +163,8 @@ export default function ListeEntreprises() {
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [pendingStatut, setPendingStatut] = useState(null);
+  const [pendingRenvoi, setPendingRenvoi] = useState(null);
+  const [accesManuel, setAccesManuel] = useState(null);
   const [actionError, setActionError] = useState("");
   const [toast, setToast] = useState({ open: false, message: "", tone: "success" });
 
@@ -247,6 +253,10 @@ export default function ListeEntreprises() {
         ouvrirFiche(row);
         return;
       }
+      if (key === "resend") {
+        setPendingRenvoi(row);
+        return;
+      }
       if (key === "activate" || key === "suspend") {
         setPendingStatut({ row, next: key === "activate" ? "active" : "suspended" });
         return;
@@ -287,6 +297,30 @@ export default function ListeEntreprises() {
       notifier(message);
     } catch (err) {
       const texte = err.message || "Impossible de mettre à jour le statut.";
+      setActionError(texte);
+      notifier(texte, "error");
+    }
+  };
+
+  const confirmRenvoi = async () => {
+    if (!pendingRenvoi) return;
+    const row = pendingRenvoi;
+    setPendingRenvoi(null);
+    if (row.demo) {
+      notifier(`E-mail d'accès renvoyé à l'administrateur de « ${row.name} ».`);
+      return;
+    }
+    try {
+      const result = await resendCompanyCredentials(row.id);
+      if (result.emailSent) {
+        notifier(`E-mail d'accès renvoyé à ${result.email}.`);
+      } else if (result.temporaryPassword) {
+        setAccesManuel(result);
+      } else {
+        notifier(result.emailError || "L'e-mail n'a pas pu être envoyé.", "error");
+      }
+    } catch (err) {
+      const texte = err.message || "Impossible de renvoyer l'e-mail d'accès.";
       setActionError(texte);
       notifier(texte, "error");
     }
@@ -629,6 +663,16 @@ export default function ListeEntreprises() {
                               aide: "Ouvrir la fiche",
                               Icone: Eye,
                             },
+                            ...(canResend
+                              ? [
+                                  {
+                                    key: "resend",
+                                    label: "Renvoyer les identifiants",
+                                    aide: "Nouveau lien par e-mail à l'admin",
+                                    Icone: Mail,
+                                  },
+                                ]
+                              : []),
                             actif
                               ? {
                                   key: "suspend",
@@ -745,6 +789,23 @@ export default function ListeEntreprises() {
         }
         confirmLabel={pendingStatut?.next === "active" ? "Réactiver" : "Suspendre"}
       />
+
+      <ConfirmDangerModal
+        open={Boolean(pendingRenvoi)}
+        onCancel={() => setPendingRenvoi(null)}
+        onConfirm={confirmRenvoi}
+        showIcon={false}
+        confirmDanger={false}
+        title="Renvoyer l'e-mail d'accès ?"
+        message={
+          pendingRenvoi
+            ? `Un nouveau lien « Définir mon mot de passe » sera envoyé à l'administrateur de « ${pendingRenvoi.name} ». Les liens envoyés précédemment ne fonctionneront plus.`
+            : ""
+        }
+        confirmLabel="Renvoyer"
+      />
+
+      <ManualAccessModal access={accesManuel} onClose={() => setAccesManuel(null)} />
 
       <ConfirmDangerModal
         open={Boolean(pendingDelete)}

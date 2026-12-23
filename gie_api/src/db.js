@@ -141,5 +141,6 @@ export function mapCongeRow(row) {
     ...(extra.chronologie ? { chronologie: extra.chronologie } : {}),
     ...(extra.justificatif ? { justificatif: extra.justificatif } : {}),
     ...(extra.demiJournee ? { demiJournee: extra.demiJournee } : {}),
+    deduireCongeAnnuel: extra.deduireCongeAnnuel === true,
   };
 }

@@ -5,7 +5,8 @@ import {
   requireModuleAccess,
   requireRole,
 } from "../../middleware/auth.js";
-import { COMPANY_STAFF_ROLES } from "../../constants/roles.js";
+import { COMPANY_ADMIN_ROLES, COMPANY_STAFF_ROLES } from "../../constants/roles.js";
+import { requestEmployeeCountChange } from "../../services/employeeCountService.js";
 import { requireResolvedCompanyId } from "../../utils/companyScope.js";
 import {
   assertCompanyActive,
@@ -16,11 +17,18 @@ import {
 } from "../../services/companiesService.js";
 import { getQuitusGieStatus } from "../../services/quitusClient.js";
 import {
+  getCompanyKycDocument,
   getCompanySettings,
   suggestMatriculePrefix,
   updateCompanyProfile,
   updateCompanySettings,
 } from "../../services/companySettingsService.js";
+import {
+  createLeaveType,
+  deleteLeaveType,
+  listLeaveTypes,
+  updateLeaveType,
+} from "../../services/leaveTypesService.js";
 import { auditFromRequest } from "../../utils/requestMeta.js";
 
 const router = Router();
@@ -159,6 +167,64 @@ router.put("/profile", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => 
 
 /**
  * @openapi
+ * /api/settings/entreprise/employee-count-request:
+ *   post:
+ *     tags: [Paramètres entreprise]
+ *     summary: Demander à l'équipe GIE de changer l'effectif déclaré
+ *     description: L'effectif déclaré n'est plus modifiable directement ; une seule demande en attente.
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [employeeCount]
+ *             properties:
+ *               employeeCount: { type: string, enum: ["1-10", "11-50", "51-200", "200+"] }
+ *               message: { type: string }
+ *     responses:
+ *       200:
+ *         description: Effectif déclaré et demande en attente
+ *       400:
+ *         description: Tranche invalide ou identique à l'actuelle
+ *       409:
+ *         description: Demande identique déjà en attente
+ */
+router.post(
+  "/employee-count-request",
+  requireRole(...COMPANY_ADMIN_ROLES),
+  async (req, res) => {
+    const companyId = await getCompanyId(req, res);
+    if (companyId == null) return undefined;
+    try {
+      return res.json(
+        await requestEmployeeCountChange(
+          companyId,
+          req.body?.employeeCount,
+          req.body?.message,
+          await auditFromRequest(req),
+        ),
+      );
+    } catch (err) {
+      return res.status(err.status || 500).json({ message: err.message });
+    }
+  },
+);
+
+router.get("/documents/:docKey", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await getCompanyKycDocument(companyId, req.params.docKey));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
  * /api/settings/entreprise/quitus:
  *   get:
  *     tags: [Paramètres entreprise]
@@ -251,6 +317,143 @@ router.delete("/quitus", requireRole(...COMPANY_STAFF_ROLES), async (req, res) =
       await auditFromRequest(req),
     );
     return res.json(link);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/settings/entreprise/types-conges:
+ *   get:
+ *     tags: [Paramètres entreprise]
+ *     summary: Types de congés de l'entreprise (actifs et inactifs)
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Liste des types (label, annualDays — null si hors quota —, carryOverMax, isActive)
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *   post:
+ *     tags: [Paramètres entreprise]
+ *     summary: Créer un type de congé (compte de l'entreprise uniquement, pas le siège)
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [label]
+ *             properties:
+ *               label: { type: string }
+ *               annualDays: { type: number, nullable: true, description: "null = hors quota" }
+ *               carryOverMax: { type: number, description: "Jours reportables sur l'année suivante" }
+ *               deductibleFromAnnual: { type: boolean, description: "Hors quota, imputable sur le congé annuel au choix de chaque demande" }
+ *               isActive: { type: boolean }
+ *     responses:
+ *       201:
+ *         description: Type créé
+ *       409:
+ *         description: Libellé déjà utilisé
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+/** Les types de congés ne se modifient que depuis le compte de l'entreprise elle-même (ni siège ni plateforme). */
+async function getOwnCompanyId(req, res) {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return null;
+  if (Number(req.user?.companyId) !== Number(companyId)) {
+    res.status(403).json({
+      message: "Les types de congés sont gérés par la direction de l'entreprise concernée.",
+    });
+    return null;
+  }
+  return companyId;
+}
+
+router.get("/types-conges", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  return res.json(await listLeaveTypes(companyId));
+});
+
+router.post("/types-conges", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
+  const companyId = await getOwnCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.status(201).json(await createLeaveType(companyId, req.body || {}));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/settings/entreprise/types-conges/{id}:
+ *   put:
+ *     tags: [Paramètres entreprise]
+ *     summary: Modifier un type de congé (un renommage s'applique aussi aux demandes existantes)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               label: { type: string }
+ *               annualDays: { type: number, nullable: true }
+ *               carryOverMax: { type: number }
+ *               deductibleFromAnnual: { type: boolean }
+ *               isActive: { type: boolean }
+ *     responses:
+ *       200:
+ *         description: Type mis à jour
+ *       404:
+ *         description: Type introuvable
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *   delete:
+ *     tags: [Paramètres entreprise]
+ *     summary: Supprimer un type de congé jamais utilisé
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       200:
+ *         description: Type supprimé
+ *       409:
+ *         description: Type utilisé par des demandes (à désactiver)
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+router.put("/types-conges/:id", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
+  const companyId = await getOwnCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await updateLeaveType(companyId, req.params.id, req.body || {}));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.delete("/types-conges/:id", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
+  const companyId = await getOwnCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await deleteLeaveType(companyId, req.params.id));
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

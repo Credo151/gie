@@ -7,6 +7,7 @@ import {
   setScopeContext,
   setSubsidiaryContext,
 } from "../../../services/subsidiaryContext";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 export const APERCU_SANTE_DASHBOARD = 3;
 
@@ -49,11 +50,13 @@ export default function GroupHealthPanel({
   entites = [],
   holdingNom = "",
   titre,
+  deplie = false,
   onNavigate,
 }) {
+  const { tr, translateCountry, language } = useLanguage();
   if (!Array.isArray(entites) || entites.length === 0) return null;
 
-  const visibles = entites.slice(0, APERCU_SANTE_DASHBOARD);
+  const visibles = deplie ? entites : entites.slice(0, APERCU_SANTE_DASHBOARD);
 
   const ouvrirEntite = (entite) => {
     if (entite.role === "siege") {
@@ -82,7 +85,9 @@ export default function GroupHealthPanel({
     <div className="flex flex-col gap-3">
       <p className="m-0 text-[12px] leading-snug text-slate-500">
         {titre ||
-          `État de santé${holdingNom ? ` « ${holdingNom} »` : ""} — siège et entreprises mères en un coup d'œil.`}
+          tr(
+            `État de santé${holdingNom ? ` « ${holdingNom} »` : ""} — siège et entreprises mères en un coup d'œil.`,
+          )}
       </p>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
@@ -92,10 +97,14 @@ export default function GroupHealthPanel({
           const estMere = entite.role === "mere";
           const cliquable = estSiege || estMere || entite.status === "active";
           const sousTitre = estSiege
-            ? "Entreprise principale"
+            ? tr("Entreprise principale")
             : estMere
-              ? "Entreprise mère · siège"
-              : entite.pays;
+              ? tr("Entreprise mère · siège")
+              : translateCountry(entite.pays);
+          const listSep = language === "ar" ? "، " : ", ";
+          const paysLiesLabel = entite.paysLies?.length
+            ? entite.paysLies.map((p) => translateCountry(p)).join(listSep)
+            : "";
 
           return (
             <button
@@ -149,12 +158,12 @@ export default function GroupHealthPanel({
                   )}
                 >
                   <span className={cn("size-1.5 rounded-full", tone.dot)} aria-hidden />
-                  {tone.label}
+                  {tr(tone.label)}
                 </span>
               </div>
 
               <p className="m-0 text-[12px] font-medium text-slate-600">
-                {entite.santeLabel}
+                {tr(entite.santeLabel)}
               </p>
 
               <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5">
@@ -163,7 +172,7 @@ export default function GroupHealthPanel({
                     <div className="min-w-0">
                       <p className="m-0 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                         <Globe2 className="size-3" aria-hidden />
-                        Pays
+                        {tr("Pays")}
                       </p>
                       <p className="m-0 mt-0.5 text-[13px] font-bold text-slate-800">
                         {entite.paysCouverts ?? 0}
@@ -171,13 +180,13 @@ export default function GroupHealthPanel({
                     </div>
                     <div className="min-w-0">
                       <p className="m-0 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        Filiales GIE
+                        {tr("Filiales GIE")}
                       </p>
                       <p className="m-0 mt-0.5 truncate text-[13px] font-bold text-slate-800">
                         {entite.filialesGie ?? 0}
-                        {entite.paysLies?.length ? (
+                        {paysLiesLabel ? (
                           <span className="ml-1 text-[11px] font-medium text-slate-500">
-                            · {entite.paysLies.join(", ")}
+                            · {paysLiesLabel}
                           </span>
                         ) : null}
                       </p>
@@ -188,20 +197,20 @@ export default function GroupHealthPanel({
                     <div className="min-w-0">
                       <p className="m-0 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                         <Users className="size-3" aria-hidden />
-                        Effectif
+                        {tr("Effectif")}
                       </p>
                       <p className="m-0 mt-0.5 text-[13px] font-bold text-slate-800">
                         {entite.employesActifs}
                         {entite.enConge > 0 ? (
                           <span className="ml-1 text-[11px] font-medium text-slate-500">
-                            · {entite.enConge} congé
+                            {tr(`· ${entite.enConge} congé`)}
                           </span>
                         ) : null}
                       </p>
                     </div>
                     <div className="min-w-0">
                       <p className="m-0 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        CA {entite.annee}
+                        {tr(`CA ${entite.annee}`)}
                       </p>
                       <p className="m-0 mt-0.5 truncate text-[13px] font-bold text-slate-800">
                         {entite.chiffreAffairesLabel || "0"}
@@ -214,16 +223,18 @@ export default function GroupHealthPanel({
               {!estMere && entite.congesEnAttente > 0 ? (
                 <p className="m-0 flex items-center gap-1.5 text-[12px] font-semibold text-amber-800">
                   <AlertCircle className="size-3.5 shrink-0" aria-hidden />
-                  {entite.congesEnAttente} demande
-                  {entite.congesEnAttente > 1 ? "s" : ""} de congé à traiter
+                  {tr(
+                    `${entite.congesEnAttente} demande${entite.congesEnAttente > 1 ? "s" : ""} de congé à traiter`,
+                  )}
                 </p>
               ) : null}
 
               {estMere && entite.congesEnAttente > 0 ? (
                 <p className="m-0 flex items-center gap-1.5 text-[12px] font-semibold text-amber-800">
                   <AlertCircle className="size-3.5 shrink-0" aria-hidden />
-                  {entite.congesEnAttente} demande
-                  {entite.congesEnAttente > 1 ? "s" : ""} sur le périmètre
+                  {tr(
+                    `${entite.congesEnAttente} demande${entite.congesEnAttente > 1 ? "s" : ""} sur le périmètre`,
+                  )}
                 </p>
               ) : null}
             </button>

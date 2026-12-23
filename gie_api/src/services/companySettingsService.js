@@ -76,17 +76,22 @@ async function getCompanyOrg(db, companyId) {
   };
 }
 
-function parseSettingsDocuments(raw) {
-  if (!raw) return [];
+function parseRawDocumentsMap(raw) {
+  if (!raw) return {};
   let parsed = raw;
   if (typeof raw === "string") {
     try {
       parsed = JSON.parse(raw);
     } catch {
-      return [];
+      return {};
     }
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+  return parsed;
+}
+
+function parseSettingsDocuments(raw) {
+  const parsed = parseRawDocumentsMap(raw);
   return Object.entries(parsed)
     .map(([key, value]) => {
       if (!value || typeof value !== "object") return null;
@@ -98,15 +103,93 @@ function parseSettingsDocuments(raw) {
         fileName,
         mimeType: String(value.mimeType || ""),
         size: Number(value.size) || 0,
+        uploadedAt: String(value.uploadedAt || ""),
+        hasData: Boolean(value.dataUrl),
       };
     })
     .filter(Boolean);
+}
+
+/**
+ * Fusionne les pièces KYC envoyées par le front avec celles déjà en base :
+ * - conserve le `dataUrl` existant quand l'entrée n'a pas été ré-uploadée
+ * - supprime les clés retirées par l'utilisateur
+ * - borne la taille de chaque `dataUrl` pour protéger la base
+ */
+export function mergeSettingsDocuments(existingRaw, incoming) {
+  if (incoming === undefined) {
+    return typeof existingRaw === "string"
+      ? existingRaw
+      : existingRaw
+        ? JSON.stringify(existingRaw)
+        : null;
+  }
+  if (incoming === null) return JSON.stringify({});
+
+  const existingMap = parseRawDocumentsMap(existingRaw);
+  const entries = Array.isArray(incoming)
+    ? incoming.map((item) => [item?.key, item])
+    : typeof incoming === "object"
+      ? Object.entries(incoming)
+      : [];
+
+  const out = {};
+  for (const [rawKey, value] of entries) {
+    if (!value || typeof value !== "object") continue;
+    const key = String(value.key || rawKey || "").trim();
+    const fileName = String(value.fileName || "").trim();
+    if (!key || !fileName) continue;
+
+    const prev = existingMap[key];
+    const samePrevFile =
+      prev && typeof prev === "object" && String(prev.fileName || "").trim() === fileName;
+    const dataUrl = value.dataUrl
+      ? String(value.dataUrl).slice(0, 3_500_000)
+      : samePrevFile
+        ? String(prev.dataUrl || "").slice(0, 3_500_000)
+        : "";
+
+    out[key] = {
+      key,
+      label: String(value.label || prev?.label || key).slice(0, 120),
+      fileName: fileName.slice(0, 240),
+      mimeType: String(value.mimeType || prev?.mimeType || "").slice(0, 80),
+      size: Number(value.size ?? prev?.size) || 0,
+      uploadedAt: String(
+        value.uploadedAt || (samePrevFile ? prev?.uploadedAt : "") || new Date().toISOString(),
+      ).slice(0, 40),
+      dataUrl,
+    };
+  }
+
+  return JSON.stringify(out);
+}
+
+export async function getCompanyKycDocument(companyId, docKey, db = sharedClient) {
+  const row = await getSettingsRow(db, companyId);
+  const map = parseRawDocumentsMap(row?.documentsJson);
+  const doc = map[String(docKey || "").trim()];
+  if (!doc || !doc.fileName || !doc.dataUrl) {
+    const err = new Error("Document introuvable");
+    err.status = 404;
+    throw err;
+  }
+  return {
+    key: String(doc.key || docKey),
+    label: String(doc.label || docKey),
+    fileName: String(doc.fileName),
+    mimeType: String(doc.mimeType || "application/octet-stream"),
+    size: Number(doc.size) || 0,
+    url: String(doc.dataUrl),
+  };
 }
 
 function getSettingsRow(db, companyId) {
   return db.one(
     `SELECT company_name AS "companyName", country, city, address, phone, email,
             company_phone AS "companyPhone", website, employee_count AS "employeeCount",
+            employee_count_request AS "employeeCountRequest",
+            employee_count_requested_at AS "employeeCountRequestedAt",
             tax_id AS "taxId", contact_role AS "contactRole", message,
             documents_json AS "documentsJson",
             logo_url AS "logoUrl",
@@ -284,7 +367,9 @@ function toCoordRow({
 async function listDirectChildren(db, parentId, companyType) {
   return db.many(
     `SELECT c.id, c.name, c.company_type AS "companyType", c.country AS "companyCountry",
-            c.status, s.phone, s.email, s.address, s.country AS "settingsCountry",
+            c.status,
+            COALESCE(NULLIF(TRIM(s.company_phone), ''), s.phone) AS phone,
+            s.email, s.address, s.country AS "settingsCountry",
             s.company_name AS "settingsName"
      FROM companies c
      LEFT JOIN company_settings s ON s.company_id = c.id
@@ -329,7 +414,7 @@ async function listCoordonneesRows(db, companyId, current, viewer = null) {
     companyType: current.companyType,
     parentCompanyName: current.parentCompanyName,
     country: current.country,
-    phone: current.phone,
+    phone: current.companyPhone || current.phone,
     email: current.email,
     address: current.address,
     status: currentOrg?.status || "active",
@@ -360,7 +445,7 @@ async function listCoordonneesRows(db, companyId, current, viewer = null) {
       country: String(
         parentSettings?.country || parentOrg?.country || "",
       ).trim(),
-      phone: parentSettings?.phone || "",
+      phone: parentSettings?.companyPhone || parentSettings?.phone || "",
       email: parentEmail,
       address: parentSettings?.address || "",
       status: parentOrg?.status || "active",
@@ -450,10 +535,13 @@ export async function getCompanySettings(
     country,
     city: row.city || "",
     address: row.address || "",
-    phone: row.phone || "",
-    companyPhone: row.companyPhone || "",
+    phone: row.phone || row.companyPhone || "",
+    companyPhone: row.companyPhone || row.phone || "",
     website: row.website || "",
     employeeCount: row.employeeCount || "",
+    employeeCountRequest: row.employeeCountRequest
+      ? { value: row.employeeCountRequest, requestedAt: row.employeeCountRequestedAt || null }
+      : null,
     taxId: row.taxId || "",
     contactRole: row.contactRole || "",
     message: row.message || "",
@@ -474,16 +562,15 @@ export async function getCompanySettings(
 }
 
 export async function updateCompanyProfile(companyId, payload, options = {}) {
-  const logoUrl =
-    payload.logoUrl === null || payload.logoUrl === ""
-      ? null
-      : String(payload.logoUrl || "").trim() || null;
+  const hasKey = (key) => Object.prototype.hasOwnProperty.call(payload || {}, key);
 
-  const email = cleanText(payload.email, 120);
-  if (email && !EMAIL_PATTERN.test(email)) {
-    const err = new Error("L'adresse e-mail de l'entreprise est invalide");
-    err.status = 400;
-    throw err;
+  if (hasKey("email")) {
+    const candidateEmail = cleanText(payload.email, 120);
+    if (candidateEmail && !EMAIL_PATTERN.test(candidateEmail)) {
+      const err = new Error("L'adresse e-mail de l'entreprise est invalide");
+      err.status = 400;
+      throw err;
+    }
   }
 
   await tx(async (db) => {
@@ -493,25 +580,93 @@ export async function updateCompanyProfile(companyId, payload, options = {}) {
       payload.matriculePrefix || current?.matriculePrefix,
     );
 
+    const country = hasKey("country")
+      ? cleanText(payload.country, 120)
+      : String(current?.country || "").trim();
+    const city = hasKey("city")
+      ? cleanText(payload.city, 120)
+      : String(current?.city || "").trim();
+    const address = hasKey("address")
+      ? cleanText(payload.address, 255)
+      : String(current?.address || "").trim();
+
+    const prevCompanyPhone = String(current?.companyPhone || "").trim();
+    const prevPhone = String(current?.phone || "").trim();
+    const companyPhone = hasKey("companyPhone")
+      ? cleanText(payload.companyPhone, 60)
+      : hasKey("phone") && (!prevCompanyPhone || prevCompanyPhone === prevPhone)
+        ? cleanText(payload.phone, 60)
+        : prevCompanyPhone;
+    const phone = hasKey("phone")
+      ? cleanText(payload.phone, 60)
+      : hasKey("companyPhone") && (!prevPhone || prevPhone === prevCompanyPhone)
+        ? companyPhone
+        : prevPhone;
+
+    const email = hasKey("email")
+      ? cleanText(payload.email, 120).toLowerCase()
+      : String(current?.email || "").trim().toLowerCase();
+    const website = hasKey("website")
+      ? cleanText(payload.website, 200)
+      : String(current?.website || "").trim();
+    // L'effectif déclaré ne change que par une demande validée par l'équipe GIE.
+    const employeeCount = String(current?.employeeCount || "").trim();
+    const taxId = hasKey("taxId")
+      ? cleanText(payload.taxId, 80)
+      : String(current?.taxId || "").trim();
+    const contactRole = hasKey("contactRole")
+      ? cleanText(payload.contactRole, 120)
+      : String(current?.contactRole || "").trim();
+    const message = hasKey("message")
+      ? cleanText(payload.message, 2000)
+      : String(current?.message || "").trim();
+    const logoUrl = hasKey("logoUrl")
+      ? payload.logoUrl === null || payload.logoUrl === ""
+        ? null
+        : String(payload.logoUrl || "").trim() || null
+      : current?.logoUrl || null;
+    const documentsJson = mergeSettingsDocuments(
+      current?.documentsJson,
+      payload?.documents,
+    );
+
     await db.run(
       `
       UPDATE company_settings
-      SET country = ?, city = ?, address = ?, phone = ?, email = ?,
+      SET country = ?, city = ?, address = ?, phone = ?, company_phone = ?,
+          email = ?, website = ?, employee_count = ?, tax_id = ?,
+          contact_role = ?, message = ?, documents_json = ?,
           matricule_prefix = ?, logo_url = ?, updated_at = CURRENT_TIMESTAMP
       WHERE company_id = ? OR (company_id IS NULL AND id = ?)
     `,
       [
-        String(payload.country || "").trim(),
-        String(payload.city || "").trim(),
-        String(payload.address || "").trim(),
-        cleanText(payload.phone, 40),
+        country,
+        city,
+        address,
+        phone,
+        companyPhone,
         email,
+        website,
+        employeeCount,
+        taxId,
+        contactRole,
+        message,
+        documentsJson,
         prefix,
         logoUrl,
         companyId,
         companyId,
       ],
     );
+
+    if (hasKey("country")) {
+      await db.run(
+        `UPDATE companies
+         SET country = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [country || null, companyId],
+      );
+    }
 
     await applyMatriculePrefixToEmployes(db, companyId, prefix);
     await syncNextSequence(db, companyId, prefix);

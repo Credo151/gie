@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 /** Classes écrites en entier pour que Tailwind les détecte. */
 const NIVEAUX = {
@@ -23,15 +24,16 @@ const NIVEAUX = {
 
 /** Points qui demandent une action : chaque ligne ouvre la page concernée. */
 export default function ListeATraiter({ elements, onOuvrir }) {
+  const { tr } = useLanguage();
   if (!elements.length) {
     return (
       <div className="flex flex-col items-center gap-2 px-2 py-8 text-center">
         <span className="grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-500">
           <CheckCircle2 size={22} aria-hidden />
         </span>
-        <p className="m-0 text-[12px] font-semibold text-slate-600">Rien à traiter</p>
+        <p className="m-0 text-[12px] font-semibold text-slate-600">{tr("Rien à traiter")}</p>
         <p className="m-0 text-[11px] text-slate-400">
-          Les demandes en attente apparaîtront ici.
+          {tr("Les demandes en attente apparaîtront ici.")}
         </p>
       </div>
     );
@@ -68,8 +70,8 @@ export default function ListeATraiter({ elements, onOuvrir }) {
                 <Icone size={16} aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <strong className="block truncate text-[12px] text-slate-800">{el.titre}</strong>
-                <span className="block truncate text-[11px] text-slate-500">{el.detail}</span>
+                <strong className="block truncate text-[12px] text-slate-800">{tr(el.titre)}</strong>
+                <span className="block truncate text-[11px] text-slate-500">{tr(el.detail)}</span>
               </span>
               <ChevronRight
                 size={16}

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import SurfaceModal from "../../ui/SurfaceModal";
 import authService from "../../../services/authService";
+import { getActiveLeaveTypes } from "../../../services/leaveTypesService";
+import { findLeaveType, isDeductibleLeaveType } from "../../../services/congesSolde";
 
 /**
  * Modale validation / refus d'une demande de congé (Figma 1546-31023).
@@ -8,13 +10,29 @@ import authService from "../../../services/authService";
 export default function CongeValidationModal({ open, conge, onClose, onConfirm }) {
   const [commentaire, setCommentaire] = useState("");
   const [action, setAction] = useState(null);
+  const [deductible, setDeductible] = useState(false);
+  const [deduire, setDeduire] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setCommentaire("");
       setAction(null);
+      setDeductible(false);
+      return undefined;
     }
-  }, [open]);
+    setDeduire(conge?.deduireCongeAnnuel === true);
+    let cancelled = false;
+    getActiveLeaveTypes()
+      .then((types) => {
+        if (!cancelled) setDeductible(isDeductibleLeaveType(findLeaveType(types, conge?.typeConge)));
+      })
+      .catch(() => {
+        if (!cancelled) setDeductible(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, conge?.typeConge, conge?.deduireCongeAnnuel]);
 
   if (!open || !conge) return null;
 
@@ -29,6 +47,7 @@ export default function CongeValidationModal({ open, conge, onClose, onConfirm }
       statut: action === "valider" ? "Validé" : "Refusé",
       commentaireRh: commentaire.trim(),
       validePar,
+      ...(deductible ? { deduireCongeAnnuel: deduire } : {}),
     });
     onClose?.();
   };
@@ -62,6 +81,25 @@ export default function CongeValidationModal({ open, conge, onClose, onConfirm }
           <strong>Motif :</strong> {conge.motif || "—"}
         </p>
       </div>
+
+      {deductible ? (
+        <label className="rh-conge-deduct" htmlFor="rh-conge-deduire">
+          <input
+            id="rh-conge-deduire"
+            type="checkbox"
+            checked={deduire}
+            onChange={(e) => setDeduire(e.target.checked)}
+          />
+          <span>
+            Déduire du congé annuel
+            <small>
+              {deduire
+                ? `${conge.nbJours} jour${conge.nbJours > 1 ? "s" : ""} retiré${conge.nbJours > 1 ? "s" : ""} du solde de congé annuel.`
+                : "Non décompté : le solde de congé annuel reste inchangé."}
+            </small>
+          </span>
+        </label>
+      ) : null}
 
       <label className="rh-conge-validation__field" htmlFor="rh-conge-commentaire">
         <span>Commentaire RH</span>

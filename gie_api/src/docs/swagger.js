@@ -145,6 +145,7 @@ const baseSpec = swaggerJsdoc({
             dateDebut: { type: "string" },
             dateFin: { type: "string" },
             motif: { type: "string" },
+            deduireCongeAnnuel: { type: "boolean" },
           },
         },
         CongeInput: {
@@ -163,6 +164,10 @@ const baseSpec = swaggerJsdoc({
             motif: { type: "string" },
             statut: { type: "string" },
             reference: { type: "string" },
+            deduireCongeAnnuel: {
+              type: "boolean",
+              description: "Imputer sur le congé annuel (types déductibles, ex. Permission)",
+            },
           },
         },
       },

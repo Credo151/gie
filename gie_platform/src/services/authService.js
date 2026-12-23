@@ -71,6 +71,16 @@ async function readError(response, fallback) {
   return new Error(error.message || fallback);
 }
 
+async function postPublic(path, body, fallback) {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw await readError(response, fallback);
+  return response.json();
+}
+
 function matchEmployeeLogin(email, password) {
   const login = String(email || "").trim().toLowerCase();
   const pwd = String(password || "");
@@ -278,6 +288,36 @@ class AuthService {
     }
     const data = await response.json();
     storeSession(data.user);
+    return data;
+  }
+
+  async requestPasswordReset(email) {
+    if (USE_MOCK_JSON) return { ok: true };
+    return postPublic("/auth/forgot-password", { email }, "Impossible d'envoyer le code");
+  }
+
+  async verifyPasswordResetCode(email, code) {
+    if (USE_MOCK_JSON) return { resetToken: "mock-reset-token" };
+    return postPublic(
+      "/auth/forgot-password/verify-code",
+      { email, code },
+      "Impossible de vérifier le code",
+    );
+  }
+
+  async checkPasswordResetToken(token) {
+    if (USE_MOCK_JSON) return { ok: true };
+    return postPublic("/auth/forgot-password/check-token", { token }, "Lien invalide");
+  }
+
+  async resetPassword({ token, newPassword, confirmPassword }) {
+    if (USE_MOCK_JSON) return { ok: true };
+    const data = await postPublic(
+      "/auth/forgot-password/reset",
+      { token, newPassword, confirmPassword },
+      "Impossible de réinitialiser le mot de passe",
+    );
+    this.clearLocalSession();
     return data;
   }
 

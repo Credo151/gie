@@ -14,6 +14,11 @@ import {
   listConges,
   updateCongeStatut,
 } from "../../services/congesService.js";
+import {
+  getEmployeLeaveBalances,
+  listLeaveTypes,
+  parseYear,
+} from "../../services/leaveTypesService.js";
 import { one } from "../../db/client.js";
 
 async function resolveValidePar(req, statut, valideParFromBody) {
@@ -130,6 +135,61 @@ router.post("/", async (req, res) => {
 
 /**
  * @openapi
+ * /api/rh/conges/types:
+ *   get:
+ *     tags: [Congés]
+ *     summary: Types de congés actifs de l'entreprise (formulaires de demande)
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Types actifs
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+router.get("/types", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  return res.json(await listLeaveTypes(companyId, { activeOnly: true }));
+});
+
+/**
+ * @openapi
+ * /api/rh/conges/soldes:
+ *   get:
+ *     tags: [Congés]
+ *     summary: Soldes de congés d'un employé par type pour une année
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: employeId
+ *         required: true
+ *         schema: { type: integer }
+ *       - in: query
+ *         name: annee
+ *         schema: { type: integer }
+ *     responses:
+ *       200:
+ *         description: "{ annee, types: [...], summary }"
+ *       400:
+ *         description: Employé requis
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+router.get("/soldes", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  const employeId = Number(req.query.employeId);
+  if (!employeId) return res.status(400).json({ message: "Employé requis" });
+  const conges = await listConges(companyId, { employeId });
+  return res.json(
+    await getEmployeLeaveBalances(companyId, employeId, conges, parseYear(req.query.annee)),
+  );
+});
+
+/**
+ * @openapi
  * /api/rh/conges/{id}:
  *   get:
  *     tags: [Congés]
@@ -190,6 +250,9 @@ router.get("/:id", async (req, res) => {
  *                 enum: [Validé, Refusé, En attente]
  *               validePar: { type: string }
  *               commentaireRh: { type: string }
+ *               deduireCongeAnnuel:
+ *                 type: boolean
+ *                 description: Imputer la demande sur le congé annuel (types déductibles, ex. Permission)
  *     responses:
  *       200:
  *         description: Statut mis à jour
@@ -200,7 +263,7 @@ router.patch("/:id/statut", requireRole(...COMPANY_STAFF_ROLES), async (req, res
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
 
-  const { statut, validePar, commentaireRh } = req.body || {};
+  const { statut, validePar, commentaireRh, deduireCongeAnnuel } = req.body || {};
 
   if (!["Validé", "Refusé", "En attente"].includes(statut)) {
     return res.status(400).json({ message: "Statut invalide" });
@@ -211,6 +274,7 @@ router.patch("/:id/statut", requireRole(...COMPANY_STAFF_ROLES), async (req, res
       statut,
       validePar: await resolveValidePar(req, statut, validePar),
       commentaireRh,
+      deduireCongeAnnuel,
     });
     return res.json(updated);
   } catch (err) {

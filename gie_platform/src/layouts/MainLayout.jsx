@@ -11,6 +11,7 @@ import Sidebar from "../components/navigation/Sidebar";
 import RequireCompanyModule from "../components/routing/RequireCompanyModule";
 import { getPageTitle } from "../constants/navigationConfig";
 import { setDocumentTitle } from "../utils/documentTitle";
+import { useLanguage } from "../i18n/LanguageContext";
 import "../styles/dashboard.css";
 import "../styles/sidebar.css";
 import "../styles/topbar.css";
@@ -18,9 +19,10 @@ import "../styles/topbar.css";
 export default function MainLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { tr } = useLanguage();
   const user = authService.getUser();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const currentPageLabel = getPageTitle(location.pathname);
+  const currentPageLabel = tr(getPageTitle(location.pathname));
 
   useEffect(() => {
     syncFiscalConfig().catch(() => {});

@@ -177,10 +177,38 @@ export async function appendEmploye(employe) {
     return {
       employe: enrichEmploye(data.employe),
       account: data.account ?? null,
+      quota: data.quota ?? null,
     };
   }
 
-  return { employe: enrichEmploye(data), account: null };
+  return { employe: enrichEmploye(data), account: null, quota: null };
+}
+
+/** Quota d'employés facturables du groupe (null en mode mock ou si indisponible). */
+export async function getEmployeQuota() {
+  if (USE_MOCK_JSON) return null;
+  const res = await fetch(`${API_BASE_URL}/rh/employes/quota`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+/**
+ * Demande à l'équipe GIE d'augmenter le plafond d'employés ou de changer d'offre.
+ * @returns {Promise<{ requested: boolean, alreadyRequested?: boolean }>}
+ */
+export async function requestQuotaUpgrade(message = "") {
+  const res = await fetch(`${API_BASE_URL}/rh/employes/quota/upgrade-request`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify({ message }),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: "Demande impossible" }));
+    throw new Error(error.message || "Demande impossible");
+  }
+  return res.json();
 }
 
 /**

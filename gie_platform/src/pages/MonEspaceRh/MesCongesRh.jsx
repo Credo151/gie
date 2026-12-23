@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import authService from "../../services/authService";
 import { getCongesForEmploye } from "../../services/congesService";
-import { computeCongesSummary } from "../../services/rhSharedService";
+import { computeCongesSummary } from "../../services/congesSolde";
+import { getActiveLeaveTypes } from "../../services/leaveTypesService";
+import LeaveBalancesList from "../../components/features/ressources-humaines/LeaveBalancesList";
 import DashboardKpi from "../../components/features/dashboard/DashboardKpi";
 import ZebraDataTable from "../../components/ui/ZebraDataTable";
 import { buildEmployeeCongesTableColumns } from "./employeeCongesTableColumns";
@@ -12,11 +14,12 @@ export default function MesCongesRh() {
   const user = authService.getUser();
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState({
-    remaining: 30,
+    remaining: 0,
     pending: 0,
     used: 0,
-    total: 30,
+    total: 0,
     reserved: 0,
+    balances: [],
   });
   const [loading, setLoading] = useState(true);
 
@@ -26,10 +29,13 @@ export default function MesCongesRh() {
       return;
     }
 
-    getCongesForEmploye(user.employeeId)
-      .then((list) => {
+    Promise.all([
+      getCongesForEmploye(user.employeeId),
+      getActiveLeaveTypes().catch(() => []),
+    ])
+      .then(([list, types]) => {
         setItems(list);
-        setSummary(computeCongesSummary(list, user.employeeId));
+        setSummary(computeCongesSummary(list, user.employeeId, types));
       })
       .finally(() => setLoading(false));
   }, [user?.employeeId]);
@@ -46,7 +52,7 @@ export default function MesCongesRh() {
       id: "employees",
       title: "Solde restant",
       value: String(summary.remaining ?? 0),
-      subtitle: `${summary.total ?? 30} jours annuels`,
+      subtitle: `Sur ${summary.total ?? 0} jours en ${summary.year ?? new Date().getFullYear()}`,
     },
     {
       id: "projets",
@@ -61,7 +67,7 @@ export default function MesCongesRh() {
       id: "filiales",
       title: "Jours validés",
       value: String(summary.used ?? 0),
-      subtitle: `Sur ${summary.total ?? 30} jours`,
+      subtitle: `Sur ${summary.total ?? 0} jours`,
     },
   ];
 
@@ -86,6 +92,10 @@ export default function MesCongesRh() {
             <DashboardKpi key={stat.id} stat={stat} index={index} />
           ))}
         </div>
+      ) : null}
+
+      {!loading ? (
+        <LeaveBalancesList balances={summary.balances} year={summary.year} />
       ) : null}
 
       {loading ? (

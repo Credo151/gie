@@ -90,6 +90,69 @@ export async function updateCompanyModules(id, modules) {
   return handleResponse(res);
 }
 
+/** Renvoie l'e-mail d'accès (admin de l'entreprise par défaut, ou `userId`). */
+export async function resendCompanyCredentials(id, userId) {
+  const res = await apiFetch(`${API_BASE_URL}/admin/companies/${id}/resend-credentials`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(userId ? { userId } : {}),
+  });
+  return handleResponse(res);
+}
+
+/** Clients proches de leur plafond d'employés, ou qui l'ont atteint, dépassé ou sont bloqués. */
+export async function getQuotaAlerts() {
+  const res = await apiFetch(`${API_BASE_URL}/admin/companies/quota-alerts`);
+  const data = await handleResponse(res);
+  return Array.isArray(data) ? data : [];
+}
+
+/** Effectif facturable du groupe (pic du mois, quota du siège, tolérance, surplus). */
+export async function getCompanyEmployeeUsage(id) {
+  const res = await apiFetch(`${API_BASE_URL}/admin/companies/${id}/employee-usage`);
+  return handleResponse(res);
+}
+
+/** `quota` vide ou null = illimité. Uniquement sur le siège ou une entreprise autonome. */
+export async function updateCompanyEmployeeQuota(id, quota) {
+  const res = await apiFetch(`${API_BASE_URL}/admin/companies/${id}/employee-usage`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ quota }),
+  });
+  return handleResponse(res);
+}
+
+/** Effectif déclaré (tranche), comparé aux employés facturables, et demande en attente. */
+export async function getDeclaredHeadcount(id) {
+  const res = await apiFetch(`${API_BASE_URL}/admin/companies/${id}/declared-headcount`);
+  return handleResponse(res);
+}
+
+/** Fixe l'effectif déclaré ; accepte la demande en attente si elle porte sur la même tranche. */
+export async function updateDeclaredHeadcount(id, employeeCount) {
+  const res = await apiFetch(`${API_BASE_URL}/admin/companies/${id}/declared-headcount`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ employeeCount }),
+  });
+  return handleResponse(res);
+}
+
+export async function rejectEmployeeCountRequest(id) {
+  const res = await apiFetch(`${API_BASE_URL}/admin/companies/${id}/declared-headcount/request`, {
+    method: "DELETE",
+  });
+  return handleResponse(res);
+}
+
+/** Demandes de changement d'effectif déclaré en attente. */
+export async function getEmployeeCountRequests() {
+  const res = await apiFetch(`${API_BASE_URL}/admin/companies/employee-count-requests`);
+  const data = await handleResponse(res);
+  return Array.isArray(data) ? data : [];
+}
+
 /** Active ou retire l'offre GIE + Quitus pour une entreprise. */
 export async function updateCompanyQuitusOffer(id, withQuitus) {
   const res = await apiFetch(`${API_BASE_URL}/admin/companies/${id}/quitus-offer`, {

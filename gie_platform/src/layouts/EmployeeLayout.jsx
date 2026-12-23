@@ -4,6 +4,7 @@ import EmployeeSidebar from "../components/navigation/EmployeeSidebar";
 import Topbar from "../components/navigation/Topbar";
 import { EMPLOYEE_MENU_ITEMS } from "../constants/employeeMenu";
 import { setDocumentTitle } from "../utils/documentTitle";
+import { useLanguage } from "../i18n/LanguageContext";
 import "../styles/dashboard.css";
 import "../styles/sidebar.css";
 import "../styles/topbar.css";
@@ -23,10 +24,11 @@ function pageLabelFromPath(pathname) {
 
 export default function EmployeeLayout() {
   const location = useLocation();
+  const { tr } = useLanguage();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const pageLabel = useMemo(
-    () => pageLabelFromPath(location.pathname),
-    [location.pathname],
+    () => tr(pageLabelFromPath(location.pathname)),
+    [location.pathname, tr],
   );
 
   useEffect(() => {

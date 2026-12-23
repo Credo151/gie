@@ -32,7 +32,14 @@ import {
   loginAccountLimiter,
   loginIpLimiter,
   passwordChangeLimiter,
+  passwordResetLimiter,
 } from "../middleware/rateLimits.js";
+import {
+  checkPasswordResetToken,
+  requestPasswordReset,
+  resetPassword,
+  verifyPasswordResetCode,
+} from "../services/passwordResetService.js";
 import { authenticate } from "../middleware/auth.js";
 import {
   PASSWORD_MIN_LENGTH,
@@ -451,6 +458,64 @@ router.post("/set-password", passwordChangeLimiter, async (req, res) => {
   return sendSession(res, await findUserById(userRow.id), {
     message: "Mot de passe défini avec succès",
   });
+});
+
+function sendResetError(res, err, fallback) {
+  return res.status(err.status || 500).json({
+    ...(err.code ? { code: err.code } : {}),
+    message: err.status ? err.message : fallback,
+  });
+}
+
+/** Mot de passe oublié — réponse identique que le compte existe ou non. */
+router.post("/forgot-password", passwordResetLimiter, async (req, res) => {
+  try {
+    await requestPasswordReset(req.body?.email, { ipAddress: req.ip });
+    return res.json({
+      ok: true,
+      message:
+        "Si cette adresse e-mail est associée à un compte, vous recevrez un code de vérification à 4 chiffres.",
+    });
+  } catch (err) {
+    return sendResetError(res, err, "Impossible d'envoyer le code");
+  }
+});
+
+router.post("/forgot-password/verify-code", passwordResetLimiter, async (req, res) => {
+  try {
+    return res.json(await verifyPasswordResetCode(req.body?.email, req.body?.code));
+  } catch (err) {
+    return sendResetError(res, err, "Impossible de vérifier le code");
+  }
+});
+
+router.post("/forgot-password/check-token", passwordResetLimiter, async (req, res) => {
+  try {
+    return res.json({ ok: true, ...(await checkPasswordResetToken(req.body?.token)) });
+  } catch (err) {
+    return sendResetError(res, err, "Lien invalide");
+  }
+});
+
+router.post("/forgot-password/reset", passwordResetLimiter, async (req, res) => {
+  try {
+    const { email } = await resetPassword(
+      {
+        token: req.body?.token,
+        newPassword: req.body?.newPassword,
+        confirmPassword: req.body?.confirmPassword,
+      },
+      { ipAddress: req.ip },
+    );
+    clearSessionCookie(res);
+    return res.json({
+      ok: true,
+      email,
+      message: "Mot de passe réinitialisé. Connectez-vous avec votre nouveau mot de passe.",
+    });
+  } catch (err) {
+    return sendResetError(res, err, "Impossible de réinitialiser le mot de passe");
+  }
 });
 
 router.post("/change-password", authenticate, passwordChangeLimiter, async (req, res) => {

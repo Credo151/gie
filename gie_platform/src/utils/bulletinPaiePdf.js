@@ -14,12 +14,6 @@ import {
 export async function downloadBulletinPaiePdf(bulletin, options = {}) {
   if (!bulletin) return;
 
-  const fiscalConfig = getFiscalConfig();
-  const template = resolveBulletinTemplate({ bulletin, fiscalConfig });
-  const payslip = buildPayslip(bulletin, { variant: template.variant });
-  const mention =
-    bulletin.mentionsBulletin || fiscalConfig.mentions?.bulletin?.trim() || "";
-
   let entreprise = options.entreprise || null;
   if (!entreprise) {
     try {
@@ -28,6 +22,22 @@ export async function downloadBulletinPaiePdf(bulletin, options = {}) {
       entreprise = null;
     }
   }
+
+  const baseFiscal = getFiscalConfig();
+  const fiscalConfig = entreprise?.fiscalGeneral
+    ? {
+        ...baseFiscal,
+        general: { ...baseFiscal.general, ...entreprise.fiscalGeneral },
+        mentions: {
+          ...baseFiscal.mentions,
+          ...(entreprise.mentionsBulletin ? { bulletin: entreprise.mentionsBulletin } : {}),
+        },
+      }
+    : baseFiscal;
+  const template = resolveBulletinTemplate({ bulletin, fiscalConfig });
+  const payslip = buildPayslip(bulletin, { variant: template.variant });
+  const mention =
+    bulletin.mentionsBulletin || fiscalConfig.mentions?.bulletin?.trim() || "";
 
   renderPayslipPdf(bulletin, payslip, template, mention, {
     entreprise,

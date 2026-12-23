@@ -8,6 +8,10 @@ import {
   syncEmployeeUserAccount,
 } from "./usersService.js";
 import { reserveNextMatricule } from "./companySettingsService.js";
+import { assertCanAddBillableEmployees, recordHeadcount } from "./headcountService.js";
+import { logActivity } from "./activityService.js";
+import { checkQuotaAlert } from "./quotaAlertService.js";
+import { isBillableStatut } from "../domain/headcount.js";
 import { sanitizeFileName, validateDocumentSource } from "../utils/fileUpload.js";
 
 const EMPLOYE_DOCUMENT_KEYS = ["contrat", "identite", "diplomes", "certificatMedical"];
@@ -167,8 +171,15 @@ export async function updateEmploye(id, companyId, payload) {
   }
 
   const email = fields.formData?.personnel?.email?.trim();
+  const becomesBillable =
+    !isBillableStatut(existingMapped.statut) && isBillableStatut(fields.statut);
+  const billableChanged =
+    isBillableStatut(existingMapped.statut) !== isBillableStatut(fields.statut);
 
   await tx(async (db) => {
+    if (becomesBillable) {
+      await assertCanAddBillableEmployees(db, companyId, 1);
+    }
     await db.run(
       `
       UPDATE employes SET
@@ -209,7 +220,15 @@ export async function updateEmploye(id, companyId, payload) {
         companyId,
       });
     }
+
+    if (billableChanged) {
+      await recordHeadcount(companyId, db);
+    }
   });
+
+  if (becomesBillable) {
+    await checkQuotaAlert(companyId);
+  }
 
   if (departementAvant !== departementApres) {
     await rangerContratsEmploye(companyId, employeId);
@@ -292,6 +311,7 @@ export async function deleteEmploye(id, companyId) {
     );
 
     await deleteEmployeeUserAccount(db, employeId, companyId);
+    await recordHeadcount(companyId, db);
   });
 
   return { id: employeId, deleted: true };
@@ -312,7 +332,8 @@ export async function createEmploye(companyId, payload) {
     ? normalizeEmployeDocuments({ ...payload.formData })
     : null;
 
-  const { employe, accountCredentials } = await tx(async (db) => {
+  const { employe, accountCredentials, quota } = await tx(async (db) => {
+    const quotaWarning = await assertCanAddBillableEmployees(db, companyId, 1);
     const matricule = await reserveNextMatricule(db, companyId);
 
     const formData = normalizedFormData
@@ -353,12 +374,23 @@ export async function createEmploye(companyId, payload) {
       fullName: payload.fullName,
       companyId,
     });
+    await recordHeadcount(companyId, db);
 
     return {
       employe: await getEmployeById(id, companyId, db),
       accountCredentials,
+      quota: quotaWarning,
     };
   });
+
+  if (quota) {
+    await logActivity({
+      type: "employee_quota_tolerance",
+      label: "Quota d'employés dépassé (tolérance)",
+      detail: `Entreprise #${companyId} : ${quota.count} employés pour ${quota.quota} prévus`,
+    });
+  }
+  await checkQuotaAlert(companyId);
 
   const mailResult = await sendEmployeeCredentialsEmail({
     to: accountCredentials.email,
@@ -382,6 +414,7 @@ export async function createEmploye(companyId, payload) {
       emailSimulated: Boolean(mailResult.simulated),
       emailError: mailResult.error || null,
     },
+    quota,
   };
 }
 

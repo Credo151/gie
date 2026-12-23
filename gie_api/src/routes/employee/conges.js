@@ -1,7 +1,5 @@
 import { Router } from "express";
 import { authenticate, requireEmployee } from "../../middleware/auth.js";
-import { requireResolvedCompanyId } from "../../utils/companyScope.js";
-import { assertCompanyActive } from "../../services/companiesService.js";
 import { getEmployeById } from "../../services/employesService.js";
 import {
   createConge,
@@ -9,26 +7,16 @@ import {
   listConges,
   cancelCongeForEmploye,
 } from "../../services/congesService.js";
+import {
+  getEmployeLeaveBalances,
+  listLeaveTypes,
+  parseYear,
+} from "../../services/leaveTypesService.js";
+import { resolveEmployeeContext } from "./context.js";
 
 const router = Router();
 
 router.use(authenticate, requireEmployee);
-
-async function resolveEmployeeContext(req, res) {
-  try {
-    const companyId = await requireResolvedCompanyId(req);
-    await assertCompanyActive(companyId);
-    const employeeId = Number(req.user.employeeId);
-    if (!employeeId || Number.isNaN(employeeId)) {
-      res.status(403).json({ message: "Fiche employé non liée au compte" });
-      return null;
-    }
-    return { companyId, employeeId };
-  } catch (err) {
-    res.status(err.status || 400).json({ message: err.message });
-    return null;
-  }
-}
 
 /**
  * @openapi
@@ -112,6 +100,53 @@ router.post("/", async (req, res) => {
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
+});
+
+/**
+ * @openapi
+ * /api/employee/conges/types:
+ *   get:
+ *     tags: [Mes congés]
+ *     summary: Types de congés proposés par l'entreprise
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Types actifs (libellé, quota annuel ou null si hors quota, report maximum)
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+router.get("/types", async (req, res) => {
+  const ctx = await resolveEmployeeContext(req, res);
+  if (!ctx) return undefined;
+  return res.json(await listLeaveTypes(ctx.companyId, { activeOnly: true }));
+});
+
+/**
+ * @openapi
+ * /api/employee/conges/soldes:
+ *   get:
+ *     tags: [Mes congés]
+ *     summary: Mes soldes de congés par type pour une année
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: annee
+ *         schema: { type: integer }
+ *     responses:
+ *       200:
+ *         description: "{ annee, types: [{ label, available, used, pending, remaining, carryOver, unlimited }], summary }"
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+router.get("/soldes", async (req, res) => {
+  const ctx = await resolveEmployeeContext(req, res);
+  if (!ctx) return undefined;
+  const conges = await listConges(ctx.companyId, { employeId: ctx.employeeId });
+  return res.json(
+    await getEmployeLeaveBalances(ctx.companyId, ctx.employeeId, conges, parseYear(req.query.annee)),
+  );
 });
 
 /**

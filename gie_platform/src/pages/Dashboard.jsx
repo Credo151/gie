@@ -20,6 +20,7 @@ import {
   SCOPE_LEVEL_GROUP,
   SUBSIDIARY_CONTEXT_EVENT,
 } from "../services/subsidiaryContext";
+import { useLanguage } from "../i18n/LanguageContext";
 
 /** Pages ouvertes depuis les cartes et la liste « À traiter ». */
 const CIBLES = {
@@ -48,6 +49,7 @@ const avecCouleurs = (donnees, couleurs) =>
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { tr } = useLanguage();
   const [resume, setResume] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -87,6 +89,8 @@ export default function Dashboard() {
     };
   }, []);
 
+  const [santeDepliee, setSanteDepliee] = useState(false);
+
   const ouvrir = (cible) => {
     const chemin = CIBLES[cible];
     if (chemin) navigate(chemin);
@@ -109,7 +113,7 @@ export default function Dashboard() {
           role="alert"
           className="m-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-medium text-rose-700"
         >
-          {error}
+          {tr(error)}
         </p>
       ) : null}
 
@@ -130,38 +134,40 @@ export default function Dashboard() {
 
       {montrerSante ? (
         <Panel
-          title={
+          title={tr(
             niveau === "mother"
               ? "État de santé · entreprise mère"
-              : "État de santé du groupe"
-          }
+              : "État de santé du groupe",
+          )}
           delay={200}
           action={
             entitesSante.length > APERCU_SANTE_DASHBOARD ? (
               <button
                 type="button"
-                onClick={() => navigate(`${RH_BASE}/vue-groupe`)}
+                onClick={() => setSanteDepliee((v) => !v)}
                 className="dashboard-voir-plus"
+                aria-expanded={santeDepliee}
               >
-                Voir plus
+                {tr(santeDepliee ? "Voir moins" : "Voir plus")}
               </button>
             ) : null
           }
         >
           <GroupHealthPanel
             entites={entitesSante}
+            deplie={santeDepliee}
             holdingNom={
               niveau === "mother"
                 ? contexte?.motherName || ""
                 : resume.holdingNom || ""
             }
-            titre={
+            titre={tr(
               niveau === "mother"
                 ? `Filiales rattachées à « ${contexte?.motherName || "cette entreprise mère"} ».`
                 : entitesSante.some((e) => e.role === "mere")
                   ? `État de santé « ${resume.holdingNom || "groupe"} » — siège et entreprises mères.`
-                  : `État de santé « ${resume.holdingNom || "groupe"} » — siège et filiales.`
-            }
+                  : `État de santé « ${resume.holdingNom || "groupe"} » — siège et filiales.`,
+            )}
             onNavigate={navigate}
           />
         </Panel>
@@ -171,7 +177,7 @@ export default function Dashboard() {
         <div className="grid gap-4 xl:grid-cols-3">
           {graphiques.chiffreAffaires ? (
             <Panel
-              title={`Chiffre d'affaires par mois · ${resume.annee}`}
+              title={tr(`Chiffre d'affaires par mois · ${resume.annee}`)}
               className="xl:col-span-2"
               delay={420}
             >
@@ -180,7 +186,7 @@ export default function Dashboard() {
           ) : null}
 
           <Panel
-            title="À traiter"
+            title={tr("À traiter")}
             delay={500}
             action={
               resume.aTraiter.length ? (
@@ -195,12 +201,12 @@ export default function Dashboard() {
 
           {resume.comptabilitePaie ? (
             <Panel
-              title={`Paie · écritures comptables · ${resume.comptabilitePaie.periode}`}
+              title={tr(`Paie · écritures comptables · ${resume.comptabilitePaie.periode}`)}
               className="xl:col-span-3"
               delay={540}
               action={
                 <button type="button" onClick={() => ouvrir("paie")} className="dashboard-voir-plus">
-                  Voir les bulletins
+                  {tr("Voir les bulletins")}
                 </button>
               }
             >
@@ -209,33 +215,33 @@ export default function Dashboard() {
           ) : null}
 
           {graphiques.effectifs ? (
-            <Panel title="Équipe par département" delay={580}>
+            <Panel title={tr("Équipe par département")} delay={580}>
               <Repartition
                 donnees={graphiques.effectifs}
-                unite="employés"
-                vide="Aucun employé enregistré."
+                unite={tr("employés")}
+                vide={tr("Aucun employé enregistré.")}
               />
             </Panel>
           ) : null}
 
           {graphiques.projets ? (
-            <Panel title="Projets" delay={660}>
+            <Panel title={tr("Projets")} delay={660}>
               <Repartition
                 donnees={avecCouleurs(graphiques.projets.parStatut, COULEURS_PROJETS)}
-                unite="projets"
-                vide="Aucun projet pour le moment."
+                unite={tr("projets")}
+                vide={tr("Aucun projet pour le moment.")}
               />
               <AvancementTaches taches={graphiques.projets.taches} />
             </Panel>
           ) : null}
 
           {graphiques.tickets ? (
-            <Panel title="Support client" delay={740}>
+            <Panel title={tr("Support client")} delay={740}>
               <Repartition
                 variante="barres"
                 donnees={avecCouleurs(graphiques.tickets, COULEURS_TICKETS)}
-                unite="tickets"
-                vide="Aucun ticket d'assistance."
+                unite={tr("tickets")}
+                vide={tr("Aucun ticket d'assistance.")}
               />
             </Panel>
           ) : null}
