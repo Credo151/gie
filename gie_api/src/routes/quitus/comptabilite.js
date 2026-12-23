@@ -12,11 +12,13 @@ import {
   requireCompanyStaff,
 } from "../../middleware/auth.js";
 import { PLATFORM_STAFF_ROLES } from "../../constants/roles.js";
+import { getCompanyQuitusLink } from "../../services/companiesService.js";
 import {
   getResumeGie,
   getResumeGieTiers,
   listQuitusSocietes,
 } from "../../services/quitusClient.js";
+import { requireResolvedCompanyId } from "../../utils/companyScope.js";
 
 const router = Router();
 
@@ -28,25 +30,50 @@ function requireLecteurQuitus(req, res, next) {
 
 router.use(authenticate, requireLecteurQuitus);
 
+/** Société Quitus liée à l'entreprise de la requête, ou null (GIE seul, pas encore liée, pas d'entreprise). */
+async function societeQuitusLiee(req) {
+  let companyId;
+  try {
+    companyId = await requireResolvedCompanyId(req);
+  } catch {
+    return null;
+  }
+  const lien = await getCompanyQuitusLink(companyId).catch(() => null);
+  return lien?.withQuitus && lien.societeId ? String(lien.societeId) : null;
+}
+
+async function exigerSocieteLiee(req, res, next) {
+  const liee = await societeQuitusLiee(req);
+  if (!liee || liee !== String(req.params.id)) {
+    return res.status(403).json({
+      message: "Ce dossier Quitus n'est pas lié à votre entreprise",
+    });
+  }
+  return next();
+}
+
 /**
  * @openapi
  * /api/quitus/societes:
  *   get:
  *     tags: [Quitus]
- *     summary: Liste des sociétés Quitus (compte service)
- *     description: Accessible avant association pour permettre « Associer Quitus ».
+ *     summary: Société Quitus liée à l'entreprise connectée
+ *     description: Zéro ou une société. Jamais celles des autres entreprises, même pour le staff plateforme.
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Sociétés visibles en lecture
+ *         description: Liste vide, ou la seule société liée
  *       503:
  *         description: Variables QUITUS_* manquantes
  */
-router.get("/societes", async (_req, res) => {
+router.get("/societes", async (req, res) => {
   try {
+    const liee = await societeQuitusLiee(req);
+    if (!liee) return res.json([]);
     const data = await listQuitusSocietes();
-    return res.json(data);
+    const liste = Array.isArray(data) ? data : data?.items || data?.societes || [];
+    return res.json(liste.filter((s) => String(s?.id ?? "") === liee));
   } catch (err) {
     return res.status(err.status || 502).json({
       message: err.message || "Erreur Quitus",
@@ -78,7 +105,7 @@ router.use(requireCompanyQuitusOffer);
  *       503:
  *         description: Variables QUITUS_* manquantes
  */
-router.get("/societes/:id/resume-gie", async (req, res) => {
+router.get("/societes/:id/resume-gie", exigerSocieteLiee, async (req, res) => {
   try {
     const data = await getResumeGie(req.params.id);
     return res.json(data);
@@ -110,7 +137,7 @@ router.get("/societes/:id/resume-gie", async (req, res) => {
  *       503:
  *         description: Variables QUITUS_* manquantes
  */
-router.get("/societes/:id/resume-gie-tiers", async (req, res) => {
+router.get("/societes/:id/resume-gie-tiers", exigerSocieteLiee, async (req, res) => {
   try {
     const data = await getResumeGieTiers(req.params.id);
     return res.json(data);

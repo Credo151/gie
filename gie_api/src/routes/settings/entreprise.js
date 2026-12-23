@@ -10,9 +10,7 @@ import { requestEmployeeCountChange } from "../../services/employeeCountService.
 import { requireResolvedCompanyId } from "../../utils/companyScope.js";
 import {
   assertCompanyActive,
-  clearCompanyQuitusLink,
   getCompanyQuitusLink,
-  setCompanyQuitusLink,
   syncModulesFromQuitusGie,
 } from "../../services/companiesService.js";
 import { getQuitusGieStatus } from "../../services/quitusClient.js";
@@ -236,30 +234,20 @@ router.get("/documents/:docKey", async (req, res) => {
  *         description: withQuitus, societeId, link
  *   put:
  *     tags: [Paramètres entreprise]
- *     summary: Lier une société Quitus à l'entreprise GIE
+ *     summary: Refusé — le lien Quitus est posé automatiquement par la demande GIE + Quitus
  *     security:
  *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [societeId]
- *             properties:
- *               societeId: { type: string }
- *               legalName: { type: string }
  *     responses:
- *       200:
- *         description: Lien enregistré
+ *       403:
+ *         description: Association manuelle impossible
  *   delete:
  *     tags: [Paramètres entreprise]
- *     summary: Dissocier la société Quitus
+ *     summary: Refusé — le lien Quitus ne se retire pas depuis GIE
  *     security:
  *       - bearerAuth: []
  *     responses:
- *       200:
- *         description: Lien retiré
+ *       403:
+ *         description: Dissociation manuelle impossible
  */
 router.get("/quitus", async (req, res) => {
   const companyId = await getCompanyId(req, res);
@@ -279,20 +267,12 @@ router.get("/quitus", async (req, res) => {
   }
 });
 
-router.put("/quitus", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
-  const companyId = await getCompanyId(req, res);
-  if (companyId == null) return undefined;
-  try {
-    const link = await setCompanyQuitusLink(
-      companyId,
-      req.body || {},
-      await auditFromRequest(req),
-    );
-    return res.json(link);
-  } catch (err) {
-    return res.status(err.status || 500).json({ message: err.message });
-  }
-});
+const LIEN_AUTOMATIQUE =
+  "Le dossier Quitus est lié automatiquement par la demande GIE + Quitus : il ne se choisit pas ici.";
+
+router.put("/quitus", requireRole(...COMPANY_STAFF_ROLES), (_req, res) =>
+  res.status(403).json({ message: LIEN_AUTOMATIQUE }),
+);
 
 router.post("/quitus/sync-modules", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
   const companyId = await getCompanyId(req, res);
@@ -308,19 +288,9 @@ router.post("/quitus/sync-modules", requireRole(...COMPANY_STAFF_ROLES), async (
   }
 });
 
-router.delete("/quitus", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
-  const companyId = await getCompanyId(req, res);
-  if (companyId == null) return undefined;
-  try {
-    const link = await clearCompanyQuitusLink(
-      companyId,
-      await auditFromRequest(req),
-    );
-    return res.json(link);
-  } catch (err) {
-    return res.status(err.status || 500).json({ message: err.message });
-  }
-});
+router.delete("/quitus", requireRole(...COMPANY_STAFF_ROLES), (_req, res) =>
+  res.status(403).json({ message: LIEN_AUTOMATIQUE }),
+);
 
 /**
  * @openapi

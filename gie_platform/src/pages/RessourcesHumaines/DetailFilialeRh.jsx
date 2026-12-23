@@ -22,7 +22,6 @@ import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
 import CompanyKycDocumentsField from "../../components/features/entreprise/CompanyKycDocumentsField";
 import SubsidiaryModulesPanel from "../../components/features/ressources-humaines/SubsidiaryModulesPanel";
-import SubsidiaryQuitusLinkPanel from "../../components/features/ressources-humaines/SubsidiaryQuitusLinkPanel";
 import {
   getGroupOverview,
   getSubsidiaryDetail,
@@ -376,22 +375,6 @@ export default function DetailFilialeRh() {
               if (updated) {
                 setFiliale((current) => ({ ...current, ...updated }));
               }
-              reloadFiliale();
-            }}
-          />
-
-          <SubsidiaryQuitusLinkPanel
-            filiale={filiale}
-            holdingWithQuitus={holdingWithQuitus}
-            onSaved={(nextLien) => {
-              setFiliale((current) =>
-                current
-                  ? {
-                      ...current,
-                      quitusSocieteId: nextLien?.societeId || "",
-                    }
-                  : current,
-              );
               reloadFiliale();
             }}
           />

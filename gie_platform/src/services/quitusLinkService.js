@@ -1,7 +1,7 @@
 /**
  * Lien Entreprise GIE ↔ Société Quitus.
  *
- * - Persistance API : GET/PUT/DELETE /settings/entreprise/quitus
+ * - Lecture API : GET /settings/entreprise/quitus (le lien est posé par la demande GIE + Quitus)
  * - Cache localStorage pour l’UI (topbar, pages compta)
  */
 
@@ -250,50 +250,6 @@ export async function fetchLienQuitus(companyId = getGieCompanyId()) {
 }
 
 /**
- * @param {SocieteQuitusVue} societe
- * @param {string} [companyId]
- * @returns {Promise<LienQuitus>}
- */
-export async function saveLienQuitus(societe, companyId = getGieCompanyId()) {
-  const id = companyId ? String(companyId) : getGieCompanyId();
-  if (!id) {
-    throw new Error("Aucune entreprise GIE active pour enregistrer le lien Quitus.");
-  }
-  if (!societe?.id) {
-    throw new Error("Choisissez une société Quitus.");
-  }
-
-  /** @type {LienQuitus} */
-  const lien = {
-    companyId: id,
-    societeId: String(societe.id),
-    legalName: societe.legalName || "",
-    currencyCode: societe.currencyCode || "",
-    countryCode: societe.countryCode || "",
-    groupeId: societe.groupeId || "",
-    groupeLibelle: societe.groupeLibelle || "",
-    filialeCode: societe.filialeCode || "",
-    filialeNom: societe.filialeNom || "",
-    linkedAt: new Date().toISOString(),
-  };
-
-  if (!USE_MOCK_JSON) {
-    const data = await apiQuitusLink("PUT", lien, id);
-    const fromApi = mapApiLink(data, id) || lien;
-    persistLocal(fromApi);
-    try {
-      await authService.refreshSession();
-    } catch {
-      /* session refresh best-effort */
-    }
-    return fromApi;
-  }
-
-  persistLocal(lien);
-  return enrichirLienQuitus(lien);
-}
-
-/**
  * Ré-aligne les modules GIE sur Quitus GET …/gie.
  * @param {string} [companyId] — scope filiale (x-company-id)
  */
@@ -321,27 +277,6 @@ export async function syncModulesQuitus(companyId = "") {
     /* ignore */
   }
   return data;
-}
-
-/**
- * @param {string} [companyId]
- */
-export async function clearLienQuitus(companyId = getGieCompanyId()) {
-  const id = companyId ? String(companyId) : getGieCompanyId();
-  if (!id) return;
-  if (!USE_MOCK_JSON) {
-    await apiQuitusLink("DELETE", null, id);
-  }
-  clearLocal(id);
-}
-
-/** Ids des sociétés Quitus déjà associées à une entreprise GIE (toutes entreprises). */
-export function getSocieteIdsLiees() {
-  return new Set(
-    Object.values(lireLiens())
-      .map((lien) => String(lien?.societeId || ""))
-      .filter(Boolean),
-  );
 }
 
 /** Société Quitus liée à l’entreprise GIE courante (id seul). */
