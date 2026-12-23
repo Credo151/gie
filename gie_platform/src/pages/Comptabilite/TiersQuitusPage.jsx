@@ -15,29 +15,13 @@ import {
   Users,
 } from "lucide-react";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
-import {
-  formatMontantQuitus,
-  getResumeGieTiers,
-  listQuitusSocietes,
-} from "../../services/quitusService";
-import { getSocieteIdLiee } from "../../services/quitusLinkService";
-import {
-  optionsSocietesCompta,
-  perimetreSocietesQuitus,
-  societeIdPourContexteCompta,
-  societeSiegePourResume,
-} from "../../services/quitusComptaScope";
-import {
-  SUBSIDIARY_CONTEXT_EVENT,
-} from "../../services/subsidiaryContext";
+import { formatMontantQuitus, getResumeGieTiers } from "../../services/quitusService";
+import useSocieteQuitusLiee, {
+  MESSAGE_SANS_DOSSIER,
+} from "../../hooks/useSocieteQuitusLiee";
 import "../../styles/ressources-humaines.css";
 import "../../styles/comptabilite.css";
 
-const STORAGE_KEY = "gie_quitus_societe_id";
-
-function lireSocieteInitiale() {
-  return localStorage.getItem(STORAGE_KEY) || getSocieteIdLiee() || "";
-}
 const PAGE_SIZES = [10, 25, 50];
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -83,23 +67,8 @@ function TiersSkeleton() {
   );
 }
 
-/**
- * @param {{
- *   kind: "clients" | "fournisseurs",
- *   societeIdFixe?: string,
- *   societeNom?: string,
- *   masquerSelecteur?: boolean,
- *   filAriane?: { label: string, to?: string, current?: boolean }[],
- * }} props
- */
-export default function TiersQuitusPage({
-  kind,
-  societeIdFixe = "",
-  societeNom = "",
-  masquerSelecteur = false,
-  filAriane,
-}) {
-  const societeImposee = Boolean(societeIdFixe);
+/** @param {{ kind: "clients" | "fournisseurs" }} props */
+export default function TiersQuitusPage({ kind }) {
   const isClients = kind === "clients";
   const titre = isClients ? "Clients" : "Fournisseurs";
   const sousTitre = isClients
@@ -107,85 +76,21 @@ export default function TiersQuitusPage({
     : "Dettes fournisseurs et avances — lecture seule Quitus";
   const IconKind = isClients ? Users : Building2;
 
-  const [societes, setSocietes] = useState([]);
-  const [societeId, setSocieteId] = useState(() => societeIdFixe || lireSocieteInitiale());
+  const {
+    societe,
+    chargement: loadingList,
+    erreur: erreurSociete,
+    recharger,
+  } = useSocieteQuitusLiee();
+  const societeId = societe ? String(societe.id) : "";
   const [payload, setPayload] = useState(null);
-  const [loadingList, setLoadingList] = useState(!societeIdFixe);
   const [loadingTiers, setLoadingTiers] = useState(false);
-  const [error, setError] = useState("");
-  const [reloadToken, setReloadToken] = useState(0);
+  const [erreurTiers, setErreurTiers] = useState("");
   const [recherche, setRecherche] = useState("");
   const [filtre, setFiltre] = useState("all");
   const [tri, setTri] = useState("net-desc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-
-  const [scopeTick, setScopeTick] = useState(0);
-
-  useEffect(() => {
-    const refresh = () => setScopeTick((n) => n + 1);
-    window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, refresh);
-    return () => window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, refresh);
-  }, []);
-
-  useEffect(() => {
-    if (societeImposee) {
-      setSocieteId(String(societeIdFixe));
-      setLoadingList(false);
-      setError("");
-      return undefined;
-    }
-
-    let cancelled = false;
-    setLoadingList(true);
-    setError("");
-
-    listQuitusSocietes()
-      .then((list) => {
-        if (cancelled) return;
-        const liee = getSocieteIdLiee();
-        const perimetre = liee ? perimetreSocietesQuitus(list, liee) : [];
-        const options = optionsSocietesCompta(perimetre);
-        setSocietes(options);
-        if (!options.length) {
-          setSocieteId("");
-          setPayload(null);
-          setError(
-            liee
-              ? "Aucune société comptable dans le périmètre lié à cette entreprise."
-              : "Associez d’abord une société Quitus à cette entreprise.",
-          );
-          return;
-        }
-        const choisi =
-          societeIdPourContexteCompta(options) ||
-          societeSiegePourResume(options, liee);
-        setSocieteId(choisi);
-        if (choisi) localStorage.setItem(STORAGE_KEY, choisi);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(err.message || "Erreur au chargement des sociétés Quitus");
-        setSocietes([]);
-        setPayload(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingList(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadToken, societeImposee, societeIdFixe, scopeTick]);
-
-  useEffect(() => {
-    if (societeImposee || !societes.length) return;
-    const choisi = societeIdPourContexteCompta(societes);
-    if (choisi && choisi !== societeId) {
-      setSocieteId(choisi);
-      localStorage.setItem(STORAGE_KEY, choisi);
-    }
-  }, [scopeTick, societes, societeId, societeImposee]);
 
   const loadTiers = useCallback(async (id) => {
     if (!id) {
@@ -193,33 +98,33 @@ export default function TiersQuitusPage({
       return;
     }
     setLoadingTiers(true);
-    setError("");
+    setErreurTiers("");
     try {
       setPayload(await getResumeGieTiers(id));
     } catch (err) {
       setPayload(null);
-      setError(err.message || "Erreur au chargement des tiers Quitus");
+      setErreurTiers(err.message || "Erreur au chargement des tiers Quitus");
     } finally {
       setLoadingTiers(false);
     }
   }, []);
 
   useEffect(() => {
-    if (!societeId || loadingList) return undefined;
+    if (loadingList) return;
     loadTiers(societeId);
-    return undefined;
   }, [societeId, loadingList, loadTiers]);
 
+  const error =
+    erreurSociete ||
+    (!loadingList && !societe ? MESSAGE_SANS_DOSSIER : "") ||
+    erreurTiers;
+
   const actualiser = () => {
-    if (societeImposee) {
-      if (societeId) loadTiers(societeId);
+    if (!societeId) {
+      recharger();
       return;
     }
-    if (societes.length === 0 || error) {
-      setReloadToken((n) => n + 1);
-      return;
-    }
-    if (societeId) loadTiers(societeId);
+    loadTiers(societeId);
   };
 
   const busy = loadingList || loadingTiers;
@@ -324,12 +229,10 @@ export default function TiersQuitusPage({
   return (
     <div className="rh-dashboard compta-dashboard">
       <BreadcrumbTrail
-        items={
-          filAriane || [
-            { label: "Finance", to: "/admin/comptabilite/tableau-de-bord" },
-            { label: titre, current: true },
-          ]
-        }
+        items={[
+          { label: "Finance", to: "/admin/comptabilite/tableau-de-bord" },
+          { label: titre, current: true },
+        ]}
       />
 
       <header className="compta-dashboard__header">
@@ -339,14 +242,8 @@ export default function TiersQuitusPage({
         </div>
 
         <div className="compta-dashboard__toolbar">
-          <span className="compta-chip" title="Pilotée via Entreprise / Filiale en haut">
-            {masquerSelecteur
-              ? societeNom || "Société du périmètre"
-              : societes.find((s) => String(s.id) === String(societeId))
-                ? societeLabel(
-                    societes.find((s) => String(s.id) === String(societeId)),
-                  )
-                : societeNom || "Société du périmètre"}
+          <span className="compta-chip" title="Dossier Quitus de votre entreprise">
+            {societe ? societeLabel(societe) : "Aucun dossier"}
           </span>
 
           <button

@@ -7,11 +7,7 @@
 
 import authService from "./authService";
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import {
-  enrichirLienQuitus,
-  normaliserSocieteQuitus,
-} from "./quitusCatalogueMock";
-import { listQuitusSocietes } from "./quitusService";
+import { enrichirLienQuitus } from "./quitusCatalogueMock";
 
 /** Map companyId GIE → lien Quitus. */
 const STORAGE_LINKS = "gie_quitus_company_links";
@@ -162,30 +158,6 @@ export function getGieCompanyId() {
   const user = authService.getUser();
   const id = user?.companyId;
   return id == null || id === "" ? "" : String(id);
-}
-
-/**
- * Liste des sociétés Quitus proposées pour le rattachement.
- * Liste vide = état légitime (pas de dossier pour ce tenant) — jamais de
- * fallback vers le mock K-POLYGONE (autre groupe).
- * @returns {Promise<SocieteQuitusVue[]>}
- */
-export async function listSocietesQuitusPourLien() {
-  if (USE_MOCK_JSON) {
-    // Mode mock : pas d'injection cross-tenant (Ezeck ≠ K-POLYGONE).
-    return [];
-  }
-  try {
-    const liste = await listQuitusSocietes();
-    if (!Array.isArray(liste) || liste.length === 0) {
-      return [];
-    }
-    const parId = new Map(liste.map((item) => [String(item.id || ""), item]));
-    return liste.map((item) => normaliserSocieteQuitus(item, parId));
-  } catch {
-    // Erreur réseau / Quitus down → liste vide, pas le catalogue démo KP.
-    return [];
-  }
 }
 
 /**

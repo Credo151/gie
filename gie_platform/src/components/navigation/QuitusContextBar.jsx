@@ -95,9 +95,9 @@ export default function QuitusContextBar({ className }) {
         <Link
           to="/admin/parametres/entreprise?tab=quitus"
           className="inline-flex h-8 items-center rounded-md border border-slate-300 bg-white px-2.5 text-[12px] font-bold leading-none text-slate-700 no-underline transition-colors hover:bg-slate-50 sm:h-9 sm:px-3 sm:text-[13px]"
-          title="Rattacher un dossier comptable Quitus (action GIE, pas une demande)"
+          title="Le dossier Quitus sera relié automatiquement après validation de la demande Quitus"
         >
-          Relier Quitus
+          Quitus en attente
         </Link>
       </div>
     );

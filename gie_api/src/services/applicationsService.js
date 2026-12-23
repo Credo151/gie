@@ -714,17 +714,6 @@ export async function approveApplication(
     } catch {
       // Lien best-effort : le compte admin est déjà créé.
     }
-
-    // Matérialise les filiales Quitus en filiales GIE (bandeau / Finance).
-    try {
-      const { syncQuitusFiliales } = await import("./groupService.js");
-      const holding = await getCompanyById(result.company.id);
-      if (holding?.companyType === "holding") {
-        await syncQuitusFiliales(holding);
-      }
-    } catch {
-      // Sync filiales best-effort.
-    }
   }
 
   // « Quitus + GIE » choisi à l'inscription mais société pas encore reliée à Quitus :
