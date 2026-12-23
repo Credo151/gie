@@ -332,3 +332,19 @@ export async function envoyerFactureQuitus(facture) {
   if (texte(facture.libelle)) payload.libelle = texte(facture.libelle);
   return quitusIngestFetch("/api/comptabilite/internal/gie/factures", payload);
 }
+
+/**
+ * GIE → Quitus : synchronise l'identité de l'entreprise (nom, téléphone, e-mail, NIF)
+ * lorsqu'elle est modifiée dans GIE. Le pays ne change pas après création.
+ * @param {{ gieCompanyId: string|number, companyName?: string, companyPhone?: string, companyEmail?: string, taxId?: string }} identite
+ */
+export async function synchroniserIdentiteQuitus(identite) {
+  const payload = {
+    gieCompanyId: texte(identite.gieCompanyId),
+  };
+  if (texte(identite.companyName)) payload.companyName = texte(identite.companyName);
+  if (texte(identite.companyPhone)) payload.companyPhone = compactTelephone(identite.companyPhone);
+  if (texte(identite.companyEmail)) payload.companyEmail = texte(identite.companyEmail);
+  if (texte(identite.taxId)) payload.taxId = texte(identite.taxId);
+  return quitusIngestFetch("/api/plateforme/internal/gie/societes/identite", payload);
+}

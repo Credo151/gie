@@ -15,13 +15,15 @@ import { countryToIso2 } from "../utils/countryNames.js";
 import {
   demanderSocieteQuitus,
   enregistrerTiersQuitus,
+  envoyerFactureQuitus,
   isQuitusErreurRejouable,
   retirerTiersQuitus,
 } from "./quitusClient.js";
 
 const KIND_TIERS = "tiers";
 const KIND_DEMANDE = "demande_quitus";
-const KINDS_FILE = [KIND_TIERS, KIND_DEMANDE];
+const KIND_FACTURE = "facture";
+const KINDS_FILE = [KIND_TIERS, KIND_DEMANDE, KIND_FACTURE];
 const INTERVALLE_FILE_MS = 5 * 60_000;
 const TAILLE_LOT_FILE = 100;
 
@@ -91,6 +93,9 @@ async function envoyerTiers(payload) {
 async function envoyerLigne(kind, payload) {
   if (kind === KIND_DEMANDE) {
     return demanderSocieteQuitus(payload);
+  }
+  if (kind === KIND_FACTURE) {
+    return envoyerFactureQuitus(payload);
   }
   return envoyerTiers(payload);
 }
@@ -165,6 +170,92 @@ export async function transmettreDemandeQuitus(companyId, demande) {
       status: err.status ?? null,
       detail: err.payload ?? null,
     };
+  }
+}
+
+function dateVersIso(valeur) {
+  const s = String(valeur || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const fr = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (fr) return `${fr[3]}-${fr[2]}-${fr[1]}`;
+  return new Date().toISOString().slice(0, 10);
+}
+
+function parseMontantFacture(s) {
+  if (s == null || s === "") return 0;
+  const t = String(s).replace(/[^\d.,-]/g, "").replace(/,/g, ".");
+  const n = parseFloat(t);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * Envoie une facture GIE validée vers Quitus (écriture en brouillon dans VENTES).
+ * Ne lève jamais d'erreur. 409/503/réseau → file d'attente `quitus_outbox` (`facture`).
+ */
+export async function synchroniserFactureQuitus(companyId, facture) {
+  try {
+    const link = await getCompanyQuitusLink(companyId);
+    if (!link.withQuitus || !link.societeId) {
+      return { etat: "non_relie" };
+    }
+
+    const lignes = Array.isArray(facture.lignes) ? facture.lignes : [];
+    let totalTva = 0;
+    let totalTtc = 0;
+    if (lignes.length > 0) {
+      let htBrut = 0;
+      for (const row of lignes) {
+        const ht = parseMontantFacture(row.quantite) * parseMontantFacture(row.prixUnitaire ?? row.prix);
+        const tvaPct = parseMontantFacture(row.tva ?? row.taxe);
+        htBrut += ht;
+        totalTva += ht * (tvaPct / 100);
+      }
+      const rabais = parseMontantFacture(facture.rabaisFcfa);
+      totalTtc = Math.max(0, htBrut + totalTva - rabais);
+    } else {
+      totalTtc = Math.max(0, parseMontantFacture(facture.total));
+    }
+
+    totalTtc = Math.round(totalTtc * 100) / 100;
+    totalTva = Math.round(totalTva * 100) / 100;
+    const totalHt = Math.round((totalTtc - totalTva) * 100) / 100;
+    if (totalTtc <= 0) {
+      return { etat: "ignoree_montant_nul" };
+    }
+
+    const gieFactureId = `fac-${facture.id}`;
+    const payload = {
+      quitusSocieteId: String(link.societeId),
+      gieFactureId,
+      sens: "vente",
+      numero: String(facture.facture || facture.nom || gieFactureId),
+      dateEmission: dateVersIso(facture.date),
+      tiersNom: String(facture.client || "Client GIE"),
+      totalHt,
+      totalTva,
+      totalTtc,
+      libelle: String(facture.description || facture.nom || "").trim() || undefined,
+    };
+
+    try {
+      const reponse = await envoyerFactureQuitus(payload);
+      await supprimerDeFile(companyId, KIND_FACTURE, gieFactureId);
+      return reponse;
+    } catch (err) {
+      if (isQuitusErreurRejouable(err)) {
+        await mettreEnFile(companyId, KIND_FACTURE, gieFactureId, payload, err.message);
+        return { etat: "file_attente", message: err.message, status: err.status ?? null };
+      }
+      await supprimerDeFile(companyId, KIND_FACTURE, gieFactureId);
+      return {
+        etat: "erreur",
+        message: err.message,
+        status: err.status ?? null,
+        detail: err.payload ?? null,
+      };
+    }
+  } catch (err) {
+    return { etat: "erreur", message: err.message, status: err.status ?? null };
   }
 }
 

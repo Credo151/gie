@@ -12,6 +12,7 @@ import {
   parseGeneratedMatricule,
   suggestMatriculePrefix,
 } from "../utils/matricule.js";
+import { synchroniserIdentiteQuitus } from "./quitusClient.js";
 
 /*
  * Les fonctions qui acceptent `db` peuvent s'exécuter dans la transaction de
@@ -493,6 +494,10 @@ export async function updateCompanyProfile(companyId, payload, options = {}) {
       payload.matriculePrefix || current?.matriculePrefix,
     );
 
+    const nextCountry =
+      String(current?.country || "").trim() || String(payload.country || "").trim();
+    const nextPhone = cleanText(payload.phone, 40);
+
     await db.run(
       `
       UPDATE company_settings
@@ -501,10 +506,10 @@ export async function updateCompanyProfile(companyId, payload, options = {}) {
       WHERE company_id = ? OR (company_id IS NULL AND id = ?)
     `,
       [
-        String(payload.country || "").trim(),
+        nextCountry,
         String(payload.city || "").trim(),
         String(payload.address || "").trim(),
-        cleanText(payload.phone, 40),
+        nextPhone,
         email,
         prefix,
         logoUrl,
@@ -516,6 +521,26 @@ export async function updateCompanyProfile(companyId, payload, options = {}) {
     await applyMatriculePrefixToEmployes(db, companyId, prefix);
     await syncNextSequence(db, companyId, prefix);
   });
+
+  // Synchroniser téléphone / e-mail vers Quitus si l'entreprise est liée.
+  try {
+    const lien = await one(
+      "SELECT quitus_societe_id FROM companies WHERE id = ?",
+      [companyId],
+    );
+    if (lien?.quitus_societe_id) {
+      await synchroniserIdentiteQuitus({
+        gieCompanyId: String(companyId),
+        companyPhone: cleanText(payload.phone, 40) || undefined,
+        companyEmail: email || undefined,
+      });
+    }
+  } catch (err) {
+    console.warn(
+      `[quitus] sync identité (profil) ignorée pour entreprise #${companyId} :`,
+      err?.message || err,
+    );
+  }
 
   return getCompanySettings(companyId, undefined, options);
 }

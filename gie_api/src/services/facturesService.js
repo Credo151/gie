@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { many, one, run, tx } from "../db/client.js";
 import { detectCurrency, normalizeCurrency } from "../utils/currency.js";
+import { synchroniserFactureQuitus } from "./quitusTiersSync.js";
 
 const PAID_STATUS = "Payé";
 const DRAFT_STATUS = "Brouillon";
@@ -380,7 +381,7 @@ export async function createFacture(companyId, payload) {
 
   const { paiement, payToken } = securePaiement(fields.paiement, null);
 
-  return tx(async (db) => {
+  const created = await tx(async (db) => {
     const facture = fields.facture || (await nextFactureNumero(db, companyId));
     const nom = fields.nom || `Facture${facture}`;
 
@@ -413,6 +414,11 @@ export async function createFacture(companyId, payload) {
     await replaceLignes(db, id, companyId, fields.lignes);
     return getFactureById(id, companyId, db);
   });
+
+  if (created && created.statut !== DRAFT_STATUS && created.statut !== CANCELLED_STATUS) {
+    await synchroniserFactureQuitus(companyId, created);
+  }
+  return created;
 }
 
 export async function updateFacture(id, companyId, payload) {
@@ -424,7 +430,7 @@ export async function updateFacture(id, companyId, payload) {
   if (!fields.nom) fields.nom = existing.nom;
   if (!fields.facture) fields.facture = existing.facture;
 
-  return tx(async (db) => {
+  const updated = await tx(async (db) => {
     const current = await db.one("SELECT pay_token FROM factures WHERE id = ?", [factureId]);
     const { paiement, payToken } = securePaiement(fields.paiement, current?.pay_token || null);
     await db.run(
@@ -468,6 +474,11 @@ export async function updateFacture(id, companyId, payload) {
     }
     return getFactureById(factureId, companyId, db);
   });
+
+  if (updated && updated.statut !== DRAFT_STATUS && updated.statut !== CANCELLED_STATUS) {
+    await synchroniserFactureQuitus(companyId, updated);
+  }
+  return updated;
 }
 
 export async function deleteFacture(id, companyId) {
