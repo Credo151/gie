@@ -1353,6 +1353,25 @@ export async function clearCompanyQuitusLink(companyId, audit = {}) {
   return getCompanyQuitusLink(id);
 }
 
+/**
+ * Retire le lien des entreprises GIE reliées à cette société Quitus (correction super-admin Quitus).
+ * @returns {Promise<number[]>} ids des entreprises GIE déliées
+ */
+export async function unlinkCompaniesByQuitusId(quitusSocieteId, audit = {}) {
+  const id = String(quitusSocieteId || "").trim();
+  if (!id) return [];
+  const rows = await many(
+    "SELECT id FROM companies WHERE quitus_societe_id = ? AND deleted_at IS NULL",
+    [id],
+  );
+  const deliees = [];
+  for (const row of rows) {
+    await clearCompanyQuitusLink(row.id, audit);
+    deliees.push(row.id);
+  }
+  return deliees;
+}
+
 export async function updateCompanyModules(companyId, modules) {
   const id = Number(companyId);
   await assertCompanyExists(id);

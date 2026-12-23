@@ -10,6 +10,7 @@ import {
   archiveCompaniesByQuitusIds,
   getCompanyQuitusLink,
   setCompanyQuitusLink,
+  unlinkCompaniesByQuitusId,
 } from "../../services/companiesService.js";
 
 const router = Router();
@@ -87,12 +88,15 @@ router.post("/companies/archive", requireIngestSecret, async (req, res) => {
 
 /**
  * Quitus → GIE : relie l'entreprise GIE à la société Quitus créée à l'approbation d'une demande « Quitus + GIE ».
- * Idempotent : un lien identique répond `deja_relie`. Un lien différent répond 409.
+ * Idempotent : un lien identique répond `deja_relie`. Un lien différent répond 409,
+ * sauf `remplacer: true` (correction super-admin Quitus) : l'ancien lien est écrasé et
+ * les autres entreprises GIE reliées à cette société Quitus sont déliées.
  */
 router.post("/companies/link", requireIngestSecret, async (req, res) => {
   try {
     const gieCompanyId = Number(req.body?.gieCompanyId);
     const quitusSocieteId = String(req.body?.quitusSocieteId || "").trim();
+    const remplacer = req.body?.remplacer === true;
     if (!Number.isInteger(gieCompanyId) || gieCompanyId <= 0 || !quitusSocieteId) {
       return res.status(400).json({ message: "gieCompanyId et quitusSocieteId sont requis" });
     }
@@ -101,10 +105,15 @@ router.post("/companies/link", requireIngestSecret, async (req, res) => {
     if (actuel.societeId && String(actuel.societeId) === quitusSocieteId) {
       return res.json({ etat: "deja_relie", gieCompanyId });
     }
-    if (actuel.societeId) {
+    if (actuel.societeId && !remplacer) {
       return res.status(409).json({
         message: "Cette entreprise GIE est déjà reliée à une autre société Quitus",
       });
+    }
+
+    const audit = { actorName: "Quitus", ipAddress: req.ip };
+    if (remplacer) {
+      await unlinkCompaniesByQuitusId(quitusSocieteId, audit);
     }
 
     const companyName = String(req.body?.companyName || "").trim();
@@ -116,9 +125,29 @@ router.post("/companies/link", requireIngestSecret, async (req, res) => {
         countryCode: String(req.body?.countryCode || "").trim(),
         groupeLibelle: companyName,
       },
-      { actorName: "Quitus", ipAddress: req.ip },
+      audit,
     );
     return res.status(201).json({ etat: "relie", gieCompanyId });
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * Quitus → GIE : retire le lien des entreprises GIE reliées à cette société Quitus
+ * (correction super-admin Quitus). Idempotent : aucune entreprise reliée répond 200 avec une liste vide.
+ */
+router.post("/companies/unlink", requireIngestSecret, async (req, res) => {
+  try {
+    const quitusSocieteId = String(req.body?.quitusSocieteId || "").trim();
+    if (!quitusSocieteId) {
+      return res.status(400).json({ message: "quitusSocieteId est requis" });
+    }
+    const deliees = await unlinkCompaniesByQuitusId(quitusSocieteId, {
+      actorName: "Quitus",
+      ipAddress: req.ip,
+    });
+    return res.json({ etat: "delie", gieCompanyIds: deliees });
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
