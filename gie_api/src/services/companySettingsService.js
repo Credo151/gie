@@ -12,6 +12,7 @@ import {
   parseGeneratedMatricule,
   suggestMatriculePrefix,
 } from "../utils/matricule.js";
+import { synchroniserIdentiteQuitus } from "./quitusClient.js";
 
 /*
  * Les fonctions qui acceptent `db` peuvent s'exécuter dans la transaction de
@@ -580,9 +581,10 @@ export async function updateCompanyProfile(companyId, payload, options = {}) {
       payload.matriculePrefix || current?.matriculePrefix,
     );
 
-    const country = hasKey("country")
-      ? cleanText(payload.country, 120)
-      : String(current?.country || "").trim();
+    // Le pays, une fois défini, ne change plus (aligné sur le siège / Quitus).
+    const country =
+      String(current?.country || "").trim() ||
+      (hasKey("country") ? cleanText(payload.country, 120) : "");
     const city = hasKey("city")
       ? cleanText(payload.city, 120)
       : String(current?.city || "").trim();
@@ -659,7 +661,7 @@ export async function updateCompanyProfile(companyId, payload, options = {}) {
       ],
     );
 
-    if (hasKey("country")) {
+    if (hasKey("country") && country) {
       await db.run(
         `UPDATE companies
          SET country = ?, updated_at = CURRENT_TIMESTAMP
@@ -671,6 +673,28 @@ export async function updateCompanyProfile(companyId, payload, options = {}) {
     await applyMatriculePrefixToEmployes(db, companyId, prefix);
     await syncNextSequence(db, companyId, prefix);
   });
+
+  // Synchroniser téléphone / e-mail vers Quitus si l'entreprise est liée.
+  try {
+    const lien = await one(
+      "SELECT quitus_societe_id FROM companies WHERE id = ?",
+      [companyId],
+    );
+    if (lien?.quitus_societe_id) {
+      await synchroniserIdentiteQuitus({
+        gieCompanyId: String(companyId),
+        companyPhone: hasKey("phone") ? cleanText(payload.phone, 40) || undefined : undefined,
+        companyEmail: hasKey("email")
+          ? cleanText(payload.email, 120).toLowerCase() || undefined
+          : undefined,
+      });
+    }
+  } catch (err) {
+    console.warn(
+      `[quitus] sync identité (profil) ignorée pour entreprise #${companyId} :`,
+      err?.message || err,
+    );
+  }
 
   return getCompanySettings(companyId, undefined, options);
 }

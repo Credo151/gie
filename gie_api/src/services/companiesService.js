@@ -25,6 +25,7 @@ import {
   syncCompanySettingsName,
 } from "./companySettingsService.js";
 import { countPendingApplications } from "./applicationsService.js";
+import { synchroniserIdentiteQuitus } from "./quitusClient.js";
 import { logActivity } from "./activityService.js";
 import { getPlatformSettings } from "./adminPlatformService.js";
 import { getQuitusGieStatus } from "./quitusClient.js";
@@ -988,7 +989,10 @@ export async function updateCompanyName(companyId, name, audit = {}) {
   }
 
   await assertCompanyExists(id);
-  const previous = await one("SELECT name FROM companies WHERE id = ?", [id]);
+  const previous = await one(
+    "SELECT name, quitus_societe_id FROM companies WHERE id = ?",
+    [id],
+  );
 
   await tx(async (db) => {
     await db.run(
@@ -1006,6 +1010,20 @@ export async function updateCompanyName(companyId, name, audit = {}) {
     actorName: audit.actorName,
     ipAddress: audit.ipAddress,
   });
+
+  if (previous?.quitus_societe_id) {
+    try {
+      await synchroniserIdentiteQuitus({
+        gieCompanyId: String(id),
+        companyName: nextName,
+      });
+    } catch (err) {
+      console.warn(
+        `[quitus] sync identité (nom) ignorée pour entreprise #${id} :`,
+        err?.message || err,
+      );
+    }
+  }
 
   return getCompanyById(id);
 }
