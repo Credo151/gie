@@ -5,6 +5,7 @@
  * (photo, solde, identifiant source, date d'inscription…) sont ignorées.
  */
 import { COUNTRIES_FOR_SELECT, formatClientMatricule, getCountryLabelFr, resolveBillingCountryIso2 } from "./countryIso";
+import { decodeTextFile, detectCsvSeparator, firstCsvRecord, parseCsvTable } from "./csv";
 
 const EMPTY_TOKENS = new Set(["null", "n a", "na", "none", "nil", "n/a"]);
 
@@ -347,113 +348,45 @@ export function parseClientsTable(table) {
   }
 
   const rows = [];
-  let skipped = 0;
+  const skippedRows = [];
   for (let i = headerIndex + 1; i < table.length; i += 1) {
     const cells = table[i];
     if (isEmpty(cells)) continue;
     const cell = (key) => (columns[key] == null ? "" : cells[columns[key]]);
     const client = rowToClient(cell);
     if (!client) {
-      skipped += 1;
+      skippedRows.push({
+        ligne: i + 1,
+        nom: cleanCell(cell("nom")) || cleanCell(cell("entreprise")),
+        raison: cleanCell(cell("nom")) || cleanCell(cell("entreprise"))
+          ? "Ni e-mail ni téléphone"
+          : "Nom manquant",
+      });
       continue;
     }
-    rows.push(client);
+    rows.push({ ...client, ligneFichier: i + 1 });
   }
 
+  const skipped = skippedRows.length;
   if (!rows.length) {
     return {
       rows: [],
       skipped,
+      skippedRows,
       error: skipped
         ? "Aucune ligne importable : chaque client doit avoir un nom, et un e-mail ou un téléphone."
         : "Aucune ligne de client sous l'en-tête.",
     };
   }
 
-  return { rows, skipped, error: "" };
-}
-
-function firstRecord(text) {
-  let quoted = false;
-  let line = "";
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i];
-    if (char === '"') {
-      if (quoted && text[i + 1] === '"') {
-        line += '"';
-        i += 1;
-        continue;
-      }
-      quoted = !quoted;
-    }
-    if (!quoted && (char === "\n" || char === "\r")) break;
-    line += char;
-  }
-  return line;
-}
-
-function detectSeparator(headerLine) {
-  const counts = [";", ",", "\t"].map((sep) => [sep, headerLine.split(sep).length]);
-  counts.sort((a, b) => b[1] - a[1]);
-  return counts[0][0];
-}
-
-/** Découpe tout le CSV, y compris les retours à la ligne à l'intérieur des guillemets. */
-function parseCsvTable(text, sep) {
-  const rows = [];
-  let row = [];
-  let current = "";
-  let quoted = false;
-  const pushCell = () => {
-    row.push(current.trim());
-    current = "";
-  };
-  const pushRow = () => {
-    pushCell();
-    if (row.some((cell) => cell)) rows.push(row);
-    row = [];
-  };
-
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i];
-    if (quoted) {
-      if (char === '"' && text[i + 1] === '"') {
-        current += '"';
-        i += 1;
-      } else if (char === '"') {
-        quoted = false;
-      } else {
-        current += char;
-      }
-    } else if (char === '"') {
-      quoted = true;
-    } else if (char === sep) {
-      pushCell();
-    } else if (char === "\n" || char === "\r") {
-      if (char === "\r" && text[i + 1] === "\n") i += 1;
-      pushRow();
-    } else {
-      current += char;
-    }
-  }
-  if (current.length || row.length) pushRow();
-  return rows;
+  return { rows, skipped, skippedRows, error: "" };
 }
 
 export function parseClientsCsv(text) {
   const source = String(text || "").replace(/^\uFEFF/, "");
-  const header = firstRecord(source).trim();
+  const header = firstCsvRecord(source).trim();
   if (!header) return { rows: [], skipped: 0, error: "Le fichier est vide." };
-  return parseClientsTable(parseCsvTable(source, detectSeparator(header)));
-}
-
-async function decodeSpreadsheetText(file) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder("windows-1252").decode(bytes);
-  }
+  return parseClientsTable(parseCsvTable(source, detectCsvSeparator(header)));
 }
 
 /** Fichier .xlsx, .csv ou .txt → clients. */
@@ -472,7 +405,7 @@ export async function readClientsSpreadsheet(file) {
     }
   }
   if (ext === "csv" || ext === "txt") {
-    return parseClientsCsv(await decodeSpreadsheetText(file));
+    return parseClientsCsv(await decodeTextFile(file));
   }
   return {
     rows: [],

@@ -10,6 +10,7 @@ import TablePagination from "../../components/ui/TablePagination";
 import { buildCrmClientsListTableColumns } from "./crmClientsListTableColumns";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
+import ClientsImportReportModal from "./ClientsImportReportModal";
 import {
   createClientsBatch,
   deleteClient,
@@ -24,6 +25,7 @@ import {
   CLIENTS_UPDATED_EVENT,
 } from "../../services/unifiedClientRegistry";
 import RhListFilterToggle from "../../components/features/ressources-humaines/RhListFilterToggle";
+import EmptyState, { ListSkeleton } from "../../components/ui/EmptyState";
 
 function sortClientsNewestFirst(list) {
   return [...list].sort((a, b) => {
@@ -47,14 +49,17 @@ export default function ListeClients() {
   const [successOpen, setSuccessOpen] = useState(false);
   const [createSuccessOpen, setCreateSuccessOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
+  const [importReport, setImportReport] = useState(null);
   const [recherche, setRecherche] = useState("");
   const [filtrePays, setFiltrePays] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const reload = useCallback(() => {
     getCrmListRows()
       .then((rows) => setItems(sortClientsNewestFirst(rows)))
-      .catch(() => setItems([]));
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -115,6 +120,12 @@ export default function ListeClients() {
     return sortClientsNewestFirst(list);
   }, [items, recherche, filtrePays]);
 
+  const activeFilters = [recherche.trim(), filtrePays].filter(Boolean).length;
+  const resetFilters = () => {
+    setRecherche("");
+    setFiltrePays("");
+  };
+
   const pageCount = Math.max(1, Math.ceil(filtered.length / perPage));
   const paginated = useMemo(() => {
     const start = (page - 1) * perPage;
@@ -138,24 +149,27 @@ export default function ListeClients() {
       return;
     }
     const batch = Array.isArray(result?.rows) ? result.rows : [];
-    const skipped = Number(result?.skipped) || 0;
+    const skippedRows = Array.isArray(result?.skippedRows) ? result.skippedRows : [];
     if (!batch.length) {
-      window.alert(
-        skipped
-          ? `${skipped} ligne${skipped > 1 ? "s" : ""} ignorée${skipped > 1 ? "s" : ""} : nom manquant, ou e-mail et téléphone absents.`
-          : "Aucune ligne à importer.",
-      );
+      window.alert("Aucune ligne à importer.");
       return;
     }
     try {
-      await createClientsBatch(batch);
-      const fresh = await getCrmListRows();
-      setItems(sortClientsNewestFirst(fresh));
-      setPage(1);
-      if (skipped) {
-        window.alert(
-          `${batch.length} client${batch.length > 1 ? "s" : ""} importé${batch.length > 1 ? "s" : ""}. ${skipped} ligne${skipped > 1 ? "s" : ""} ignorée${skipped > 1 ? "s" : ""} : nom manquant, ou e-mail et téléphone absents.`,
-        );
+      const bilan = await createClientsBatch(batch);
+      // Le serveur numérote les lignes du lot ; on revient aux lignes du fichier.
+      const toFileLine = (issue) => ({
+        ...issue,
+        ligne: batch[issue.ligne - 1]?.ligneFichier ?? issue.ligne,
+      });
+      setImportReport({
+        createdCount: bilan.created.length,
+        duplicates: bilan.duplicates.map(toFileLine),
+        invalid: [...skippedRows, ...bilan.invalid.map(toFileLine)].sort((a, b) => a.ligne - b.ligne),
+      });
+      if (bilan.created.length) {
+        const fresh = await getCrmListRows();
+        setItems(sortClientsNewestFirst(fresh));
+        setPage(1);
       }
     } catch (e) {
       window.alert(e?.message || "Impossible d'importer les clients.");
@@ -218,6 +232,11 @@ export default function ListeClients() {
         title="Ajouté avec succès"
         ariaLabel="Client ajouté avec succès"
       />
+      <ClientsImportReportModal
+        open={importReport != null}
+        report={importReport}
+        onClose={() => setImportReport(null)}
+      />
 
       <ListPageHeader
         className="crm-liste-clients-header"
@@ -232,6 +251,7 @@ export default function ListeClients() {
             open={filtersOpen}
             onToggle={() => setFiltersOpen((o) => !o)}
             controlsId="crm-clients-filters"
+            activeCount={activeFilters}
           />
         }
         actions={
@@ -283,30 +303,52 @@ export default function ListeClients() {
             </select>
           </label>
           <div className="rh-list-filter-reset">
-            <button
-              type="button"
-              className="btn-outline"
-              onClick={() => {
-                setRecherche("");
-                setFiltrePays("");
-              }}
-            >
+            <button type="button" className="btn-outline" onClick={resetFilters} disabled={!activeFilters}>
               Réinitialiser
             </button>
           </div>
         </div>
       ) : null}
 
-      <ZebraDataTable columns={columns} rows={paginated} getRowKey={(row) => row.id} />
-
-      <TablePagination
-        page={page}
-        pageCount={pageCount}
-        totalItems={filtered.length}
-        perPage={perPage}
-        onPageChange={setPage}
-        formatRange={(from, to, total) => `Affichage ${from} - ${to} sur ${total} clients`}
-      />
+      {loading ? (
+        <ListSkeleton />
+      ) : filtered.length ? (
+        <>
+          <ZebraDataTable columns={columns} rows={paginated} getRowKey={(row) => row.id} />
+          <TablePagination
+            page={page}
+            pageCount={pageCount}
+            totalItems={filtered.length}
+            perPage={perPage}
+            onPageChange={setPage}
+            formatRange={(from, to, total) => `Affichage ${from} - ${to} sur ${total} clients`}
+          />
+        </>
+      ) : (
+        <EmptyState
+          icon="users"
+          filtered={items.length > 0}
+          onResetFilters={resetFilters}
+          title="Aucun client enregistré"
+          hint="Ajoutez votre premier client ou importez votre fichier existant (Excel ou CSV) pour commencer à facturer et suivre vos relations."
+          actions={
+            <>
+              <ImporterButton
+                accept=".xlsx,.csv,.txt"
+                readFile={readClientsSpreadsheet}
+                onImport={handleImport}
+                className="btn-outline"
+              >
+                Importer un fichier
+              </ImporterButton>
+              <button type="button" className="btn-primary" onClick={() => navigate("/admin/crm/nouveau-client")}>
+                <PlusIcon />
+                <span>Nouveau client</span>
+              </button>
+            </>
+          }
+        />
+      )}
     </div>
   );
 }

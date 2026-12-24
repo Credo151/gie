@@ -23,6 +23,7 @@ import {
 } from "../../services/crmClientGroupsService";
 import { CLIENTS_UPDATED_EVENT } from "../../services/unifiedClientRegistry";
 import RhListFilterToggle from "../../components/features/ressources-humaines/RhListFilterToggle";
+import EmptyState, { ListSkeleton } from "../../components/ui/EmptyState";
 import "../../styles/produits.css";
 
 export default function GroupesClients() {
@@ -39,6 +40,7 @@ export default function GroupesClients() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   const filtered = useMemo(() => {
     let list = items;
@@ -47,6 +49,12 @@ export default function GroupesClients() {
     if (filtreStatut) list = list.filter((g) => g.status === filtreStatut);
     return list;
   }, [items, recherche, filtreStatut]);
+
+  const activeFilters = [recherche.trim(), filtreStatut].filter(Boolean).length;
+  const resetFilters = () => {
+    setRecherche("");
+    setFiltreStatut("");
+  };
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / perPage));
   const paginated = useMemo(() => {
@@ -66,7 +74,8 @@ export default function GroupesClients() {
   const reloadGroups = useCallback(() => {
     getClientGroupsListRows()
       .then(setItems)
-      .catch(() => setItems([]));
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -96,11 +105,27 @@ export default function GroupesClients() {
   };
 
   const handleImport = async (rows) => {
-    if (!rows || !rows.length) return;
+    if (!rows || !rows.length) {
+      window.alert("Aucune ligne à importer. Le fichier doit contenir une colonne « name » ou « Nom ».");
+      return;
+    }
     try {
-      await importGroups(rows);
+      const { created, duplicates, invalid } = await importGroups(rows);
       reloadGroups();
+      const parts = [
+        `${created.length} groupe${created.length > 1 ? "s" : ""} créé${created.length > 1 ? "s" : ""}.`,
+      ];
+      if (duplicates.length) {
+        parts.push(
+          `${duplicates.length} déjà existant${duplicates.length > 1 ? "s" : ""}, ignoré${duplicates.length > 1 ? "s" : ""} : ${duplicates.slice(0, 10).join(", ")}${duplicates.length > 10 ? "…" : ""}.`,
+        );
+      }
+      if (invalid) {
+        parts.push(`${invalid} ligne${invalid > 1 ? "s" : ""} sans nom ignorée${invalid > 1 ? "s" : ""}.`);
+      }
+      window.alert(parts.join("\n"));
     } catch (e) {
+      reloadGroups();
       window.alert(e?.message || "Impossible d'importer les groupes.");
     }
   };
@@ -205,7 +230,7 @@ export default function GroupesClients() {
         subjectType="groupe"
         message={
           selected
-            ? `Supprimer « ${selected.name} » ? Les clients rattachés ne seront pas supprimés, mais perdront ce groupe.`
+            ? `Supprimer « ${selected.name} » ? ${selected.clientCount ? `Les ${selected.clientCount} client(s) rattaché(s) ne seront pas supprimés, mais seront retirés de ce groupe.` : "Aucun client n'y est rattaché."}`
             : "Cette action est irréversible."
         }
       />
@@ -241,6 +266,7 @@ export default function GroupesClients() {
             open={filtersOpen}
             onToggle={() => setFiltersOpen((o) => !o)}
             controlsId="crm-groupes-filters"
+            activeCount={activeFilters}
           />
         }
         actions={
@@ -253,7 +279,7 @@ export default function GroupesClients() {
             >
               Exporter
             </ExporterButton>
-            <ImporterButton onImport={handleImport} className="btn-outline">
+            <ImporterButton accept=".csv,.txt" onImport={handleImport} className="btn-outline">
               Importer
             </ImporterButton>
             <button
@@ -293,47 +319,50 @@ export default function GroupesClients() {
             </select>
           </label>
           <div className="rh-list-filter-reset">
-            <button
-              type="button"
-              className="btn-outline"
-              onClick={() => {
-                setRecherche("");
-                setFiltreStatut("");
-              }}
-            >
+            <button type="button" className="btn-outline" onClick={resetFilters} disabled={!activeFilters}>
               Réinitialiser
             </button>
           </div>
         </div>
       ) : null}
 
-      {filtered.length === 0 ? (
-        <div className="pp-empty-state" style={{ marginTop: 12 }}>
-          <p>Aucun groupe de clients.</p>
-          <p className="pp-empty-state__hint">
-            Créez un groupe pour organiser vos clients.
-          </p>
-        </div>
-      ) : (
-        <ZebraDataTable
-          columns={columns}
-          rows={paginated}
-          getRowKey={(row) => row.id}
-        />
-      )}
-
-      <div style={{ marginTop: 14 }}>
-        <TablePagination
-          page={page}
-          pageCount={pageCount}
-          totalItems={filtered.length}
-          perPage={perPage}
-          onPageChange={setPage}
-          formatRange={(from, to, total) =>
-            `Affichage ${from} - ${to} sur ${total} groupes`
+      {loading ? (
+        <ListSkeleton />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon="group"
+          filtered={items.length > 0}
+          onResetFilters={resetFilters}
+          title="Aucun groupe de clients"
+          hint="Regroupez vos clients (par secteur, région, type de contrat…) pour les retrouver facilement et leur appliquer des actions communes."
+          actions={
+            <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
+              <PlusIcon />
+              <span>Nouveau groupe</span>
+            </button>
           }
         />
-      </div>
+      ) : (
+        <>
+          <ZebraDataTable
+            columns={columns}
+            rows={paginated}
+            getRowKey={(row) => row.id}
+          />
+          <div style={{ marginTop: 14 }}>
+            <TablePagination
+              page={page}
+              pageCount={pageCount}
+              totalItems={filtered.length}
+              perPage={perPage}
+              onPageChange={setPage}
+              formatRange={(from, to, total) =>
+                `Affichage ${from} - ${to} sur ${total} groupes`
+              }
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }

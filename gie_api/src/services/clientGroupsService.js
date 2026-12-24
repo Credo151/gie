@@ -1,5 +1,5 @@
 import { many, one, run, tx } from "../db/client.js";
-import { getClientById, updateClient } from "./clientsService.js";
+import { getClientById } from "./clientsService.js";
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -43,21 +43,63 @@ export function mapGroupRow(row) {
   };
 }
 
+/**
+ * Les groupes supprimés gardent leur slug : l'index unique (company_id, slug)
+ * les couvre, et un slug recyclé rattacherait d'anciens membres au nouveau groupe.
+ */
 async function ensureUniqueSlug(companyId, slug, excludeId = null) {
-  let base = slug || "groupe";
+  const base = slug || "groupe";
   let candidate = base;
   let n = 2;
   for (;;) {
-    const existing = await one(
-      `SELECT id FROM client_groups
-       WHERE company_id = ? AND slug = ? AND deleted_at IS NULL
-         AND (? IS NULL OR id != ?)`,
-      [companyId, candidate, excludeId, excludeId],
-    );
+    const existing =
+      excludeId == null
+        ? await one(
+            `SELECT id FROM client_groups WHERE company_id = ? AND slug = ?`,
+            [companyId, candidate],
+          )
+        : await one(
+            `SELECT id FROM client_groups WHERE company_id = ? AND slug = ? AND id != ?`,
+            [companyId, candidate, Number(excludeId)],
+          );
     if (!existing) return candidate;
     candidate = `${base}-${n}`;
     n += 1;
   }
+}
+
+function parseExtended(raw) {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Remplace (ou retire si `nextSlug` est null) le groupe de tous ses membres. */
+async function reassignGroupMembers(db, companyId, fromSlug, nextSlug) {
+  const rows = await db.many(
+    `SELECT id, crm_extended_json FROM clients
+     WHERE company_id = ? AND deleted_at IS NULL AND crm_extended_json IS NOT NULL`,
+    [companyId],
+  );
+  let count = 0;
+  for (const row of rows) {
+    const ext = parseExtended(row.crm_extended_json);
+    if (String(ext?.other?.groupeClient || "").trim() !== fromSlug) continue;
+    const other = { ...(ext.other || {}) };
+    if (nextSlug) other.groupeClient = nextSlug;
+    else delete other.groupeClient;
+    await db.run(
+      `UPDATE clients SET crm_extended_json = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND company_id = ?`,
+      [JSON.stringify({ ...ext, other }), row.id, companyId],
+    );
+    count += 1;
+  }
+  return count;
 }
 
 export async function listClientGroups(companyId) {
@@ -115,8 +157,7 @@ export async function updateClientGroup(id, companyId, payload = {}) {
         : "Actif"
       : existing.status;
 
-  // Le slug est stable : ne change que s'il est fourni explicitement
-  // (sinon les clients rattachés via groupeClient perdent le lien).
+  // Le slug ne change que s'il est fourni explicitement ; les membres suivent.
   let slug = existing.slug;
   if (payload.slug !== undefined) {
     const raw = String(payload.slug || "").trim();
@@ -130,19 +171,24 @@ export async function updateClientGroup(id, companyId, payload = {}) {
         : existing.documents
       : existing.documents;
 
-  await run(
-    `UPDATE client_groups SET
-      name = ?, slug = ?, status = ?, documents_json = ?, updated_at = CURRENT_TIMESTAMP
-     WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
-    [
-      name,
-      slug,
-      status,
-      documents?.length ? JSON.stringify(documents) : null,
-      groupId,
-      companyId,
-    ],
-  );
+  await tx(async (db) => {
+    await db.run(
+      `UPDATE client_groups SET
+        name = ?, slug = ?, status = ?, documents_json = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
+      [
+        name,
+        slug,
+        status,
+        documents?.length ? JSON.stringify(documents) : null,
+        groupId,
+        companyId,
+      ],
+    );
+    if (slug !== existing.slug) {
+      await reassignGroupMembers(db, companyId, existing.slug, slug);
+    }
+  });
 
   return getClientGroupById(groupId, companyId);
 }
@@ -152,14 +198,18 @@ export async function deleteClientGroup(id, companyId) {
   const existing = await getClientGroupById(groupId, companyId);
   if (!existing) throw httpError(404, "Groupe introuvable");
 
-  await run(
-    `UPDATE client_groups
-     SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-     WHERE id = ? AND company_id = ?`,
-    [groupId, companyId],
-  );
+  let detachedCount = 0;
+  await tx(async (db) => {
+    await db.run(
+      `UPDATE client_groups
+       SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND company_id = ?`,
+      [groupId, companyId],
+    );
+    detachedCount = await reassignGroupMembers(db, companyId, existing.slug, null);
+  });
 
-  return { id: groupId, deleted: true };
+  return { id: groupId, deleted: true, detachedCount };
 }
 
 /**
@@ -205,24 +255,29 @@ export async function addMembersToGroup(groupId, companyId, clientIds = []) {
     .filter((n) => Number.isFinite(n));
   if (!ids.length) throw httpError(400, "Aucun client sélectionné");
 
-  const updated = [];
-  for (const clientId of ids) {
-    const client = await getClientById(clientId, companyId);
-    if (!client) continue;
-    const crmExtended = {
-      ...(client.crmExtended && typeof client.crmExtended === "object"
-        ? client.crmExtended
-        : {}),
-      other: {
-        ...(client.crmExtended?.other && typeof client.crmExtended.other === "object"
-          ? client.crmExtended.other
-          : {}),
-        groupeClient: group.slug,
-      },
-    };
-    updated.push(await updateClient(clientId, companyId, { ...client, crmExtended }));
-  }
-  return { groupId: group.id, slug: group.slug, members: updated };
+  const touched = [];
+  await tx(async (db) => {
+    for (const clientId of [...new Set(ids)]) {
+      const row = await db.one(
+        `SELECT id, crm_extended_json FROM clients
+         WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
+        [clientId, companyId],
+      );
+      if (!row) continue;
+      const ext = parseExtended(row.crm_extended_json);
+      const other = { ...(ext.other || {}), groupeClient: group.slug };
+      await db.run(
+        `UPDATE clients SET crm_extended_json = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND company_id = ?`,
+        [JSON.stringify({ ...ext, other }), row.id, companyId],
+      );
+      touched.push(row.id);
+    }
+  });
+  if (!touched.length) throw httpError(404, "Aucun des clients sélectionnés n'a été trouvé");
+  const members = [];
+  for (const clientId of touched) members.push(await getClientById(clientId, companyId));
+  return { groupId: group.id, slug: group.slug, members };
 }
 
 /** Retire un client du groupe sans le supprimer. */
@@ -235,19 +290,15 @@ export async function removeMemberFromGroup(groupId, companyId, clientId) {
   if (currentSlug && currentSlug !== group.slug) {
     throw httpError(400, "Ce client n'appartient pas à ce groupe");
   }
-  const other = {
-    ...(client.crmExtended?.other && typeof client.crmExtended.other === "object"
-      ? client.crmExtended.other
-      : {}),
-  };
+  const ext = client.crmExtended && typeof client.crmExtended === "object" ? client.crmExtended : {};
+  const other = { ...(ext.other && typeof ext.other === "object" ? ext.other : {}) };
   delete other.groupeClient;
-  const crmExtended = {
-    ...(client.crmExtended && typeof client.crmExtended === "object"
-      ? client.crmExtended
-      : {}),
-    other,
-  };
-  return updateClient(clientId, companyId, { ...client, crmExtended });
+  await run(
+    `UPDATE clients SET crm_extended_json = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ? AND company_id = ?`,
+    [JSON.stringify({ ...ext, other }), client.id, companyId],
+  );
+  return getClientById(client.id, companyId);
 }
 
 export async function replaceCompanyClientGroups(companyId, groups) {

@@ -166,22 +166,48 @@ export async function deleteClient(id) {
 }
 
 /**
+ * @typedef {Object} ClientsImportBilan
+ * @property {Client[]} created
+ * @property {{ ligne: number, nom: string, raison: string }[]} duplicates
+ * @property {{ ligne: number, nom: string, raison: string }[]} invalid
+ */
+
+const phoneKey = (tel) => {
+  const digits = String(tel || "").replace(/\D/g, "");
+  return digits.length >= 8 ? digits.slice(-8) : "";
+};
+
+/**
+ * Import en lot : les doublons (même e-mail ou même téléphone qu'un client
+ * existant ou qu'une ligne précédente) sont écartés par le serveur.
  * @param {Partial<Client>[]} clients
- * @returns {Promise<Client[]>}
+ * @returns {Promise<ClientsImportBilan>}
  */
 export async function createClientsBatch(clients) {
   if (USE_MOCK_JSON) {
     const { appendCreatedClientsBatch, computeNextClientId } = await import(
       "./unifiedClientRegistry"
     );
+    const existing = await mergeAllClientsForInvoice();
+    const emails = new Set(existing.map((c) => String(c.email || "").toLowerCase()).filter(Boolean));
+    const phones = new Set(existing.map((c) => phoneKey(c.telephone)).filter(Boolean));
     let nextId = await computeNextClientId();
-    const batch = (clients || []).map((c) => {
-      const n = normalizeClient({ ...c, id: nextId });
+    const created = [];
+    const duplicates = [];
+    (clients || []).forEach((c, index) => {
+      const e = String(c.email || "").trim().toLowerCase();
+      const p = phoneKey(c.telephone);
+      if ((e && emails.has(e)) || (p && phones.has(p))) {
+        duplicates.push({ ligne: index + 1, nom: c.nom || "", raison: "Client déjà présent" });
+        return;
+      }
+      if (e) emails.add(e);
+      if (p) phones.add(p);
+      created.push(normalizeClient({ ...c, id: nextId }));
       nextId += 1;
-      return n;
     });
-    appendCreatedClientsBatch(batch);
-    return batch;
+    if (created.length) appendCreatedClientsBatch(created);
+    return { created, duplicates, invalid: [] };
   }
 
   const res = await fetch(`${API_BASE_URL}/clients/batch`, {
@@ -193,8 +219,12 @@ export async function createClientsBatch(clients) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.message || "Erreur import clients");
   }
-  const list = await res.json();
-  return Array.isArray(list) ? list.map(normalizeClient) : [];
+  const data = await res.json();
+  return {
+    created: Array.isArray(data?.created) ? data.created.map(normalizeClient) : [],
+    duplicates: Array.isArray(data?.duplicates) ? data.duplicates : [],
+    invalid: Array.isArray(data?.invalid) ? data.invalid : [],
+  };
 }
 
 /**

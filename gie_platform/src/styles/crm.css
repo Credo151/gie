@@ -344,6 +344,96 @@
   align-items: flex-start;
 }
 
+/* —— Bilan d'import clients —— */
+.crm-import-report-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.crm-import-report-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 14px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.crm-import-report-stat-value {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.crm-import-report-stat--ok .crm-import-report-stat-value {
+  color: #15803d;
+}
+
+.crm-import-report-stat--warn .crm-import-report-stat-value {
+  color: #b45309;
+}
+
+.crm-import-report-stat--error .crm-import-report-stat-value {
+  color: #b91c1c;
+}
+
+.crm-import-report-note {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: #475569;
+}
+
+.crm-import-report-section + .crm-import-report-section {
+  margin-top: 16px;
+}
+
+.crm-import-report-section-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.crm-import-report-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.crm-import-report-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.crm-import-report-list li:last-child {
+  border-bottom: none;
+}
+
+.crm-import-report-line {
+  min-width: 64px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.crm-import-report-reason {
+  color: #475569;
+}
+
 .crm-liste-clients-header > div:last-child {
   padding-top: 22px;
 }

@@ -109,11 +109,22 @@ export function buildCrmClientsListTableColumns({
                 return;
               }
               if (key === "mail") {
+                setMenuOpenId(null);
+                if (!row.email) {
+                  window.alert("Ce client n'a pas d'adresse e-mail.");
+                  return;
+                }
                 window.location.href = `mailto:${encodeURIComponent(row.email)}`;
                 return;
               }
               if (key === "sms") {
-                window.alert(`SMS (à brancher) : ${row.phone}`);
+                setMenuOpenId(null);
+                const tel = String(row.phone || "").replace(/[^\d+]/g, "");
+                if (!tel) {
+                  window.alert("Ce client n'a pas de numéro de téléphone.");
+                  return;
+                }
+                window.location.href = `sms:${tel}`;
               }
             }}
           />
