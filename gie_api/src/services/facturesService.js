@@ -4,6 +4,7 @@ import { detectCurrency, normalizeCurrency } from "../utils/currency.js";
 import { synchroniserFactureQuitus } from "./quitusTiersSync.js";
 import { consumeCodePromo, evaluateCodePromo } from "./codesPromoService.js";
 import { sendInvoiceReminderEmail } from "./mailService.js";
+import { listEntrepots } from "./clientsService.js";
 
 const PAID_STATUS = "Payé";
 const DRAFT_STATUS = "Brouillon";
@@ -146,6 +147,7 @@ function mapLigneRow(row) {
     tva: row.tva || "18",
     taxId: row.tax_id || "",
     taxNom: row.tax_nom || "",
+    produitId: row.produit_id ?? null,
     quantiteNum,
     prixUnitaireNum,
     tvaTaux,
@@ -218,6 +220,9 @@ function mapFactureRow(row, lignes = null) {
     facture: row.facture,
     client: row.client || "",
     clientId: row.client_id ?? null,
+    clientSnapshot: parsePaiement(row.client_snapshot_json),
+    entrepotId: row.entrepot_id || null,
+    entrepotNom: row.entrepot_nom || "",
     date: row.date || (dateIso ? isoToFrLabel(dateIso) : ""),
     dateIso,
     dateEcheance,
@@ -266,7 +271,9 @@ function normalizeLignes(payloadLignes) {
       const quantiteNum = parseAmount(quantite);
       const prixUnitaireNum = parseAmount(prixUnitaire);
       const tvaTaux = parseAmount(tva);
+      const produitId = Number(r.produitId ?? r.produit_id);
       return {
+        produitId: Number.isInteger(produitId) && produitId > 0 ? produitId : null,
         nom,
         quantite,
         prixUnitaire,
@@ -282,24 +289,38 @@ function normalizeLignes(payloadLignes) {
     .filter((r) => r.nom || r.quantite || r.prixUnitaire);
 }
 
+/** Produits du catalogue de l'entreprise parmi ceux cités : un id étranger est ignoré. */
+async function ownedProduitIds(db, companyId, lignes) {
+  const ids = [...new Set(lignes.map((l) => l.produitId).filter(Boolean))];
+  if (!ids.length) return new Set();
+  const rows = await db.many(
+    `SELECT id FROM produits
+     WHERE company_id = ? AND deleted_at IS NULL AND id IN (${ids.map(() => "?").join(", ")})`,
+    [companyId, ...ids],
+  );
+  return new Set(rows.map((row) => Number(row.id)));
+}
+
 async function replaceLignes(db, factureId, companyId, lignes) {
   await db.run(`DELETE FROM facture_lignes WHERE facture_id = ? AND company_id = ?`, [
     factureId,
     companyId,
   ]);
 
+  const produits = await ownedProduitIds(db, companyId, lignes);
   for (const [index, ligne] of lignes.entries()) {
     await db.run(
       `INSERT INTO facture_lignes (
-        facture_id, company_id, nom, quantite, prix_unitaire, tva,
+        facture_id, company_id, produit_id, nom, quantite, prix_unitaire, tva,
         quantite_num, prix_unitaire_num, tva_taux, montant_ht, tax_id, tax_nom, sort_order
       ) VALUES (
-        @factureId, @companyId, @nom, @quantite, @prixUnitaire, @tva,
+        @factureId, @companyId, @produitId, @nom, @quantite, @prixUnitaire, @tva,
         @quantiteNum, @prixUnitaireNum, @tvaTaux, @montantHt, @taxId, @taxNom, @sortOrder
       )`,
       {
         factureId,
         companyId,
+        produitId: produits.has(ligne.produitId) ? ligne.produitId : null,
         nom: ligne.nom,
         quantite: ligne.quantite,
         prixUnitaire: ligne.prixUnitaire,
@@ -457,6 +478,10 @@ function normalizePayload(payload = {}, existing = {}) {
       payload.clientId != null
         ? Number(payload.clientId)
         : existing.clientId ?? null,
+    entrepotId:
+      payload.entrepotId !== undefined
+        ? String(payload.entrepotId ?? "").trim() || null
+        : existing.entrepotId ?? undefined,
     date: dates.date,
     dateIso: dates.dateIso,
     dateEcheance: dates.dateEcheance,
@@ -535,6 +560,9 @@ function assertEditableAfterIssue(existing, payload) {
   }
   const client = payload.client ?? payload.clientName;
   if (client !== undefined && text(client) !== text(existing.client)) changed.push("client");
+  if (payload.entrepotId !== undefined && text(payload.entrepotId) !== text(existing.entrepotId)) {
+    changed.push("entrepôt");
+  }
   const rabais = payload.rabaisFcfa ?? payload.rabais;
   if (rabais !== undefined && parseAmount(rabais) !== parseAmount(existing.rabaisFcfa)) {
     changed.push("rabais");
@@ -723,6 +751,30 @@ export async function settleFacture(factureId, companyId, db = sharedClient) {
   return { ...next, lignes };
 }
 
+/**
+ * Fige sur la facture les coordonnées du client et l'entrepôt : modifier la fiche
+ * client ensuite ne change plus une facture émise. Sans entrepôt choisi, celui du client.
+ */
+async function applyClientSnapshot(db, companyId, fields) {
+  const client = Number.isFinite(fields.clientId)
+    ? await db.one(
+        `SELECT nom, adresse, telephone, email, entrepot_id FROM clients
+         WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
+        [fields.clientId, companyId],
+      )
+    : null;
+  fields.clientSnapshot = {
+    nom: client?.nom || fields.client || "",
+    adresse: client?.adresse || "",
+    telephone: client?.telephone || "",
+    email: client?.email || "",
+  };
+  if (fields.entrepotId === undefined) fields.entrepotId = client?.entrepot_id || null;
+  fields.entrepotNom = fields.entrepotId
+    ? listEntrepots().find((e) => e.id === fields.entrepotId)?.label || fields.entrepotId
+    : null;
+}
+
 async function applyPromoIfPresent(db, companyId, fields, { consume = false } = {}) {
   if (!fields.codePromo) return;
   const baseBrut =
@@ -756,6 +808,7 @@ export async function createFacture(companyId, payload) {
   const { paiement, payToken } = securePaiement(fields.paiement, null);
 
   const created = await tx(async (db) => {
+    await applyClientSnapshot(db, companyId, fields);
     await applyPromoIfPresent(db, companyId, fields, {
       consume: fields.statut !== DRAFT_STATUS && fields.statut !== CANCELLED_STATUS,
     });
@@ -767,11 +820,13 @@ export async function createFacture(companyId, payload) {
 
     const { id } = await db.run(
       `INSERT INTO factures (
-        company_id, nom, facture, client, client_id, date, date_iso, date_echeance,
+        company_id, nom, facture, client, client_id, client_snapshot_json, entrepot_id, entrepot_nom,
+        date, date_iso, date_echeance,
         total, montant_ht, montant_tva, rabais_montant, montant_ttc,
         devise, statut, description, code_promo, rabais_fcfa, abonnement_id, paiement_json, pay_token
       ) VALUES (
-        @companyId, @nom, @facture, @client, @clientId, @date, @dateIso, @dateEcheance,
+        @companyId, @nom, @facture, @client, @clientId, @clientSnapshotJson, @entrepotId, @entrepotNom,
+        @date, @dateIso, @dateEcheance,
         @total, @montantHt, @montantTva, @rabaisMontant, @montantTtc,
         @devise, @statut, @description, @codePromo, @rabaisFcfa, @abonnementId, @paiementJson, @payToken
       )`,
@@ -781,6 +836,9 @@ export async function createFacture(companyId, payload) {
         facture,
         client: fields.client,
         clientId: Number.isFinite(fields.clientId) ? fields.clientId : null,
+        clientSnapshotJson: JSON.stringify(fields.clientSnapshot),
+        entrepotId: fields.entrepotId,
+        entrepotNom: fields.entrepotNom,
         date: fields.date,
         dateIso: fields.dateIso,
         dateEcheance: fields.dateEcheance,
@@ -822,6 +880,13 @@ export async function updateFacture(id, companyId, payload) {
   fields.facture = existing.facture;
 
   const updated = await tx(async (db) => {
+    if (wasDraft) {
+      await applyClientSnapshot(db, companyId, fields);
+    } else {
+      fields.clientSnapshot = existing.clientSnapshot;
+      fields.entrepotId = existing.entrepotId;
+      fields.entrepotNom = existing.entrepotNom || null;
+    }
     if (wasDraft && fields.codePromo) {
       await applyPromoIfPresent(db, companyId, fields, {
         consume: fields.statut !== DRAFT_STATUS && fields.statut !== CANCELLED_STATUS,
@@ -839,6 +904,9 @@ export async function updateFacture(id, companyId, payload) {
         facture = @facture,
         client = @client,
         client_id = @clientId,
+        client_snapshot_json = @clientSnapshotJson,
+        entrepot_id = @entrepotId,
+        entrepot_nom = @entrepotNom,
         date = @date,
         date_iso = @dateIso,
         date_echeance = @dateEcheance,
@@ -863,6 +931,9 @@ export async function updateFacture(id, companyId, payload) {
         facture: fields.facture,
         client: fields.client,
         clientId: Number.isFinite(fields.clientId) ? fields.clientId : null,
+        clientSnapshotJson: fields.clientSnapshot ? JSON.stringify(fields.clientSnapshot) : null,
+        entrepotId: fields.entrepotId ?? null,
+        entrepotNom: fields.entrepotNom ?? null,
         date: fields.date,
         dateIso: fields.dateIso,
         dateEcheance: fields.dateEcheance,

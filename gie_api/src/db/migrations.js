@@ -191,10 +191,32 @@ export function runMigrations(db) {
   ensureHeadcountBilling(db);
   ensureEmployeeCountRequestColumns(db);
   ensurePricingPlansTable(db);
+  ensureFactureSnapshotColumns(db);
 
   ensureDefaultCompany(db);
   backfillCompanyIds(db);
   ensureCompanyModuleCatalog(db);
+}
+
+/**
+ * Migration 035 : entrepôt et coordonnées du client figés sur la facture, produit du
+ * catalogue sur chaque ligne, configuration des paiements de l'entreprise en base.
+ */
+function ensureFactureSnapshotColumns(db) {
+  for (const col of ["entrepot_id", "entrepot_nom", "client_snapshot_json"]) {
+    if (!hasColumn(db, "factures", col)) {
+      db.exec(`ALTER TABLE factures ADD COLUMN ${col} TEXT`);
+    }
+  }
+  if (!hasColumn(db, "facture_lignes", "produit_id")) {
+    db.exec("ALTER TABLE facture_lignes ADD COLUMN produit_id INTEGER");
+  }
+  db.exec(
+    "CREATE INDEX IF NOT EXISTS idx_facture_lignes_produit ON facture_lignes (company_id, produit_id) WHERE produit_id IS NOT NULL",
+  );
+  if (!hasColumn(db, "company_settings", "paiement_json")) {
+    db.exec("ALTER TABLE company_settings ADD COLUMN paiement_json TEXT");
+  }
 }
 
 /**

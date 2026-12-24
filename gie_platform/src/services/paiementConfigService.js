@@ -1,7 +1,17 @@
+/**
+ * Configuration des paiements de l'entreprise (modes, comptes, conditions, sécurité).
+ * Source de vérité : l'API (/settings/paiement). Copie en mémoire uniquement pour les
+ * lectures synchrones : les numéros de compte ne sont plus écrits dans le navigateur.
+ * En mode démo sans API, le stockage local reste la seule source.
+ */
 import authService from "./authService";
+import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
+import { subsidiaryAwareHeaders } from "./subsidiaryContext";
 import { modeCategorie, modeOperateur } from "../utils/invoicePayment";
 
 const STORAGE_PREFIX = "gie_paiement_config_";
+const PAIEMENT_URL = `${API_BASE_URL}/settings/paiement`;
+const memoryCache = new Map();
 
 export const EMPTY_PAIEMENT_CONFIG = {
   modes: [],
@@ -168,45 +178,80 @@ function defaultConfig() {
   return emptyConfig();
 }
 
-export function getPaiementConfig(companyId = currentCompanyId()) {
+function normalizeConfig(config) {
   const fallback = defaultConfig();
+  return {
+    ...fallback,
+    ...(config || {}),
+    modes: resolveModes(config?.modes, fallback.modes),
+    passerelles: [],
+    comptes: Array.isArray(config?.comptes) ? config.comptes : fallback.comptes,
+    conditions: Array.isArray(config?.conditions) ? config.conditions : fallback.conditions,
+    securite: { ...fallback.securite, ...(config?.securite || {}) },
+  };
+}
+
+function readLocal(companyId) {
   try {
     const raw = localStorage.getItem(storageKey(companyId));
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return {
-      ...fallback,
-      ...parsed,
-      modes: resolveModes(parsed.modes, fallback.modes),
-      passerelles: [],
-      comptes: Array.isArray(parsed.comptes) ? parsed.comptes : fallback.comptes,
-      conditions: Array.isArray(parsed.conditions)
-        ? parsed.conditions
-        : fallback.conditions,
-      securite: { ...fallback.securite, ...(parsed.securite || {}) },
-    };
+    return raw ? JSON.parse(raw) : null;
   } catch {
-    return fallback;
+    return null;
   }
 }
 
-export function savePaiementConfig(config, companyId = currentCompanyId()) {
-  const fallback = defaultConfig();
-  const next = {
-    ...fallback,
-    ...config,
-    modes: (Array.isArray(config?.modes) ? config.modes : fallback.modes).map(
-      normalizeMode,
-    ),
-    passerelles: [],
-    comptes: Array.isArray(config?.comptes) ? config.comptes : fallback.comptes,
-    conditions: Array.isArray(config?.conditions)
-      ? config.conditions
-      : fallback.conditions,
-    securite: { ...fallback.securite, ...(config?.securite || {}) },
-  };
-  localStorage.setItem(storageKey(companyId), JSON.stringify(next));
+/** Lecture synchrone : la dernière configuration chargée (vide avant `loadPaiementConfig`). */
+export function getPaiementConfig(companyId = currentCompanyId()) {
+  if (USE_MOCK_JSON) return normalizeConfig(readLocal(companyId));
+  return normalizeConfig(memoryCache.get(String(companyId)));
+}
+
+async function parseResponse(res, fallbackMessage) {
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.message || fallbackMessage);
+  return data;
+}
+
+function putPaiement(config) {
+  return fetch(PAIEMENT_URL, {
+    method: "PUT",
+    headers: subsidiaryAwareHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(config),
+  }).then((res) => parseResponse(res, "Enregistrement de la configuration des paiements impossible"));
+}
+
+function cache(config, companyId) {
+  const next = normalizeConfig(config);
+  memoryCache.set(String(companyId), next);
   return next;
+}
+
+/**
+ * Charge la configuration depuis l'API. Une configuration saisie avant la sauvegarde
+ * serveur (stockage local seul) est envoyée une fois, puis effacée du navigateur.
+ */
+export async function loadPaiementConfig(companyId = currentCompanyId()) {
+  if (USE_MOCK_JSON) return getPaiementConfig(companyId);
+
+  let data = await fetch(PAIEMENT_URL, { headers: subsidiaryAwareHeaders() }).then((res) =>
+    parseResponse(res, "Configuration des paiements indisponible"),
+  );
+  const legacy = readLocal(companyId);
+  if (legacy) {
+    if (!data.configured) data = await putPaiement(normalizeConfig(legacy));
+    localStorage.removeItem(storageKey(companyId));
+  }
+  return cache(data.config, companyId);
+}
+
+export async function savePaiementConfig(config, companyId = currentCompanyId()) {
+  const next = normalizeConfig(config);
+  if (USE_MOCK_JSON) {
+    localStorage.setItem(storageKey(companyId), JSON.stringify(next));
+    return next;
+  }
+  const data = await putPaiement(next);
+  return cache(data.config, companyId);
 }
 
 export function updatePaiementSection(section, value, companyId = currentCompanyId()) {

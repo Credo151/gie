@@ -7,12 +7,14 @@ import React from "react";
  * @param {Object | null} props.client
  * @param {{ title?: string, nom?: string, adresse?: string, telephone?: string, email?: string, entrepot?: string }} [props.labels]
  * @param {{ id: string, label: string }[]} [props.entrepotOptions]
+ * @param {string} [props.entrepotId] Entrepôt de la facture (celui du client par défaut).
  * @param {(entrepotId: string) => void} [props.onEntrepotChange]
  */
 export function ClientDetailsCard({
   client,
   labels = {},
   entrepotOptions = [],
+  entrepotId = "",
   onEntrepotChange,
 }) {
   if (!client) return null;
@@ -58,18 +60,18 @@ export function ClientDetailsCard({
         <div className="nouvelle-facture-client-details-select-wrap">
           <select
             className="nouvelle-facture-client-details-select"
-            value={client.entrepotId || ""}
+            value={entrepotId}
             onChange={(e) => onEntrepotChange?.(e.target.value)}
             aria-label={entrepot}
           >
             {entrepotOptions.length === 0 ? (
-              <option value="">{client.entrepotId || "—"}</option>
+              <option value="">{entrepotId || "—"}</option>
             ) : (
               <>
-                {client.entrepotId &&
-                  !entrepotOptions.some((o) => o.id === client.entrepotId) && (
-                    <option value={client.entrepotId}>{client.entrepotId}</option>
-                  )}
+                <option value="">—</option>
+                {entrepotId && !entrepotOptions.some((o) => o.id === entrepotId) && (
+                  <option value={entrepotId}>{entrepotId}</option>
+                )}
                 {entrepotOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
                     {opt.label}

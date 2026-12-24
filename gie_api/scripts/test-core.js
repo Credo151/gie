@@ -812,6 +812,122 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
     assert.equal(relanceDraft.status, 400, "un brouillon ne se relance pas");
   });
 
+  test("factures : entrepôt, client figé à l'émission, produits du catalogue, configuration des paiements", async () => {
+    assert.ok(adminToken, "dépend du test d'approbation");
+    const setModules = (modules) =>
+      request(`/admin/companies/${holdingId}/modules`, { method: "PUT", token: superToken, body: { modules } });
+    assert.equal((await setModules(["rh", "factures", "crm", "produits"])).status, 200);
+
+    const client = await request("/clients", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        nom: `Client Entrepôt ${stamp}`,
+        email: `entrepot-${stamp}@client.test`,
+        adresse: "Rue 1, Lomé",
+        entrepotId: "togo",
+      },
+    });
+    assert.equal(client.status, 201, JSON.stringify(client.data));
+    const produit = await request("/produits", {
+      method: "POST",
+      token: adminToken,
+      body: { name: `Produit ${stamp}`, price: "5 000 FCFA", status: "Actif", stock: 3 },
+    });
+    assert.equal(produit.status, 201, JSON.stringify(produit.data));
+
+    const draft = await request("/factures", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        client: client.data.nom,
+        clientId: client.data.id,
+        statut: "Brouillon",
+        lignes: [
+          { produitId: produit.data.id, nom: produit.data.name, quantite: "2", prixUnitaire: "5000", tva: "0" },
+          { produitId: 99999999, nom: "Ligne libre", quantite: "1", prixUnitaire: "100", tva: "0" },
+        ],
+      },
+    });
+    assert.equal(draft.status, 201, JSON.stringify(draft.data));
+    assert.equal(draft.data.entrepotId, "togo", "entrepôt du client par défaut");
+    assert.equal(draft.data.entrepotNom, "Togo");
+    assert.equal(draft.data.clientSnapshot.adresse, "Rue 1, Lomé");
+    assert.equal(draft.data.lignes[0].produitId, produit.data.id);
+    assert.equal(draft.data.lignes[1].produitId, null, "produit inconnu de l'entreprise ignoré");
+
+    const autreEntrepot = await request(`/factures/${draft.data.id}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { entrepotId: "benin" },
+    });
+    assert.equal(autreEntrepot.status, 200, JSON.stringify(autreEntrepot.data));
+    assert.equal(autreEntrepot.data.entrepotNom, "Bénin");
+    assert.equal(
+      (await request(`/clients/${client.data.id}`, { token: adminToken })).data.entrepotId,
+      "togo",
+      "la fiche client n'est pas modifiée",
+    );
+
+    const issued = await request(`/factures/${draft.data.id}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { statut: "En attente" },
+    });
+    assert.equal(issued.status, 200, JSON.stringify(issued.data));
+
+    const moved = await request(`/clients/${client.data.id}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { adresse: "Nouvelle adresse, Cotonou" },
+    });
+    assert.equal(moved.status, 200, JSON.stringify(moved.data));
+    const frozen = await request(`/factures/${draft.data.id}`, { token: adminToken });
+    assert.equal(frozen.data.clientSnapshot.adresse, "Rue 1, Lomé", "facture émise : coordonnées figées");
+    assert.equal(frozen.data.entrepotId, "benin");
+
+    const lockedEntrepot = await request(`/factures/${draft.data.id}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { entrepotId: "senegal" },
+    });
+    assert.equal(lockedEntrepot.status, 409, "entrepôt verrouillé après émission");
+
+    const empty = await request("/settings/paiement", { token: adminToken });
+    assert.equal(empty.status, 200, JSON.stringify(empty.data));
+    assert.equal(empty.data.configured, false);
+    const saved = await request("/settings/paiement", {
+      method: "PUT",
+      token: adminToken,
+      body: {
+        modes: [{ id: "mode-virement", nom: "Virement", categorie: "Bancaire", statut: "Actif", piege: { x: 1 } }],
+        comptes: [{ id: "bank-1", banque: "Ecobank", numero: "CI12 0000 1111", statut: "Actif" }, { nom: "sans id" }],
+        conditions: [{ id: "cond-30", nom: "Net 30", delai: "30 jours", statut: "Actif" }],
+        securite: { masquerIban: true, inconnu: true },
+      },
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    assert.equal(saved.data.configured, true);
+    assert.equal(saved.data.config.comptes.length, 1, "élément sans id écarté");
+    assert.equal(saved.data.config.modes[0].piege, undefined, "valeurs non scalaires écartées");
+    assert.deepEqual(Object.keys(saved.data.config.securite).sort(), [
+      "confirmationPin",
+      "doubleValidationVirement",
+      "journalTentatives",
+      "masquerIban",
+    ]);
+    const reread = await request("/settings/paiement", { token: adminToken });
+    assert.equal(reread.data.config.comptes[0].numero, "CI12 0000 1111");
+    const invalid = await request("/settings/paiement", {
+      method: "PUT",
+      token: adminToken,
+      body: { modes: "pas une liste" },
+    });
+    assert.equal(invalid.status, 400);
+
+    assert.equal((await setModules(["rh", "factures", "crm"])).status, 200);
+  });
+
   test("CRM : validation, import en lot dédoublonné, groupes, tickets, module désactivé", async () => {
     assert.ok(adminToken, "dépend du test d'approbation");
     const post = (path, body) => request(path, { method: "POST", token: adminToken, body });

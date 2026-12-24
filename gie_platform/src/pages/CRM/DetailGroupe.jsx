@@ -17,7 +17,11 @@ import {
 } from "../../components/OptionAction/InvoiceActionIcons";
 import { getFactureById } from "../../services/factureService";
 import { downloadInvoicePdf } from "../../utils/invoicePdf";
-import { INVOICE_STATUT_VARIANT, buildInvoicePreviewState } from "../../utils/crmInvoices";
+import {
+  INVOICE_STATUT_VARIANT,
+  buildInvoicePreviewState,
+  invoiceClientView,
+} from "../../utils/crmInvoices";
 import {
   IconWalletExpenses,
   IconTotalDue,
@@ -148,9 +152,9 @@ export default function DetailGroupe() {
             state: await buildInvoicePreviewState(detail, item, client),
           });
         } else if (actionId === "telecharger") {
-          await downloadInvoicePdf(detail, client);
+          await downloadInvoicePdf(detail, invoiceClientView(detail, client));
         } else if (actionId === "imprimer") {
-          await downloadInvoicePdf(detail, client, { mode: "print" });
+          await downloadInvoicePdf(detail, invoiceClientView(detail, client), { mode: "print" });
         }
       } catch (e) {
         window.alert(e?.message || "Action impossible sur cette facture.");

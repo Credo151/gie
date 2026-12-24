@@ -42,6 +42,7 @@ function normalizeRowForForm(r, i, fallbackTax) {
   const tva = String(r.tva ?? r.taxe ?? fallbackTax.tva).trim();
   const next = {
     id,
+    produitId: r.produitId ?? null,
     nom: r.nom ?? "",
     prixUnitaire: String(r.prixUnitaire ?? r.prix ?? "").trim(),
     quantite: String(r.quantite ?? "").trim(),
@@ -56,6 +57,7 @@ function normalizeRowForForm(r, i, fallbackTax) {
 
 const createEmptyRow = (tax = taxDefaults()) => ({
   id: Date.now() + Math.random(),
+  produitId: null,
   nom: "",
   prixUnitaire: "",
   quantite: "",
@@ -74,6 +76,8 @@ export function useInvoiceForm(initialRows = 1) {
   const [clientName, setClientName] = useState("");
   /** Client choisi en base (hydraté après sélection dans la liste). */
   const [selectedClient, setSelectedClient] = useState(null);
+  /** Entrepôt de la facture : celui du client par défaut, modifiable sans toucher à la fiche. */
+  const [entrepotId, setEntrepotId] = useState("");
   const [rows, setRows] = useState(
     Array.from({ length: Math.max(1, initialRows) }, () =>
       createEmptyRow(initialTax),
@@ -104,6 +108,7 @@ export function useInvoiceForm(initialRows = 1) {
       prev.map((r) => {
         if (r.id !== id) return r;
         const next = { ...r, [field]: value };
+        if (field === "nom") next.produitId = null;
         if (field !== "montantHT") {
           next.montantHT = formatLineMontantHTDisplay(next);
         }
@@ -129,13 +134,28 @@ export function useInvoiceForm(initialRows = 1) {
     );
   };
 
-  const updateSelectedEntrepot = (entrepotId) => {
-    setSelectedClient((prev) => (prev ? { ...prev, entrepotId } : null));
+  /** Lie la ligne à un produit du catalogue : nom et prix repris, quantité conservée. */
+  const applyProduitToRow = (id, produit) => {
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        const next = {
+          ...r,
+          produitId: produit.id,
+          nom: produit.name,
+          prixUnitaire: String(produit.price ?? "").replace(/[^\d.,-]/g, "") || r.prixUnitaire,
+          quantite: r.quantite || "1",
+        };
+        next.montantHT = formatLineMontantHTDisplay(next);
+        return next;
+      }),
+    );
   };
 
   const reset = () => {
     setClientName("");
     setSelectedClient(null);
+    setEntrepotId("");
     setDescription("");
     setCodePromo("");
     setRabaisFcfa("");
@@ -161,6 +181,11 @@ export function useInvoiceForm(initialRows = 1) {
     const fallback = taxDefaults();
     setClientName(payload.clientName ?? "");
     setSelectedClient(payload.selectedClient ?? null);
+    setEntrepotId(
+      payload.entrepotId !== undefined
+        ? payload.entrepotId || ""
+        : payload.selectedClient?.entrepotId || "",
+    );
     const raw = payload.rows?.length
       ? payload.rows
       : [createEmptyRow(fallback)];
@@ -202,12 +227,14 @@ export function useInvoiceForm(initialRows = 1) {
     setClientName,
     selectedClient,
     setSelectedClient,
-    updateSelectedEntrepot,
+    entrepotId,
+    setEntrepotId,
     rows,
     addRow,
     removeRow,
     updateRow,
     updateRowTax,
+    applyProduitToRow,
     description,
     setDescription,
     codePromo,

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   getPaiementConfig,
+  loadPaiementConfig,
   updatePaiementSection,
 } from "../../services/paiementConfigService";
 import PaiementTableTab from "./paiements/PaiementTableTab";
@@ -89,17 +90,40 @@ const CONDITION_FIELDS = [
 export default function ConfigurationsPaiements() {
   const [activeTab, setActiveTab] = useState("modes");
   const [config, setConfig] = useState(() => getPaiementConfig());
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    setConfig(getPaiementConfig());
+    let cancelled = false;
+    loadPaiementConfig()
+      .then((next) => {
+        if (!cancelled) setConfig(next);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const updateSection = useCallback((section, value) => {
-    setConfig(updatePaiementSection(section, value));
+    setConfig((prev) => ({ ...prev, [section]: value }));
+    setError(null);
+    updatePaiementSection(section, value)
+      .then(setConfig)
+      .catch((err) => {
+        setError(err.message);
+        setConfig(getPaiementConfig());
+      });
   }, []);
 
   return (
     <div className="pp-page">
+      {error ? (
+        <p className="pe-form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <nav className="pp-tabs" aria-label="Configurations de paiement">
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id;

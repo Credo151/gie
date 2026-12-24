@@ -46,11 +46,28 @@ export function computeInvoiceTotals(invoices) {
   return { paid, due, discount };
 }
 
-async function entrepotLabelFor(client) {
-  if (!client?.entrepotId) return "";
+/**
+ * Client tel qu'il figure sur la facture : coordonnées figées à l'émission
+ * (`clientSnapshot`), complétées par la fiche actuelle pour les anciennes factures.
+ */
+export function invoiceClientView(detail, client) {
+  const snapshot = detail?.clientSnapshot;
+  if (!snapshot && !client) return null;
+  const view = { ...(client || {}) };
+  for (const key of ["nom", "adresse", "telephone", "email"]) {
+    if (snapshot?.[key]) view[key] = snapshot[key];
+  }
+  if (detail?.entrepotId) view.entrepotId = detail.entrepotId;
+  return view;
+}
+
+export async function entrepotLabelFor(detail, client) {
+  if (detail?.entrepotNom) return detail.entrepotNom;
+  const id = detail?.entrepotId || client?.entrepotId;
+  if (!id) return "";
   try {
     const ents = await getEntrepots();
-    return ents.find((e) => e.id === client.entrepotId)?.label ?? "";
+    return ents.find((e) => e.id === id)?.label ?? "";
   } catch {
     return "";
   }
@@ -66,8 +83,8 @@ export async function buildInvoicePreviewState(detail, facture, client) {
     dateEcheance: detail.dateEcheance || facture.dateEcheance || "",
     statut: detail.statut || facture.statut || "",
     clientName: detail.client || facture.client,
-    selectedClient: client || null,
-    entrepotLabel: await entrepotLabelFor(client),
+    selectedClient: invoiceClientView(detail, client),
+    entrepotLabel: await entrepotLabelFor(detail, client),
     rows: detail.lignes,
     description: detail.description || "",
     codePromo: detail.codePromo || "",

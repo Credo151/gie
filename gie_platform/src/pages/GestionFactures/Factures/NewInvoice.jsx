@@ -16,7 +16,8 @@ import {
   InvoicePaymentFields,
 } from "../../../components/invoices";
 import { createFacture, sendFactureLienPaiement, updateFacture } from "../../../services/factureService";
-import { getPaiementConfig } from "../../../services/paiementConfigService";
+import { getPaiementConfig, loadPaiementConfig } from "../../../services/paiementConfigService";
+import { listProduits } from "../../../services/produitsService";
 import { getKppayConfig, kppayAsPasserelle, KPPAY_ID } from "../../../services/kppayService";
 import { getDefaultTaxRate, getActiveTaxes, getFiscalConfig } from "../../../services/fiscalConfigService";
 import {
@@ -94,18 +95,21 @@ export default function NewInvoice() {
   const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [clients, setClients] = useState([]);
   const [entrepotOptions, setEntrepotOptions] = useState([]);
+  const [produits, setProduits] = useState([]);
 
   const {
     clientName,
     setClientName,
     selectedClient,
     setSelectedClient,
-    updateSelectedEntrepot,
+    entrepotId,
+    setEntrepotId,
     rows,
     addRow,
     removeRow,
     updateRow,
     updateRowTax,
+    applyProduitToRow,
     description,
     setDescription,
     codePromo,
@@ -149,11 +153,29 @@ export default function NewInvoice() {
       cancelled = true;
     };
   }, []);
+  const [paiementBase, setPaiementBase] = useState(() => getPaiementConfig());
+
+  useEffect(() => {
+    let cancelled = false;
+    loadPaiementConfig()
+      .then((next) => {
+        if (!cancelled) setPaiementBase(next);
+      })
+      .catch(() => {});
+    listProduits({ status: "Actif" })
+      .then((list) => {
+        if (!cancelled) setProduits(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const paiementConfig = useMemo(() => {
-    const base = getPaiementConfig();
     const gateway = kppayAsPasserelle(kppay);
-    return { ...base, passerelles: gateway ? [gateway] : [] };
-  }, [kppay]);
+    return { ...paiementBase, passerelles: gateway ? [gateway] : [] };
+  }, [paiementBase, kppay]);
 
   useEffect(() => {
     getKppayConfig()
@@ -245,11 +267,12 @@ export default function NewInvoice() {
         const full = await getClientById(clientFromList.id);
         setClientName(full.nom);
         setSelectedClient(full);
+        setEntrepotId(full.entrepotId || "");
       } catch (e) {
         console.error(e);
       }
     },
-    [setClientName, setSelectedClient]
+    [setClientName, setSelectedClient, setEntrepotId]
   );
 
   const [saving, setSaving] = useState(false);
@@ -320,6 +343,7 @@ export default function NewInvoice() {
         client,
         clientId: selectedClient?.id ?? null,
         clientName: client,
+        entrepotId: entrepotId || null,
         dateIso: dateFacture,
         dateEcheance,
         description,
@@ -336,6 +360,7 @@ export default function NewInvoice() {
     [
       clientName,
       selectedClient,
+      entrepotId,
       dateFacture,
       dateEcheance,
       rows,
@@ -389,6 +414,7 @@ export default function NewInvoice() {
     return () => clearTimeout(timer);
   }, [
     selectedClient?.id,
+    entrepotId,
     rows,
     description,
     codePromo,
@@ -464,8 +490,7 @@ export default function NewInvoice() {
   };
 
   const handlePreview = () => {
-    const entrepotLabel =
-      entrepotOptions.find((e) => e.id === selectedClient?.entrepotId)?.label ?? "";
+    const entrepotLabel = entrepotOptions.find((e) => e.id === entrepotId)?.label ?? "";
     const paiement = snapshotInvoicePaiement({
       condition: findPaiementConfigItem(paiementConfig.conditions, conditionId),
       canalKind,
@@ -483,6 +508,7 @@ export default function NewInvoice() {
       resumeKey: Date.now(),
       clientName,
       selectedClient,
+      entrepotId,
       rows,
       description,
       codePromo,
@@ -595,7 +621,8 @@ export default function NewInvoice() {
             client={selectedClient}
             labels={clientDetails}
             entrepotOptions={entrepotOptions}
-            onEntrepotChange={updateSelectedEntrepot}
+            entrepotId={entrepotId}
+            onEntrepotChange={setEntrepotId}
           />
         </div>
 
@@ -604,8 +631,10 @@ export default function NewInvoice() {
           rows={rows}
           productRowConfig={productRow}
           taxOptions={taxOptions}
+          produits={produits}
           onChangeRow={updateRow}
           onChangeRowTax={updateRowTax}
+          onSelectProduit={applyProduitToRow}
           onRemoveRow={removeRow}
         />
 

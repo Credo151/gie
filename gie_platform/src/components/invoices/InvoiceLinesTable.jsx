@@ -9,20 +9,42 @@ function resolveSelectedTaxId(row, taxOptions) {
   return byRate?.id || "";
 }
 
+const PRODUITS_LIST_ID = "nouvelle-facture-produits";
+
 export function InvoiceLinesTable({
   columns,
   rows,
   productRowConfig,
   taxOptions = [],
+  produits = [],
   onChangeRow,
   onChangeRowTax,
+  onSelectProduit,
   onRemoveRow,
 }) {
   const cfg = productRowConfig || {};
   const hasTaxes = taxOptions.length > 0;
+  const hasProduits = produits.length > 0 && Boolean(onSelectProduit);
+
+  const handleNomChange = (row, value) => {
+    const produit = hasProduits
+      ? produits.find((p) => p.name.trim().toLowerCase() === value.trim().toLowerCase())
+      : null;
+    if (produit) onSelectProduit(row.id, produit);
+    else onChangeRow(row.id, "nom", value);
+  };
 
   return (
     <div className="nouvelle-facture-table-wrap">
+      {hasProduits ? (
+        <datalist id={PRODUITS_LIST_ID}>
+          {produits.map((p) => (
+            <option key={p.id} value={p.name}>
+              {[p.sku, p.price].filter(Boolean).join(" · ")}
+            </option>
+          ))}
+        </datalist>
+      ) : null}
       <table className="nouvelle-facture-table">
         <thead>
           <tr>
@@ -40,7 +62,9 @@ export function InvoiceLinesTable({
                   <input
                     placeholder={cfg.nomPlaceholder}
                     value={row.nom}
-                    onChange={(e) => onChangeRow(row.id, "nom", e.target.value)}
+                    list={hasProduits ? PRODUITS_LIST_ID : undefined}
+                    title={row.produitId ? "Article du catalogue produits" : undefined}
+                    onChange={(e) => handleNomChange(row, e.target.value)}
                   />
                 </td>
                 <td>

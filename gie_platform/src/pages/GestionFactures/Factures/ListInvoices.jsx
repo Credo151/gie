@@ -6,7 +6,8 @@ import { ExporterButton, ImporterButton } from "../../../components/shared";
 import { ActionsDropdown, invoiceActions } from "../../../components/OptionAction";
 import { getFactures, getFactureById, deleteFacture, updateFacture, createFacture, sendFactureRelance, relancerFacturesEnRetard, encaisserFacture, getEncaissements, decideEncaissement } from "../../../services/factureService";
 import { parseAmountFr } from "../../../utils/invoiceAmounts";
-import { getClients, getEntrepots } from "../../../services/clientService";
+import { getClients } from "../../../services/clientService";
+import { entrepotLabelFor, invoiceClientView } from "../../../utils/crmInvoices";
 import { downloadInvoicePdf } from "../../../utils/invoicePdf";
 import { ConfirmRelanceModal } from "../../../components/invoices/ConfirmRelanceModal";
 import TablePagination from "../../../components/ui/TablePagination";
@@ -189,15 +190,7 @@ export default function ListInvoices() {
                     case "voir": {
                         const detail = await getFactureById(facture.id);
                         if (!detail) return;
-                        let entrepotLabel = "";
-                        if (client?.entrepotId) {
-                            try {
-                                const ents = await getEntrepots();
-                                entrepotLabel = ents.find((e) => e.id === client.entrepotId)?.label ?? "";
-                            } catch {
-                                entrepotLabel = "";
-                            }
-                        }
+                        const entrepotLabel = await entrepotLabelFor(detail, client);
                         navigate("/admin/gestion-factures/factures/visualiser", {
                             state: {
                                 factureId: detail.id,
@@ -207,7 +200,7 @@ export default function ListInvoices() {
                                 dateEcheance: detail.dateEcheance || facture.dateEcheance || "",
                                 statut: detail.statut || facture.statut || "",
                                 clientName: detail.client || facture.client,
-                                selectedClient: client,
+                                selectedClient: invoiceClientView(detail, client),
                                 entrepotLabel,
                                 rows: detail.lignes,
                                 description: detail.description || "",
@@ -220,7 +213,7 @@ export default function ListInvoices() {
                     }
                     case "telecharger": {
                         const detail = await getFactureById(facture.id);
-                        if (detail) await downloadInvoicePdf(detail, client);
+                        if (detail) await downloadInvoicePdf(detail, invoiceClientView(detail, client));
                         break;
                     }
                     case "editer": {
@@ -236,6 +229,7 @@ export default function ListInvoices() {
                                     statut: detail.statut || facture.statut || "",
                                     clientName: detail.client || facture.client || "",
                                     selectedClient: client,
+                                    entrepotId: detail.entrepotId ?? null,
                                     rows: detail.lignes,
                                     description: detail.description || "",
                                     codePromo: detail.codePromo || "",
@@ -307,7 +301,7 @@ export default function ListInvoices() {
                     case "imprimer": {
                         const detail = await getFactureById(facture.id);
                         if (detail) {
-                            await downloadInvoicePdf(detail, client, { mode: "print" });
+                            await downloadInvoicePdf(detail, invoiceClientView(detail, client), { mode: "print" });
                         }
                         break;
                     }
