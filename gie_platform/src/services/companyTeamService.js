@@ -20,13 +20,22 @@ async function call(path, { method = "GET", body } = {}) {
   return data;
 }
 
-/** @returns {Promise<{ roles: Array, modules: string[] }>} */
+/** @returns {Promise<{ roles: Array, modules: string[], customPermissions: Array }>} */
 export async function getCompanyRoles() {
   const data = await call("/roles");
   return {
     roles: Array.isArray(data?.roles) ? data.roles : [],
     modules: Array.isArray(data?.modules) ? data.modules : [],
+    customPermissions: Array.isArray(data?.customPermissions) ? data.customPermissions : [],
   };
+}
+
+export function createCustomPermission(payload) {
+  return call("/roles/permissions", { method: "POST", body: payload });
+}
+
+export function deleteCustomPermission(id) {
+  return call(`/roles/permissions/${id}`, { method: "DELETE" });
 }
 
 export function createCompanyRole(payload) {

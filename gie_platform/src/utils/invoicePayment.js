@@ -1,3 +1,5 @@
+import { compteReference } from "../constants/comptesBancaires";
+
 export const PASSERELLE_INTEGREE = "Intégrée";
 export const PASSERELLE_HEBERGEE = "Hébergée";
 
@@ -182,7 +184,8 @@ export function snapshotInvoicePaiement({
     compteId: useCompte?.id || "",
     compteBanque: useCompte?.banque || "",
     compteTitulaire: useCompte?.titulaire || "",
-    compteNumero: useCompte?.numero || "",
+    compteNumero: compteReference(useCompte),
+    compteSwift: useCompte?.swift || "",
     compteDevise: useCompte?.devise || "",
     afficherCompte: Boolean(
       useCompte && (categorie === CAT_CHEQUE || afficherCompte),

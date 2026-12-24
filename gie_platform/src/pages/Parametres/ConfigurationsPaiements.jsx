@@ -7,6 +7,8 @@ import {
 import PaiementTableTab from "./paiements/PaiementTableTab";
 import PaiementPasserellesTab from "./paiements/PaiementPasserellesTab";
 import PaiementSecuriteTab from "./paiements/PaiementSecuriteTab";
+import CompteBancaireModal from "./paiements/CompteBancaireModal";
+import { compteReference, resolvePaysCode } from "../../constants/comptesBancaires";
 import {
   IconModes,
   IconPasserelles,
@@ -72,12 +74,20 @@ const MODE_FIELDS = [
   { key: "statut", label: "Statut", type: "select", options: ["Actif", "Inactif"] },
 ];
 
-const COMPTE_FIELDS = [
-  { key: "banque", label: "Banque", required: true, placeholder: "Nom de la banque" },
-  { key: "titulaire", label: "Titulaire", placeholder: "Intitulé du compte" },
-  { key: "numero", label: "IBAN / N° de compte", full: true },
-  { key: "devise", label: "Devise", placeholder: "XOF" },
-  { key: "statut", label: "Statut", type: "select", options: ["Actif", "Inactif"] },
+const COMPTE_EXPORT_FIELDS = [
+  "banque",
+  "agence",
+  "titulaire",
+  "pays",
+  "codeBanque",
+  "codeGuichet",
+  "numero",
+  "cle",
+  "iban",
+  "swift",
+  "adresse",
+  "devise",
+  "statut",
 ];
 
 const CONDITION_FIELDS = [
@@ -203,18 +213,29 @@ export default function ConfigurationsPaiements() {
             title="Compte bancaire"
             newLabel="Nouveau compte bancaire"
             exportFilename="comptes-bancaires.csv"
-            exportFields={["banque", "titulaire", "numero", "devise", "statut"]}
+            exportFields={COMPTE_EXPORT_FIELDS}
             rows={config.comptes}
             onChange={(rows) => updateSection("comptes", rows)}
             nameKey="banque"
             idPrefix="bank"
             emptyLabel="Aucun compte bancaire enregistré."
             tableWrapClassName="pp-comptes-table"
-            fields={COMPTE_FIELDS}
+            ItemModal={CompteBancaireModal}
+            fields={[]}
             mapImported={(row) => ({
-              banque: row.banque || row.Banque,
-              titulaire: row.titulaire || row.Titulaire || "",
-              numero: row.numero || row.IBAN || row["N°"] || "",
+              banque: row.banque || row.Banque || row["Nom de la banque"],
+              agence: row.agence || row.Agence || row.Branche || "",
+              titulaire:
+                row.titulaire || row.Titulaire || row["Nom client"] || "",
+              pays: resolvePaysCode(row.pays || row.Pays),
+              codeBanque: row.codeBanque || row["Code banque"] || "",
+              codeGuichet: row.codeGuichet || row["Code guichet"] || "",
+              numero:
+                row.numero || row["N° de compte"] || row["Num de compte"] || row["N°"] || "",
+              cle: row.cle || row["Clé"] || row["Clé RIB"] || "",
+              iban: row.iban || row.IBAN || "",
+              swift: row.swift || row.SWIFT || row["SWIFT/BIC"] || row.BIC || "",
+              adresse: row.adresse || row.Adresse || "",
               devise: row.devise || row.Devise || "XOF",
               statut: row.statut || row.Statut || "Actif",
             })}
@@ -230,7 +251,7 @@ export default function ConfigurationsPaiements() {
                 header: "IBAN / N°",
                 headerClassName: "pp-col-iban",
                 cellClassName: "pp-col-iban",
-                render: (row) => row.numero || "—",
+                render: (row) => compteReference(row) || "—",
               },
               {
                 key: "devise",

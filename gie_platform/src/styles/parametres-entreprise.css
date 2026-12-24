@@ -1257,3 +1257,221 @@
   height: 16px;
   margin: 0;
 }
+
+/* Matrice rôles × permissions */
+.pe-matrix-card {
+  position: relative;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.pe-matrix-scroll {
+  overflow: auto;
+  max-height: calc(100vh - 15rem);
+}
+
+.pe-matrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.85rem;
+  color: var(--Noir-950, #1d222e);
+}
+
+.pe-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 12px 14px;
+  background: var(--primary-200, #BFDBFE);
+  border-bottom: 1px solid #cbd5e1;
+  border-right: 1px solid #cbd5e1;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.pe-matrix thead th:last-child {
+  border-right: none;
+}
+
+.pe-matrix thead th.pe-matrix__corner {
+  z-index: 3;
+  background: var(--primary-200, #BFDBFE);
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}
+
+.pe-matrix__col-cat,
+.pe-matrix__cat {
+  position: sticky;
+  left: 0;
+  width: 11rem;
+  min-width: 11rem;
+  max-width: 11rem;
+}
+
+.pe-matrix__col-feat,
+.pe-matrix__label {
+  position: sticky;
+  left: 11rem;
+  min-width: 15rem;
+}
+
+.pe-matrix__cat {
+  z-index: 1;
+  background: #fff;
+  font-weight: 700;
+  text-align: left;
+  vertical-align: middle;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}
+
+.pe-matrix tbody tr.is-first > * {
+  border-top: 1px solid #94a3b8;
+}
+
+.pe-matrix tbody tr:first-child > * {
+  border-top: none;
+}
+
+.pe-matrix__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.pe-matrix__toggle.is-on {
+  border: 1.5px solid #15803d;
+  background: #22c55e;
+  color: #fff;
+}
+
+.pe-matrix__toggle.is-off {
+  border: 1.5px solid #94a3b8;
+  background: #fff;
+}
+
+.pe-matrix__toggle.is-off:hover {
+  border-color: #15803d;
+  background: #f0fdf4;
+}
+
+.pe-matrix__toggle:focus-visible {
+  outline: 2px solid var(--brand-primary, #2563EB);
+  outline-offset: 2px;
+}
+
+.pe-matrix__role {
+  min-width: 9rem;
+}
+
+.pe-matrix__role.is-dirty {
+  box-shadow: inset 0 -3px 0 var(--brand-primary, #2563EB);
+}
+
+.pe-matrix__role-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.pe-matrix__role-name {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}
+
+.pe-matrix__role-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.pe-matrix tbody th,
+.pe-matrix tbody td {
+  padding: 9px 14px;
+  border-bottom: 1px dashed #cbd5e1;
+  border-right: 1px dashed #cbd5e1;
+}
+
+.pe-matrix tbody td:last-child {
+  border-right: none;
+}
+
+.pe-matrix__row:hover td,
+.pe-matrix__row:hover .pe-matrix__label {
+  background: color-mix(in srgb, var(--brand-select, #DBEAFE) 40%, #fff);
+}
+
+.pe-matrix__label {
+  z-index: 1;
+  background: #fff;
+  font-weight: 500;
+  text-align: left;
+  color: #334155;
+}
+
+.pe-matrix__cell {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.pe-matrix__custom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pe-matrix__badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  font-size: 0.68rem;
+  font-weight: 650;
+  color: #92400e;
+}
+
+.pe-matrix__icon-btn {
+  display: inline-flex;
+  margin-left: auto;
+  padding: 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.pe-matrix__icon-btn:hover {
+  background: #fdecea;
+  color: #b3261e;
+}
+
+.pe-matrix__savebar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid #cbd5e1;
+  background: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}

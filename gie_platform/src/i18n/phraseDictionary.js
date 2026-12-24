@@ -664,6 +664,7 @@ export const PHRASE_TUPLES = {
   "En retard": ["Overdue", "Atrasado", "Em atraso", "متأخر"],
   "Sécurité du compte": ["Account security", "Seguridad de la cuenta", "Segurança da conta", "أمان الحساب"],
   "Gestion des rôles": ["Role management", "Gestión de roles", "Gestão de perfis", "إدارة الأدوار"],
+  "Rôles et permissions": ["Roles and permissions", "Roles y permisos", "Perfis e permissões", "الأدوار والصلاحيات"],
   "Matricule employés": ["Employee IDs", "Matrícula de empleados", "Matrícula de funcionários", "الأرقام الوظيفية"],
   "Synthèse": ["Summary", "Síntesis", "Síntese", "ملخص"],
   "Chronologie": ["Timeline", "Cronología", "Cronologia", "التسلسل الزمني"],

@@ -152,6 +152,7 @@ function buildPayment(paiement, companyName) {
     add("Banque", p.compteBanque);
     add("Titulaire", p.compteTitulaire);
     add("N° de compte / IBAN", formatCompteNumero(p.compteNumero, false));
+    add("SWIFT / BIC", p.compteSwift);
     add("Devise", p.compteDevise);
   }
   if (p.passerelleNom) {

@@ -5,10 +5,13 @@ import { assertCompanyActive } from "../../services/companiesService.js";
 import {
   createCompanyRole,
   createCompanyUser,
+  createCustomPermission,
   deleteCompanyRole,
   deleteCompanyUser,
+  deleteCustomPermission,
   getAssignableModules,
   listCompanyRoles,
+  listCustomPermissions,
   listCompanyUsers,
   resetCompanyUserPassword,
   setCompanyUserStatus,
@@ -49,7 +52,22 @@ function handle(fn) {
 export const rolesRouter = teamRouter();
 
 rolesRouter.get("/", handle(async (req, res) => {
-  res.json({ roles: await listCompanyRoles(req.companyId), modules: await getAssignableModules(req.companyId) });
+  res.json({
+    roles: await listCompanyRoles(req.companyId),
+    modules: await getAssignableModules(req.companyId),
+    customPermissions: await listCustomPermissions(req.companyId),
+  });
+}));
+
+rolesRouter.post("/permissions", handle(async (req, res) => {
+  res
+    .status(201)
+    .json(await createCustomPermission(req.companyId, req.body, await auditFromRequest(req)));
+}));
+
+rolesRouter.delete("/permissions/:id", handle(async (req, res) => {
+  await deleteCustomPermission(req.companyId, req.params.id, await auditFromRequest(req));
+  res.status(204).end();
 }));
 
 rolesRouter.post("/", handle(async (req, res) => {

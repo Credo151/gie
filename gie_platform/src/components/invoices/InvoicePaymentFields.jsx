@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { compteReference } from "../../constants/comptesBancaires";
 import {
   CANAL_MODE,
   CANAL_PASSERELLE,
@@ -187,7 +188,9 @@ export default function InvoicePaymentFields({
               {compteId ? (
                 <>
                   <p className="nouvelle-facture-paiement__preview">
-                    {comptes.find((item) => String(item.id) === String(compteId))?.numero || "—"}
+                    {compteReference(
+                      comptes.find((item) => String(item.id) === String(compteId)),
+                    ) || "—"}
                   </p>
                   <label className="nouvelle-facture-paiement__check">
                     <input
@@ -253,7 +256,7 @@ export default function InvoicePaymentFields({
                         (item) => String(item.id) === String(compteId),
                       );
                       return c
-                        ? `${c.banque || "Compte"} · ${c.numero || "—"}`
+                        ? `${c.banque || "Compte"} · ${compteReference(c) || "—"}`
                         : "—";
                     })()}
                   </p>

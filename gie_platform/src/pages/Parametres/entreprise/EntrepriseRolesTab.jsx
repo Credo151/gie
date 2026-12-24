@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
+import authService from "../../../services/authService";
 import { cn } from "@/lib/utils";
 import PlusIcon from "../../../components/icons/PlusIcon";
-import ZebraDataTable from "../../../components/ui/ZebraDataTable";
 import RowActionsMenu from "../../../components/ui/RowActionsMenu";
 import SurfaceModal from "../../../components/ui/SurfaceModal";
 import ConfirmDangerModal from "../../../components/ui/ConfirmDangerModal";
@@ -18,7 +18,9 @@ import {
 } from "../../../constants/platformRoles";
 import {
   createCompanyRole,
+  createCustomPermission,
   deleteCompanyRole,
+  deleteCustomPermission,
   getCompanyRoles,
   updateCompanyRole,
 } from "../../../services/companyTeamService";
@@ -40,35 +42,6 @@ const NIVEAUX = [
   { value: ACCESS_READ, label: "Accès partiel", hint: "Lecture seule" },
   { value: ACCESS_WRITE, label: "Accès total", hint: "Lecture et modification" },
 ];
-
-function AccessSummary({ permissions, actions, modules }) {
-  const granted = modules.filter((key) => (permissions?.[key] || ACCESS_NONE) !== ACCESS_NONE);
-  if (!granted.length) return <span className="pe-muted">Aucun accès</span>;
-  const actionsAccordees = Object.keys(COMPANY_ACTION_LABELS).filter((key) => actions?.[key]);
-  return (
-    <div className="pe-access-chips">
-      {actionsAccordees.map((key) => (
-        <span key={key} className="pe-access-chip is-action" title="Action sensible autorisée">
-          {COMPANY_ACTION_LABELS[key]}
-        </span>
-      ))}
-      {granted.map((key) => (
-        <span
-          key={key}
-          className={`pe-access-chip${permissions[key] === ACCESS_READ ? " is-read" : ""}`}
-          title={
-            permissions[key] === ACCESS_READ
-              ? "Accès partiel : lecture seule"
-              : "Accès total : lecture et modification"
-          }
-        >
-          {COMPANY_PERMISSION_LABELS[key] || key}
-          {permissions[key] === ACCESS_READ ? " · partiel" : " · total"}
-        </span>
-      ))}
-    </div>
-  );
-}
 
 function RoleFormModal({ open, initial, modules, onClose, onSaved }) {
   const [draft, setDraft] = useState({
@@ -147,6 +120,7 @@ function RoleFormModal({ open, initial, modules, onClose, onSaved }) {
         description: draft.description.trim(),
         permissions: draft.permissions,
         actions: voitRh ? draft.actions : emptyActions(),
+        custom: initial?.custom || {},
       };
       const saved = isEdit
         ? await updateCompanyRole(initial.id, payload)
@@ -382,15 +356,189 @@ function RoleFormModal({ open, initial, modules, onClose, onSaved }) {
   );
 }
 
+function PermissionFormModal({ open, onClose, onSaved }) {
+  const [label, setLabel] = useState("");
+  const [description, setDescription] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setLabel("");
+    setDescription("");
+    setError("");
+    setSaving(false);
+  }, [open]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!label.trim()) {
+      setError("Le nom de la permission est requis.");
+      return;
+    }
+    setSaving(true);
+    try {
+      onSaved(await createCustomPermission({ label: label.trim(), description: description.trim() }));
+    } catch (err) {
+      setError(err.message);
+      setSaving(false);
+    }
+  };
+
+  const inputClass =
+    "box-border w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-[var(--brand-primary,#2563EB)] focus:ring-2 focus:ring-[var(--brand-primary,#2563EB)]/20";
+
+  return (
+    <SurfaceModal
+      open={open}
+      onClose={onClose}
+      className="!h-auto !w-[min(480px,calc(100vw-1rem))] !max-w-[480px] !p-0 !text-left"
+      ariaLabel="Nouvelle permission"
+    >
+      <div className="border-b border-slate-200 px-5 py-3">
+        <h3 className="m-0 text-lg font-bold text-[var(--Couleurs-Primaire-950,#1E3A8A)]">
+          Nouvelle permission
+        </h3>
+        <p className="m-0 mt-0.5 text-xs text-slate-500">
+          Permission personnalisée, à cocher ensuite pour chaque rôle dans la matrice.
+        </p>
+      </div>
+      <form className="flex flex-col gap-3 px-5 py-4" onSubmit={handleSubmit}>
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold text-[var(--Couleurs-Primaire-950,#1E3A8A)]">
+            Nom de la permission
+          </span>
+          <input
+            className={inputClass}
+            value={label}
+            maxLength={80}
+            placeholder="Ex. Exporter les factures"
+            onChange={(e) => {
+              setLabel(e.target.value);
+              setError("");
+            }}
+            autoFocus
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold text-[var(--Couleurs-Primaire-950,#1E3A8A)]">
+            Description
+          </span>
+          <input
+            className={inputClass}
+            value={description}
+            maxLength={240}
+            placeholder="Optionnel"
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </label>
+        <p className="m-0 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          Une permission personnalisée sert de repère : elle n&apos;a pas d&apos;effet automatique
+          dans l&apos;application tant qu&apos;elle n&apos;y est pas branchée.
+        </p>
+        {error ? (
+          <p className="m-0 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+            {error}
+          </p>
+        ) : null}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className="pe-btn pe-btn--ghost px-4 py-2" onClick={onClose}>
+            Annuler
+          </button>
+          <button type="submit" className="pe-btn pe-btn--primary px-5 py-2 font-bold" disabled={saving}>
+            {saving ? "Création…" : "Créer"}
+          </button>
+        </div>
+      </form>
+    </SurfaceModal>
+  );
+}
+
+const MATRIX_LEVELS = [
+  { level: ACCESS_READ, label: "Consulter" },
+  { level: ACCESS_WRITE, label: "Modifier" },
+];
+
+function roleRights(role) {
+  return {
+    permissions: { ...(role?.permissions || {}) },
+    actions: { ...emptyActions(), ...(role?.actions || {}) },
+    custom: { ...(role?.custom || {}) },
+  };
+}
+
+function rightsSignature(rights, modules, customIds) {
+  return JSON.stringify({
+    p: modules.map((key) => rights.permissions[key] || ACCESS_NONE),
+    a: Object.keys(COMPANY_ACTION_LABELS).map((key) => Boolean(rights.actions[key])),
+    c: customIds.map((id) => Boolean(rights.custom[id])),
+  });
+}
+
+function MatrixToggle({ checked, onToggle, label }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      title={`${label} : ${checked ? "autorisé" : "refusé"}`}
+      className={cn("pe-matrix__toggle", checked ? "is-on" : "is-off")}
+      onClick={onToggle}
+    >
+      {checked ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : null}
+    </button>
+  );
+}
+
+function defaultsSeededKey() {
+  return `gie.rolesDefaultsSeeded.${authService.getUser()?.companyId || "default"}`;
+}
+
+/** Modèles de rôles absents de l'entreprise et applicables à ses modules. */
+function missingPresets(roles, modules) {
+  const existing = new Set(roles.map((role) => role.name.trim().toLowerCase()));
+  return COMPANY_ROLE_PRESETS.filter(
+    (preset) =>
+      !existing.has(preset.name.toLowerCase()) &&
+      modules.some((key) => (preset.permissions[key] || ACCESS_NONE) !== ACCESS_NONE),
+  );
+}
+
+async function createPresetRoles(presets, modules) {
+  let created = 0;
+  for (const preset of presets) {
+    try {
+      await createCompanyRole({
+        name: preset.name,
+        description: preset.description,
+        permissions: Object.fromEntries(
+          modules.map((key) => [key, preset.permissions[key] || ACCESS_NONE]),
+        ),
+        actions: { ...emptyActions(), ...(preset.actions || {}) },
+        custom: {},
+      });
+      created += 1;
+    } catch {
+      /* rôle déjà présent ou sans module disponible */
+    }
+  }
+  return created;
+}
+
 export default function EntrepriseRolesTab() {
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [roles, setRoles] = useState([]);
   const [modules, setModules] = useState([]);
+  const [customPermissions, setCustomPermissions] = useState([]);
+  const [drafts, setDrafts] = useState({});
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
-  const [recherche, setRecherche] = useState("");
+  const [creatingPermission, setCreatingPermission] = useState(false);
+  const [deletingPermission, setDeletingPermission] = useState(null);
   const [toast, setToast] = useState({ open: false, message: "", tone: "success" });
 
   const showToast = useCallback((message, tone = "success") => {
@@ -403,9 +551,18 @@ export default function EntrepriseRolesTab() {
 
   const load = useCallback(async () => {
     try {
-      const data = await getCompanyRoles();
+      let data = await getCompanyRoles();
+      const seededKey = defaultsSeededKey();
+      if (!localStorage.getItem(seededKey) && data.modules.length) {
+        localStorage.setItem(seededKey, "1");
+        const presets = missingPresets(data.roles, data.modules);
+        if (presets.length && (await createPresetRoles(presets, data.modules))) {
+          data = await getCompanyRoles();
+        }
+      }
       setRoles(data.roles);
       setModules(data.modules);
+      setCustomPermissions(data.customPermissions);
     } catch (err) {
       setFeedback(err.message);
     } finally {
@@ -417,18 +574,136 @@ export default function EntrepriseRolesTab() {
     load();
   }, [load]);
 
-  const handleAction = useCallback((key, row) => {
-    setMenuOpenId(null);
+  const customIds = useMemo(() => customPermissions.map((perm) => perm.id), [customPermissions]);
+  const actionKeys = useMemo(() => Object.keys(COMPANY_ACTION_LABELS), []);
+
+  const rightsOf = useCallback(
+    (role) => drafts[String(role.id)] || roleRights(role),
+    [drafts],
+  );
+
+  const updateRights = useCallback(
+    (role, change) => {
+      setFeedback("");
+      setDrafts((prev) => {
+        const key = String(role.id);
+        const next = change(prev[key] || roleRights(role));
+        const copy = { ...prev };
+        if (
+          rightsSignature(next, modules, customIds) ===
+          rightsSignature(roleRights(role), modules, customIds)
+        ) {
+          delete copy[key];
+        } else {
+          copy[key] = next;
+        }
+        return copy;
+      });
+    },
+    [modules, customIds],
+  );
+
+  const toggleModule = (role, moduleKey, level) =>
+    updateRights(role, (rights) => {
+      const current = rights.permissions[moduleKey] || ACCESS_NONE;
+      let nextLevel;
+      if (level === ACCESS_READ) nextLevel = current === ACCESS_NONE ? ACCESS_READ : ACCESS_NONE;
+      else nextLevel = current === ACCESS_WRITE ? ACCESS_READ : ACCESS_WRITE;
+      return {
+        ...rights,
+        permissions: { ...rights.permissions, [moduleKey]: nextLevel },
+        actions: moduleKey === "rh" && nextLevel === ACCESS_NONE ? emptyActions() : rights.actions,
+      };
+    });
+
+  const toggleAction = (role, actionKey) =>
+    updateRights(role, (rights) => {
+      const checked = !rights.actions[actionKey];
+      const rh = rights.permissions.rh || ACCESS_NONE;
+      return {
+        ...rights,
+        actions: { ...rights.actions, [actionKey]: checked },
+        permissions:
+          checked && rh === ACCESS_NONE
+            ? { ...rights.permissions, rh: ACCESS_READ }
+            : rights.permissions,
+      };
+    });
+
+  const toggleCustom = (role, permId) =>
+    updateRights(role, (rights) => {
+      const custom = { ...rights.custom };
+      if (custom[permId]) delete custom[permId];
+      else custom[permId] = true;
+      return { ...rights, custom };
+    });
+
+  const dirtyCount = Object.keys(drafts).length;
+
+  const handleSave = async () => {
+    const dirtyRoles = roles.filter((role) => drafts[String(role.id)]);
+    const sansModule = dirtyRoles.filter(
+      (role) =>
+        !modules.some(
+          (key) => (drafts[String(role.id)].permissions[key] || ACCESS_NONE) !== ACCESS_NONE,
+        ),
+    );
+    if (sansModule.length) {
+      setFeedback(
+        `Chaque rôle doit donner accès à au moins un module : ${sansModule
+          .map((role) => role.name)
+          .join(", ")}.`,
+      );
+      return;
+    }
+    setSaving(true);
     setFeedback("");
-    if (key === "edit") setEditing(row);
-    if (key === "delete") setDeleting(row);
-  }, []);
+    const failed = {};
+    const errors = [];
+    for (const role of dirtyRoles) {
+      const key = String(role.id);
+      try {
+        await updateCompanyRole(role.id, {
+          name: role.name,
+          description: role.description,
+          ...drafts[key],
+        });
+      } catch (err) {
+        failed[key] = drafts[key];
+        errors.push(`${role.name} : ${err.message}`);
+      }
+    }
+    setDrafts(failed);
+    await load();
+    setSaving(false);
+    if (errors.length) {
+      setFeedback(errors.join(" · "));
+      showToast("Certaines modifications n'ont pas été enregistrées.", "error");
+    } else {
+      showToast("Permissions des rôles enregistrées.");
+    }
+  };
+
+  const handleAction = useCallback(
+    (key, role) => {
+      setMenuOpenId(null);
+      setFeedback("");
+      if (key === "edit") setEditing({ ...role, ...rightsOf(role) });
+      if (key === "delete") setDeleting(role);
+    },
+    [rightsOf],
+  );
 
   const confirmDelete = async () => {
     const role = deleting;
     setDeleting(null);
     try {
       await deleteCompanyRole(role.id);
+      setDrafts((prev) => {
+        const copy = { ...prev };
+        delete copy[String(role.id)];
+        return copy;
+      });
       await load();
       showToast(`Rôle « ${role.name} » supprimé.`);
     } catch (err) {
@@ -437,91 +712,127 @@ export default function EntrepriseRolesTab() {
     }
   };
 
-  const rolesFiltres = useMemo(() => {
-    const q = recherche.trim().toLowerCase();
-    if (!q) return roles;
-    return roles.filter((role) => {
-      const haystack = [role.name, role.description]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(q);
-    });
-  }, [roles, recherche]);
+  const confirmDeletePermission = async () => {
+    const perm = deletingPermission;
+    setDeletingPermission(null);
+    try {
+      await deleteCustomPermission(perm.id);
+      setDrafts((prev) =>
+        Object.fromEntries(
+          Object.entries(prev).map(([key, rights]) => {
+            const custom = { ...rights.custom };
+            delete custom[perm.id];
+            return [key, { ...rights, custom }];
+          }),
+        ),
+      );
+      await load();
+      showToast(`Permission « ${perm.label} » supprimée.`);
+    } catch (err) {
+      setFeedback(err.message);
+      showToast(err.message, "error");
+    }
+  };
 
-  const columns = useMemo(
-    () => [
-      { key: "name", header: "Nom du rôle", render: (row) => <strong>{row.name}</strong> },
-      {
-        key: "access",
-        header: "Accès",
-        render: (row) => (
-          <AccessSummary permissions={row.permissions} actions={row.actions} modules={modules} />
-        ),
-      },
-      {
-        key: "users",
-        header: "Utilisateurs",
-        align: "center",
-        render: (row) => (
-          <span className="inline-flex min-w-7 justify-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
-            {row.usersCount ?? 0}
-          </span>
-        ),
-      },
-      {
-        key: "actions",
-        header: "Actions",
-        align: "center",
-        render: (row) => (
-          <RowActionsMenu
-            open={menuOpenId === row.id}
-            onOpenChange={(open) => setMenuOpenId(open ? row.id : null)}
-            items={actionItems}
-            onAction={(key) => handleAction(key, row)}
-            variant="crm"
-          />
-        ),
-      },
-    ],
-    [menuOpenId, modules, handleAction],
-  );
+  const categories = useMemo(() => {
+    const list = modules.map((moduleKey) => {
+      const features = MATRIX_LEVELS.map(({ level, label }) => ({
+        id: `mod:${moduleKey}:${level}`,
+        label,
+        isChecked: (rights) => {
+          const current = rights.permissions[moduleKey] || ACCESS_NONE;
+          return level === ACCESS_READ ? current !== ACCESS_NONE : current === ACCESS_WRITE;
+        },
+        onToggle: (role) => toggleModule(role, moduleKey, level),
+      }));
+      if (moduleKey === "rh") {
+        for (const actionKey of actionKeys) {
+          features.push({
+            id: `act:${actionKey}`,
+            label: COMPANY_ACTION_LABELS[actionKey],
+            isChecked: (rights) => Boolean(rights.actions[actionKey]),
+            onToggle: (role) => toggleAction(role, actionKey),
+          });
+        }
+      }
+      return {
+        id: moduleKey,
+        label: COMPANY_PERMISSION_LABELS[moduleKey] || moduleKey,
+        features,
+      };
+    });
+    if (customPermissions.length) {
+      list.push({
+        id: "custom",
+        label: "Personnalisées",
+        features: customPermissions.map((perm) => ({
+          id: `cus:${perm.id}`,
+          label: perm.label,
+          description: perm.description,
+          custom: perm,
+          isChecked: (rights) => Boolean(rights.custom[perm.id]),
+          onToggle: (role) => toggleCustom(role, perm.id),
+        })),
+      });
+    }
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modules, actionKeys, customPermissions]);
+
+  const presetsManquants = useMemo(() => missingPresets(roles, modules), [roles, modules]);
+
+  const addDefaultRoles = async () => {
+    setFeedback("");
+    const created = await createPresetRoles(presetsManquants, modules);
+    await load();
+    showToast(
+      created
+        ? `${created} rôle${created > 1 ? "s" : ""} par défaut ajouté${created > 1 ? "s" : ""}.`
+        : "Aucun rôle par défaut n'a pu être ajouté.",
+      created ? "success" : "error",
+    );
+  };
 
   return (
     <div className="pe-table-section">
       <div className="pe-section-head">
-        <h2 className="pe-section-title">Gestion des rôles</h2>
-        <button
-          type="button"
-          className="pe-btn pe-btn--add"
-          onClick={() => {
-            setFeedback("");
-            setEditing({});
-          }}
-        >
-          <PlusIcon />
-          Ajouter un rôle
-        </button>
-      </div>
-
-      {!loading && roles.length > 0 ? (
-        <div className="mb-3">
-          <label className="relative block max-w-sm">
-            <span className="sr-only">Rechercher un rôle</span>
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
-              aria-hidden
-            />
-            <input
-              type="search"
-              value={recherche}
-              onChange={(e) => setRecherche(e.target.value)}
-              placeholder="Rechercher un rôle…"
-              className="box-border w-full rounded-md border border-slate-300 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-[var(--brand-primary,#2563EB)] focus:ring-2 focus:ring-[var(--brand-primary,#2563EB)]/20"
-            />
-          </label>
+        <h2 className="pe-section-title">Rôles et permissions</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          {!loading && presetsManquants.length ? (
+            <button
+              type="button"
+              className="pe-btn pe-btn--ghost"
+              onClick={addDefaultRoles}
+              title={presetsManquants.map((preset) => preset.name).join(", ")}
+            >
+              <PlusIcon />
+              Rôles par défaut ({presetsManquants.length})
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="pe-btn pe-btn--ghost"
+            onClick={() => {
+              setFeedback("");
+              setCreatingPermission(true);
+            }}
+          >
+            <PlusIcon />
+            Nouvelle permission
+          </button>
+          <button
+            type="button"
+            className="pe-btn pe-btn--add"
+            onClick={() => {
+              setFeedback("");
+              setEditing({});
+            }}
+          >
+            <PlusIcon />
+            Ajouter un rôle
+          </button>
         </div>
-      ) : null}
+      </div>
 
       {feedback ? <p className="pe-form-error">{feedback}</p> : null}
 
@@ -535,12 +846,124 @@ export default function EntrepriseRolesTab() {
             gestionnaires dans l&apos;onglet Utilisateurs.
           </p>
         </div>
-      ) : rolesFiltres.length === 0 ? (
-        <div className="pe-empty-state">
-          <p>Aucun rôle ne correspond à la recherche.</p>
-        </div>
       ) : (
-        <ZebraDataTable columns={columns} rows={rolesFiltres} getRowKey={(row) => row.id} />
+        <div className="pe-matrix-card">
+          <div className="pe-matrix-scroll">
+            <table className="pe-matrix">
+              <thead>
+                <tr>
+                  <th scope="col" className="pe-matrix__corner pe-matrix__col-cat">
+                    Module
+                  </th>
+                  <th scope="col" className="pe-matrix__corner pe-matrix__col-feat">
+                    Permission
+                  </th>
+                  {roles.map((role) => (
+                    <th
+                      key={role.id}
+                      scope="col"
+                      className={cn("pe-matrix__role", drafts[String(role.id)] && "is-dirty")}
+                    >
+                      <div className="pe-matrix__role-head">
+                        <span className="pe-matrix__role-name" title={role.description || role.name}>
+                          {role.name}
+                        </span>
+                        <RowActionsMenu
+                          open={menuOpenId === role.id}
+                          onOpenChange={(open) => setMenuOpenId(open ? role.id : null)}
+                          items={actionItems}
+                          onAction={(key) => handleAction(key, role)}
+                          variant="crm"
+                        />
+                      </div>
+                      <span className="pe-matrix__role-meta">
+                        {role.usersCount ?? 0} utilisateur{(role.usersCount ?? 0) > 1 ? "s" : ""}
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {categories.map((category) =>
+                  category.features.map((feature, index) => (
+                    <tr
+                      key={feature.id}
+                      className={cn("pe-matrix__row", index === 0 && "is-first")}
+                    >
+                      {index === 0 ? (
+                        <th
+                          scope="rowgroup"
+                          rowSpan={category.features.length}
+                          className="pe-matrix__cat"
+                        >
+                          {category.label}
+                        </th>
+                      ) : null}
+                      <th scope="row" className="pe-matrix__label">
+                        {feature.custom ? (
+                          <div className="pe-matrix__custom">
+                            <span title={feature.description || feature.label}>
+                              {feature.label}
+                            </span>
+                            <button
+                              type="button"
+                              className="pe-matrix__icon-btn"
+                              onClick={() => setDeletingPermission(feature.custom)}
+                              aria-label={`Supprimer la permission ${feature.label}`}
+                              title="Supprimer la permission"
+                            >
+                              <Trash2 className="size-3.5" aria-hidden />
+                            </button>
+                          </div>
+                        ) : (
+                          feature.label
+                        )}
+                      </th>
+                      {roles.map((role) => (
+                        <td key={role.id} className="pe-matrix__cell">
+                          <MatrixToggle
+                            checked={feature.isChecked(rightsOf(role))}
+                            onToggle={() => feature.onToggle(role)}
+                            label={`${role.name} · ${category.label} · ${feature.label}`}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  )),
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {dirtyCount > 0 ? (
+            <div className="pe-matrix__savebar">
+              <span>
+                {dirtyCount} rôle{dirtyCount > 1 ? "s" : ""} modifié{dirtyCount > 1 ? "s" : ""}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="pe-btn pe-btn--ghost"
+                  onClick={() => {
+                    setDrafts({});
+                    setFeedback("");
+                  }}
+                  disabled={saving}
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  className="pe-btn pe-btn--primary"
+                  onClick={handleSave}
+                  disabled={saving}
+                >
+                  {saving ? "Enregistrement…" : "Enregistrer"}
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
       )}
 
       <RoleFormModal
@@ -550,6 +973,13 @@ export default function EntrepriseRolesTab() {
         onClose={() => setEditing(null)}
         onSaved={async (saved) => {
           const created = !editing?.id;
+          if (editing?.id) {
+            setDrafts((prev) => {
+              const copy = { ...prev };
+              delete copy[String(editing.id)];
+              return copy;
+            });
+          }
           setEditing(null);
           await load();
           showToast(
@@ -557,6 +987,16 @@ export default function EntrepriseRolesTab() {
               ? `Rôle « ${saved?.name || "nouveau"} » créé.`
               : `Rôle « ${saved?.name || ""} » mis à jour.`,
           );
+        }}
+      />
+
+      <PermissionFormModal
+        open={creatingPermission}
+        onClose={() => setCreatingPermission(false)}
+        onSaved={async (perm) => {
+          setCreatingPermission(false);
+          await load();
+          showToast(`Permission « ${perm?.label || ""} » créée.`);
         }}
       />
 
@@ -570,6 +1010,14 @@ export default function EntrepriseRolesTab() {
         }
         onCancel={() => setDeleting(null)}
         onConfirm={confirmDelete}
+      />
+
+      <ConfirmDangerModal
+        open={deletingPermission != null}
+        title="Supprimer cette permission ?"
+        message={`La permission « ${deletingPermission?.label || ""} » sera retirée de tous les rôles.`}
+        onCancel={() => setDeletingPermission(null)}
+        onConfirm={confirmDeletePermission}
       />
 
       <AppToast

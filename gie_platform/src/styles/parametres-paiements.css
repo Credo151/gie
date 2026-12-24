@@ -324,3 +324,79 @@ img.pp-gw-logo--square {
     white-space: normal;
   }
 }
+
+/* Formulaire compte bancaire */
+.pp-compte-form {
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.pp-compte-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pp-compte-section + .pp-compte-section {
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.pp-compte-section__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--brand-primary, #2563EB) 45%, #64748b);
+}
+
+.pp-compte-form .product-edit-field span {
+  font-size: 0.8125rem;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}
+
+.pp-compte-form .product-edit-field input,
+.pp-compte-form .product-edit-field select {
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}
+
+.pp-compte-form .product-edit-field input::placeholder {
+  color: #94a3b8;
+}
+
+.pp-compte-form .product-edit-actions {
+  position: sticky;
+  bottom: 0;
+  padding-top: 12px;
+  background: #fff;
+}
+
+.pp-compte-rib {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr 0.7fr;
+  gap: 12px;
+}
+
+.pp-compte-hint {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 12px;
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--brand-primary, #2563EB);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pp-compte-hint:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .pp-compte-rib {
+    grid-template-columns: 1fr 1fr;
+  }
+}

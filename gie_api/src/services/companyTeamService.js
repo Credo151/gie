@@ -73,6 +73,16 @@ export function normalizeActions(raw, permissions) {
   );
 }
 
+/** Permissions personnalisées cochées : `{ "<id>": true }`, limitées aux ids connus si fournis. */
+function normalizeCustom(raw, allowedIds = null) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  return Object.fromEntries(
+    Object.entries(source)
+      .filter(([key, value]) => value === true && (!allowedIds || allowedIds.has(String(key))))
+      .map(([key]) => [String(key), true]),
+  );
+}
+
 function parseRoleJson(json) {
   let raw = {};
   try {
@@ -81,7 +91,11 @@ function parseRoleJson(json) {
     raw = {};
   }
   const permissions = normalizePermissions(raw);
-  return { permissions, actions: normalizeActions(raw.actions, permissions) };
+  return {
+    permissions,
+    actions: normalizeActions(raw.actions, permissions),
+    custom: normalizeCustom(raw.custom),
+  };
 }
 
 function parsePermissions(json) {
@@ -89,13 +103,14 @@ function parsePermissions(json) {
 }
 
 function mapRole(row) {
-  const { permissions, actions } = parseRoleJson(row.permissions_json);
+  const { permissions, actions, custom } = parseRoleJson(row.permissions_json);
   return {
     id: row.id,
     name: row.name,
     description: row.description || "",
     permissions,
     actions,
+    custom,
     usersCount: Number(row.users_count || 0),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -152,18 +167,22 @@ async function validateRolePayload(companyId, payload, exceptId = null) {
     throw httpError(409, "Un rôle porte déjà ce nom");
   }
   const actions = normalizeActions(payload?.actions, permissions);
-  return { name, description, permissions, actions };
+  const customIds = new Set(
+    (await listCustomPermissions(companyId)).map((perm) => String(perm.id)),
+  );
+  const custom = normalizeCustom(payload?.custom, customIds);
+  return { name, description, permissions, actions, custom };
 }
 
 export async function createCompanyRole(companyId, payload, audit) {
-  const { name, description, permissions, actions } = await validateRolePayload(
+  const { name, description, permissions, actions, custom } = await validateRolePayload(
     companyId,
     payload,
   );
   const { id } = await run(
     `INSERT INTO company_roles (company_id, name, description, permissions_json)
      VALUES (?, ?, ?, ?)`,
-    [companyId, name, description, JSON.stringify({ ...permissions, actions })],
+    [companyId, name, description, JSON.stringify({ ...permissions, actions, custom })],
   );
   await audited(audit, "company_role_created", "Rôle entreprise créé", name);
   return mapRole(await getRoleRow(companyId, id));
@@ -171,7 +190,7 @@ export async function createCompanyRole(companyId, payload, audit) {
 
 export async function updateCompanyRole(companyId, roleId, payload, audit) {
   const existing = await getRoleRow(companyId, roleId);
-  const { name, description, permissions, actions } = await validateRolePayload(
+  const { name, description, permissions, actions, custom } = await validateRolePayload(
     companyId,
     payload,
     existing.id,
@@ -180,7 +199,13 @@ export async function updateCompanyRole(companyId, roleId, payload, audit) {
     `UPDATE company_roles
      SET name = ?, description = ?, permissions_json = ?, updated_at = CURRENT_TIMESTAMP
      WHERE id = ? AND company_id = ?`,
-    [name, description, JSON.stringify({ ...permissions, actions }), existing.id, companyId],
+    [
+      name,
+      description,
+      JSON.stringify({ ...permissions, actions, custom }),
+      existing.id,
+      companyId,
+    ],
   );
   await audited(audit, "company_role_updated", "Rôle entreprise modifié", name);
   return mapRole(await getRoleRow(companyId, existing.id));
@@ -199,6 +224,80 @@ export async function deleteCompanyRole(companyId, roleId, audit) {
     companyId,
   ]);
   await audited(audit, "company_role_deleted", "Rôle entreprise supprimé", existing.name);
+}
+
+// ─── Permissions personnalisées ───────────────────────────────────────────
+
+function mapCustomPermission(row) {
+  return {
+    id: String(row.id),
+    label: row.label,
+    description: row.description || "",
+    createdAt: row.created_at,
+  };
+}
+
+export async function listCustomPermissions(companyId) {
+  const rows = await many(
+    "SELECT * FROM company_custom_permissions WHERE company_id = ? ORDER BY lower(label)",
+    [companyId],
+  );
+  return rows.map(mapCustomPermission);
+}
+
+export async function createCustomPermission(companyId, payload, audit) {
+  const label = String(payload?.label || "").trim().slice(0, 80);
+  if (!label) throw httpError(400, "Le nom de la permission est requis");
+  const description = String(payload?.description || "").trim().slice(0, 240);
+  const duplicate = await one(
+    "SELECT id FROM company_custom_permissions WHERE company_id = ? AND lower(label) = lower(?)",
+    [companyId, label],
+  );
+  if (duplicate) throw httpError(409, "Une permission porte déjà ce nom");
+  const { id } = await run(
+    `INSERT INTO company_custom_permissions (company_id, label, description)
+     VALUES (?, ?, ?)`,
+    [companyId, label, description],
+  );
+  await audited(audit, "company_permission_created", "Permission personnalisée créée", label);
+  const row = await one(
+    "SELECT * FROM company_custom_permissions WHERE id = ? AND company_id = ?",
+    [id, companyId],
+  );
+  return mapCustomPermission(row);
+}
+
+export async function deleteCustomPermission(companyId, permissionId, audit) {
+  const row = await one(
+    "SELECT * FROM company_custom_permissions WHERE id = ? AND company_id = ?",
+    [Number(permissionId), companyId],
+  );
+  if (!row) throw httpError(404, "Permission introuvable");
+  await run("DELETE FROM company_custom_permissions WHERE id = ? AND company_id = ?", [
+    row.id,
+    companyId,
+  ]);
+
+  const key = String(row.id);
+  const roles = await many(
+    "SELECT id, permissions_json FROM company_roles WHERE company_id = ?",
+    [companyId],
+  );
+  for (const role of roles) {
+    let raw = {};
+    try {
+      raw = JSON.parse(role.permissions_json || "{}") || {};
+    } catch {
+      raw = {};
+    }
+    if (!raw.custom || !(key in raw.custom)) continue;
+    delete raw.custom[key];
+    await run("UPDATE company_roles SET permissions_json = ? WHERE id = ?", [
+      JSON.stringify(raw),
+      role.id,
+    ]);
+  }
+  await audited(audit, "company_permission_deleted", "Permission personnalisée supprimée", row.label);
 }
 
 // ─── Utilisateurs ─────────────────────────────────────────────────────────

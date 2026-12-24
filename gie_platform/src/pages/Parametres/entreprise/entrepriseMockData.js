@@ -69,7 +69,7 @@ export const ENTREPRISE_TABS = [
   { id: "modules", label: "Modules" },
   { id: "quitus", label: "Quitus" },
   { id: "utilisateurs", label: "Gestion Utilisateurs" },
-  { id: "roles", label: "Gestion des rôles" },
+  { id: "roles", label: "Rôles et permissions" },
 ];
 
 /** Emplacements — vide en mode API (données réelles à brancher plus tard). */

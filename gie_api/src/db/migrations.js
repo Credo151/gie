@@ -157,6 +157,18 @@ export function runMigrations(db) {
   }
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS company_custom_permissions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      label TEXT NOT NULL,
+      description TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE (company_id, label),
+      FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
+    );
+  `);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS platform_user_permissions (
       user_id INTEGER NOT NULL,
       module_key TEXT NOT NULL,
