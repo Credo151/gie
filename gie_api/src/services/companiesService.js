@@ -116,6 +116,7 @@ function mapCompanyRow(row, modules = [], extras = {}) {
     withQuitus,
     quitusSocieteId: row.quitus_societe_id || null,
     quitusLink,
+    quitusArchivedAt: row.quitus_archived_at || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     modules,
@@ -1065,34 +1066,70 @@ export async function updateCompanyName(companyId, name, audit = {}) {
   return getCompanyById(id);
 }
 
+const DELETION_SNAPSHOT_COLUMNS =
+  "id, name, company_type, parent_id, quitus_societe_id";
+
+/** Entités rattachées à tous les niveaux (mères → filiales…), non supprimées. */
+async function listActiveDescendants(companyId) {
+  const descendants = [];
+  const vus = new Set([Number(companyId)]);
+  let frontier = [Number(companyId)];
+  while (frontier.length) {
+    const rows = await many(
+      `SELECT ${DELETION_SNAPSHOT_COLUMNS} FROM companies
+       WHERE parent_id IN (${frontier.map(() => "?").join(", ")}) AND deleted_at IS NULL`,
+      frontier,
+    );
+    frontier = [];
+    for (const row of rows) {
+      const childId = Number(row.id);
+      if (vus.has(childId)) continue;
+      vus.add(childId);
+      descendants.push(row);
+      frontier.push(childId);
+    }
+  }
+  return descendants;
+}
+
+/** Nombre d'entités supprimées avec celle-ci (cascade). */
+export async function countCompanyDescendants(companyId) {
+  return (await listActiveDescendants(companyId)).length;
+}
+
+/**
+ * Suppression GIE uniquement (soft-delete) : l'entité et toutes ses entités rattachées.
+ * Les sociétés Quitus ne sont pas supprimées ; Quitus et les admins sont notifiés.
+ */
 export async function deleteCompany(companyId) {
   const id = Number(companyId);
   await assertCompanyExists(id);
   const billingRootId = await resolveBillingRootId(id);
 
-  const children = await many(
-    `SELECT id FROM companies WHERE parent_id = ? AND deleted_at IS NULL`,
+  const entite = await one(
+    `SELECT ${DELETION_SNAPSHOT_COLUMNS} FROM companies WHERE id = ?`,
     [id],
   );
-  const ids = [id, ...children.map((row) => Number(row.id))];
+  const descendants = await listActiveDescendants(id);
+  const ids = [id, ...descendants.map((row) => Number(row.id))];
+  const placeholders = ids.map(() => "?").join(", ");
+
+  let siegeId = null;
+  try {
+    const { trouverSiege } = await import("./quitusLifecycleService.js");
+    siegeId = await trouverSiege(id);
+  } catch {
+    siegeId = null;
+  }
 
   await run(
     `UPDATE companies
      SET deleted_at = CURRENT_TIMESTAMP, status = 'suspended', updated_at = CURRENT_TIMESTAMP
-     WHERE id = ?`,
-    [id],
-  );
-
-  // Filiales rattachées aussi.
-  await run(
-    `UPDATE companies
-     SET deleted_at = CURRENT_TIMESTAMP, status = 'suspended', updated_at = CURRENT_TIMESTAMP
-     WHERE parent_id = ? AND deleted_at IS NULL`,
-    [id],
+     WHERE id IN (${placeholders}) AND deleted_at IS NULL`,
+    ids,
   );
 
   // Coupe les sessions déjà ouvertes (JWT) des comptes de ces entreprises.
-  const placeholders = ids.map(() => "?").join(", ");
   await run(
     `UPDATE users
      SET token_version = COALESCE(token_version, 0) + 1, updated_at = CURRENT_TIMESTAMP
@@ -1100,15 +1137,35 @@ export async function deleteCompany(companyId) {
     ids,
   );
 
-  if (billingRootId !== id) {
+  if (!ids.includes(billingRootId)) {
     await recordHeadcount(billingRootId);
   }
 
-  return { id: String(id), deleted: true };
+  let quitus = { etat: "non_concerne" };
+  try {
+    const { apresSuppressionGie } = await import("./quitusLifecycleService.js");
+    ({ quitus } = await apresSuppressionGie(
+      entite,
+      descendants,
+      siegeId && !ids.includes(siegeId) ? siegeId : null,
+    ));
+  } catch (err) {
+    quitus = { etat: "erreur", message: err.message };
+  }
+
+  return {
+    id: String(id),
+    deleted: true,
+    deletedIds: ids.map(String),
+    quitusNotification: quitus,
+  };
 }
 
 /**
- * Soft-delete des entreprises GIE liées à des sociétés Quitus (miroir suspension/suppression).
+ * Sociétés supprimées côté Quitus : rien n'est supprimé dans GIE.
+ * Chaque entité reliée perd l'offre Quitus (et les modules qui en dépendent, ex. Finances),
+ * est marquée `quitus_archived_at` pour ne plus être renvoyée automatiquement à Quitus,
+ * et ses administrateurs, ceux du siège et les super-admins sont notifiés.
  * @param {string[]} quitusSocieteIds
  * @param {{ reason?: string, actorName?: string, ipAddress?: string }} [audit]
  */
@@ -1136,22 +1193,37 @@ export async function archiveCompaniesByQuitusIds(quitusSocieteIds = [], audit =
       skipped.push({ quitusSocieteId: quitusId, reason: "not_found" });
       continue;
     }
-    await deleteCompany(row.id);
+    await updateCompanyQuitusOffer(row.id, false, audit, {
+      propagateToSubsidiaries: false,
+    });
+    await run(
+      `UPDATE companies SET quitus_archived_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [row.id],
+    );
     archived.push({
       companyId: row.id,
       name: row.name,
       quitusSocieteId: quitusId,
     });
     await logActivity({
-      type: "company_archived_from_quitus",
-      label: "Entreprise archivée depuis Quitus",
-      detail: `${row.name} (${audit.reason || "archived_on_quitus"})`,
+      type: "company_quitus_removed_from_quitus",
+      label: "Société Quitus supprimée côté Quitus",
+      detail: `${row.name} : offre Quitus retirée (${audit.reason || "archived_on_quitus"})`,
       actorName: audit.actorName || "Quitus",
       ipAddress: audit.ipAddress,
     });
+    try {
+      const { purgerFileQuitus } = await import("./quitusTiersSync.js");
+      await purgerFileQuitus([row.id]);
+      const { apresSuppressionQuitus } = await import("./quitusLifecycleService.js");
+      await apresSuppressionQuitus(row, quitusId);
+    } catch {
+      /* la notification ne bloque pas le retrait de l'offre */
+    }
   }
 
-  return { archived, skipped };
+  return { etat: "offre_quitus_retiree", archived, skipped };
 }
 
 export async function companyHasQuitus(companyId) {
@@ -1178,9 +1250,10 @@ export async function updateCompanyQuitusOffer(
        SET with_quitus = ?,
            quitus_societe_id = CASE WHEN ? = 1 THEN quitus_societe_id ELSE NULL END,
            quitus_link_json = CASE WHEN ? = 1 THEN quitus_link_json ELSE NULL END,
+           quitus_archived_at = CASE WHEN ? = 1 THEN NULL ELSE quitus_archived_at END,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
-      [enabled ? 1 : 0, enabled ? 1 : 0, enabled ? 1 : 0, id],
+      [enabled ? 1 : 0, enabled ? 1 : 0, enabled ? 1 : 0, enabled ? 1 : 0, id],
     );
 
     if (!enabled) {
@@ -1359,11 +1432,23 @@ export async function setCompanyQuitusLink(companyId, payload = {}, audit = {}) 
     };
   }
 
+  // Siège ou mère désormais relié : ses mères / filiales en attente peuvent être créées dans Quitus.
+  let enfantsQuitus = [];
+  if (row.company_type === HOLDING || row.company_type === MOTHER) {
+    try {
+      const { demanderQuitusPourEnfants } = await import("./groupService.js");
+      enfantsQuitus = await demanderQuitusPourEnfants(id, audit);
+    } catch {
+      enfantsQuitus = [];
+    }
+  }
+
   const current = await getCompanyQuitusLink(id);
   return {
     ...current,
     quitusGie: sync.status || null,
     sync,
+    enfantsQuitus,
   };
 }
 

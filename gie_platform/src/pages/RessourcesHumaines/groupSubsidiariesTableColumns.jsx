@@ -19,6 +19,16 @@ function isMotherRow(row) {
   return (row.companyType || row.company_type) === MOTHER;
 }
 
+/** État de la société Quitus d'une mère / filiale. */
+export function quitusEntityState(row) {
+  if (row?.quitusArchivedAt) {
+    return { label: "Supprimée côté Quitus", tone: "inactive", archived: true };
+  }
+  if (row?.quitusSocieteId) return { label: "Relié", tone: "active" };
+  if (row?.withQuitus) return { label: "En attente", tone: "busy" };
+  return { label: "—", tone: null };
+}
+
 const PAYS_COUVERTS_VISIBLES = 4;
 
 function formatPaysCouverts(value, max = PAYS_COUVERTS_VISIBLES) {
@@ -106,6 +116,28 @@ export function buildGroupSubsidiariesTableColumns({
       header: "Comptes",
       align: "center",
       render: (row) => row.usersCount ?? 0,
+    },
+    {
+      key: "quitus",
+      header: "Quitus",
+      align: "center",
+      render: (row) => {
+        const { label, tone } = quitusEntityState(row);
+        if (!tone) return label;
+        return (
+          <span
+            title={
+              row.quitusArchivedAt
+                ? "Société supprimée dans Quitus : offre Quitus et Finances retirées"
+                : row.quitusSocieteId
+                  ? `Société Quitus ${row.quitusSocieteId}`
+                  : "Société Quitus pas encore créée"
+            }
+          >
+            <StatusPill status={label} tone={tone} />
+          </span>
+        );
+      },
     },
     {
       key: "status",

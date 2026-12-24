@@ -264,6 +264,50 @@ class AuthService {
     return data;
   }
 
+  /** Vérifie le lien de confirmation d'un nouveau login admin filiale (sans consommer le jeton). */
+  async checkAdminEmailChangeToken(token) {
+    if (USE_MOCK_JSON) {
+      return { ok: true, email: "admin@filiale.com", companyName: "Filiale" };
+    }
+    const response = await fetch(
+      `${API_BASE_URL}/auth/confirm-admin-email?token=${encodeURIComponent(token)}`,
+    );
+    if (!response.ok) {
+      throw await readError(response, "Lien invalide ou expiré");
+    }
+    return response.json();
+  }
+
+  /** Confirme la nouvelle adresse e-mail du login admin filiale et définit son mot de passe. */
+  async confirmAdminEmailAndPassword({ token, newPassword, confirmPassword }) {
+    if (USE_MOCK_JSON) {
+      if (newPassword !== confirmPassword) {
+        throw new Error(
+          "La confirmation ne correspond pas au nouveau mot de passe",
+        );
+      }
+      return {
+        ok: true,
+        email: "admin@filiale.com",
+        message: "Adresse confirmée et mot de passe enregistré (simulation).",
+      };
+    }
+    const response = await fetch(`${API_BASE_URL}/auth/confirm-admin-email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, newPassword, confirmPassword }),
+    });
+    if (!response.ok) {
+      throw await readError(response, "Impossible de confirmer l'accès");
+    }
+    const data = await response.json();
+    const current = this.getUser();
+    if (current && data?.userId && String(current.id) === String(data.userId)) {
+      this.clearLocalSession();
+    }
+    return data;
+  }
+
   /** Définir le mot de passe via le jeton du lien e-mail, puis ouvrir la session. */
   async setPasswordFromInvite({ token, newPassword, confirmPassword }) {
     if (USE_MOCK_JSON) {

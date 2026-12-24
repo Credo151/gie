@@ -287,6 +287,7 @@ export async function getSubsidiaryDetail(subsidiaryId) {
       address: found.address || "",
       phone: found.phone || "",
       email: found.email || "",
+      adminEmail: found.adminEmail || found.email || "",
     };
   }
   const res = await apiFetch(
@@ -334,6 +335,27 @@ export async function updateSubsidiaryProfile(subsidiaryId, payload) {
   return updated;
 }
 
+/**
+ * Envoie / relance la demande de création de la société Quitus d'une mère ou filiale.
+ * `reactiver` : rétablit l'offre Quitus d'une entité dont la société a été supprimée côté Quitus.
+ */
+export async function requestSubsidiaryQuitus(subsidiaryId, { reactiver = false } = {}) {
+  if (USE_MOCK_JSON) {
+    return { etat: "envoyee", simulated: true };
+  }
+  const res = await apiFetch(
+    `${API_BASE_URL}/group/subsidiaries/${subsidiaryId}/quitus-request`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reactiver }),
+    },
+  );
+  const result = await handleResponse(res);
+  notifyGroupChanged();
+  return result;
+}
+
 export async function updateSubsidiaryStatus(subsidiaryId, status) {
   if (USE_MOCK_JSON) {
     const list = readMockCreatedSubsidiaries();
@@ -371,6 +393,15 @@ export async function updateSubsidiaryStatus(subsidiaryId, status) {
   const updated = await handleResponse(res);
   notifyGroupChanged();
   return updated;
+}
+
+/** Nombre d'entités rattachées supprimées avec celle-ci (tous niveaux). */
+export async function getSubsidiaryDeletionImpact(subsidiaryId) {
+  if (USE_MOCK_JSON) return { descendants: 0 };
+  const res = await apiFetch(
+    `${API_BASE_URL}/group/subsidiaries/${subsidiaryId}/deletion-impact`,
+  );
+  return handleResponse(res);
 }
 
 export async function deleteSubsidiary(subsidiaryId) {

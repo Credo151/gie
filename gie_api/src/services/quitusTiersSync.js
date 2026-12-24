@@ -17,13 +17,15 @@ import {
   enregistrerTiersQuitus,
   envoyerFactureQuitus,
   isQuitusErreurRejouable,
+  notifierQuitusGie,
   retirerTiersQuitus,
 } from "./quitusClient.js";
 
 const KIND_TIERS = "tiers";
 const KIND_DEMANDE = "demande_quitus";
 const KIND_FACTURE = "facture";
-const KINDS_FILE = [KIND_TIERS, KIND_DEMANDE, KIND_FACTURE];
+const KIND_NOTIFICATION = "notification_gie";
+const KINDS_FILE = [KIND_TIERS, KIND_DEMANDE, KIND_FACTURE, KIND_NOTIFICATION];
 const INTERVALLE_FILE_MS = 5 * 60_000;
 const TAILLE_LOT_FILE = 100;
 
@@ -97,7 +99,45 @@ async function envoyerLigne(kind, payload) {
   if (kind === KIND_FACTURE) {
     return envoyerFactureQuitus(payload);
   }
+  if (kind === KIND_NOTIFICATION) {
+    return notifierQuitusGie(payload);
+  }
   return envoyerTiers(payload);
+}
+
+/**
+ * Prévient Quitus d'un événement GIE (suppression d'entité…). Ne lève jamais d'erreur.
+ * Échec réessayable → file `notification_gie` ; Quitus doit être idempotent sur `notificationId`.
+ * @param {number} companyId  entreprise GIE concernée (clé de file)
+ * @param {{ notificationId: string, evenement: string }} notification
+ */
+export async function transmettreNotificationQuitus(companyId, notification) {
+  const refId = String(notification.notificationId);
+  try {
+    await notifierQuitusGie(notification);
+    await supprimerDeFile(companyId, KIND_NOTIFICATION, refId);
+    return { etat: "envoyee" };
+  } catch (err) {
+    if (isQuitusErreurRejouable(err)) {
+      await mettreEnFile(companyId, KIND_NOTIFICATION, refId, notification, err.message);
+      return { etat: "file_attente", message: err.message, status: err.status ?? null };
+    }
+    return { etat: "erreur", message: err.message, status: err.status ?? null };
+  }
+}
+
+/**
+ * Retire de la file les envois devenus sans objet pour ces entreprises
+ * (demandes, tiers, factures) ; les notifications restent à transmettre.
+ */
+export async function purgerFileQuitus(companyIds = []) {
+  const ids = [...new Set(companyIds.map(Number).filter((id) => id > 0))];
+  if (!ids.length) return;
+  await run(
+    `DELETE FROM quitus_outbox
+     WHERE company_id IN (${ids.map(() => "?").join(", ")}) AND kind <> ?`,
+    [...ids, KIND_NOTIFICATION],
+  );
 }
 
 /**
@@ -276,6 +316,16 @@ export async function viderFileQuitus(companyId = null) {
 
   let envoyes = 0;
   for (const ligne of lignes) {
+    if (ligne.kind !== KIND_NOTIFICATION) {
+      const entreprise = await one(
+        `SELECT deleted_at, quitus_archived_at FROM companies WHERE id = ?`,
+        [ligne.company_id],
+      );
+      if (!entreprise || entreprise.deleted_at || entreprise.quitus_archived_at) {
+        await run(`DELETE FROM quitus_outbox WHERE id = ?`, [ligne.id]);
+        continue;
+      }
+    }
     const payload = JSON.parse(ligne.payload_json);
     try {
       await envoyerLigne(ligne.kind, payload);

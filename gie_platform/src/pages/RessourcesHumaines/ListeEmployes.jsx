@@ -19,6 +19,7 @@ import {
 } from "../../services/employesService";
 import { buildEmployesListTableColumns } from "./employesListTableColumns";
 import authService from "../../services/authService";
+import { SUBSIDIARY_CONTEXT_EVENT } from "../../services/subsidiaryContext";
 import { canCompanyAction } from "../../constants/platformRoles";
 
 const FILTRES_STATUT = ["", "Actif", "Inactif", "En congé", "Suspendu"];
@@ -53,6 +54,8 @@ export default function ListeEmployes() {
 
   useEffect(() => {
     reload();
+    window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, reload);
+    return () => window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, reload);
   }, [reload]);
 
   const location = useLocation();

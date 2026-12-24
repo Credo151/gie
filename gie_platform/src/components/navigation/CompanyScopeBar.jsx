@@ -45,6 +45,11 @@ function matchGieFiliale(filialesGie, filialeCode, filialeNom) {
   );
 }
 
+/** Une valeur par entité : deux filiales d'un même pays restent distinctes. */
+function filialeOptionId(companyId, code) {
+  return companyId != null && companyId !== "" ? `c-${companyId}` : String(code || "").toUpperCase();
+}
+
 /** Filiales GIE → options pays / entités pour le sélecteur de droite. */
 function mapFilialesGie(filialesGie) {
   return (Array.isArray(filialesGie) ? filialesGie : [])
@@ -258,50 +263,57 @@ export function CompanyScopeProvider({ children }) {
     return LEFT_GROUP;
   }, [estSiege, contexte]);
 
+  const toFilialeOption = (f) => ({
+    kind: "country",
+    id: filialeOptionId(f.companyId, f.code),
+    code: f.code,
+    label: f.companyName ? `${f.name} · ${f.companyName}` : f.name,
+    companyId: f.companyId,
+    companyName: f.companyName,
+    quitusSocieteId: f.quitusSocieteId,
+    country: f.name,
+  });
+
   const filialesOptions = useMemo(
+    () => mapFilialesGie(filialesGie).map(toFilialeOption),
+    [filialesGie],
+  );
+
+  // Filiales rattachées directement au siège (sans entreprise mère).
+  const filialesDirectesOptions = useMemo(
     () =>
-      mapFilialesGie(filialesGie).map((f) => ({
-        kind: "country",
-        id: f.code,
-        label: f.companyName ? `${f.name} · ${f.companyName}` : f.name,
-        companyId: f.companyId,
-        companyName: f.companyName,
-        quitusSocieteId: f.quitusSocieteId,
-        country: f.name,
-      })),
+      mapFilialesGie(filialesGie.filter((f) => !f.motherId)).map(
+        toFilialeOption,
+      ),
     [filialesGie],
   );
 
   const optionsDroite = useMemo(() => {
     if (!estSiege) return [];
-    // Vue groupe : entreprises mères du groupe (SAS, PROPERTIES…).
+    // Vue groupe : entreprises mères du groupe, puis filiales directes du siège.
     if (niveauGauche === LEFT_GROUP) {
       if (meres.length > 0) {
-        return meres.map((m) => ({
-          kind: "mother",
-          id: m.id,
-          label: m.name,
-        }));
+        return [
+          ...meres.map((m) => ({
+            kind: "mother",
+            id: m.id,
+            label: m.name,
+          })),
+          ...filialesDirectesOptions,
+        ];
       }
       return filialesOptions;
     }
-    // Vue mère : pays des filiales de cette mère.
+    // Vue mère : filiales de cette mère.
     const mere = meres.find((m) => m.id === niveauGauche);
-    return (mere?.filiales || []).map((f) => ({
-      kind: "country",
-      id: f.code,
-      label: f.companyName ? `${f.name} · ${f.companyName}` : f.name,
-      companyId: f.companyId,
-      companyName: f.companyName,
-      quitusSocieteId: f.quitusSocieteId,
-      country: f.name,
-    }));
-  }, [estSiege, niveauGauche, meres, filialesOptions]);
+    return (mere?.filiales || []).map(toFilialeOption);
+  }, [estSiege, niveauGauche, meres, filialesOptions, filialesDirectesOptions]);
 
   const valeurDroite = useMemo(() => {
     if (!estSiege) return "";
-    if (contexte?.level === "country" && contexte.filialeCode) {
-      return String(contexte.filialeCode).toUpperCase();
+    if (contexte?.level === "country") {
+      if (contexte.companyId) return filialeOptionId(contexte.companyId);
+      if (contexte.filialeCode) return String(contexte.filialeCode).toUpperCase();
     }
     return "";
   }, [estSiege, contexte]);
@@ -327,7 +339,7 @@ export function CompanyScopeProvider({ children }) {
 
   const activerFilialeGie = (opt, mere = null) => {
     if (!opt) return;
-    const code = String(opt.id || "").toUpperCase();
+    const code = String(opt.code || opt.id || "").toUpperCase();
     const gie =
       (opt.companyId
         ? filialesGie.find((f) => String(f.id) === String(opt.companyId))
@@ -379,9 +391,9 @@ export function CompanyScopeProvider({ children }) {
         });
         return;
       }
-      // Sans mères : sélection directe d'une filiale GIE.
-      const opt = filialesOptions.find(
-        (o) => String(o.id) === String(valeur).toUpperCase(),
+      // Filiale GIE (directe du siège, ou toutes les filiales s'il n'y a pas de mère).
+      const opt = optionsDroite.find(
+        (o) => o.kind === "country" && String(o.id) === String(valeur),
       );
       activerFilialeGie(opt);
       return;
@@ -401,19 +413,9 @@ export function CompanyScopeProvider({ children }) {
       return;
     }
 
-    const pays = mere.filiales.find((f) => f.code === String(valeur).toUpperCase());
-    if (!pays) return;
-    activerFilialeGie(
-      {
-        id: pays.code,
-        country: pays.name,
-        companyId: pays.companyId,
-        companyName: pays.companyName,
-        quitusSocieteId: pays.quitusSocieteId,
-        label: pays.name,
-      },
-      mere,
-    );
+    const opt = optionsDroite.find((o) => String(o.id) === String(valeur));
+    if (!opt) return;
+    activerFilialeGie(opt, mere);
   };
 
   return (
@@ -511,9 +513,13 @@ export function CompanyFilialeSlot() {
 
   const surGroupe = niveauGauche === LEFT_GROUP;
   const listeMeres = surGroupe && meres.length > 0;
-  const placeholder = listeMeres
-    ? tr("Choisir une entreprise mère")
-    : tr("Choisir une filiale");
+  const avecFilialesDirectes =
+    listeMeres && optionsDroite.some((o) => o.kind === "country");
+  const placeholder = avecFilialesDirectes
+    ? tr("Choisir une entité")
+    : listeMeres
+      ? tr("Choisir une entreprise mère")
+      : tr("Choisir une filiale");
   const vide = chargement
     ? tr("Chargement…")
     : listeMeres

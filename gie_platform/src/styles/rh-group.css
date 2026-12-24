@@ -183,6 +183,13 @@
   overflow: hidden;
 }
 
+.rh-group-section-title {
+  margin: 24px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
 .rh-group-summary {
   display: flex;
   width: 100%;
@@ -897,6 +904,13 @@
 
 .rh-group-detail-form-grid .rh-group-form__field--full {
   grid-column: 1 / -1;
+}
+
+.rh-group-detail-form-grid .rh-group-form__field-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #64748b;
 }
 
 .rh-group-detail-meta-row {

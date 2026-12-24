@@ -5,6 +5,7 @@ import {
   Briefcase,
   FileCheck,
   Globe,
+  KeyRound,
   MapPin,
   Phone,
   Save,
@@ -61,6 +62,7 @@ function formFromFiliale(filiale) {
     address: filiale?.address || "",
     phone: filiale?.companyPhone || filiale?.phone || "",
     email: filiale?.email || "",
+    adminEmail: filiale?.adminEmail || "",
     website: filiale?.website || "",
     employeeCount: filiale?.employeeCount || "",
     taxId: filiale?.taxId || "",
@@ -150,6 +152,13 @@ export default function DetailFilialeRh() {
     ) {
       return true;
     }
+    if (
+      !isOwnCompany &&
+      String(form.adminEmail || "").trim().toLowerCase() !==
+        String(initial.adminEmail || "").trim().toLowerCase()
+    ) {
+      return true;
+    }
     const initDocs = initial.documentsMap || {};
     const curDocs = form.documentsMap || {};
     const allKeys = new Set([...Object.keys(initDocs), ...Object.keys(curDocs)]);
@@ -162,7 +171,7 @@ export default function DetailFilialeRh() {
       }
     }
     return false;
-  }, [filiale, form]);
+  }, [filiale, form, isOwnCompany]);
 
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -174,6 +183,23 @@ export default function DetailFilialeRh() {
     if (!filiale || savingInfo) return;
     if (!isOwnCompany && !form.name.trim()) {
       setInfoError("Le nom de l'entreprise est requis.");
+      return;
+    }
+    const nextAdminEmail = form.adminEmail.trim().toLowerCase();
+    const prevAdminEmail = String(filiale.adminEmail || "")
+      .trim()
+      .toLowerCase();
+    if (!isOwnCompany && prevAdminEmail && !nextAdminEmail) {
+      setInfoError("L'e-mail de connexion administrateur ne peut pas être vide.");
+      return;
+    }
+    if (
+      !isOwnCompany &&
+      nextAdminEmail &&
+      nextAdminEmail !== prevAdminEmail &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextAdminEmail)
+    ) {
+      setInfoError("L'adresse e-mail du login administrateur est invalide.");
       return;
     }
     setSavingInfo(true);
@@ -188,20 +214,22 @@ export default function DetailFilialeRh() {
         phone,
         companyPhone: phone,
         email: form.email.trim(),
+        ...(!isOwnCompany ? { adminEmail: nextAdminEmail } : {}),
         website: form.website.trim(),
         taxId: form.taxId.trim(),
         contactRole: form.contactRole.trim(),
         message: form.message.trim(),
         documents: serializeKycDocuments(form.documentsMap || {}),
       });
-      setFiliale(updated);
-      setForm(formFromFiliale(updated));
-      setSuccessMessage(
-        isOwnCompany
+      const pendingLogin = updated?.adminEmailChange?.pendingEmail;
+      const msg = pendingLogin
+        ? `Informations enregistrées. Un e-mail a été envoyé à ${pendingLogin} pour confirmer la nouvelle adresse de connexion et définir un mot de passe (l'ancien login reste actif jusque-là).`
+        : isOwnCompany
           ? "Informations de l'entreprise enregistrées."
-          : "Informations de la filiale enregistrées.",
-      );
-      setSuccessOpen(true);
+          : "Informations de la filiale enregistrées.";
+      navigate(`${PARAM_ENTREPRISE}/${companyId}`, {
+        state: { successMessage: msg },
+      });
     } catch (err) {
       setInfoError(err.message || "Impossible d’enregistrer les informations.");
     } finally {
@@ -308,6 +336,17 @@ export default function DetailFilialeRh() {
             <StatusPill
               status={statusLabel}
               tone={isActive ? "active" : "inactive"}
+              onClick={
+                !isOwnCompany ? () => setStatusModalOpen(true) : undefined
+              }
+              disabled={statusUpdating}
+              title={
+                !isOwnCompany
+                  ? isActive
+                    ? "Cliquer pour suspendre cette entité"
+                    : "Cliquer pour réactiver cette entité"
+                  : undefined
+              }
             />
             {!isOwnCompany ? (
               <button
@@ -372,6 +411,14 @@ export default function DetailFilialeRh() {
             holdingModules={holdingModules}
             holdingWithQuitus={holdingWithQuitus}
             onSaved={(updated) => {
+              if (!dirty) {
+                navigate(`${PARAM_ENTREPRISE}/${companyId}`, {
+                  state: {
+                    successMessage: "Modules de la filiale enregistrés.",
+                  },
+                });
+                return;
+              }
               if (updated) {
                 setFiliale((current) => ({ ...current, ...updated }));
               }
@@ -484,7 +531,7 @@ export default function DetailFilialeRh() {
           </label>
           <label className="rh-group-form__field">
             <span>
-              <UserRound size={14} aria-hidden /> E-mail
+              <UserRound size={14} aria-hidden /> E-mail entreprise
             </span>
             <input
               type="email"
@@ -493,6 +540,24 @@ export default function DetailFilialeRh() {
               placeholder="contact@entreprise.com"
             />
           </label>
+          {!isOwnCompany ? (
+            <label className="rh-group-form__field">
+              <span>
+                <KeyRound size={14} aria-hidden /> Login administrateur
+              </span>
+              <input
+                type="email"
+                value={form.adminEmail}
+                onChange={(e) => setField("adminEmail", e.target.value)}
+                placeholder="admin@filiale.com"
+              />
+              <small className="rh-group-form__field-hint">
+                Si modifié, un e-mail sera envoyé à la nouvelle adresse pour
+                confirmer et définir un nouveau mot de passe (l&apos;ancien
+                login reste actif jusque-là).
+              </small>
+            </label>
+          ) : null}
           <label className="rh-group-form__field">
             <span>
               <Globe size={14} aria-hidden /> Site web
@@ -577,6 +642,17 @@ export default function DetailFilialeRh() {
               <StatusPill
                 status={statusLabel}
                 tone={isActive ? "active" : "inactive"}
+                onClick={
+                  !isOwnCompany ? () => setStatusModalOpen(true) : undefined
+                }
+                disabled={statusUpdating}
+                title={
+                  !isOwnCompany
+                    ? isActive
+                      ? "Cliquer pour suspendre cette entité"
+                      : "Cliquer pour réactiver cette entité"
+                    : undefined
+                }
               />
             </dd>
           </div>

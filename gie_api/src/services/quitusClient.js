@@ -321,6 +321,15 @@ export async function demanderSocieteQuitus(demande) {
 }
 
 /**
+ * GIE → Quitus : notification d'un événement GIE (ex. `entite_supprimee_gie`).
+ * Quitus l'affiche à ses administrateurs sans rien supprimer.
+ * Idempotent côté Quitus sur `notificationId`.
+ */
+export async function notifierQuitusGie(notification) {
+  return quitusIngestFetch("/api/plateforme/internal/gie/notifications", notification);
+}
+
+/**
  * Envoie une facture émise (vente) ou reçue (achat). Quitus crée l'écriture en brouillon.
  * Idempotent sur `gieFactureId` : un renvoi répond `deja_importe`.
  * Envoyer le tiers avant sa facture.

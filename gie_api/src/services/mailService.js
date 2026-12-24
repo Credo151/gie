@@ -1033,6 +1033,59 @@ L'équipe GIE`;
 }
 
 /**
+ * Changement du login administrateur d'une filiale / mère par l'entreprise parente :
+ * envoie au nouvel e-mail un lien unique pour confirmer l'adresse ET définir un mot de passe.
+ */
+export async function sendSubsidiaryAdminEmailChangeEmail({
+  to,
+  fullName,
+  companyName,
+  parentName,
+  currentEmail,
+  confirmUrl,
+}) {
+  const entite = companyName || "votre entité";
+  const parent = parentName || "l'entreprise parente";
+  const subject = `Confirmez votre adresse et définissez votre mot de passe — ${entite}`;
+  const introPlain = `L'administrateur de ${parent} a défini cette adresse (${to}) comme nouvel identifiant de connexion administrateur pour ${entite} sur la plateforme GIE.`;
+  const text = `Bonjour ${fullName || ""},
+
+${introPlain}
+
+Pour activer cet accès, confirmez cette adresse et définissez votre nouveau mot de passe :
+${confirmUrl}
+
+Le lien est valable 24 heures et à usage unique. Tant que la confirmation n'est pas effectuée, l'ancien identifiant${currentEmail ? ` (${currentEmail})` : ""} reste actif.
+Si vous n'êtes pas concerné par cette demande, ignorez simplement cet e-mail.
+
+Cordialement,
+L'équipe GIE`;
+
+  const credentials = [
+    { label: "Entité", value: entite },
+    { label: "Nouvel identifiant", value: to },
+  ];
+
+  const html = buildBrandedHtml({
+    title: "Confirmez votre adresse et définissez votre mot de passe",
+    greeting: `Bonjour ${fullName || ""},`,
+    introHtml: `<p style="margin:0;">${escapeHtml(introPlain)} Cliquez sur le bouton ci-dessous pour confirmer cette adresse et choisir votre mot de passe.</p>`,
+    credentials,
+    ctaLabel: "Confirmer et définir mon mot de passe",
+    ctaUrl: confirmUrl,
+    note: "Le lien est valable 24 heures et à usage unique. Tant que vous n'avez pas confirmé et défini votre mot de passe, l'ancien identifiant reste actif. Si vous n'êtes pas concerné, ignorez cet e-mail.",
+  });
+
+  return deliverMail({
+    to,
+    subject,
+    text,
+    html,
+    label: "Confirmation nouveau login filiale",
+  });
+}
+
+/**
  * Changement d'e-mail — alerte envoyée à l'ANCIENNE adresse
  * (`phase` : "requested" à la demande, "applied" une fois confirmé).
  * @returns {Promise<{ sent: boolean, simulated?: boolean, error?: string }>}

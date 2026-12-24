@@ -18,6 +18,7 @@ import {
 } from "../../../services/entrepriseService";
 import {
   deleteSubsidiary,
+  getSubsidiaryDeletionImpact,
   GROUP_CHANGED_EVENT,
   updateSubsidiaryStatus,
 } from "../../../services/groupService";
@@ -134,6 +135,7 @@ export default function EntrepriseInfoTab() {
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteUpdating, setDeleteUpdating] = useState(false);
+  const [deleteDescendants, setDeleteDescendants] = useState(0);
   const [effectifRequestOpen, setEffectifRequestOpen] = useState(false);
   const canRequestEffectif = isCompanyAdmin(authService.getUser());
   const logoInputRef = useRef(null);
@@ -323,7 +325,11 @@ export default function EntrepriseInfoTab() {
       return;
     }
     if (key === "delete") {
+      setDeleteDescendants(0);
       setDeleteTarget(ligne);
+      getSubsidiaryDeletionImpact(ligne.id)
+        .then((impact) => setDeleteDescendants(Number(impact?.descendants) || 0))
+        .catch(() => {});
     }
   };
 
@@ -632,7 +638,12 @@ export default function EntrepriseInfoTab() {
         onConfirm={applyDelete}
         subjectType="filiale"
         title={`Supprimer ${deleteTarget?.nom || "cette entreprise"} ?`}
-        message="Elle disparaîtra du groupe. Cette action est irréversible."
+        message={
+          (deleteDescendants > 0
+            ? `Elle disparaîtra du groupe avec ${deleteDescendants} entité${deleteDescendants > 1 ? "s" : ""} rattachée${deleteDescendants > 1 ? "s" : ""} (filiales comprises). `
+            : "Elle disparaîtra du groupe. ") +
+          "La suppression ne concerne que GIE : les sociétés Quitus ne sont pas supprimées, Quitus est seulement notifié. Cette action est irréversible."
+        }
         confirmLabel={deleteUpdating ? "Suppression…" : "Supprimer"}
         confirmDanger
         ariaLabel="Confirmer la suppression"

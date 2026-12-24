@@ -6,7 +6,9 @@ import {
   getGroupOverview,
   listHoldingMothers,
   deleteSubsidiaryForHolding,
+  getSubsidiaryDeletionImpact,
   getSubsidiaryDetail,
+  requestSubsidiaryQuitus,
   syncSubsidiariesFromHolding,
   updateSubsidiaryModules,
   updateSubsidiaryProfile,
@@ -144,6 +146,40 @@ router.patch("/subsidiaries/:id/status", async (req, res) => {
       status,
     );
     return res.json(updated);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/group/subsidiaries/{id}/quitus-request:
+ *   post:
+ *     tags: [Groupe]
+ *     summary: Envoyer / relancer la demande de création de la société Quitus d'une mère ou filiale
+ *     security:
+ *       - bearerAuth: []
+ */
+router.post("/subsidiaries/:id/quitus-request", async (req, res) => {
+  try {
+    const result = await requestSubsidiaryQuitus(
+      req.user.companyId,
+      req.params.id,
+      await auditFromRequest(req),
+      { reactiver: req.body?.reactiver === true },
+    );
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/** Nombre d'entités rattachées qui seront supprimées avec celle-ci (message de confirmation). */
+router.get("/subsidiaries/:id/deletion-impact", async (req, res) => {
+  try {
+    return res.json(
+      await getSubsidiaryDeletionImpact(req.user.companyId, req.params.id),
+    );
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

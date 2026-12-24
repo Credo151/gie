@@ -19,7 +19,9 @@ import {
   PLATFORM_STAFF_ROLES,
 } from "../constants/roles.js";
 import {
+  checkSubsidiaryAdminEmailToken,
   confirmEmailChange,
+  confirmSubsidiaryAdminEmailAndPassword,
   requestEmailChange,
 } from "../services/accountEmailService.js";
 import {
@@ -662,6 +664,57 @@ router.post("/confirm-email", passwordChangeLimiter, async (req, res) => {
     return res.status(err.status || 500).json({
       ...(err.code ? { code: err.code } : {}),
       message: err.message || "Impossible de confirmer l'e-mail",
+    });
+  }
+});
+
+/**
+ * Vérification du lien de confirmation du nouveau login administrateur d'une filiale
+ * (initié par l'entreprise parente), sans consommer le jeton.
+ */
+router.get("/confirm-admin-email", passwordChangeLimiter, async (req, res) => {
+  const token = String(req.query?.token || "").trim();
+  if (!token) {
+    return res.status(400).json({ message: "Lien invalide" });
+  }
+  try {
+    const info = await checkSubsidiaryAdminEmailToken(token);
+    return res.json({ ok: true, ...info });
+  } catch (err) {
+    return res.status(err.status || 500).json({
+      ...(err.code ? { code: err.code } : {}),
+      message: err.message || "Lien invalide ou expiré",
+    });
+  }
+});
+
+/**
+ * Confirme la nouvelle adresse e-mail du login administrateur de la filiale
+ * et définit son nouveau mot de passe en une seule étape.
+ */
+router.post("/confirm-admin-email", passwordChangeLimiter, async (req, res) => {
+  const token = String(req.body?.token || "").trim();
+  const newPassword = req.body?.newPassword;
+  const confirmPassword = req.body?.confirmPassword;
+  if (!token) {
+    return res.status(400).json({ message: "Lien invalide" });
+  }
+  try {
+    const { email, userId } = await confirmSubsidiaryAdminEmailAndPassword(
+      { token, newPassword, confirmPassword },
+      { ipAddress: req.ip },
+    );
+    return res.json({
+      ok: true,
+      email,
+      userId: String(userId),
+      message:
+        "Adresse e-mail confirmée et mot de passe enregistré. Vous pouvez maintenant vous connecter.",
+    });
+  } catch (err) {
+    return res.status(err.status || 500).json({
+      ...(err.code ? { code: err.code } : {}),
+      message: err.message || "Impossible de confirmer l'accès",
     });
   }
 });

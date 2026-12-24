@@ -1,9 +1,11 @@
 import { many, one, run, tx } from "../db/client.js";
 import {
   companyHasQuitus,
+  countCompanyDescendants,
   createCompany,
   deleteCompany,
   getCompanyById,
+  getCompanyQuitusLink,
   getEnabledModuleKeys,
   isGroupOperatorCompany,
   isHoldingCompany,
@@ -15,12 +17,16 @@ import {
 } from "./companiesService.js";
 import { HOLDING, MOTHER, SUBSIDIARY } from "../constants/companyTypes.js";
 import {
+  COMPANY_ADMIN_ROLES,
   DEFAULT_COMPANY_MODULES,
   sanitizeModulesForOffer,
 } from "../constants/roles.js";
 import { suggestMatriculePrefix } from "../utils/matricule.js";
 import { logActivity } from "./activityService.js";
+import { requestSubsidiaryAdminEmailChange } from "./accountEmailService.js";
 import { countEmployees, getEmployeeUsage } from "./headcountService.js";
+import { compactTelephone } from "./quitusClient.js";
+import { transmettreDemandeQuitus } from "./quitusTiersSync.js";
 import {
   ensureCompanySettings,
   getCompanySettings,
@@ -48,6 +54,7 @@ function mergeMothersForPicker(mothersGie) {
     usersCount: m.usersCount ?? 0,
     withQuitus: Boolean(m.withQuitus),
     quitusSocieteId: m.quitusSocieteId || null,
+    quitusArchivedAt: m.quitusArchivedAt || null,
     source: "gie",
   }));
 }
@@ -324,13 +331,234 @@ export async function getGroupOverview(holdingId) {
   };
 }
 
+const QUITUS_DEMANDE_KIND = "demande_quitus";
+
+/** Demande en file d'attente (Quitus injoignable) pour une entité, sinon null. */
+async function lireDemandeQuitusEnFile(companyId) {
+  const row = await one(
+    `SELECT attempts, last_error, updated_at FROM quitus_outbox
+     WHERE company_id = ? AND kind = ?
+     ORDER BY id DESC LIMIT 1`,
+    [Number(companyId), QUITUS_DEMANDE_KIND],
+  );
+  if (!row) return null;
+  return {
+    attempts: Number(row.attempts) || 0,
+    lastError: row.last_error || "",
+    updatedAt: row.updated_at || null,
+  };
+}
+
 /**
- * Création depuis le siège ou une entreprise mère.
- * - siège + kind=mother → crée une entreprise mère
- * - siège + kind=subsidiary → filiale d'une mère (motherId requis)
- * - mère → filiale rattachée à elle-même
+ * Demande à Quitus de créer la société d'une mère / filiale sous la société de son parent.
+ * Le siège étant déjà validé par Quitus, la demande est marquée `autoApprove`.
+ * Ne lève jamais d'erreur : le résultat décrit ce qui s'est passé.
+ */
+export async function demanderQuitusPourEntite(companyId, audit = {}) {
+  try {
+    const company = await getCompanyById(companyId);
+    if (!company) return { etat: "introuvable" };
+    if (company.companyType !== MOTHER && company.companyType !== SUBSIDIARY) {
+      return { etat: "non_concerne" };
+    }
+    if (company.quitusArchivedAt) return { etat: "supprimee_cote_quitus" };
+    if (!company.withQuitus) return { etat: "sans_quitus" };
+    if (company.quitusSocieteId) {
+      return { etat: "deja_relie", quitusSocieteId: company.quitusSocieteId };
+    }
+
+    const parent = company.parentId ? await getCompanyById(company.parentId) : null;
+    if (!parent) return { etat: "parent_introuvable" };
+    const parentLink = await getCompanyQuitusLink(parent.id);
+    if (!parentLink.societeId) {
+      // Relancée automatiquement quand le parent sera relié à Quitus.
+      return { etat: "parent_non_relie" };
+    }
+
+    const groupeId =
+      parent.companyType === HOLDING ? parent.id : parent.parentId || parent.id;
+    const groupeLink =
+      groupeId === parent.id ? parentLink : await getCompanyQuitusLink(groupeId);
+
+    const settings = await getCompanySettings(company.id);
+    const admin = await findCompanyPrimaryAdmin(company.id);
+
+    const demande = {
+      gieCompanyId: String(company.id),
+      companyName: company.name,
+      companyType: company.companyType,
+      country: settings?.country || company.country || "",
+      city: settings?.city || "",
+      companyPhone: compactTelephone(settings?.companyPhone || settings?.phone),
+      contactPhone: compactTelephone(settings?.phone),
+      taxId: settings?.taxId || "",
+      contactName: admin?.full_name || company.name,
+      contactEmail: String(admin?.email || settings?.email || "")
+        .trim()
+        .toLowerCase(),
+      gieModules: await getEnabledModuleKeys(company.id),
+      parentGieCompanyId: String(parent.id),
+      parentQuitusSocieteId: String(parentLink.societeId),
+      groupeGieCompanyId: String(groupeId),
+      groupeQuitusSocieteId: String(groupeLink?.societeId || ""),
+      autoApprove: true,
+    };
+
+    const result = await transmettreDemandeQuitus(company.id, demande);
+
+    await logActivity({
+      type: "subsidiary_quitus_requested",
+      label: "Demande Quitus envoyée pour une entité du groupe",
+      detail: `${company.name} → société Quitus parente ${parentLink.societeId} (${result.etat})`,
+      actorId: audit.actorId,
+      actorName: audit.actorName,
+      ipAddress: audit.ipAddress,
+    });
+
+    return result;
+  } catch (err) {
+    return { etat: "erreur", message: err.message || "Demande Quitus impossible" };
+  }
+}
+
+/** Mères et filiales du groupe (filiales directes du siège + filiales des mères). */
+async function listGroupEntities(holdingId) {
+  const mothers = await listCompanies({ parentId: holdingId, companyType: MOTHER });
+  const directSubs = await listCompanies({
+    parentId: holdingId,
+    companyType: SUBSIDIARY,
+  });
+  const nestedSubs = [];
+  for (const mere of mothers) {
+    nestedSubs.push(
+      ...(await listCompanies({ parentId: mere.id, companyType: SUBSIDIARY })),
+    );
+  }
+  return { mothers, subsidiaries: [...directSubs, ...nestedSubs] };
+}
+
+/**
+ * Envoie une demande Quitus pour les enfants directs d'une entité qui vient d'être reliée
+ * (siège → mères + filiales directes ; mère → ses filiales).
+ */
+export async function demanderQuitusPourEnfants(parentId, audit = {}) {
+  const children = [
+    ...(await listCompanies({ parentId, companyType: MOTHER })),
+    ...(await listCompanies({ parentId, companyType: SUBSIDIARY })),
+  ];
+  const results = [];
+  for (const child of children) {
+    if (!child.withQuitus || child.quitusSocieteId) continue;
+    results.push({
+      companyId: child.id,
+      ...(await demanderQuitusPourEntite(child.id, audit)),
+    });
+  }
+  return results;
+}
+
+/**
+ * Rattrapage : demande Quitus pour toutes les mères / filiales du groupe
+ * avec l'offre Quitus mais sans société Quitus. Les mères passent avant leurs filiales.
+ */
+export async function demanderQuitusPourGroupe(holdingId, audit = {}) {
+  const { mothers, subsidiaries } = await listGroupEntities(holdingId);
+  const results = [];
+  for (const entite of [...mothers, ...subsidiaries]) {
+    if (!entite.withQuitus || entite.quitusSocieteId) continue;
+    results.push({
+      companyId: entite.id,
+      name: entite.name,
+      ...(await demanderQuitusPourEntite(entite.id, audit)),
+    });
+  }
+  return {
+    total: results.length,
+    envoyees: results.filter((r) =>
+      ["envoyee", "creee", "deja_connue"].includes(r.etat),
+    ).length,
+    enFile: results.filter((r) => r.etat === "file_attente").length,
+    enAttenteParent: results.filter((r) => r.etat === "parent_non_relie").length,
+    erreurs: results.filter((r) => r.etat === "erreur").length,
+    results,
+  };
+}
+
+/**
+ * Relance manuelle depuis la fiche d'une entité (siège ou mère opérateur).
+ * `reactiver` : entité dont la société a été supprimée côté Quitus → l'offre Quitus est
+ * rétablie (modules inclus compris) puis une nouvelle demande est envoyée.
+ */
+export async function requestSubsidiaryQuitus(
+  holdingId,
+  subsidiaryId,
+  audit = {},
+  { reactiver = false } = {},
+) {
+  if (!(await isGroupOperatorCompany(holdingId))) {
+    const err = new Error(
+      "Seul le siège ou une entreprise mère peut gérer ses filiales",
+    );
+    err.status = 403;
+    throw err;
+  }
+  if (!(await isSubsidiaryOf(holdingId, subsidiaryId))) {
+    const err = new Error("Filiale introuvable pour ce siège");
+    err.status = 404;
+    throw err;
+  }
+  const entite = await getCompanyById(subsidiaryId);
+  if (entite?.quitusArchivedAt) {
+    if (!reactiver) {
+      return {
+        etat: "supprimee_cote_quitus",
+        quitusDemandeEnFile: null,
+      };
+    }
+    if (!(await companyHasQuitus(holdingId))) {
+      const err = new Error(
+        "Réactivation impossible : votre entreprise n'a pas l'offre Quitus",
+      );
+      err.status = 422;
+      throw err;
+    }
+    await updateCompanyQuitusOffer(subsidiaryId, true, audit, {
+      propagateToSubsidiaries: false,
+    });
+    await logActivity({
+      type: "subsidiary_quitus_reactivated",
+      label: "Offre Quitus réactivée après suppression côté Quitus",
+      detail: entite.name,
+      actorId: audit.actorId,
+      actorName: audit.actorName,
+      ipAddress: audit.ipAddress,
+    });
+  }
+  const result = await demanderQuitusPourEntite(subsidiaryId, audit);
+  return {
+    ...result,
+    quitusDemandeEnFile: await lireDemandeQuitusEnFile(subsidiaryId),
+  };
+}
+
+/**
+ * Création depuis le siège ou une entreprise mère, puis demande Quitus automatique
+ * (le siège étant déjà validé côté Quitus).
  */
 export async function createSubsidiaryForHolding(holdingId, payload, audit = {}) {
+  const result = await creerEntiteGroupe(holdingId, payload, audit);
+  if (result?.company?.id) {
+    result.quitusDemande = await demanderQuitusPourEntite(result.company.id, audit);
+  }
+  return result;
+}
+
+/**
+ * - siège + kind=mother → crée une entreprise mère
+ * - siège + kind=subsidiary → filiale d'une mère (motherId requis) ou du siège (attachTo=group)
+ * - mère → filiale rattachée à elle-même
+ */
+async function creerEntiteGroupe(holdingId, payload, audit = {}) {
   const root = await getCompanyById(holdingId);
   if (!root) {
     const err = new Error("Entreprise introuvable");
@@ -524,16 +752,17 @@ export async function syncSubsidiariesFromHolding(holdingId, audit = {}) {
 
   const parentHasQuitus = await companyHasQuitus(holdingId);
   const parentModules = await getEnabledModuleKeys(holdingId);
-  const subsidiaries = await listCompanies({
-    parentId: holdingId,
-    companyType: SUBSIDIARY,
-  });
+  const { mothers, subsidiaries: groupSubsidiaries } =
+    await listGroupEntities(holdingId);
+  const subsidiaries = [...mothers, ...groupSubsidiaries];
 
   const results = [];
   for (const sub of subsidiaries) {
+    // Société supprimée côté Quitus : reste sans Quitus tant que le siège ne la réactive pas.
+    const offreQuitus = parentHasQuitus && !sub.quitusArchivedAt;
     const subHasQuitus = Boolean(sub.withQuitus);
-    if (parentHasQuitus !== subHasQuitus) {
-      await updateCompanyQuitusOffer(sub.id, parentHasQuitus, audit, {
+    if (offreQuitus !== subHasQuitus) {
+      await updateCompanyQuitusOffer(sub.id, offreQuitus, audit, {
         propagateToSubsidiaries: false,
       });
     }
@@ -546,7 +775,7 @@ export async function syncSubsidiariesFromHolding(holdingId, audit = {}) {
     let next = currentEnabled.filter((key) => parentSet.has(key));
     if (next.length === 0) next = [...parentModules];
     // Si le siège ouvre Quitus, assure les modules inclus / hérités disponibles.
-    if (parentHasQuitus) {
+    if (offreQuitus) {
       next = sanitizeModulesForOffer(
         [...new Set([...next, ...parentModules])],
         true,
@@ -568,7 +797,11 @@ export async function syncSubsidiariesFromHolding(holdingId, audit = {}) {
     ipAddress: audit.ipAddress,
   });
 
-  return { synced: results.length, subsidiaries: results };
+  const quitus = parentHasQuitus
+    ? await demanderQuitusPourGroupe(holdingId, audit)
+    : null;
+
+  return { synced: results.length, subsidiaries: results, quitus };
 }
 
 export async function updateSubsidiaryStatus(holdingId, subsidiaryId, status) {
@@ -612,17 +845,40 @@ export async function deleteSubsidiaryForHolding(
 
   const company = await getCompanyById(subsidiaryId);
   const result = await deleteCompany(subsidiaryId);
+  const cascade = Math.max(0, (result.deletedIds?.length || 1) - 1);
 
   await logActivity({
     type: "subsidiary_deleted",
     label: "Filiale supprimée",
-    detail: company?.name || `#${subsidiaryId}`,
+    detail:
+      (company?.name || `#${subsidiaryId}`) +
+      (cascade ? ` + ${cascade} entité(s) rattachée(s)` : ""),
     actorId: audit.actorId,
     actorName: audit.actorName,
     ipAddress: audit.ipAddress,
   });
 
   return result;
+}
+
+export async function getSubsidiaryDeletionImpact(holdingId, subsidiaryId) {
+  if (!(await isSubsidiaryOf(holdingId, subsidiaryId))) {
+    const err = new Error("Filiale introuvable pour ce siège");
+    err.status = 404;
+    throw err;
+  }
+  return { descendants: await countCompanyDescendants(subsidiaryId) };
+}
+
+async function findCompanyPrimaryAdmin(companyId) {
+  const placeholders = COMPANY_ADMIN_ROLES.map(() => "?").join(", ");
+  return one(
+    `SELECT * FROM users
+     WHERE company_id = ? AND role IN (${placeholders})
+     ORDER BY CASE WHEN COALESCE(status, 'active') = 'active' THEN 0 ELSE 1 END, id ASC
+     LIMIT 1`,
+    [Number(companyId), ...COMPANY_ADMIN_ROLES],
+  );
 }
 
 /**
@@ -648,8 +904,12 @@ export async function getSubsidiaryDetail(holdingId, subsidiaryId) {
     throw err;
   }
 
-  const company = await getCompanyById(targetId);
-  const settings = await getCompanySettings(targetId);
+  const [company, settings, adminUser, quitusDemandeEnFile] = await Promise.all([
+    getCompanyById(targetId),
+    getCompanySettings(targetId),
+    findCompanyPrimaryAdmin(targetId),
+    lireDemandeQuitusEnFile(targetId),
+  ]);
   return {
     ...company,
     country: settings?.country || company?.country || "",
@@ -658,6 +918,7 @@ export async function getSubsidiaryDetail(holdingId, subsidiaryId) {
     phone: settings?.phone || "",
     companyPhone: settings?.companyPhone || settings?.phone || "",
     email: settings?.email || "",
+    adminEmail: String(adminUser?.email || "").trim().toLowerCase(),
     website: settings?.website || "",
     employeeCount: settings?.employeeCount || "",
     taxId: settings?.taxId || "",
@@ -665,6 +926,7 @@ export async function getSubsidiaryDetail(holdingId, subsidiaryId) {
     message: settings?.message || "",
     documents: settings?.documents || [],
     logoUrl: settings?.logoUrl || null,
+    quitusDemandeEnFile,
   };
 }
 
@@ -727,6 +989,43 @@ export async function updateSubsidiaryProfile(
   const previous = await one("SELECT name, country FROM companies WHERE id = ?", [
     id,
   ]);
+
+  // Seul le parent (!isSelf) peut déclencher le changement du login admin de la filiale.
+  // Validation + envoi de l'e-mail AVANT l'écriture SQL pour ne rien enregistrer à moitié en cas d'erreur.
+  let adminEmailChange = null;
+  if (hasKey("adminEmail")) {
+    const adminUser = await findCompanyPrimaryAdmin(id);
+    const currentAdminEmail = String(adminUser?.email || "")
+      .trim()
+      .toLowerCase();
+    const nextAdminEmail = String(payload.adminEmail || "")
+      .trim()
+      .toLowerCase();
+
+    if (currentAdminEmail && !nextAdminEmail) {
+      const err = new Error(
+        "L'e-mail de connexion administrateur ne peut pas être vide",
+      );
+      err.status = 400;
+      throw err;
+    }
+    if (nextAdminEmail && nextAdminEmail !== currentAdminEmail) {
+      if (!adminUser) {
+        const err = new Error(
+          "Aucun compte administrateur trouvé pour cette entité",
+        );
+        err.status = 404;
+        throw err;
+      }
+      const parentCompany = await getCompanyById(operatorId);
+      adminEmailChange = await requestSubsidiaryAdminEmailChange({
+        adminUser,
+        companyName: name,
+        parentName: parentCompany?.name || "",
+        newEmail: nextAdminEmail,
+      });
+    }
+  }
 
   await tx(async (db) => {
     await db.run(
@@ -794,7 +1093,19 @@ export async function updateSubsidiaryProfile(
     ipAddress: audit.ipAddress,
   });
 
-  return getSubsidiaryDetail(holdingId, id);
+  if (adminEmailChange) {
+    await logActivity({
+      type: "subsidiary_admin_email_change_requested",
+      label: "Changement du login administrateur demandé par le parent",
+      detail: `${name} → ${adminEmailChange.pendingEmail}`,
+      actorId: audit.actorId,
+      actorName: audit.actorName,
+      ipAddress: audit.ipAddress,
+    });
+  }
+
+  const detail = await getSubsidiaryDetail(holdingId, id);
+  return adminEmailChange ? { ...detail, adminEmailChange } : detail;
 }
 
 export function listHoldings() {

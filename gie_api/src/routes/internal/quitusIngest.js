@@ -67,8 +67,9 @@ router.post("/applications", requireIngestSecret, async (req, res) => {
 });
 
 /**
- * Soft-delete / suspension miroir quand une société est archivée ou
- * supprimée côté Quitus.
+ * Société(s) supprimée(s) côté Quitus : rien n'est supprimé dans GIE.
+ * Les entités reliées perdent l'offre Quitus (et Finances) ; leurs admins, ceux du siège
+ * et les super-admins sont notifiés. Quitus envoie la mère et ses filiales en une fois.
  */
 router.post("/companies/archive", requireIngestSecret, async (req, res) => {
   try {

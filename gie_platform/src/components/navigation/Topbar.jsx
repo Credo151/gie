@@ -98,6 +98,7 @@ export default function Topbar({
   const isPlatform = Boolean(isPlatformStaff(user));
   const isCompany = Boolean(isCompanyStaff(user)) && !isPlatform;
   const employee = isEmployee(user);
+  const mergesServerNotifications = isCompany || isPlatform;
   const espace =
     user?.role === "company_user"
       ? user.companyRole?.description || user.companyRole?.name || ""
@@ -130,15 +131,15 @@ export default function Topbar({
   useEffect(() => {
     if (employee) return undefined;
     const sync = (list) => {
-      if (isCompany) publishCompanyNotifications(list);
+      if (mergesServerNotifications) publishCompanyNotifications(list);
       else applyNotificationList(list);
     };
     sync(listNotifications());
     return subscribeNotifications(sync);
-  }, [employee, isCompany, user?.companyId, user?.role]);
+  }, [employee, mergesServerNotifications, user?.companyId, user?.role]);
 
   useEffect(() => {
-    if (!employee && !isCompany) return undefined;
+    if (!employee && !mergesServerNotifications) return undefined;
     let cancelled = false;
     const load = () => {
       getMyNotifications()
@@ -160,7 +161,7 @@ export default function Topbar({
       window.clearInterval(timer);
       window.removeEventListener("focus", load);
     };
-  }, [employee, isCompany]);
+  }, [employee, mergesServerNotifications]);
 
   const handleAvatarChange = (newAvatarUrl) => {
     setAvatarUrl(newAvatarUrl);
@@ -323,7 +324,7 @@ export default function Topbar({
                 items={notifications}
                 onChange={applyNotificationList}
                 onMarkRead={
-                  employee || isCompany
+                  employee || mergesServerNotifications
                     ? async (n) => {
                         const fromServer =
                           employee ||
@@ -339,7 +340,7 @@ export default function Topbar({
                     : undefined
                 }
                 onMarkAll={
-                  employee || isCompany
+                  employee || mergesServerNotifications
                     ? async () => {
                         const server = await markAllMyNotificationsRead();
                         if (employee) return server;

@@ -216,10 +216,19 @@ export default function VueGroupeRh() {
     try {
       const result = await syncSubsidiariesFromHolding();
       const n = Number(result?.synced) || 0;
+      const q = result?.quitus;
+      const quitusDetail =
+        q && q.total > 0
+          ? ` Demandes Quitus : ${q.envoyees} envoyée(s)` +
+            (q.enFile ? `, ${q.enFile} en file d'attente` : "") +
+            (q.enAttenteParent ? `, ${q.enAttenteParent} en attente du parent` : "") +
+            (q.erreurs ? `, ${q.erreurs} en erreur` : "") +
+            "."
+          : "";
       setSuccessMessage(
-        n > 0
-          ? `Offre Quitus et modules synchronisés vers ${n} filiale${n > 1 ? "s" : ""}.`
-          : "Aucune filiale à synchroniser.",
+        (n > 0
+          ? `Offre Quitus et modules synchronisés vers ${n} entité${n > 1 ? "s" : ""}.`
+          : "Aucune entité à synchroniser.") + quitusDetail,
       );
       setSuccessOpen(true);
       reload();
@@ -288,11 +297,23 @@ export default function VueGroupeRh() {
     return mothersAll.map((m) => enrichirMere(m, subsidiariesAll));
   })();
 
+  const filialesDirectes = vueMeresSeules
+    ? subsidiariesAll
+        .filter((s) => !s.motherId)
+        .map((s) => ({ ...s, companyType: s.companyType || SUBSIDIARY }))
+    : [];
+
   const columns = buildGroupSubsidiariesTableColumns({
     menuOpenId,
     setMenuOpenId,
     onAction: handleAction,
     mode: vueMeresSeules ? "mothers" : "subsidiaries",
+  });
+  const columnsFilialesDirectes = buildGroupSubsidiariesTableColumns({
+    menuOpenId,
+    setMenuOpenId,
+    onAction: handleAction,
+    mode: "subsidiaries",
   });
 
   const summaryAll = overview?.summary ?? null;
@@ -515,6 +536,27 @@ export default function VueGroupeRh() {
           />
         )}
       </div>
+
+      {filialesDirectes.length > 0 ? (
+        <>
+          <h2 className="rh-group-section-title">
+            Filiales rattachées directement au groupe
+          </h2>
+          <div className="rh-group-table-card">
+            <ZebraDataTable
+              columns={columnsFilialesDirectes}
+              rows={filialesDirectes}
+              getRowKey={(row) => `direct-${row.id}`}
+              onRowClick={(row) => {
+                if (row.status === "active") {
+                  navigate(`/admin/parametres/entreprise/${row.id}`);
+                }
+              }}
+              emptyMessage="Aucune filiale"
+            />
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }

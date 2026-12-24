@@ -1,16 +1,31 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import BreadcrumbTrail from "../../../components/ui/BreadcrumbTrail";
+import ConfirmDangerModal from "../../../components/ui/ConfirmDangerModal";
 import LoadingState from "../../../components/ui/LoadingState";
 import StatusPill from "../../../components/ui/StatusPill";
-import { COMPANY_TYPE_LABELS } from "../../../constants/companyTypes";
+import SuccessFeedbackModal from "../../../components/ui/SuccessFeedbackModal";
+import {
+  canShowGroupView,
+  COMPANY_TYPE_LABELS,
+} from "../../../constants/companyTypes";
 import { formatEffectif } from "../../../constants/companyEffectifs";
 import {
   ALL_MODULE_KEYS,
   MODULE_LABELS,
   QUITUS_DEPENDENT_MODULES,
 } from "../../../constants/routes";
-import { getSubsidiaryDetail } from "../../../services/groupService";
+import authService from "../../../services/authService";
+import {
+  getSubsidiaryDetail,
+  requestSubsidiaryQuitus,
+  updateSubsidiaryStatus,
+} from "../../../services/groupService";
+import { quitusEntityState } from "../../RessourcesHumaines/groupSubsidiariesTableColumns";
+import {
+  clearSubsidiaryContext,
+  getSubsidiaryContext,
+} from "../../../services/subsidiaryContext";
 import { getEmployes } from "../../../services/employesService";
 import { getConges } from "../../../services/congesService";
 import "../../../styles/parametres-entreprise.css";
@@ -42,15 +57,43 @@ function modulesActifs(company) {
     .filter((key) => key && ALL_MODULE_KEYS.includes(key));
 }
 
+const QUITUS_DEMANDE_MESSAGES = {
+  envoyee: "Demande Quitus envoyée. La société sera reliée dès validation automatique côté Quitus.",
+  creee: "Demande enregistrée par Quitus. La société sera reliée dès sa validation automatique.",
+  deja_connue: "Quitus connaît déjà cette entité — liaison en cours.",
+  deja_relie: "Cette entité est déjà reliée à Quitus.",
+  file_attente: "Quitus est injoignable : la demande est en file d'attente et sera renvoyée automatiquement.",
+  parent_non_relie: "L'entité parente n'est pas encore reliée à Quitus. La demande partira automatiquement dès sa liaison.",
+  sans_quitus: "Cette entité n'a pas l'offre Quitus.",
+  supprimee_cote_quitus: "La société Quitus de cette entité a été supprimée côté Quitus.",
+};
+
 export default function EntrepriseFiche() {
   const { companyId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [company, setCompany] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [employesCount, setEmployesCount] = useState(0);
   const [congesCount, setCongesCount] = useState(0);
   const [congesPending, setCongesPending] = useState(0);
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [statusUpdating, setStatusUpdating] = useState(false);
+  const [successOpen, setSuccessOpen] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+  const [quitusSending, setQuitusSending] = useState(false);
+  const [quitusMessage, setQuitusMessage] = useState("");
+  const [reactivationOpen, setReactivationOpen] = useState(false);
+
+  useEffect(() => {
+    const msg = location.state?.successMessage;
+    if (msg) {
+      setSuccessMessage(msg);
+      setSuccessOpen(true);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate]);
 
   const load = useCallback(() => {
     if (!companyId) return;
@@ -83,6 +126,63 @@ export default function EntrepriseFiche() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const user = authService.getUser();
+  const isOwnCompany =
+    Boolean(company?.id) &&
+    String(company.id) === String(user?.companyId ?? "");
+  const canToggleStatus = !isOwnCompany && canShowGroupView(user);
+  const isActive = company?.status !== "suspended";
+
+  const applyStatusChange = async () => {
+    if (!company || statusUpdating) return;
+    const nextStatus = isActive ? "suspended" : "active";
+    setStatusUpdating(true);
+    try {
+      const updated = await updateSubsidiaryStatus(company.id, nextStatus);
+      const ctx = getSubsidiaryContext();
+      if (
+        String(ctx?.companyId ?? "") === String(company.id) &&
+        nextStatus === "suspended"
+      ) {
+        clearSubsidiaryContext();
+      }
+      setCompany((current) => ({ ...current, ...updated, status: nextStatus }));
+      setStatusModalOpen(false);
+      setSuccessMessage(
+        nextStatus === "suspended"
+          ? `${company.name} a été suspendue.`
+          : `${company.name} a été réactivée.`,
+      );
+      setSuccessOpen(true);
+      load();
+    } catch (err) {
+      window.alert(err.message || "Impossible de modifier le statut");
+    } finally {
+      setStatusUpdating(false);
+    }
+  };
+
+  const relancerQuitus = async ({ reactiver = false } = {}) => {
+    if (!company || quitusSending) return;
+    setQuitusSending(true);
+    setQuitusMessage("");
+    try {
+      const result = await requestSubsidiaryQuitus(company.id, { reactiver });
+      setReactivationOpen(false);
+      setQuitusMessage(
+        (reactiver ? "Offre Quitus réactivée. " : "") +
+          (QUITUS_DEMANDE_MESSAGES[result?.etat] ||
+            result?.message ||
+            "Demande Quitus traitée."),
+      );
+      load();
+    } catch (err) {
+      setQuitusMessage(err.message || "Impossible d'envoyer la demande Quitus.");
+    } finally {
+      setQuitusSending(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -123,11 +223,49 @@ export default function EntrepriseFiche() {
 
   const typeKey = company.companyType || company.company_type || "";
   const typeLabel = COMPANY_TYPE_LABELS[typeKey] || typeKey || "—";
-  const isActive = company.status !== "suspended";
   const actifs = modulesActifs(company);
+  const showQuitusCard =
+    !isOwnCompany && (typeKey === "mother" || typeKey === "subsidiary");
+  const quitusState = quitusEntityState(company);
+  const quitusEnFile = company.quitusDemandeEnFile;
+  const statusModalMessage = isActive
+    ? `Suspendre ${company.name} ? Les utilisateurs de cette entité ne pourront plus se connecter et ses données RH ne seront plus accessibles via le contexte filiale.`
+    : `Réactiver ${company.name} ? L'accès sera rétabli pour les utilisateurs de l'entité.`;
 
   return (
     <div className="pe-page">
+      <ConfirmDangerModal
+        open={statusModalOpen}
+        onCancel={() => {
+          if (statusUpdating) return;
+          setStatusModalOpen(false);
+        }}
+        onConfirm={applyStatusChange}
+        ariaLabel={isActive ? "Suspendre l'entité" : "Réactiver l'entité"}
+        subjectType="filiale"
+        confirmLabel={isActive ? "Suspendre" : "Réactiver"}
+        message={statusModalMessage}
+      />
+      <ConfirmDangerModal
+        open={reactivationOpen}
+        onCancel={() => {
+          if (quitusSending) return;
+          setReactivationOpen(false);
+        }}
+        onConfirm={() => relancerQuitus({ reactiver: true })}
+        ariaLabel="Réactiver Quitus"
+        title={`Réactiver Quitus pour ${company.name} ?`}
+        confirmDanger={false}
+        confirmLabel={quitusSending ? "Envoi…" : "Réactiver"}
+        message="L'offre Quitus et le module Finances seront rétablis, et une nouvelle demande de création de société sera envoyée à Quitus."
+      />
+      <SuccessFeedbackModal
+        open={successOpen}
+        onClose={() => setSuccessOpen(false)}
+        ariaLabel="Opération réussie"
+        title={successMessage || "Opération réussie"}
+      />
+
       <BreadcrumbTrail
         items={[
           { label: "Paramètres", to: "/admin/parametres/entreprise" },
@@ -161,6 +299,24 @@ export default function EntrepriseFiche() {
             <StatusPill
               status={isActive ? "Active" : "Suspendue"}
               tone={isActive ? "active" : "inactive"}
+              onClick={
+                canToggleStatus ? () => setStatusModalOpen(true) : undefined
+              }
+              disabled={statusUpdating}
+              title={
+                canToggleStatus
+                  ? isActive
+                    ? "Cliquer pour suspendre cette entité"
+                    : "Cliquer pour réactiver cette entité"
+                  : undefined
+              }
+              ariaLabel={
+                canToggleStatus
+                  ? isActive
+                    ? `Statut actif — cliquer pour suspendre ${company.name}`
+                    : `Statut suspendu — cliquer pour réactiver ${company.name}`
+                  : undefined
+              }
             />
             <Link
               to={`/admin/parametres/entreprise/${companyId}/modify`}
@@ -185,7 +341,10 @@ export default function EntrepriseFiche() {
           <Champ label="Ville" value={company.city} />
           <Champ label="Adresse" value={company.address} />
           <Champ label="Téléphone" value={company.companyPhone || company.phone} />
-          <Champ label="E-mail" value={company.email} />
+          <Champ label="E-mail entreprise" value={company.email} />
+          {!isOwnCompany ? (
+            <Champ label="Login administrateur" value={company.adminEmail} />
+          ) : null}
           <Champ label="Site web" value={company.website} />
           <Champ label="Effectif" value={formatEffectif(company.employeeCount)} />
           <Champ label="NIF / IFU" value={company.taxId} />
@@ -248,6 +407,70 @@ export default function EntrepriseFiche() {
             </div>
           </dl>
         </section>
+
+        {showQuitusCard ? (
+          <section className="pe-fiche-card" aria-labelledby="pe-quitus-title">
+            <h3 id="pe-quitus-title" className="pe-fiche-card__title">
+              Connexion Quitus
+            </h3>
+            <p className="pe-fiche-card__hint">
+              Société créée automatiquement dans Quitus sous l'entité parente.
+            </p>
+            {quitusState.tone ? (
+              <>
+                <dl className="pe-fiche-stats">
+                  <div>
+                    <dt>État</dt>
+                    <dd>
+                      <StatusPill status={quitusState.label} tone={quitusState.tone} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Société Quitus</dt>
+                    <dd>{company.quitusSocieteId || "—"}</dd>
+                  </div>
+                  {quitusEnFile ? (
+                    <div>
+                      <dt>Tentatives en file</dt>
+                      <dd title={quitusEnFile.lastError || undefined}>
+                        {quitusEnFile.attempts}
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+                {quitusState.archived ? (
+                  <p className="pe-fiche-card__hint mt-2">
+                    La société Quitus a été supprimée dans Quitus : l'offre Quitus et le
+                    module Finances ont été retirés. L'entité reste active dans GIE.
+                  </p>
+                ) : null}
+                {!company.quitusSocieteId && canToggleStatus ? (
+                  <button
+                    type="button"
+                    className="pe-btn pe-btn--edit mt-3"
+                    onClick={() =>
+                      quitusState.archived
+                        ? setReactivationOpen(true)
+                        : relancerQuitus()
+                    }
+                    disabled={quitusSending}
+                  >
+                    {quitusSending
+                      ? "Envoi…"
+                      : quitusState.archived
+                        ? "Réactiver Quitus"
+                        : "Relancer la demande Quitus"}
+                  </button>
+                ) : null}
+                {quitusMessage ? (
+                  <p className="pe-fiche-card__hint mt-2">{quitusMessage}</p>
+                ) : null}
+              </>
+            ) : (
+              <p className="pe-fiche-card__empty">Offre sans Quitus</p>
+            )}
+          </section>
+        ) : null}
       </div>
     </div>
   );
