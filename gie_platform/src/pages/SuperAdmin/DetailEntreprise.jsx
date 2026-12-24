@@ -583,6 +583,11 @@ export default function DetailEntreprise() {
             const coche = modules.includes(key);
             const quitusOnly = QUITUS_DEPENDENT_MODULES.includes(key);
             const locked = quitusOnly && !withQuitus;
+            const viaQuitus = coche
+              ? (company?.modules || []).find(
+                  (m) => m.moduleKey === key && m.enabled && m.source === "quitus",
+                )
+              : null;
             return (
               <button
                 key={key}
@@ -610,7 +615,14 @@ export default function DetailEntreprise() {
                   ✓
                 </span>
                 {MODULE_LABELS[key]}
-                {quitusOnly ? (
+                {viaQuitus ? (
+                  <span
+                    title={`Ajouté depuis Quitus le ${formatDate(viaQuitus.grantedAt)}`}
+                    className="ml-auto shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
+                  >
+                    Via Quitus
+                  </span>
+                ) : quitusOnly ? (
                   <span className="ml-auto text-[10px] font-bold text-slate-400">
                     Quitus
                   </span>
@@ -619,6 +631,14 @@ export default function DetailEntreprise() {
             );
           })}
         </div>
+        {(company?.modules || []).some((m) => m.enabled && m.source === "quitus") ? (
+          <p className="m-0 mt-3 text-[12px] text-slate-500">
+            <span className="mr-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+              Via Quitus
+            </span>
+            module ajouté après une demande approuvée sur Quitus (survolez pour voir la date).
+          </p>
+        ) : null}
       </Panel>
 
       <div

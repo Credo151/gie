@@ -5,7 +5,7 @@
  */
 
 import authService from "./authService";
-import { ADMIN_BASE, RH_BASE } from "../constants/routes";
+import { ADMIN_BASE, MODULE_LABELS, RH_BASE } from "../constants/routes";
 import { PLATFORM_STAFF_ROLES } from "../constants/platformRoles";
 
 const STORAGE_PREFIX = "gie_notifications_v1_";
@@ -124,6 +124,35 @@ export function syncPlatformApplicationNotifications(pendingCount) {
 
   save([nextItem, ...current]);
   return [nextItem, ...current];
+}
+
+/**
+ * Ajoute à la cloche super-admin une notification par ajout de modules reçu de Quitus.
+ * Une notification déjà connue garde son état « lu ».
+ * @param {{ companyId: number, companyName: string, grantedAt: string, modules: string[] }[]} merges
+ */
+export function syncPlatformQuitusModuleNotifications(merges) {
+  if (!isPlatformStaffUser() || !Array.isArray(merges) || merges.length === 0) {
+    return listNotifications();
+  }
+  const current = listNotifications();
+  const connus = new Set(current.map((n) => n.id));
+  const nouvelles = merges
+    .map((merge) => ({
+      id: `quitus-modules-${merge.companyId}-${merge.grantedAt}`,
+      title: "Modules ajoutés via Quitus",
+      body: `${merge.companyName} : + ${(merge.modules || [])
+        .map((key) => MODULE_LABELS[key] || key)
+        .join(", ")}`,
+      createdAt: merge.grantedAt || new Date().toISOString(),
+      read: false,
+      href: `${ADMIN_BASE}/entreprises/${merge.companyId}`,
+    }))
+    .filter((n) => !connus.has(n.id));
+  if (nouvelles.length === 0) return current;
+  const next = [...nouvelles, ...current];
+  save(next);
+  return next;
 }
 
 /**

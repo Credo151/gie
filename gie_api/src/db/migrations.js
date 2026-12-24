@@ -51,6 +51,14 @@ export function runMigrations(db) {
     db.exec("ALTER TABLE platform_settings ADD COLUMN settings_json TEXT");
   }
 
+  // Origine d'un module activé : 'quitus' quand il a été ajouté via une demande approuvée sur Quitus.
+  if (!hasColumn(db, "company_modules", "source")) {
+    db.exec("ALTER TABLE company_modules ADD COLUMN source TEXT");
+  }
+  if (!hasColumn(db, "company_modules", "granted_at")) {
+    db.exec("ALTER TABLE company_modules ADD COLUMN granted_at TEXT");
+  }
+
   if (!hasColumn(db, "users", "company_id")) {
     db.exec("ALTER TABLE users ADD COLUMN company_id INTEGER");
   }

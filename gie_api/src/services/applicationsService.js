@@ -9,6 +9,7 @@ import { REJECTION_REASON_KEYS, REJECTION_REASONS } from "../constants/applicati
 import {
   createCompany,
   getCompanyById,
+  mergeCompanyModulesByQuitusId,
   setCompanyQuitusLink,
 } from "./companiesService.js";
 import { logActivity } from "./activityService.js";
@@ -461,6 +462,27 @@ export async function createApplicationFromQuitus(payload = {}, audit = {}) {
     throw httpError(400, "quitusSocieteId requis");
   }
 
+  const incomingModules = parseModules(
+    payload.gieModules || payload.requestedModules || payload.modules,
+  );
+
+  // Entreprise GIE déjà reliée à ce dossier Quitus : on fusionne les nouveaux modules sans rien retirer.
+  const merged = await mergeCompanyModulesByQuitusId(
+    quitusSocieteId,
+    incomingModules,
+    audit,
+  );
+  if (merged) {
+    return {
+      application: null,
+      created: false,
+      reason: merged.added.length ? "modules_merged" : "already_active",
+      companyId: merged.companyId,
+      modulesAdded: merged.added,
+      modules: merged.modules,
+    };
+  }
+
   const existingBySociete = await one(
     `SELECT * FROM company_applications
      WHERE quitus_societe_id = ?
@@ -469,6 +491,23 @@ export async function createApplicationFromQuitus(payload = {}, audit = {}) {
     [quitusSocieteId],
   );
   if (existingBySociete) {
+    if (existingBySociete.status === "pending" && incomingModules.length > 0) {
+      const actuels = parseModules(existingBySociete.requested_modules);
+      const union = sanitizeModulesForOffer([...actuels, ...incomingModules], true);
+      if (union.length > actuels.length) {
+        await run(
+          `UPDATE company_applications
+           SET requested_modules = ?, updated_at = CURRENT_TIMESTAMP
+           WHERE id = ?`,
+          [JSON.stringify(union), existingBySociete.id],
+        );
+        return {
+          application: await getApplicationById(existingBySociete.id),
+          created: false,
+          reason: "pending_modules_merged",
+        };
+      }
+    }
     return {
       application: mapApplicationRow(existingBySociete),
       created: false,

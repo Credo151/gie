@@ -129,18 +129,23 @@ function mapCompanyRow(row, modules = [], extras = {}) {
 
 async function getCompanyModules(db, companyId) {
   const rows = await db.many(
-    `SELECT module_key AS "moduleKey", enabled FROM company_modules WHERE company_id = ? ORDER BY module_key`,
+    `SELECT module_key AS "moduleKey", enabled, source, granted_at AS "grantedAt"
+     FROM company_modules WHERE company_id = ? ORDER BY module_key`,
     [companyId],
   );
 
-  const byKey = Object.fromEntries(
-    rows.map((r) => [r.moduleKey, Boolean(r.enabled)]),
-  );
+  const byKey = Object.fromEntries(rows.map((r) => [r.moduleKey, r]));
 
-  return DEFAULT_COMPANY_MODULES.map((moduleKey) => ({
-    moduleKey,
-    enabled: Boolean(byKey[moduleKey]),
-  }));
+  return DEFAULT_COMPANY_MODULES.map((moduleKey) => {
+    const row = byKey[moduleKey];
+    const enabled = Boolean(row?.enabled);
+    return {
+      moduleKey,
+      enabled,
+      source: enabled ? row?.source || null : null,
+      grantedAt: enabled ? row?.grantedAt || null : null,
+    };
+  });
 }
 
 async function getParentInfo(db, parentId) {
@@ -462,7 +467,36 @@ export async function getPlatformStats() {
     gieUsers,
     globalRevenue,
     pendingApplications: await countPendingApplications(),
+    quitusModuleMerges: await listRecentQuitusModuleMerges(),
   };
+}
+
+/** Ajouts de modules arrivés via Quitus sur les 30 derniers jours, regroupés par entreprise et par envoi. */
+async function listRecentQuitusModuleMerges() {
+  const depuis = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+  const rows = await many(
+    `SELECT cm.company_id AS "companyId", c.name, cm.module_key AS "moduleKey", cm.granted_at AS "grantedAt"
+     FROM company_modules cm
+     JOIN companies c ON c.id = cm.company_id
+     WHERE cm.source = 'quitus' AND cm.enabled = 1 AND c.deleted_at IS NULL AND cm.granted_at >= ?
+     ORDER BY cm.granted_at DESC
+     LIMIT 50`,
+    [depuis],
+  );
+  const groupes = new Map();
+  for (const row of rows) {
+    const cle = `${row.companyId}-${row.grantedAt}`;
+    if (!groupes.has(cle)) {
+      groupes.set(cle, {
+        companyId: row.companyId,
+        companyName: row.name,
+        grantedAt: row.grantedAt,
+        modules: [],
+      });
+    }
+    groupes.get(cle).modules.push(row.moduleKey);
+  }
+  return [...groupes.values()].slice(0, 10);
 }
 
 async function validateCreatePayload(payload, companyType) {
@@ -1383,13 +1417,66 @@ export async function updateCompanyModules(companyId, modules) {
       await db.run(
         `INSERT INTO company_modules (company_id, module_key, enabled)
          VALUES (?, ?, ?)
-         ON CONFLICT(company_id, module_key) DO UPDATE SET enabled = excluded.enabled`,
+         ON CONFLICT(company_id, module_key) DO UPDATE SET
+           enabled = excluded.enabled,
+           source = CASE WHEN excluded.enabled = 0 THEN NULL ELSE company_modules.source END,
+           granted_at = CASE WHEN excluded.enabled = 0 THEN NULL ELSE company_modules.granted_at END`,
         [id, key, enabledSet.has(key) ? 1 : 0],
       );
     }
   });
 
   return getCompanyById(id);
+}
+
+/**
+ * Fusionne des modules complémentaires envoyés par Quitus sur l'entreprise GIE liée.
+ * Union stricte (actifs ∪ nouveaux) : ne retire jamais un module déjà actif.
+ * Retourne null si aucune entreprise GIE n'est encore reliée à ce dossier Quitus.
+ */
+export async function mergeCompanyModulesByQuitusId(
+  quitusSocieteId,
+  incomingModules = [],
+  audit = {},
+) {
+  const qid = String(quitusSocieteId || "").trim();
+  if (!qid) return null;
+  const row = await one(
+    "SELECT id, name, status FROM companies WHERE quitus_societe_id = ? AND deleted_at IS NULL LIMIT 1",
+    [qid],
+  );
+  if (!row) return null;
+  if (row.status !== "active") {
+    const err = new Error("Entreprise GIE inactive ou archivée");
+    err.status = 409;
+    throw err;
+  }
+
+  const actifs = await getEnabledModuleKeys(row.id);
+  const propres = sanitizeModulesForOffer(incomingModules, true);
+  const ajoutes = propres.filter((key) => !actifs.includes(key));
+  const union = [...actifs, ...ajoutes];
+
+  if (ajoutes.length > 0) {
+    await updateCompanyModules(row.id, union);
+    const maintenant = new Date().toISOString();
+    for (const key of ajoutes) {
+      await run(
+        "UPDATE company_modules SET source = 'quitus', granted_at = ? WHERE company_id = ? AND module_key = ?",
+        [maintenant, row.id, key],
+      );
+    }
+    await logActivity({
+      type: "company_modules_merged_from_quitus",
+      label: "Modules GIE ajoutés depuis Quitus",
+      detail: `${row.name} : +${ajoutes.join(", ")}`,
+      actorId: audit.actorId,
+      actorName: audit.actorName || "Quitus",
+      ipAddress: audit.ipAddress,
+    });
+  }
+
+  return { companyId: row.id, added: ajoutes, modules: union };
 }
 
 export async function assertCompanyActive(companyId) {

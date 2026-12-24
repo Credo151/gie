@@ -9,8 +9,10 @@ import {
 } from "../../constants/platformRoles";
 import authService from "../../services/authService";
 import { getPendingApplicationsCount } from "../../services/applicationsService";
+import { getPlatformStats } from "../../services/companiesService";
 import {
   syncPlatformApplicationNotifications,
+  syncPlatformQuitusModuleNotifications,
 } from "../../services/notificationsService";
 import BrandLogo from "./BrandLogo";
 import SidebarItem from "./SidebarItem";
@@ -66,9 +68,18 @@ export default function AdminSidebar() {
 
   const refreshBadges = useCallback(async () => {
     try {
-      const count = await getPendingApplicationsCount();
+      let stats = null;
+      try {
+        stats = await getPlatformStats();
+      } catch {
+        stats = null;
+      }
+      const count = stats
+        ? Number(stats.pendingApplications) || 0
+        : await getPendingApplicationsCount();
       setPendingDemandes(count);
       syncPlatformApplicationNotifications(count);
+      syncPlatformQuitusModuleNotifications(stats?.quitusModuleMerges);
     } catch {
       // Badge best-effort : ne bloque pas la navigation.
     }
