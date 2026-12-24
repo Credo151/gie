@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import PlusIcon from "../../components/icons/PlusIcon";
 import RowActionsMenu from "../../components/ui/RowActionsMenu";
 import TablePagination from "../../components/ui/TablePagination";
+import EmptyState, { ListSkeleton } from "../../components/ui/EmptyState";
 import {
   COVER_URLS,
   listProjects,
@@ -310,12 +311,23 @@ export default function ListeProjets() {
         </button>
       </header>
 
-      {loading ? <p className="crm-detail-empty">Chargement des projets…</p> : null}
+      {loading ? <ListSkeleton label="Chargement des projets…" /> : null}
+
+      {!loading && !paginated.length ? (
+        <EmptyState
+          icon="project"
+          title="Aucun projet"
+          hint="Créez un projet pour planifier les tâches, suivre l'avancement sur un tableau et collaborer avec votre équipe."
+          actions={
+            <button type="button" className="btn-primary" onClick={() => setNouveauProjetOpen(true)}>
+              <PlusIcon />
+              <span>Nouveau projet</span>
+            </button>
+          }
+        />
+      ) : null}
 
       <div className="projects-grid">
-        {!loading && !paginated.length ? (
-          <p className="crm-detail-empty">Aucun projet pour le moment.</p>
-        ) : null}
         {paginated.map((project) => {
           const coverUrl = resolveProjectCoverUrl(project);
           const realMembers = Array.isArray(project.members) ? project.members : [];
@@ -442,14 +454,16 @@ export default function ListeProjets() {
         })}
       </div>
 
-      <TablePagination
-        page={page}
-        pageCount={pageCount}
-        totalItems={projects.length}
-        perPage={perPage}
-        onPageChange={setPage}
-        formatRange={(from, to, total) => `Affichage ${from} - ${to} sur ${total} projets`}
-      />
+      {projects.length ? (
+        <TablePagination
+          page={page}
+          pageCount={pageCount}
+          totalItems={projects.length}
+          perPage={perPage}
+          onPageChange={setPage}
+          formatRange={(from, to, total) => `Affichage ${from} - ${to} sur ${total} projets`}
+        />
+      ) : null}
     </div>
   );
 }
