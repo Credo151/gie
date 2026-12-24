@@ -446,6 +446,50 @@
   border-color: var(--Couleurs-Primaire-500, #2563EB);
 }
 
+.nouvelle-facture-totals-promo-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.nouvelle-facture-totals-promo-btn {
+  padding: 7px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(30, 58, 138, 0.28);
+  background: #fff;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nouvelle-facture-totals-promo-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.nouvelle-facture-totals-promo-btn--clear {
+  border-color: rgba(185, 28, 28, 0.35);
+  color: #b91c1c;
+}
+
+.nouvelle-facture-totals-promo-msg {
+  grid-column: 1 / -1;
+  justify-self: end;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.nouvelle-facture-totals-promo-msg--error {
+  color: #b91c1c;
+}
+
+.nouvelle-facture-totals-promo-msg--ok {
+  color: #15803d;
+}
+
 /* Description — même largeur utile que le tableau (pas de débordement) */
 .nouvelle-facture-description-wrap {
   width: 100%;
@@ -588,6 +632,12 @@
   color: rgba(30, 58, 138, 0.55);
 }
 
+.nouvelle-facture-paiement__dates-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .nouvelle-facture-paiement__canaux {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -660,6 +710,7 @@
 }
 
 @media (max-width: 900px) {
+  .nouvelle-facture-paiement__dates-grid,
   .nouvelle-facture-paiement__canaux {
     grid-template-columns: 1fr;
   }

@@ -240,7 +240,8 @@ export function invoiceFromRecord(record = {}) {
   return {
     numero: record.facture,
     reference: record.nom,
-    date: record.date,
+    date: record.dateIso || record.date,
+    dateEcheance: record.dateEcheance || "",
     statut: record.statut,
     clientName: record.client,
     lignes: record.lignes,
@@ -270,7 +271,9 @@ export function buildInvoiceDocument({
   const devise = resolveCompanyCurrency(fiscal);
   const paiement = invoice.paiement || null;
   const issueDate = parseInvoiceDate(invoice.date);
-  const dueDate = computeDueDate(issueDate, paiement?.conditionDelai);
+  const dueDate = text(invoice.dateEcheance)
+    ? parseInvoiceDate(invoice.dateEcheance)
+    : computeDueDate(issueDate, paiement?.conditionDelai);
   const numero = text(invoice.numero) || "Brouillon";
   const emitter = buildEmitter(entreprise, fiscal);
   const clientCurrency = resolveClientCurrency(client);

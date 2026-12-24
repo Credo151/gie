@@ -97,7 +97,8 @@ export default function InvoicePreview() {
     () => ({
       numero: draft.factureNumero || draft.resumeForm?.factureNumero || "",
       reference: draft.reference || "",
-      date: draft.date || "",
+      date: draft.date || draft.resumeForm?.dateFacture || "",
+      dateEcheance: draft.dateEcheance || draft.resumeForm?.dateEcheance || "",
       statut: draft.statut || draft.resumeForm?.statut || "",
       clientName,
       lignes: rows,
@@ -111,6 +112,7 @@ export default function InvoicePreview() {
       draft.resumeForm,
       draft.reference,
       draft.date,
+      draft.dateEcheance,
       draft.statut,
       clientName,
       rows,

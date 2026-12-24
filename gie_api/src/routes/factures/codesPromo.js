@@ -12,6 +12,7 @@ import { assertCompanyActive } from "../../services/companiesService.js";
 import {
   createCodePromo,
   deleteCodePromo,
+  evaluateCodePromo,
   getCodePromoById,
   listCodesPromo,
   updateCodePromo,
@@ -108,6 +109,24 @@ router.post("/", requireRole(...COMPANY_MANAGER_ROLES), async (req, res) => {
  *       200:
  *         description: Code promo supprimé
  */
+router.post("/verifier", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    const baseBrut = Number(req.body?.montantBrut ?? req.body?.baseBrut ?? 0) || 0;
+    const result = await evaluateCodePromo(companyId, req.body?.code || "", {
+      baseBrut,
+      checkMinAchat: baseBrut > 0,
+    });
+    if (!result) {
+      return res.status(400).json({ message: "Indiquez un code promo." });
+    }
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.status || 400).json({ message: err.message });
+  }
+});
+
 router.get("/:id", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;

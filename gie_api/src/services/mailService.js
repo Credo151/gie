@@ -776,6 +776,113 @@ export async function sendInvoicePaymentEmail({
   return { ...result, lienPaiement };
 }
 
+export async function sendInvoiceReminderEmail({
+  to,
+  clientName,
+  factureNumero,
+  dateEmission,
+  dateEcheance,
+  total,
+  soldeAffiche,
+  enRetard = false,
+  joursRetard = 0,
+  relancesCount = 0,
+  customMessage = "",
+  lienPaiement = "",
+  passerelleNom = "",
+  compteBanque = "",
+  compteNumero = "",
+  modeNom = "",
+  modeCategorie = "",
+  modeOperateur = "",
+  modeNumero = "",
+}) {
+  const num = factureNumero || "";
+  const subject = enRetard
+    ? `Relance${joursRetard > 0 ? ` (${joursRetard} j de retard)` : ""} — Facture ${num}`.trim()
+    : `Rappel d'échéance — Facture ${num}`.trim();
+
+  const amountDue = soldeAffiche || total || "";
+  const introText = enRetard
+    ? `Sauf erreur ou omission de notre part, la facture ${num} arrivée à échéance le ${dateEcheance || "—"}${joursRetard > 0 ? ` (${joursRetard} jour${joursRetard > 1 ? "s" : ""} de retard)` : ""} présente un solde restant de ${amountDue}.`
+    : `Nous vous rappelons que la facture ${num} d'un solde restant de ${amountDue} arrive à échéance le ${dateEcheance || "—"}.`;
+
+  const lines = [`Bonjour ${clientName || ""},`, "", introText];
+  if (customMessage) {
+    lines.push("", customMessage);
+  }
+  lines.push(
+    "",
+    `Facture n° : ${num || "—"}`,
+    ...(dateEmission ? [`Date d'émission : ${dateEmission}`] : []),
+    ...(dateEcheance ? [`Date d'échéance : ${dateEcheance}`] : []),
+    ...(total ? [`Montant facturé : ${total}`] : []),
+    `Solde à régler : ${amountDue || "—"}`,
+  );
+  if (modeNom) lines.push(`Mode de règlement : ${modeNom}`);
+  if (modeCategorie === "Mobile Money" && modeNumero) {
+    lines.push(`N° ${modeOperateur || "Mobile Money"} : ${modeNumero}`);
+  }
+  if (compteBanque && compteNumero) {
+    lines.push(`Virement : ${compteBanque} — ${compteNumero}`);
+  }
+  if (passerelleNom) lines.push(`Passerelle : ${passerelleNom}`);
+  if (lienPaiement) lines.push("", `Régler ou consulter la facture : ${lienPaiement}`);
+  lines.push("", "Si votre règlement a déjà été effectué, merci de ne pas tenir compte de ce message.", "", "Cordialement,", "GIE Platform");
+  const text = lines.join("\n");
+
+  if (!to || to === "—") {
+    return { sent: false, simulated: true, skipped: true };
+  }
+
+  const credentials = [
+    { label: "Facture n°", value: num || "—" },
+    ...(dateEcheance ? [{ label: "Échéance", value: dateEcheance }] : []),
+    { label: "Solde à régler", value: amountDue || "—" },
+    ...(enRetard && joursRetard > 0 ? [{ label: "Retard", value: `${joursRetard} jour${joursRetard > 1 ? "s" : ""}` }] : []),
+    ...(relancesCount > 1 ? [{ label: "Relance n°", value: String(relancesCount) }] : []),
+  ];
+
+  const extraHtml = [];
+  if (customMessage) {
+    extraHtml.push(
+      `<p style="margin:12px 0 0;padding:10px 12px;background:#f8fafc;border-left:3px solid ${BRAND.primary};">${escapeHtml(customMessage)}</p>`,
+    );
+  }
+  if (modeNom) {
+    extraHtml.push(`<p style="margin:10px 0 0;"><strong>Mode :</strong> ${escapeHtml(modeNom)}</p>`);
+  }
+  if (modeCategorie === "Mobile Money" && modeNumero) {
+    extraHtml.push(
+      `<p style="margin:4px 0 0;"><strong>${escapeHtml(modeOperateur || "Mobile Money")} :</strong> ${escapeHtml(modeNumero)}</p>`,
+    );
+  }
+  if (compteBanque && compteNumero) {
+    extraHtml.push(
+      `<p style="margin:4px 0 0;"><strong>Virement :</strong> ${escapeHtml(compteBanque)} — ${escapeHtml(compteNumero)}</p>`,
+    );
+  }
+
+  const html = buildBrandedHtml({
+    title: enRetard ? `Relance facture ${num}`.trim() : `Rappel facture ${num}`.trim(),
+    greeting: `Bonjour ${clientName || ""},`,
+    introHtml: `<p style="margin:0;">${escapeHtml(introText)}</p>${extraHtml.join("")}`,
+    credentials,
+    ctaLabel: lienPaiement ? "Régler la facture" : "Ouvrir GIE",
+    ctaUrl: lienPaiement || loginUrl(),
+    footnote: "Si votre règlement vient d'être transmis, merci d'ignorer ce rappel.",
+  });
+
+  const result = await deliverMail({
+    to,
+    subject,
+    text,
+    html,
+    label: "Relance facture",
+  });
+  return { ...result, lienPaiement };
+}
+
 const AGENDA_MAIL_KIND = {
   invitation: {
     subject: (title) => `Invitation : ${title}`,

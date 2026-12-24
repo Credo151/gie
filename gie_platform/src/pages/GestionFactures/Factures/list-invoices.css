@@ -62,6 +62,82 @@
   border: 1px solid rgba(210, 109, 13, 0.15);
 }
 
+.relance-modal--rich {
+  max-width: 480px;
+}
+
+.relance-modal__title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--Couleurs-Primaire-950, #1E3A8A);
+}
+
+.relance-modal__summary {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 13px;
+  color: #334155;
+}
+
+.relance-modal__overdue {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.relance-modal__textarea {
+  resize: vertical;
+  min-height: 68px;
+  font-family: inherit;
+}
+
+.relance-modal__error {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #b91c1c;
+}
+
+.relance-modal__history {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fffbeb;
+  border: 1px solid rgba(217, 119, 6, 0.2);
+  font-size: 12px;
+}
+
+.relance-modal__history-title {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: #92400e;
+}
+
+.relance-modal__history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.relance-modal__history-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #475569;
+}
+
+.relance-modal__history-meta {
+  color: #64748b;
+  white-space: nowrap;
+}
+
 .relance-modal__text {
   margin: 0 0 20px;
   font-size: 15px;
@@ -122,4 +198,39 @@
   margin-top: 2px;
   font-size: 12px;
   color: #6e6e6e;
+}
+
+.list-invoices-solde--overdue {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.list-invoices-status-stack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.enc-pending {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff7ed;
+  font-size: 13px;
+}
+
+.enc-pending__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.enc-pending__actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
 }

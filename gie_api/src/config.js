@@ -232,4 +232,9 @@ export const config = {
   },
   /** Secret partagé Quitus ↔ GIE (header X-Gie-Quitus-Ingest-Secret), dans les deux sens. */
   quitusIngestSecret: String(process.env.QUITUS_INGEST_SECRET || "").trim(),
+  /**
+   * Secret HMAC-SHA256 partagé avec la passerelle (header X-Kppay-Signature sur le corps brut).
+   * Sans lui, le webhook est fermé : les paiements hébergés restent en attente de validation manuelle.
+   */
+  kppayWebhookSecret: String(process.env.KPPAY_WEBHOOK_SECRET || "").trim(),
 };

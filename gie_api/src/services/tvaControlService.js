@@ -214,17 +214,25 @@ export async function listEmittedInvoices(entities) {
     const entity = byId.get(row.company_id);
     const lines = linesByInvoice.get(row.id) || [];
     const totals = lines.length ? computeTotals(lines, row.rabais_fcfa) : null;
+    const storedTtc = Number(row.montant_ttc || 0);
+    const storedTva = Number(row.montant_tva || 0);
     return {
       id: row.id,
       entityId: entity.id,
       entityName: entity.name,
-      date: toIsoDate(row.date),
+      date: row.date_iso || toIsoDate(row.date),
       tiers: row.client || "",
       numero: row.facture || "",
       statut: row.statut,
-      montant: roundAmount(totals ? totals.montantTTC : parseAmount(row.total)),
+      montant: roundAmount(
+        totals
+          ? totals.montantTTC
+          : storedTtc > 0
+            ? storedTtc
+            : parseAmount(row.total),
+      ),
       // Sans lignes, la TVA ne peut pas être calculée : exclue des totaux.
-      tva: totals ? roundAmount(totals.montantTVA) : null,
+      tva: totals ? roundAmount(storedTva > 0 ? storedTva : totals.montantTVA) : null,
       devise:
         normalizeCurrency(row.devise) || detectCurrency(row.total) || entity.currency,
     };

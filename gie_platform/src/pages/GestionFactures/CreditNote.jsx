@@ -5,6 +5,8 @@ import Breadcrumb from "../../components/navigation/Breadcrumb";
 import { ActionsDropdown } from "../../components/OptionAction";
 import RhListFilterToggle from "../../components/features/ressources-humaines/RhListFilterToggle";
 import TablePagination from "../../components/ui/TablePagination";
+import EmptyState, { ListSkeleton } from "../../components/ui/EmptyState";
+import PlusIcon from "../../components/icons/PlusIcon";
 import { deleteNoteCredit, getNotesCredit } from "../../services/noteCreditService";
 import "./Factures/list-invoices.css";
 
@@ -37,11 +39,12 @@ export default function CreditNote() {
   const [loading, setLoading] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [recherche, setRecherche] = useState("");
+  const [dateDu, setDateDu] = useState("");
+  const [dateAu, setDateAu] = useState("");
   const [page, setPage] = useState(1);
   const perPage = 10;
 
   const reload = () => {
-    setLoading(true);
     getNotesCredit()
       .then(setItems)
       .catch(() => setItems([]))
@@ -52,16 +55,33 @@ export default function CreditNote() {
     reload();
   }, []);
 
+  useEffect(() => {
+    setPage(1);
+  }, [recherche, dateDu, dateAu]);
+
   const filtered = useMemo(() => {
+    let list = items;
     const q = recherche.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((note) =>
-      [note.numero, note.client, note.factureNumero, note.motif]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [items, recherche]);
+    if (q) {
+      list = list.filter((note) =>
+        [note.numero, note.client, note.factureNumero, note.motif]
+          .join(" ")
+          .toLowerCase()
+          .includes(q),
+      );
+    }
+    if (dateDu) list = list.filter((note) => String(note.date || "") >= dateDu);
+    if (dateAu) list = list.filter((note) => String(note.date || "") <= dateAu);
+    return list;
+  }, [items, recherche, dateDu, dateAu]);
+
+  const activeFilters = [recherche.trim(), dateDu, dateAu].filter(Boolean).length;
+  const resetFilters = () => {
+    setRecherche("");
+    setDateDu("");
+    setDateAu("");
+  };
+  const openCreate = () => navigate("/admin/gestion-factures/note-credit/nouvelle");
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / perPage));
   const paginated = filtered.slice((page - 1) * perPage, page * perPage);
@@ -98,15 +118,13 @@ export default function CreditNote() {
               open={filtersOpen}
               onToggle={() => setFiltersOpen((open) => !open)}
               controlsId="notes-credit-filters"
+              activeCount={activeFilters}
             />
           </h1>
           <div className="list-invoices-page__actions">
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => navigate("/admin/gestion-factures/note-credit/nouvelle")}
-            >
-              Nouvelle note
+            <button type="button" className="btn-primary" onClick={openCreate}>
+              <PlusIcon />
+              <span>Nouvelle note</span>
             </button>
           </div>
         </div>
@@ -120,22 +138,56 @@ export default function CreditNote() {
               type="search"
               className="crm-input"
               value={recherche}
-              onChange={(event) => {
-                setRecherche(event.target.value);
-                setPage(1);
-              }}
+              onChange={(event) => setRecherche(event.target.value)}
               placeholder="N°, client, facture…"
             />
           </label>
+          <label className="rh-list-filter">
+            <span>Du</span>
+            <input
+              type="date"
+              className="crm-input"
+              value={dateDu}
+              max={dateAu || undefined}
+              onChange={(event) => setDateDu(event.target.value)}
+            />
+          </label>
+          <label className="rh-list-filter">
+            <span>Au</span>
+            <input
+              type="date"
+              className="crm-input"
+              value={dateAu}
+              min={dateDu || undefined}
+              onChange={(event) => setDateAu(event.target.value)}
+            />
+          </label>
+          <div className="rh-list-filter-reset">
+            <button type="button" className="btn-outline" onClick={resetFilters} disabled={!activeFilters}>
+              Réinitialiser
+            </button>
+          </div>
         </div>
       ) : null}
 
-      {loading ? <p>Chargement…</p> : null}
+      {loading ? <ListSkeleton label="Chargement des notes de crédit…" /> : null}
       {!loading && filtered.length === 0 ? (
-        <p>Aucune note de crédit. Le bouton Nouvelle note ouvre une page à rédiger, avec aperçu avant enregistrement.</p>
+        <EmptyState
+          icon="credit-note"
+          filtered={items.length > 0}
+          onResetFilters={resetFilters}
+          title="Aucune note de crédit"
+          hint="Une note de crédit annule tout ou partie d'une facture (retour, remise, erreur). Le solde de la facture liée est recalculé automatiquement."
+          actions={
+            <button type="button" className="btn-primary" onClick={openCreate}>
+              <PlusIcon />
+              <span>Nouvelle note</span>
+            </button>
+          }
+        />
       ) : null}
 
-      {filtered.length ? (
+      {!loading && filtered.length ? (
         <>
           <Table
             headers={HEADERS}

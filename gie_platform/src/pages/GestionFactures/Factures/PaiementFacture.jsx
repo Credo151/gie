@@ -8,6 +8,9 @@ import {
 import { formatCompteNumero, PASSERELLE_HEBERGEE } from "../../../utils/invoicePayment";
 import "../../../styles/paiement-facture.css";
 
+const POLL_MS = 3000;
+const MAX_POLLS = 10;
+
 export default function PaiementFacture() {
   const { token } = useParams();
   const [searchParams] = useSearchParams();
@@ -22,20 +25,30 @@ export default function PaiementFacture() {
     String(searchParams.get("result") || searchParams.get("status") || "").toLowerCase(),
   );
 
+  const [polls, setPolls] = useState(0);
+
+  const applyFacture = (facture) => {
+    setState({ loading: false, error: "", facture });
+    if (
+      Number(facture.solde) <= 0.009 ||
+      facture.statut === "Payé" ||
+      facture.statut === "Créditée"
+    ) {
+      setDone(true);
+    }
+  };
+
   useEffect(() => {
     let cancelledLoad = false;
     setState({ loading: true, error: "", facture: null });
-    getFacturePaiementPublic(token)
+    getFacturePaiementPublic(token, cancelled ? "" : sessionId)
       .then((facture) => {
         if (cancelledLoad) return;
         if (!facture) {
           setState({ loading: false, error: "Lien de paiement introuvable.", facture: null });
           return;
         }
-        setState({ loading: false, error: "", facture });
-        if (Number(facture.solde) <= 0.009 || facture.statut === "Payé" || facture.statut === "Créditée") {
-          setDone(true);
-        }
+        applyFacture(facture);
       })
       .catch((err) => {
         if (cancelledLoad) return;
@@ -48,48 +61,61 @@ export default function PaiementFacture() {
     return () => {
       cancelledLoad = true;
     };
-  }, [token]);
+  }, [token, sessionId, cancelled]);
 
+  const sessionStatut = state.facture?.sessionStatut || "";
+  const waitingGateway = Boolean(sessionId) && !cancelled && sessionStatut === "en_attente" && !done;
+
+  /* La passerelle confirme par webhook : on relit l'état quelques fois après le retour. */
   useEffect(() => {
-    if (!sessionId || cancelled || done || state.loading || !state.facture) return undefined;
-    let ignore = false;
-    setPaying(true);
-    confirmFacturePaiement(token, { sessionId })
-      .then((facture) => {
-        if (ignore) return;
-        setState({ loading: false, error: "", facture });
-        setDone(true);
-      })
-      .catch((err) => {
-        if (ignore) return;
-        setState((current) => ({
-          ...current,
-          error: err?.message || "Le retour de paiement n'a pas pu être confirmé.",
-        }));
-      })
-      .finally(() => {
-        if (!ignore) setPaying(false);
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [sessionId, cancelled, done, state.loading, state.facture, token]);
+    if (!waitingGateway || polls >= MAX_POLLS) return undefined;
+    const timer = setTimeout(() => {
+      getFacturePaiementPublic(token, sessionId)
+        .then((facture) => {
+          if (facture) applyFacture(facture);
+        })
+        .catch(() => {})
+        .finally(() => setPolls((n) => n + 1));
+    }, POLL_MS);
+    return () => clearTimeout(timer);
+  }, [waitingGateway, polls, token, sessionId]);
 
   const paiement = state.facture?.paiement || {};
   const hosted = paiement.passerelleType === PASSERELLE_HEBERGEE;
   const solde = Number(state.facture?.solde);
   const ouvert = !Number.isFinite(solde) || solde > 0.009;
+  const enVerification = Boolean(state.facture?.enVerification) && !done;
 
   const notice = useMemo(() => {
     if (cancelled) return "Le paiement a été annulé. Vous pouvez le reprendre.";
+    if (waitingGateway) {
+      return `Paiement en cours de confirmation par ${paiement.passerelleNom || "la passerelle"}. Cette page se met à jour automatiquement.`;
+    }
+    if (sessionStatut === "litige") {
+      return "Votre paiement a été reçu et doit être vérifié par l'émetteur de la facture.";
+    }
+    if (sessionStatut === "échoué") return "Le paiement n'a pas abouti. Vous pouvez le reprendre.";
+    if (enVerification) {
+      return "Votre paiement a été déclaré. Il sera pris en compte après vérification par l'émetteur de la facture.";
+    }
     if (!paiement.passerelleNom && !paiement.modeNom) {
       return "Indiquez la référence du règlement (virement, reçu ou transaction).";
     }
     if (hosted) {
-      return `Vous allez être redirigé vers ${paiement.passerelleNom}. Le règlement est enregistré à votre retour.`;
+      return `Vous allez être redirigé vers ${paiement.passerelleNom}. Le règlement est enregistré dès sa confirmation par la passerelle.`;
     }
     return `Réglez ${paiement.modeNom || paiement.passerelleNom}, puis saisissez la référence reçue.`;
-  }, [cancelled, hosted, paiement.modeNom, paiement.passerelleNom]);
+  }, [
+    cancelled,
+    waitingGateway,
+    sessionStatut,
+    enVerification,
+    hosted,
+    paiement.modeNom,
+    paiement.passerelleNom,
+  ]);
+
+  const formHidden = enVerification || waitingGateway || sessionStatut === "litige";
 
   const handlePay = async () => {
     if (paying || done) return;
@@ -110,8 +136,7 @@ export default function PaiementFacture() {
         return;
       }
       const facture = await confirmFacturePaiement(token, { reference: reference.trim() });
-      setState({ loading: false, error: "", facture });
-      setDone(true);
+      applyFacture(facture);
     } catch (err) {
       setState((current) => ({
         ...current,
@@ -159,7 +184,7 @@ export default function PaiementFacture() {
                   ? "Cette facture est soldée par un avoir."
                   : "Paiement enregistré. Merci."}
               </p>
-            ) : (
+            ) : formHidden ? null : (
               <>
                 {hosted ? null : (
                   <label className="pay-field">
@@ -182,7 +207,7 @@ export default function PaiementFacture() {
                     ? "Traitement…"
                     : hosted
                       ? `Payer avec ${paiement.passerelleNom}`
-                      : "Enregistrer le paiement"}
+                      : "Déclarer le paiement"}
                 </button>
               </>
             )}

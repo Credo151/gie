@@ -17,7 +17,17 @@ import {
   formatDecimalFr,
   parseAmountFr,
 } from "../../utils/invoiceAmounts";
+import { montantEnLettres } from "../../utils/montantEnLettres";
+import { ListSkeleton } from "../../components/ui/EmptyState";
 import "../../styles/note-credit.css";
+
+const MOTIFS_COURANTS = [
+  "Retour de marchandise",
+  "Erreur de facturation",
+  "Remise commerciale",
+  "Prestation annulée",
+  "Produit défectueux",
+];
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -199,7 +209,7 @@ export default function NoteCreditEditor() {
   };
 
   const validate = () => {
-    if (!clientName.trim()) return "Indiquez le client dans le texte de la note.";
+    if (!clientName.trim()) return "Indiquez le client bénéficiaire de l'avoir.";
     if (!factureId) return "Choisissez la facture d'origine.";
     if (!motif.trim()) return "Écrivez le motif de l'avoir.";
     if (!lignes.some((row) => row.nom.trim() && parseAmountFr(row.prixUnitaire) > 0)) {
@@ -251,7 +261,25 @@ export default function NoteCreditEditor() {
     }
   };
 
-  const clientAdresse = clients.find((client) => String(client.id) === String(clientId))?.adresse || "";
+  const clientFiche = clients.find((client) => String(client.id) === String(clientId)) || null;
+  const factureNumero = facture?.facture || original?.factureNumero || "";
+  const soldeApres = Math.max(0, disponible - totals.montantTTC);
+  const emetteurAdresse = [entreprise?.address, entreprise?.city, entreprise?.country]
+    .filter(Boolean)
+    .join(", ");
+  const emetteurContact = [entreprise?.email, entreprise?.phone || entreprise?.companyPhone]
+    .filter(Boolean)
+    .join(" · ");
+  const field = (extra = "") => `nc-input${extra ? ` ${extra}` : ""}`;
+
+  const appendMotif = (label) => {
+    setMotif((current) => {
+      const text = current.trim();
+      if (!text) return label;
+      if (text.toLowerCase().includes(label.toLowerCase())) return current;
+      return `${text}\n${label}`;
+    });
+  };
 
   return (
     <div className="nc-page">
@@ -293,214 +321,345 @@ export default function NoteCreditEditor() {
         </div>
       </div>
 
-      {error ? <p className="nc-error">{error}</p> : null}
-      {loading ? <p className="nc-error">Chargement…</p> : null}
+      {error ? (
+        <p className="nc-alert" role="alert">
+          {error}
+        </p>
+      ) : null}
 
-      {!loading ? (
-        <article className={`nc-sheet${preview ? " is-preview" : ""}`}>
-          <header className="nc-sheet__issuer">
-            <div>
-              <strong>{entreprise?.companyName || "Votre entreprise"}</strong>
-              <p>
-                {[entreprise?.address, entreprise?.city, entreprise?.country].filter(Boolean).join(", ") || " "}
-              </p>
-              <p>{[entreprise?.email, entreprise?.phone].filter(Boolean).join(" · ")}</p>
+      {loading ? (
+        <div className="nc-sheet nc-sheet--loading" aria-busy="true">
+          <ListSkeleton rows={4} label="Chargement de la note…" />
+        </div>
+      ) : (
+        <article className={`nc-sheet${preview ? " is-preview" : ""}`} aria-label="Note de crédit">
+          <div className="nc-band" aria-hidden />
+
+          <header className="nc-head">
+            <div className="nc-issuer">
+              {entreprise?.logoUrl ? (
+                <img
+                  className="nc-issuer__logo"
+                  src={entreprise.logoUrl}
+                  alt={entreprise?.companyName || "Logo de l'entreprise"}
+                />
+              ) : (
+                <p className="nc-issuer__name">{entreprise?.companyName || "Votre entreprise"}</p>
+              )}
             </div>
-            <div>
-              <p className="nc-kicker">Avoir</p>
+
+            <div className="nc-title">
+              <p className="nc-title__kicker">Avoir</p>
               <h2>Note de crédit</h2>
-              <p className="nc-muted" style={{ textAlign: "right" }}>
-                {numero || "Numéro attribué à l'enregistrement"}
-              </p>
+              <dl className="nc-meta">
+                <div>
+                  <dt>Numéro</dt>
+                  <dd className="nc-meta__strong">{numero || "Attribué à l'enregistrement"}</dd>
+                </div>
+                <div>
+                  <dt>Date</dt>
+                  <dd>
+                    {preview ? (
+                      formatLong(date)
+                    ) : (
+                      <input
+                        className={field("nc-input--date")}
+                        type="date"
+                        value={date}
+                        onChange={(event) => setDate(event.target.value)}
+                        aria-label="Date de la note"
+                      />
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Facture d'origine</dt>
+                  <dd>
+                    {preview ? (
+                      <span className="nc-meta__strong">{factureNumero || "—"}</span>
+                    ) : (
+                      <select
+                        className={field("nc-input--select")}
+                        value={factureId}
+                        onChange={(event) => pickFacture(event.target.value)}
+                        aria-label="Facture d'origine"
+                      >
+                        <option value="">Choisir une facture…</option>
+                        {factureOptions.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.facture} · {item.client || "client"} · solde {item.soldeAffiche || item.total}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </dd>
+                </div>
+              </dl>
             </div>
           </header>
 
-          <p className="nc-letter">
-            Nous émettons la présente note de crédit n° <strong>{numero || "…"}</strong> en date du{" "}
-            {preview ? (
-              formatLong(date)
-            ) : (
-              <input
-                className="nc-field nc-field--date"
-                type="date"
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-              />
-            )}{" "}
-            au profit de{" "}
-            {preview ? (
-              <strong>{clientName || "…"}</strong>
-            ) : (
-              <span className="nc-client">
-                <input
-                  className="nc-field nc-field--client"
-                  value={clientQuery}
-                  placeholder="nom du client"
-                  onChange={(event) => {
-                    setClientQuery(event.target.value);
-                    setClientName(event.target.value);
-                    setClientId(null);
-                    setClientOpen(true);
-                  }}
-                  onFocus={() => setClientOpen(true)}
-                  onBlur={() => {
-                    window.setTimeout(() => setClientOpen(false), 120);
-                  }}
-                />
-                {clientOpen && suggestions.length ? (
-                  <ul className="nc-suggest">
-                    {suggestions.map((client) => (
-                      <li key={client.id}>
-                        <button type="button" onMouseDown={() => pickClient(client)}>
-                          {client.nom}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </span>
-            )}
-            , en déduction de la facture n°{" "}
-            {preview ? (
-              <strong>{facture?.facture || original?.factureNumero || "…"}</strong>
-            ) : (
-              <select
-                className="nc-field nc-field--facture"
-                value={factureId}
-                onChange={(event) => pickFacture(event.target.value)}
-              >
-                <option value="">choisir</option>
-                {factureOptions.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.facture} — solde {item.soldeAffiche || item.total}
-                  </option>
-                ))}
-              </select>
-            )}
-            .
-          </p>
-          {clientAdresse ? <p className="nc-muted">{clientAdresse}</p> : null}
-          {facture && !preview ? (
-            <p className="nc-muted">
-              Solde encore ouvert sur cette facture : {money(disponible, devise)}.
+          <section className="nc-parties">
+            <div className="nc-party">
+              <p className="nc-label">Émise par</p>
+              <p className="nc-party__name">{entreprise?.companyName || "Votre entreprise"}</p>
+              {emetteurAdresse ? <p className="nc-party__line">{emetteurAdresse}</p> : null}
+              {emetteurContact ? <p className="nc-party__line">{emetteurContact}</p> : null}
+              {entreprise?.taxId ? <p className="nc-party__line">N° fiscal : {entreprise.taxId}</p> : null}
+            </div>
+            <div className="nc-party nc-party--client">
+              <p className="nc-label">Au profit de</p>
+              {preview ? (
+                <p className="nc-party__name">{clientName || "—"}</p>
+              ) : (
+                <div className="nc-client">
+                  <input
+                    className={field("nc-input--client")}
+                    value={clientQuery}
+                    placeholder="Rechercher ou saisir le client…"
+                    aria-label="Client bénéficiaire"
+                    autoComplete="off"
+                    onChange={(event) => {
+                      setClientQuery(event.target.value);
+                      setClientName(event.target.value);
+                      setClientId(null);
+                      setClientOpen(true);
+                    }}
+                    onFocus={() => setClientOpen(true)}
+                    onBlur={() => {
+                      window.setTimeout(() => setClientOpen(false), 120);
+                    }}
+                  />
+                  {clientOpen && suggestions.length ? (
+                    <ul className="nc-suggest" role="listbox">
+                      {suggestions.map((client) => (
+                        <li key={client.id}>
+                          <button type="button" onMouseDown={() => pickClient(client)}>
+                            <span>{client.nom}</span>
+                            {client.email || client.telephone ? (
+                              <small>{client.email || client.telephone}</small>
+                            ) : null}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              )}
+              {clientFiche?.adresse ? <p className="nc-party__line">{clientFiche.adresse}</p> : null}
+              {clientFiche?.email || clientFiche?.telephone ? (
+                <p className="nc-party__line">
+                  {[clientFiche.email, clientFiche.telephone].filter(Boolean).join(" · ")}
+                </p>
+              ) : null}
+            </div>
+          </section>
+
+          {facture ? (
+            <section className="nc-ref">
+              <div>
+                <span className="nc-label">Facture concernée</span>
+                <strong>{facture.facture}</strong>
+                {facture.date ? <span> du {facture.date}</span> : null}
+              </div>
+              <div>
+                <span className="nc-label">Montant facturé</span>
+                <strong>{facture.total}</strong>
+              </div>
+              <div>
+                <span className="nc-label">Solde ouvert</span>
+                <strong>{money(disponible, devise)}</strong>
+              </div>
+            </section>
+          ) : !preview ? (
+            <p className="nc-hint">
+              Choisissez la facture d'origine en haut à droite : son client et ses lignes seront repris
+              automatiquement.
             </p>
           ) : null}
 
-          <p className="nc-motif-label">Motif</p>
-          {preview ? (
-            <p className="nc-readonly">{motif}</p>
-          ) : (
-            <textarea
-              className="nc-field nc-motif"
-              value={motif}
-              placeholder="Écrivez ici la raison de cet avoir : retour, erreur de facturation, remise accordée…"
-              onChange={(event) => setMotif(event.target.value)}
-            />
-          )}
+          <section className="nc-block">
+            <p className="nc-label">Motif de l'avoir</p>
+            {preview ? (
+              <p className="nc-motif-text">{motif}</p>
+            ) : (
+              <>
+                <div className="nc-chips">
+                  {MOTIFS_COURANTS.map((label) => (
+                    <button key={label} type="button" className="nc-chip" onClick={() => appendMotif(label)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  className={field("nc-input--motif")}
+                  value={motif}
+                  rows={3}
+                  placeholder="Précisez la raison de cet avoir (ex. : retour de 2 articles défectueux livrés le 12/12)."
+                  onChange={(event) => setMotif(event.target.value)}
+                />
+              </>
+            )}
+          </section>
 
-          <table className="nc-lines">
-            <thead>
-              <tr>
-                <th>Désignation</th>
-                <th>Qté</th>
-                <th>Prix</th>
-                <th>TVA</th>
-                <th>Montant</th>
-                {preview ? null : <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {lignes.map((row) => {
-                const ht = parseAmountFr(row.quantite) * parseAmountFr(row.prixUnitaire);
-                return (
-                  <tr key={row.key}>
-                    <td>
-                      {preview ? row.nom : (
-                        <input
-                          className="nc-field"
-                          value={row.nom}
-                          placeholder="Désignation"
-                          onChange={(event) => updateLigne(row.key, { nom: event.target.value })}
-                        />
-                      )}
-                    </td>
-                    <td>
-                      {preview ? row.quantite : (
-                        <input
-                          className="nc-field"
-                          value={row.quantite}
-                          onChange={(event) => updateLigne(row.key, { quantite: event.target.value })}
-                        />
-                      )}
-                    </td>
-                    <td>
-                      {preview ? row.prixUnitaire : (
-                        <input
-                          className="nc-field"
-                          value={row.prixUnitaire}
-                          onChange={(event) => updateLigne(row.key, { prixUnitaire: event.target.value })}
-                        />
-                      )}
-                    </td>
-                    <td>
-                      {preview ? `${row.tva} %` : (
-                        <input
-                          className="nc-field"
-                          value={row.tva}
-                          onChange={(event) => updateLigne(row.key, { tva: event.target.value })}
-                        />
-                      )}
-                    </td>
-                    <td className="nc-num">{ht ? money(ht, "") : ""}</td>
-                    {preview ? null : (
-                      <td>
-                        {lignes.length > 1 ? (
-                          <button
-                            type="button"
-                            className="nc-line-remove"
-                            onClick={() => setLignes((rows) => rows.filter((item) => item.key !== row.key))}
-                            aria-label="Retirer la ligne"
-                          >
-                            ×
-                          </button>
-                        ) : null}
-                      </td>
-                    )}
+          <section className="nc-block">
+            <p className="nc-label">Détail de l'avoir</p>
+            <div className="nc-table-wrap">
+              <table className="nc-lines">
+                <colgroup>
+                  <col className="nc-col-desc" />
+                  <col className="nc-col-qty" />
+                  <col className="nc-col-price" />
+                  <col className="nc-col-tva" />
+                  <col className="nc-col-amount" />
+                  {preview ? null : <col className="nc-col-remove" />}
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>Désignation</th>
+                    <th className="is-num">Qté</th>
+                    <th className="is-num">Prix unit. HT</th>
+                    <th className="is-num">TVA</th>
+                    <th className="is-num">Montant HT</th>
+                    {preview ? null : <th aria-label="Actions" />}
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {preview ? null : (
-            <button type="button" className="nc-add-line" onClick={() => setLignes((rows) => [...rows, newLine()])}>
-              + Ajouter une ligne
-            </button>
-          )}
+                </thead>
+                <tbody>
+                  {lignes.map((row) => {
+                    const ht = parseAmountFr(row.quantite) * parseAmountFr(row.prixUnitaire);
+                    return (
+                      <tr key={row.key}>
+                        <td>
+                          {preview ? (
+                            row.nom
+                          ) : (
+                            <input
+                              className={field()}
+                              value={row.nom}
+                              placeholder="Article ou prestation"
+                              aria-label="Désignation"
+                              onChange={(event) => updateLigne(row.key, { nom: event.target.value })}
+                            />
+                          )}
+                        </td>
+                        <td className="is-num">
+                          {preview ? (
+                            row.quantite
+                          ) : (
+                            <input
+                              className={field("is-num")}
+                              value={row.quantite}
+                              inputMode="decimal"
+                              aria-label="Quantité"
+                              onChange={(event) => updateLigne(row.key, { quantite: event.target.value })}
+                            />
+                          )}
+                        </td>
+                        <td className="is-num">
+                          {preview ? (
+                            money(parseAmountFr(row.prixUnitaire), "")
+                          ) : (
+                            <input
+                              className={field("is-num")}
+                              value={row.prixUnitaire}
+                              inputMode="decimal"
+                              placeholder="0"
+                              aria-label="Prix unitaire HT"
+                              onChange={(event) => updateLigne(row.key, { prixUnitaire: event.target.value })}
+                            />
+                          )}
+                        </td>
+                        <td className="is-num">
+                          {preview ? (
+                            `${row.tva || 0} %`
+                          ) : (
+                            <span className="nc-suffix">
+                              <input
+                                className={field("is-num")}
+                                value={row.tva}
+                                inputMode="decimal"
+                                aria-label="Taux de TVA"
+                                onChange={(event) => updateLigne(row.key, { tva: event.target.value })}
+                              />
+                              <span aria-hidden>%</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="is-num nc-amount">{money(ht, "")}</td>
+                        {preview ? null : (
+                          <td className="nc-remove-cell">
+                            {lignes.length > 1 ? (
+                              <button
+                                type="button"
+                                className="nc-line-remove"
+                                onClick={() => setLignes((rows) => rows.filter((item) => item.key !== row.key))}
+                                aria-label="Retirer la ligne"
+                                title="Retirer la ligne"
+                              >
+                                ×
+                              </button>
+                            ) : null}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {preview ? null : (
+              <button type="button" className="nc-add-line" onClick={() => setLignes((rows) => [...rows, newLine()])}>
+                + Ajouter une ligne
+              </button>
+            )}
+          </section>
 
-          <table className="nc-totals">
-            <tbody>
-              <tr>
-                <td>Total HT</td>
-                <td>{money(totals.totalHT, devise)}</td>
-              </tr>
-              <tr>
-                <td>TVA</td>
-                <td>{money(totals.montantTVA, devise)}</td>
-              </tr>
-              <tr>
-                <td>Avoir TTC</td>
-                <td>{money(totals.montantTTC, devise)}</td>
-              </tr>
-            </tbody>
-          </table>
+          <section className="nc-summary">
+            <div className="nc-words">
+              <p className="nc-label">Arrêtée la présente note de crédit à la somme de</p>
+              <p className="nc-words__text">{montantEnLettres(totals.montantTTC, devise)}</p>
+              {facture ? (
+                <p className="nc-words__after">
+                  Après imputation, le solde restant dû sur la facture {facture.facture} sera de{" "}
+                  <strong>{money(soldeApres, devise)}</strong>.
+                </p>
+              ) : null}
+            </div>
+            <table className="nc-totals">
+              <tbody>
+                <tr>
+                  <td>Total HT</td>
+                  <td>{money(totals.totalHT, devise)}</td>
+                </tr>
+                <tr>
+                  <td>TVA</td>
+                  <td>{money(totals.montantTVA, devise)}</td>
+                </tr>
+                <tr className="nc-totals__grand">
+                  <td>Total de l'avoir TTC</td>
+                  <td>{money(totals.montantTTC, devise)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
           {depasse ? (
-            <p className="nc-over">Cet avoir dépasse le solde ouvert de la facture.</p>
+            <p className="nc-over">
+              Le montant de l'avoir dépasse le solde ouvert de la facture ({money(disponible, devise)}).
+            </p>
           ) : null}
-          <p className="nc-foot">
-            Cette note vient en déduction de la facture indiquée. Elle ne vaut qu’une fois enregistrée.
-          </p>
+
+          <footer className="nc-foot">
+            <p>
+              La présente note de crédit vient en déduction de la facture{" "}
+              {factureNumero ? <strong>{factureNumero}</strong> : "indiquée"}. Elle n'est valable qu'une
+              fois enregistrée et ne peut faire l'objet d'un remboursement en espèces sauf accord écrit.
+            </p>
+            <div className="nc-sign">
+              <span>Pour {entreprise?.companyName || "l'entreprise"}</span>
+              <span className="nc-sign__line">Cachet et signature</span>
+            </div>
+          </footer>
         </article>
-      ) : null}
+      )}
     </div>
   );
 }
