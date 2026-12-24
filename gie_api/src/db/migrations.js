@@ -59,6 +59,25 @@ export function runMigrations(db) {
     db.exec("ALTER TABLE company_modules ADD COLUMN granted_at TEXT");
   }
 
+  // Demandes de modules complémentaires faites par une entreprise GIE seule (sans Quitus).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS company_module_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      requested_by TEXT,
+      requested_by_name TEXT,
+      modules TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'pending',
+      review_note TEXT,
+      reviewed_by TEXT,
+      reviewed_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+    CREATE INDEX IF NOT EXISTS company_module_requests_company_idx
+      ON company_module_requests (company_id, status);
+  `);
+
   if (!hasColumn(db, "users", "company_id")) {
     db.exec("ALTER TABLE users ADD COLUMN company_id INTEGER");
   }

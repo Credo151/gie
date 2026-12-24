@@ -74,11 +74,12 @@ export default function AdminSidebar() {
       } catch {
         stats = null;
       }
-      const count = stats
+      const enAttente = stats
         ? Number(stats.pendingApplications) || 0
         : await getPendingApplicationsCount();
-      setPendingDemandes(count);
-      syncPlatformApplicationNotifications(count);
+      // Le badge « Demandes » compte aussi les demandes de modules à traiter.
+      setPendingDemandes(enAttente + (Number(stats?.pendingModuleRequests) || 0));
+      syncPlatformApplicationNotifications(enAttente);
       syncPlatformQuitusModuleNotifications(stats?.quitusModuleMerges);
     } catch {
       // Badge best-effort : ne bloque pas la navigation.

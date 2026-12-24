@@ -47,6 +47,7 @@ import publicPricingPlansRoutes from "./routes/public/pricingPlans.js";
 import publicPaiementRoutes from "./routes/public/paiement.js";
 import kppayRoutes from "./routes/paiement/kppay.js";
 import adminApplicationsRoutes from "./routes/admin/applications.js";
+import adminModuleRequestsRoutes from "./routes/admin/moduleRequests.js";
 import exchangeRatesRoutes from "./routes/exchangeRates.js";
 import demoResetRoutes from "./routes/demoReset.js";
 import quitusComptabiliteRoutes from "./routes/quitus/comptabilite.js";
@@ -191,6 +192,7 @@ export function createApp() {
   app.use("/api/paiement/kppay", kppayRoutes);
   app.use("/api/admin/companies", adminCompaniesRoutes);
   app.use("/api/admin/applications", adminApplicationsRoutes);
+  app.use("/api/admin/module-requests", adminModuleRequestsRoutes);
   // Pont Quitus → file Demandes GIE (secret partagé, pas de cookie session).
   app.use("/api/internal/quitus", quitusIngestRoutes);
   app.use("/api/admin/platform", adminPlatformRoutes);

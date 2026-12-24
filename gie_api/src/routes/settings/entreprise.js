@@ -15,6 +15,10 @@ import {
 } from "../../services/companiesService.js";
 import { getQuitusGieStatus } from "../../services/quitusClient.js";
 import {
+  creerDemandeModules,
+  lireEtatDemandesModules,
+} from "../../services/moduleRequestsService.js";
+import {
   getCompanyKycDocument,
   getCompanySettings,
   suggestMatriculePrefix,
@@ -291,6 +295,30 @@ router.post("/quitus/sync-modules", requireRole(...COMPANY_STAFF_ROLES), async (
 router.delete("/quitus", requireRole(...COMPANY_STAFF_ROLES), (_req, res) =>
   res.status(403).json({ message: LIEN_AUTOMATIQUE }),
 );
+
+/** Entreprise GIE seule : état des modules et demande en attente. */
+router.get("/module-requests", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await lireEtatDemandesModules(companyId));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/** Demande de modules complémentaires (GIE seul). Réservée aux responsables de l'entreprise. */
+router.post("/module-requests", requireRole(...COMPANY_ADMIN_ROLES), async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(
+      await creerDemandeModules(companyId, req.body?.modules, await auditFromRequest(req)),
+    );
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
 
 /**
  * @openapi

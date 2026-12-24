@@ -34,6 +34,11 @@ import {
   updateCompanyStatus,
 } from "../../services/companiesService";
 import { getCompanyAccounts } from "../../services/adminPlatformService";
+import {
+  approuverDemandeModules,
+  listerDemandesModulesEnAttente,
+  refuserDemandeModules,
+} from "../../services/moduleRequestsService";
 import TvaControlSection from "../../components/features/super-admin/TvaControlSection";
 import EmployeeQuotaPanel from "../../components/features/super-admin/EmployeeQuotaPanel";
 import ManualAccessModal from "../../components/features/super-admin/ManualAccessModal";
@@ -118,6 +123,10 @@ export default function DetailEntreprise() {
   const [withQuitus, setWithQuitus] = useState(false);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [demandesModules, setDemandesModules] = useState([]);
+  const [refusId, setRefusId] = useState(null);
+  const [motifRefus, setMotifRefus] = useState("");
+  const [traitement, setTraitement] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savingOffer, setSavingOffer] = useState(false);
   const [rechercheCompte, setRechercheCompte] = useState("");
@@ -167,6 +176,45 @@ export default function DetailEntreprise() {
   const notifier = useCallback((texte, tone = "success") => {
     setToast({ open: true, message: texte, tone });
   }, []);
+
+  const chargerDemandesModules = useCallback(() => {
+    listerDemandesModulesEnAttente(companyId)
+      .then((liste) => setDemandesModules(Array.isArray(liste) ? liste : []))
+      .catch(() => setDemandesModules([]));
+  }, [companyId]);
+
+  useEffect(() => {
+    chargerDemandesModules();
+  }, [chargerDemandesModules]);
+
+  const handleApprouverDemande = async (id) => {
+    setTraitement(true);
+    try {
+      await approuverDemandeModules(id);
+      notifier("Demande acceptée : modules activés.");
+      chargerDemandesModules();
+      reload();
+    } catch (err) {
+      notifier(err.message || "Action impossible.", "error");
+    } finally {
+      setTraitement(false);
+    }
+  };
+
+  const handleRefuserDemande = async (id) => {
+    setTraitement(true);
+    try {
+      await refuserDemandeModules(id, motifRefus.trim());
+      notifier("Demande refusée.");
+      setRefusId(null);
+      setMotifRefus("");
+      chargerDemandesModules();
+    } catch (err) {
+      notifier(err.message || "Action impossible.", "error");
+    } finally {
+      setTraitement(false);
+    }
+  };
 
   const reload = useCallback(() => {
     setLoading(true);
@@ -564,6 +612,73 @@ export default function DetailEntreprise() {
         </p>
       </Panel>
 
+      {demandesModules.length > 0 ? (
+        <Panel title="Demande de modules" delay={275}>
+          <div className="flex flex-col gap-3">
+            {demandesModules.map((demande) => (
+              <div key={demande.id} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+                <p className="m-0 text-[13px] text-slate-700">
+                  <strong>{demande.modules.map((key) => MODULE_LABELS[key] || key).join(", ")}</strong>
+                  {" · demandé"}
+                  {demande.requestedByName ? ` par ${demande.requestedByName}` : ""}
+                  {" le "}
+                  {formatDate(demande.createdAt)}
+                </p>
+                {refusId === demande.id ? (
+                  <div className="mt-2 flex flex-col gap-2">
+                    <textarea
+                      value={motifRefus}
+                      onChange={(e) => setMotifRefus(e.target.value)}
+                      placeholder="Motif du refus (obligatoire)"
+                      className="min-h-[60px] rounded-lg border border-slate-200 p-2 text-[13px]"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={traitement || !motifRefus.trim()}
+                        onClick={() => handleRefuserDemande(demande.id)}
+                        className="cursor-pointer rounded-lg !border-0 !bg-red-600 px-3 py-1.5 text-xs font-semibold !text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Confirmer le refus
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRefusId(null);
+                          setMotifRefus("");
+                        }}
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={traitement}
+                      onClick={() => handleApprouverDemande(demande.id)}
+                      className="cursor-pointer rounded-lg !border-0 !bg-[#557C91] px-3 py-1.5 text-xs font-semibold !text-white disabled:opacity-50"
+                    >
+                      Accepter et activer
+                    </button>
+                    <button
+                      type="button"
+                      disabled={traitement}
+                      onClick={() => setRefusId(demande.id)}
+                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600"
+                    >
+                      Refuser
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </Panel>
+      ) : null}
+
       <Panel
         title="Modules activés"
         delay={280}
@@ -583,9 +698,9 @@ export default function DetailEntreprise() {
             const coche = modules.includes(key);
             const quitusOnly = QUITUS_DEPENDENT_MODULES.includes(key);
             const locked = quitusOnly && !withQuitus;
-            const viaQuitus = coche
+            const origine = coche
               ? (company?.modules || []).find(
-                  (m) => m.moduleKey === key && m.enabled && m.source === "quitus",
+                  (m) => m.moduleKey === key && m.enabled && m.source,
                 )
               : null;
             return (
@@ -615,12 +730,12 @@ export default function DetailEntreprise() {
                   ✓
                 </span>
                 {MODULE_LABELS[key]}
-                {viaQuitus ? (
+                {origine ? (
                   <span
-                    title={`Ajouté depuis Quitus le ${formatDate(viaQuitus.grantedAt)}`}
+                    title={`${origine.source === "quitus" ? "Ajouté depuis Quitus" : "Accepté suite à une demande"} le ${formatDate(origine.grantedAt)}`}
                     className="ml-auto shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
                   >
-                    Via Quitus
+                    {origine.source === "quitus" ? "Via Quitus" : "Via demande"}
                   </span>
                 ) : quitusOnly ? (
                   <span className="ml-auto text-[10px] font-bold text-slate-400">
@@ -631,12 +746,12 @@ export default function DetailEntreprise() {
             );
           })}
         </div>
-        {(company?.modules || []).some((m) => m.enabled && m.source === "quitus") ? (
+        {(company?.modules || []).some((m) => m.enabled && m.source) ? (
           <p className="m-0 mt-3 text-[12px] text-slate-500">
             <span className="mr-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-              Via Quitus
+              Via Quitus / Via demande
             </span>
-            module ajouté après une demande approuvée sur Quitus (survolez pour voir la date).
+            module ajouté après coup : approuvé sur Quitus, ou demandé puis accepté sur GIE (survolez pour la date).
           </p>
         ) : null}
       </Panel>

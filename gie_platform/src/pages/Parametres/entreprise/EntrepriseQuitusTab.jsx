@@ -131,7 +131,7 @@ export default function EntrepriseQuitusTab() {
           </p>
           <p className="m-0 mt-1 text-xs leading-relaxed text-slate-600">
             Votre entreprise utilise GIE sans Quitus : aucun dossier comptable
-            Quitus n&apos;est associé. Facturation, produits et finance restent
+            Quitus n&apos;est associé.           Facturation, produits et finance restent
             indisponibles tant que l&apos;offre GIE + Quitus n&apos;est pas
             souscrite.
           </p>

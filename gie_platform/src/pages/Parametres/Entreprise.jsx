@@ -6,13 +6,14 @@ import EntrepriseInfoTab from "./entreprise/EntrepriseInfoTab";
 import EntrepriseLocalisationTab from "./entreprise/EntrepriseLocalisationTab";
 import EntrepriseCongesTab from "./entreprise/EntrepriseCongesTab";
 import EntrepriseQuitusTab from "./entreprise/EntrepriseQuitusTab";
+import ModulesGieDemande from "./entreprise/ModulesGieDemande";
 import EntrepriseUtilisateursTab from "./entreprise/EntrepriseUtilisateursTab";
 import EntrepriseRolesTab from "./entreprise/EntrepriseRolesTab";
 import authService from "../../services/authService";
 import { isCompanyAdmin } from "../../utils/authRedirect";
 import "../../styles/parametres-entreprise.css";
 
-const ADMIN_ONLY_TABS = new Set(["quitus", "utilisateurs", "roles"]);
+const ADMIN_ONLY_TABS = new Set(["modules", "quitus", "utilisateurs", "roles"]);
 
 function resolveInitialTab(tabParam, canManageTeam) {
   if (!tabParam) return "info";
@@ -81,6 +82,7 @@ export default function Entreprise() {
         )}
         {activeTab === "localisation" && <EntrepriseLocalisationTab />}
         {activeTab === "conges" && <EntrepriseCongesTab />}
+        {canManageTeam && activeTab === "modules" && <ModulesGieDemande />}
         {canManageTeam && activeTab === "quitus" && <EntrepriseQuitusTab />}
         {canManageTeam && activeTab === "utilisateurs" && <EntrepriseUtilisateursTab />}
         {canManageTeam && activeTab === "roles" && <EntrepriseRolesTab />}

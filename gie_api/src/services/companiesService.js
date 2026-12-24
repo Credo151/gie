@@ -467,6 +467,9 @@ export async function getPlatformStats() {
     gieUsers,
     globalRevenue,
     pendingApplications: await countPendingApplications(),
+    pendingModuleRequests: await countRows(
+      "SELECT COUNT(*) AS n FROM company_module_requests WHERE status = 'pending'",
+    ),
     quitusModuleMerges: await listRecentQuitusModuleMerges(),
   };
 }
