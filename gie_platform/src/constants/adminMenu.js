@@ -12,8 +12,24 @@ import {
   Receipt,
   TrendingUp,
   BadgeDollarSign,
+  Globe2,
+  UserPlus,
+  Shield,
+  Gauge,
+  CreditCard,
 } from "lucide-react";
 import { ADMIN_BASE, DASHBOARD_SUPER_ADMIN } from "./routes";
+
+/** Sous-menu flottant « Paramètres » : `to` = segment de `/parametres/:section`. */
+export const PARAMETRES_SUBMENU = [
+  { to: ".", label: "Vue d'ensemble", icon: LayoutDashboard },
+  { to: "general", label: "Général", icon: Globe2 },
+  { to: "inscriptions", label: "Inscriptions", icon: UserPlus },
+  { to: "securite", label: "Sécurité", icon: Shield },
+  { to: "quotas", label: "Quotas", icon: Gauge },
+  { to: "modules", label: "Modules par défaut", icon: Boxes },
+  { to: "paiement", label: "Passerelle KPPAY", icon: CreditCard },
+];
 
 /** Entrées du menu latéral super-admin (icônes Lucide ligne). */
 export const ADMIN_MENU_ITEMS = [
@@ -89,6 +105,7 @@ export const ADMIN_MENU_ITEMS = [
     icon: Settings,
     to: `${ADMIN_BASE}/parametres`,
     match: (path) => path.startsWith(`${ADMIN_BASE}/parametres`),
+    children: PARAMETRES_SUBMENU,
   },
 ];
 
@@ -126,6 +143,11 @@ export function getAdminPageLabel(pathname) {
     return "Utilisateurs et Rôles";
   }
   if (pathname.startsWith(`${ADMIN_BASE}/journal`)) return "Journal d'activité";
+  if (pathname.startsWith(`${ADMIN_BASE}/parametres/`)) {
+    const segment = pathname.slice(`${ADMIN_BASE}/parametres/`.length).split("/")[0];
+    const entry = PARAMETRES_SUBMENU.find((it) => it.to === segment);
+    if (entry) return entry.label;
+  }
   if (pathname.startsWith(`${ADMIN_BASE}/parametres`)) return "Paramètres";
   return "Administration GIE";
 }

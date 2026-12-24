@@ -295,7 +295,7 @@ export default function Router() {
           <Route path="utilisateurs-gie" element={<UtilisateursGie />} />
           <Route path="journal" element={<JournalActivite />} />
           <Route path="offres" element={<OffresTarifs />} />
-          <Route path="parametres" element={<ParametresPlateforme />} />
+          <Route path="parametres/:section?" element={<ParametresPlateforme />} />
         </Route>
       </Route>
 
