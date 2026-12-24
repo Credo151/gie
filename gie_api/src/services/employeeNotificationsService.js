@@ -83,6 +83,40 @@ export async function notifyCongeRefused(companyId, conge) {
   });
 }
 
+/**
+ * Préviens les comptes liés aux fiches ajoutées comme membres d'un projet.
+ * Compte employé → « Mes projets » ; compte administration → tableau du projet.
+ */
+export async function notifyAddedToProject(companyId, project, employeIds = []) {
+  const ids = employeIds.map(Number).filter((id) => Number.isFinite(id) && id > 0);
+  if (!project || !ids.length) return;
+  const users = await many(
+    `SELECT id, role, employee_id FROM users
+     WHERE company_id = ? AND status = 'active' AND employee_id IN (${ids.map(() => "?").join(", ")})`,
+    [companyId, ...ids],
+  );
+  for (const user of users) {
+    const member = (project.members || []).find(
+      (m) => String(m.employeId) === String(user.employee_id),
+    );
+    const role = member?.role === "chef" ? "chef de projet" : "membre";
+    const href = COMPANY_STAFF_ROLES.includes(user.role)
+      ? `/admin/gestion-projets/${project.id}`
+      : `/mon-espace/projets/${project.id}`;
+    await run(
+      `INSERT INTO notifications (company_id, user_id, title, body, href, created_at)
+       VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+      [
+        companyId,
+        user.id,
+        "Ajout à un projet",
+        `Vous avez été ajouté au projet « ${project.name} » en tant que ${role}.`,
+        href,
+      ],
+    );
+  }
+}
+
 function normalizeName(value) {
   return String(value || "")
     .trim()

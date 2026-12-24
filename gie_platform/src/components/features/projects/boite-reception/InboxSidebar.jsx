@@ -12,6 +12,7 @@ export default function InboxSidebar({
   selectedThreadId,
   onSelectThread,
   onBack,
+  showTabs = true,
 }) {
   return (
     <aside className="inbox-sidebar">
@@ -19,7 +20,7 @@ export default function InboxSidebar({
         <button type="button" className="inbox-sidebar__back" onClick={onBack} aria-label="Retour au tableau">
           <IconBackChevron />
         </button>
-        <InboxStatusTabs filter={filter} onChange={onFilterChange} />
+        {showTabs ? <InboxStatusTabs filter={filter} onChange={onFilterChange} /> : null}
       </div>
       <div className="inbox-sidebar__list">
         {error ? <p className="inbox-sidebar__note inbox-sidebar__note--error">{error}</p> : null}
@@ -28,7 +29,11 @@ export default function InboxSidebar({
         ) : null}
         {!error && !loading && threads.length === 0 ? (
           <p className="inbox-sidebar__note">
-            {filter === "termine" ? "Aucun projet terminé." : "Aucun projet en cours."}
+            {!showTabs
+              ? "Discussion indisponible pour ce projet."
+              : filter === "termine"
+                ? "Aucun projet terminé."
+                : "Aucun projet en cours."}
           </p>
         ) : null}
         {threads.map((thread) => (

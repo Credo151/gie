@@ -32,3 +32,22 @@ export const markProjectRead = (projectId, upToId) =>
     method: "POST",
     body: { upToId },
   });
+
+/** Signalé quand des nouveautés projet sont lues : les badges se rafraîchissent. */
+export const PROJECT_ACTIVITY_EVENT = "gie-project-activity";
+
+export function announceProjectActivity() {
+  window.dispatchEvent(new Event(PROJECT_ACTIVITY_EVENT));
+}
+
+/** Nouveautés non lues : { total, byProject: { [projectId]: n } }. */
+export const getProjectActivityUnread = () => request("/activity/unread");
+
+export const markProjectActivityRead = async (projectId) => {
+  const result = await request(`/${encodeURIComponent(projectId)}/activity/read`, {
+    method: "POST",
+    body: {},
+  });
+  announceProjectActivity();
+  return result;
+};

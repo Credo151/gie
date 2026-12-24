@@ -9,9 +9,11 @@ const THREADS_REFRESH_MS = 8000;
 
 /**
  * Messagerie des projets : un fil par projet, partagé par tous les membres du staff
- * qui ont accès au module Projets. `projectId` ouvre directement le fil du projet.
+ * qui ont accès au module Projets. Avec `projectId`, seul le fil de ce projet est affiché.
+ * `api` (portail employé) : { getThreads, getMessages, send, markRead }.
  */
-export default function BoiteReceptionModal({ open, onClose, projectId = null }) {
+export default function BoiteReceptionModal({ open, onClose, projectId = null, api = null }) {
+  const getThreads = api?.getThreads || getInboxThreads;
   const [threads, setThreads] = useState([]);
   const [filter, setFilter] = useState("en_cours");
   const [selectedId, setSelectedId] = useState(null);
@@ -20,14 +22,14 @@ export default function BoiteReceptionModal({ open, onClose, projectId = null })
 
   const loadThreads = useCallback(async () => {
     try {
-      setThreads(await getInboxThreads());
+      setThreads(await getThreads());
       setError("");
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [getThreads]);
 
   // À l'ouverture : le fil du projet courant (dans son onglet), sinon le premier de la liste.
   useEffect(() => {
@@ -37,7 +39,7 @@ export default function BoiteReceptionModal({ open, onClose, projectId = null })
     setSelectedId(projectId != null ? Number(projectId) : null);
     setFilter("en_cours");
 
-    getInboxThreads()
+    getThreads()
       .then((list) => {
         if (cancelled) return;
         setThreads(list);
@@ -53,12 +55,12 @@ export default function BoiteReceptionModal({ open, onClose, projectId = null })
       cancelled = true;
       clearInterval(timer);
     };
-  }, [open, projectId, loadThreads]);
+  }, [open, projectId, loadThreads, getThreads]);
 
-  const visibleThreads = useMemo(
-    () => threads.filter((t) => (filter === "termine" ? t.closed : !t.closed)),
-    [threads, filter],
-  );
+  const visibleThreads = useMemo(() => {
+    if (projectId != null) return threads.filter((t) => t.id === Number(projectId));
+    return threads.filter((t) => (filter === "termine" ? t.closed : !t.closed));
+  }, [threads, filter, projectId]);
 
   const selectedThread = useMemo(
     () =>
@@ -90,10 +92,12 @@ export default function BoiteReceptionModal({ open, onClose, projectId = null })
           selectedThreadId={selectedThread?.id ?? null}
           onSelectThread={setSelectedId}
           onBack={onClose}
+          showTabs={projectId == null}
         />
         <ProjectChatPanel
           thread={selectedThread}
           onActivity={loadThreads}
+          {...(api ? { api } : {})}
         />
       </div>
     </SurfaceModal>

@@ -37,6 +37,8 @@ import DetailCongeEmploye from "./pages/MonEspaceRh/DetailCongeEmploye";
 import NouvelleDemandeCongeEmploye from "./pages/MonEspaceRh/NouvelleDemandeCongeEmploye";
 import MesBulletinsRh from "./pages/MonEspaceRh/MesBulletinsRh";
 import MesFormationsRh from "./pages/MonEspaceRh/MesFormationsRh";
+import MesProjetsRh from "./pages/MonEspaceRh/MesProjetsRh";
+import DetailProjetEmploye from "./pages/MonEspaceRh/DetailProjetEmploye";
 
 // Gestion Produits
 import GestionProduitsIndex from "./pages/GestionProduits/index";
@@ -251,6 +253,8 @@ export default function Router() {
           <Route path="conges/nouveau" element={<NouvelleDemandeCongeEmploye />} />
           <Route path="conges/:congeId" element={<DetailCongeEmploye />} />
           <Route path="bulletins" element={<MesBulletinsRh />} />
+          <Route path="projets" element={<MesProjetsRh />} />
+          <Route path="projets/:projectId" element={<DetailProjetEmploye />} />
           <Route path="formations" element={<MesFormationsRh />} />
         </Route>
       </Route>

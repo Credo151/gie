@@ -129,6 +129,7 @@ export const PHRASE_TUPLES = {
   "Accueil": ["Home", "Inicio", "Início", "الرئيسية"],
   "Mes congés": ["My leave", "Mis vacaciones", "As minhas férias", "إجازاتي"],
   "Mes bulletins": ["My payslips", "Mis nóminas", "Os meus recibos", "كشوف رواتبي"],
+  "Mes projets": ["My projects", "Mis proyectos", "Os meus projetos", "مشاريعي"],
   "Mes bulletins de paie": ["My payslips", "Mis recibos de nómina", "Os meus recibos de vencimento", "كشوف رواتبي"],
   "Mes formations": ["My training", "Mis formaciones", "As minhas formações", "تدريباتي"],
   "Mon profil": ["My profile", "Mi perfil", "O meu perfil", "ملفي الشخصي"],

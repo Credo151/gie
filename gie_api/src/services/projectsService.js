@@ -1,4 +1,5 @@
 import { many, one, run, tx } from "../db/client.js";
+import { notifyAddedToProject } from "./employeeNotificationsService.js";
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -133,6 +134,77 @@ export async function getProjectById(id, companyId) {
   return mapProjectRow(row, tasks);
 }
 
+function isMember(project, employeId) {
+  const key = String(employeId);
+  return (project?.members || []).some((m) => m.employeId && m.employeId === key);
+}
+
+/** Fiches employé présentes dans `next` mais pas dans `previous`. */
+export function addedMemberEmployeIds(previous = [], next = []) {
+  const before = new Set(previous.map((m) => m.employeId).filter(Boolean));
+  return [...new Set(next.map((m) => m.employeId).filter((id) => id && !before.has(id)))];
+}
+
+/** Projets dont l'employé est membre, avec l'avancement des tâches. */
+export async function listProjectsForEmploye(companyId, employeId) {
+  const projects = (await listProjects(companyId)).filter((p) => isMember(p, employeId));
+  if (!projects.length) return [];
+  const counts = await many(
+    `SELECT t.project_id AS project_id, t.column_key AS column_key, COUNT(*) AS n
+     FROM project_tasks t
+     INNER JOIN projects p ON p.id = t.project_id
+     WHERE p.company_id = ? AND t.deleted_at IS NULL
+     GROUP BY t.project_id, t.column_key`,
+    [companyId],
+  );
+  return projects.map((p) => {
+    const rows = counts.filter((r) => Number(r.project_id) === Number(p.id));
+    const total = rows.reduce((sum, r) => sum + (Number(r.n) || 0), 0);
+    const done = Number(rows.find((r) => r.column_key === "done")?.n) || 0;
+    const me = p.members.find((m) => m.employeId === String(employeId));
+    return { ...p, myRole: me?.role || "membre", tasksTotal: total, tasksDone: done };
+  });
+}
+
+/** Détail d'un projet, uniquement si l'employé en est membre. */
+export async function getProjectForEmploye(id, companyId, employeId) {
+  const project = await getProjectById(id, companyId);
+  if (!project || !isMember(project, employeId)) throw httpError(404, "Projet introuvable");
+  const me = project.members.find((m) => m.employeId === String(employeId));
+  return { ...project, myRole: me?.role || "membre" };
+}
+
+/**
+ * Un membre fait avancer une tâche : colonne et cases de la checklist uniquement.
+ * Le reste (titre, priorité, échéance…) reste réservé aux gestionnaires.
+ */
+export async function updateTaskProgressForEmploye(projectId, taskId, companyId, employeId, payload = {}) {
+  const project = await getProjectForEmploye(projectId, companyId, employeId);
+  assertNotLocked(project);
+  if (project.status === "Terminé") throw httpError(403, "Ce projet est terminé.");
+  const task = project.tasks.find((t) => Number(t.id) === Number(taskId));
+  if (!task) throw httpError(404, "Tâche introuvable");
+
+  const patch = {};
+  if (payload.columnKey !== undefined) {
+    if (!COLUMNS.has(payload.columnKey)) throw httpError(400, "Colonne invalide");
+    patch.columnKey = payload.columnKey;
+  }
+  if (payload.checklistIndex !== undefined) {
+    const index = Number(payload.checklistIndex);
+    if (!Number.isInteger(index) || index < 0 || index >= task.checklist.length) {
+      throw httpError(400, "Élément de check-list introuvable");
+    }
+    patch.checklist = task.checklist.map((item, i) => {
+      if (i !== index) return item;
+      if (typeof item === "string") return { label: item, done: payload.done !== false };
+      return { ...item, done: Boolean(payload.done) };
+    });
+  }
+  if (!Object.keys(patch).length) return task;
+  return updateTask(task.id, companyId, patch);
+}
+
 function normalizeMembers(raw, existing = []) {
   if (raw === undefined) return Array.isArray(existing) ? existing : [];
   if (!Array.isArray(raw)) return Array.isArray(existing) ? existing : [];
@@ -254,7 +326,17 @@ export async function createProject(companyId, payload = {}) {
     projectInsertParams(companyId, fields),
   );
 
-  return getProjectById(id, companyId);
+  const created = await getProjectById(id, companyId);
+  await notifyNewMembers(companyId, created, [], created.members);
+  return created;
+}
+
+async function notifyNewMembers(companyId, project, previous, next) {
+  try {
+    await notifyAddedToProject(companyId, project, addedMemberEmployeIds(previous, next));
+  } catch (err) {
+    console.error("Notification ajout projet :", err.message);
+  }
 }
 
 export async function updateProject(id, companyId, payload = {}) {
@@ -310,7 +392,9 @@ export async function updateProject(id, companyId, payload = {}) {
     ],
   );
 
-  return getProjectById(projectId, companyId);
+  const updated = await getProjectById(projectId, companyId);
+  await notifyNewMembers(companyId, updated, existing.members, updated.members);
+  return updated;
 }
 
 export async function deleteProject(id, companyId) {

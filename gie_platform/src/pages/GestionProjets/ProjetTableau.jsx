@@ -14,6 +14,11 @@ import {
   updateProject,
   PROJECTS_UPDATED_EVENT,
 } from "../../services/projetService";
+import useProjectInbox from "../../components/features/projects/boite-reception/useProjectInbox";
+import {
+  getInboxThreads,
+  markProjectActivityRead,
+} from "../../services/projectMessagesService";
 import TaskFormModal from "./TaskFormModal";
 import "../../styles/projet-tableau.css";
 
@@ -42,7 +47,7 @@ function fichiersLabel(n) {
   return `${n} fichiers`;
 }
 
-function IconInbox() {
+export function IconInbox() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden className="projet-tableau__inbox-icon">
       <path
@@ -80,12 +85,36 @@ function IconBubbleSmall() {
   );
 }
 
-function nextColumn(current) {
+export function nextColumn(current) {
   const i = COLUMN_CYCLE.indexOf(current);
   return COLUMN_CYCLE[(i + 1) % COLUMN_CYCLE.length];
 }
 
-function KanbanTaskCard({
+const TASK_MENU_ITEMS = [
+  { key: "edit", label: "Modifier la tâche", icon: "edit" },
+  { key: "move", label: "Déplacer", icon: "refresh" },
+  { key: "delete", label: "Supprimer", icon: "trash", danger: true },
+];
+
+/** Bouton « Boîte de réception » avec le nombre de messages non lus du projet. */
+export function InboxButton({ unread = 0, onClick }) {
+  return (
+    <button type="button" className="projet-tableau__inbox" onClick={onClick}>
+      <IconInbox />
+      Boîte de réception
+      {unread > 0 ? (
+        <span
+          className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-5 text-white"
+          aria-label={`${unread} message${unread > 1 ? "s" : ""} non lu${unread > 1 ? "s" : ""}`}
+        >
+          {unread > 99 ? "99+" : unread}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+export function KanbanTaskCard({
   task,
   menuOpenId,
   setMenuOpenId,
@@ -94,6 +123,7 @@ function KanbanTaskCard({
   onMove,
   onDelete,
   locked,
+  menuItems = TASK_MENU_ITEMS,
 }) {
   const avatars = makeAvatars(task.title.length + String(task.id).length, task.visibleAvatars);
 
@@ -121,11 +151,7 @@ function KanbanTaskCard({
             triggerLabel="..."
             triggerClassName="products-actions-trigger"
             panelClassName="gestion-projets-actions-panel"
-            items={[
-              { key: "edit", label: "Modifier la tâche", icon: "edit" },
-              { key: "move", label: "Déplacer", icon: "refresh" },
-              { key: "delete", label: "Supprimer", icon: "trash", danger: true },
-            ]}
+            items={menuItems}
             onAction={(key) => {
               setMenuOpenId(null);
               if (locked) {
@@ -195,7 +221,10 @@ export default function ProjetTableau() {
   const [notFound, setNotFound] = useState(false);
   const [colMenuId, setColMenuId] = useState(null);
   const [taskMenuId, setTaskMenuId] = useState(null);
-  const [inboxOpen, setInboxOpen] = useState(false);
+  const { inboxOpen, openInbox, closeInbox, unread: inboxUnread } = useProjectInbox(projectId, {
+    getThreads: getInboxThreads,
+    markActivityRead: markProjectActivityRead,
+  });
   const [taskDetailOpen, setTaskDetailOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [taskFormOpen, setTaskFormOpen] = useState(false);
@@ -390,10 +419,7 @@ export default function ProjetTableau() {
                 >
                   {locked ? "Déverrouiller" : "Verrouiller"}
                 </button>
-                <button type="button" className="projet-tableau__inbox" onClick={() => setInboxOpen(true)}>
-                  <IconInbox />
-                  Boîte de réception
-                </button>
+                <InboxButton unread={inboxUnread} onClick={openInbox} />
               </div>
             </div>
           </header>
@@ -472,7 +498,7 @@ export default function ProjetTableau() {
 
       <BoiteReceptionModal
         open={inboxOpen}
-        onClose={() => setInboxOpen(false)}
+        onClose={closeInbox}
         projectId={project?.id ?? null}
       />
       <TaskFormModal

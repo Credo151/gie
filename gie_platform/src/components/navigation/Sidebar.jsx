@@ -13,6 +13,8 @@ import Submenu from "./Submenu";
 import authService from "../../services/authService";
 import { countCongesEnAttente, CONGES_CHANGED_EVENT } from "../../services/congesService";
 import { syncPendingCongesNotifications } from "../../services/notificationsService";
+import { getProjectActivityUnread } from "../../services/projectMessagesService";
+import useProjectActivityBadge from "../features/projects/useProjectActivityBadge";
 import {
   clearSubsidiaryContext,
   SUBSIDIARY_CONTEXT_EVENT,
@@ -127,6 +129,11 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
 
   const rhVisible = menuItems.some((item) => item.id === "rh");
   const congesBadge = formatBadgeCount(pendingConges);
+  const projetsBadge = useProjectActivityBadge(
+    getProjectActivityUnread,
+    menuItems.some((item) => item.id === "gestion-projets"),
+  );
+  const moduleBadges = { rh: congesBadge, "gestion-projets": projetsBadge };
 
   const refreshCongesBadge = useCallback(async () => {
     if (!rhVisible) {
@@ -302,7 +309,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
                   itemRef={itemRefs.current[item.id]}
                   icon={item.icon}
                   label={tr(item.label)}
-                  badge={item.id === "rh" ? congesBadge : null}
+                  badge={moduleBadges[item.id] || null}
                   isActive={isModuleActive}
                   hasSubmenu={item.hasSubmenu}
                   isOpen={openSubmenu === item.id}

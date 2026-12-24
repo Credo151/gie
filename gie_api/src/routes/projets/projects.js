@@ -20,6 +20,7 @@ import {
 import { requireResolvedCompanyId } from "../../utils/companyScope.js";
 import { assertCompanyActive } from "../../services/companiesService.js";
 import {
+  addedMemberEmployeIds,
   createProject,
   createTask,
   deleteProject,
@@ -29,6 +30,14 @@ import {
   updateProject,
   updateTask,
 } from "../../services/projectsService.js";
+import {
+  describeProjectChange,
+  describeTaskChange,
+  getUnreadProjectActivity,
+  markProjectActivityRead,
+  notifyNewProjectMessage,
+  notifyProjectActivity,
+} from "../../services/projectActivityService.js";
 
 const router = Router();
 
@@ -93,16 +102,35 @@ router.get(
 router.post(
   "/:id/messages",
   chatAccess,
-  chatRoute((req, companyId) =>
-    postMessage(req.params.id, companyId, req.user, req.body?.text),
-  ),
+  chatRoute(async (req, companyId) => {
+    const message = await postMessage(req.params.id, companyId, req.user, req.body?.text);
+    await notifyNewProjectMessage(companyId, req.params.id, message);
+    return message;
+  }),
 );
 
 router.post(
   "/:id/messages/read",
   chatAccess,
+  chatRoute(async (req, companyId) => {
+    const result = await markRead(req.params.id, companyId, Number(req.user.sub), req.body?.upToId);
+    await markProjectActivityRead(companyId, Number(req.user.sub), req.params.id);
+    return result;
+  }),
+);
+
+/** Nouveautés non lues (badge du module Projets et pastilles des cartes). */
+router.get(
+  "/activity/unread",
+  chatAccess,
+  chatRoute((req, companyId) => getUnreadProjectActivity(companyId, Number(req.user.sub))),
+);
+
+router.post(
+  "/:id/activity/read",
+  chatAccess,
   chatRoute((req, companyId) =>
-    markRead(req.params.id, companyId, Number(req.user.sub), req.body?.upToId),
+    markProjectActivityRead(companyId, Number(req.user.sub), req.params.id),
   ),
 );
 
@@ -155,9 +183,17 @@ router.patch("/:id", ...writeProjets, async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   try {
-    return res.json(
-      await updateProject(req.params.id, companyId, req.body || {}),
-    );
+    const before = await getProjectById(req.params.id, companyId);
+    const updated = await updateProject(req.params.id, companyId, req.body || {});
+    const change = describeProjectChange(before, updated);
+    if (change) {
+      await notifyProjectActivity(companyId, updated.id, {
+        ...change,
+        actorUserId: Number(req.user.sub),
+        excludeEmployeIds: addedMemberEmployeIds(before?.members, updated.members),
+      });
+    }
+    return res.json(updated);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
@@ -178,6 +214,11 @@ router.post("/:id/tasks", ...writeProjets, async (req, res) => {
   if (companyId == null) return undefined;
   try {
     const task = await createTask(req.params.id, companyId, req.body || {});
+    await notifyProjectActivity(companyId, req.params.id, {
+      actorUserId: Number(req.user.sub),
+      title: "Nouvelle tâche",
+      body: `« ${task.title} » (priorité ${task.priority})`,
+    });
     return res.status(201).json(task);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
@@ -188,9 +229,17 @@ router.patch("/:projectId/tasks/:taskId", ...writeProjets, async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   try {
-    return res.json(
-      await updateTask(req.params.taskId, companyId, req.body || {}),
-    );
+    const project = await getProjectById(req.params.projectId, companyId);
+    const before = project?.tasks?.find((t) => Number(t.id) === Number(req.params.taskId));
+    const updated = await updateTask(req.params.taskId, companyId, req.body || {});
+    const change = describeTaskChange(project, before, updated);
+    if (change) {
+      await notifyProjectActivity(companyId, updated.projectId, {
+        ...change,
+        actorUserId: Number(req.user.sub),
+      });
+    }
+    return res.json(updated);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
@@ -200,7 +249,17 @@ router.delete("/:projectId/tasks/:taskId", ...writeProjets, async (req, res) => 
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   try {
-    return res.json(await deleteTask(req.params.taskId, companyId));
+    const project = await getProjectById(req.params.projectId, companyId);
+    const task = project?.tasks?.find((t) => Number(t.id) === Number(req.params.taskId));
+    const result = await deleteTask(req.params.taskId, companyId);
+    if (task) {
+      await notifyProjectActivity(companyId, task.projectId, {
+        actorUserId: Number(req.user.sub),
+        title: "Tâche supprimée",
+        body: `« ${task.title} »`,
+      });
+    }
+    return res.json(result);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

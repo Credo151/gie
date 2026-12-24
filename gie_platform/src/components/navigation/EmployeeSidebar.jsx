@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   CalendarDays,
   FileText,
+  FolderKanban,
   GraduationCap,
   Home,
   UserRound,
@@ -11,11 +12,14 @@ import BrandLogo from "./BrandLogo";
 import SidebarItem from "./SidebarItem";
 import { EMPLOYEE_MENU_ITEMS } from "../../constants/employeeMenu";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { getMyProjectsActivity } from "../../services/employeePortalService";
+import useProjectActivityBadge from "../features/projects/useProjectActivityBadge";
 
 const ICONS = {
   accueil: Home,
   conges: CalendarDays,
   bulletins: FileText,
+  projets: FolderKanban,
   formations: GraduationCap,
   profil: UserRound,
 };
@@ -31,6 +35,7 @@ export default function EmployeeSidebar({ mobileOpen = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { tr } = useLanguage();
+  const projetsBadge = useProjectActivityBadge(getMyProjectsActivity);
 
   return (
     <aside
@@ -51,6 +56,7 @@ export default function EmployeeSidebar({ mobileOpen = false }) {
                 key={item.id}
                 icon={Icone}
                 label={tr(item.label)}
+                badge={item.id === "projets" ? projetsBadge : null}
                 isActive={isItemActive(location.pathname, item)}
                 onClick={() => navigate(item.path)}
               />

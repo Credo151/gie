@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "./dataConfig";
+import { announceProjectActivity } from "./projectMessagesService";
 
 function authHeaders() {
   return {};
@@ -88,6 +89,56 @@ export async function markAllMyNotificationsRead() {
   const data = await handleResponse(res);
   return Array.isArray(data) ? data : [];
 }
+
+async function projetsRequest(path = "", { method = "GET", body } = {}) {
+  const res = await fetch(`${API_BASE_URL}/employee/projets${path}`, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return handleResponse(res);
+}
+
+/** GET /api/employee/projets — projets dont je suis membre. */
+export async function getMyProjects() {
+  const data = await projetsRequest();
+  return Array.isArray(data) ? data : [];
+}
+
+/** GET /api/employee/projets/:id */
+export const getMyProject = (id) => projetsRequest(`/${encodeURIComponent(id)}`);
+
+/** PATCH /api/employee/projets/:id/tasks/:taskId — { columnKey } ou { checklistIndex, done } */
+export const updateMyProjectTask = (projectId, taskId, patch) =>
+  projetsRequest(`/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}`, {
+    method: "PATCH",
+    body: patch,
+  });
+
+export const getMyProjectsActivity = () => projetsRequest("/activity/unread");
+
+export const markMyProjectActivityRead = async (projectId) => {
+  const result = await projetsRequest(`/${encodeURIComponent(projectId)}/activity/read`, {
+    method: "POST",
+    body: {},
+  });
+  announceProjectActivity();
+  return result;
+};
+
+/** Messagerie de mes projets, même forme que l'API administration. */
+export const myProjectChatApi = {
+  getThreads: () => projetsRequest("/inbox/threads"),
+  getMessages: (projectId, afterId = 0) =>
+    projetsRequest(`/${encodeURIComponent(projectId)}/messages${afterId ? `?after=${afterId}` : ""}`),
+  send: (projectId, text) =>
+    projetsRequest(`/${encodeURIComponent(projectId)}/messages`, { method: "POST", body: { text } }),
+  markRead: (projectId, upToId) =>
+    projetsRequest(`/${encodeURIComponent(projectId)}/messages/read`, {
+      method: "POST",
+      body: { upToId },
+    }),
+};
 
 /** DELETE /api/employee/conges/:id — annuler une demande en attente */
 export async function deleteMyConge(id) {

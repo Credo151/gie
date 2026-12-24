@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  announceProjectActivity,
   getProjectMessages,
   markProjectRead,
   sendProjectMessage,
@@ -10,8 +11,18 @@ import ChatMessageList from "./ChatMessageList";
 
 const MESSAGES_REFRESH_MS = 4000;
 
-/** Fil d'un projet : charge l'historique, puis interroge l'API pour les nouveaux messages. */
-export default function ProjectChatPanel({ thread, onActivity }) {
+const ADMIN_CHAT_API = {
+  getMessages: getProjectMessages,
+  send: sendProjectMessage,
+  markRead: markProjectRead,
+};
+
+/**
+ * Fil d'un projet : charge l'historique, puis interroge l'API pour les nouveaux messages.
+ * `api` permet au portail employé de passer par ses propres routes.
+ */
+export default function ProjectChatPanel({ thread, onActivity, api = ADMIN_CHAT_API }) {
+  const { getMessages, send, markRead: markReadApi } = api;
   const threadId = thread?.id ?? null;
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -22,13 +33,14 @@ export default function ProjectChatPanel({ thread, onActivity }) {
     async (upToId) => {
       if (threadId == null || !upToId) return;
       try {
-        await markProjectRead(threadId, upToId);
+        await markReadApi(threadId, upToId);
+        announceProjectActivity();
         onActivity?.();
       } catch {
         /* le compteur se corrigera au prochain rafraîchissement */
       }
     },
-    [threadId, onActivity],
+    [threadId, onActivity, markReadApi],
   );
 
   useEffect(() => {
@@ -42,7 +54,7 @@ export default function ProjectChatPanel({ thread, onActivity }) {
 
     const refresh = async () => {
       try {
-        const fresh = await getProjectMessages(threadId, lastIdRef.current);
+        const fresh = await getMessages(threadId, lastIdRef.current);
         if (cancelled) return;
         setError("");
         if (fresh.length > 0) {
@@ -66,11 +78,11 @@ export default function ProjectChatPanel({ thread, onActivity }) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [threadId, markRead]);
+  }, [threadId, markRead, getMessages]);
 
   const handleSend = async (text) => {
     try {
-      const sent = await sendProjectMessage(threadId, text);
+      const sent = await send(threadId, text);
       setError("");
       lastIdRef.current = Math.max(lastIdRef.current, sent.id);
       setMessages((prev) => (prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]));
