@@ -39,11 +39,14 @@ export default function ExporterButton({ data = [], filename = 'export.csv', fie
     const rows = data.map((row) => keys.map((k) => escape(row[k])).join(','));
     const csv = [header, ...rows].join('\n');
 
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    // BOM : sans lui, Excel lit le CSV en Windows-1252 et casse les accents.
+    const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    link.href = url;
     link.download = filename;
     link.click();
+    URL.revokeObjectURL(url);
   };
 
   return (

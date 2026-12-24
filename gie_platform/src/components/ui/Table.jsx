@@ -1,4 +1,5 @@
 import React from "react";
+import EmptyState from "./EmptyState";
 import "../../styles/components.css";
 
 /**
@@ -47,7 +48,13 @@ export default function Table({ headers = [], data = [], renderRow, className = 
                     ) : (
                         <tr>
                             <td colSpan={headers.length} className="ui-table-empty">
-                                Aucune donnée disponible
+                                <EmptyState
+                                    compact
+                                    icon="document"
+                                    title="Aucune donnée"
+                                    hint="Les éléments apparaîtront ici dès qu'ils seront enregistrés."
+                                    className="ui-empty--embedded"
+                                />
                             </td>
                         </tr>
                     )}

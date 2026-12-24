@@ -650,7 +650,7 @@
 }
 
 .ui-table-empty {
-    padding: 48px;
+    padding: 8px;
     text-align: center;
     color: var(--gray-400);
 }
