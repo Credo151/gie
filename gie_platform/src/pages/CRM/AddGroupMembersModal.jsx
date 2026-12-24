@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import SurfaceModal from "../../components/ui/SurfaceModal";
+import EmptyState, { ListSkeleton } from "../../components/ui/EmptyState";
 import { mergeAllClientsForInvoice } from "../../services/unifiedClientRegistry";
 
 /**
@@ -111,9 +112,14 @@ export default function AddGroupMembersModal({
           }}
         >
           {loading ? (
-            <p className="crm-detail-empty">Chargement…</p>
+            <ListSkeleton rows={4} />
           ) : available.length === 0 ? (
-            <p className="crm-detail-empty">Aucun client disponible à ajouter.</p>
+            <EmptyState
+              compact
+              icon="users"
+              title="Aucun client disponible"
+              hint="Tous vos clients font déjà partie de ce groupe, ou aucun client n'est encore enregistré."
+            />
           ) : (
             available.map((c) => {
               const id = String(c.id);

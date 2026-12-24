@@ -9,7 +9,7 @@ import { subsidiaryAwareHeaders } from "./subsidiaryContext";
 import { getFactures } from "./factureService";
 import { formatCurrency, resolveCompanyCurrency } from "../utils/currency";
 import { getFiscalConfig } from "./fiscalConfigService";
-import { parseAmountFr } from "../utils/invoiceAmounts";
+import { computeInvoiceTotals } from "../utils/crmInvoices";
 
 const LS_KEY = "gie_crm_client_groups";
 export const GROUPS_UPDATED_EVENT = "gie-crm-groups-updated";
@@ -242,9 +242,21 @@ export async function deleteGroup(id) {
   }
 
   const groups = getGroups();
-  const next = groups.filter((g) => Number(g.id) !== Number(id));
-  if (next.length === groups.length) return false;
-  saveGroupsToStorage(next);
+  const target = groups.find((g) => Number(g.id) === Number(id));
+  if (!target) return false;
+  saveGroupsToStorage(groups.filter((g) => g !== target));
+  const all = await mergeAllClientsForInvoice();
+  const { updateClient } = await import("./clientService");
+  for (const client of all) {
+    if (String(client.crmExtended?.other?.groupeClient || "").trim() !== target.slug) continue;
+    const other = { ...(client.crmExtended?.other || {}) };
+    delete other.groupeClient;
+    await updateClient(client.id, {
+      ...client,
+      crmExtended: { ...(client.crmExtended || {}), other },
+    });
+  }
+  notifyClientsUpdated();
   notifyGroupsUpdated();
   return true;
 }
@@ -333,13 +345,37 @@ export async function removeMemberFromGroup(groupId, clientId) {
   return true;
 }
 
+const groupNameKey = (name) =>
+  String(name || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+/**
+ * Import CSV (colonnes name/Nom et status/Statut, comme l'export).
+ * Un groupe dont le nom existe déjà est ignoré.
+ * @returns {Promise<{ created: object[], duplicates: string[], invalid: number }>}
+ */
 export async function importGroups(rows) {
-  if (!Array.isArray(rows) || !rows.length) return [];
+  const list = Array.isArray(rows) ? rows : [];
+  const existing = new Set((await loadGroups()).map((g) => groupNameKey(g.name)));
   const created = [];
-  for (const r of rows) {
-    const name = String(r.name || r.Nom || "").trim();
-    if (!name) continue;
-    const status = r.status || r.Statut || "Actif";
+  const duplicates = [];
+  let invalid = 0;
+  for (const r of list) {
+    const name = String(r.name || r.Nom || r.nom || "").trim();
+    if (!name) {
+      invalid += 1;
+      continue;
+    }
+    const key = groupNameKey(name);
+    if (existing.has(key)) {
+      duplicates.push(name);
+      continue;
+    }
+    existing.add(key);
+    const status = String(r.status || r.Statut || r.statut || "Actif").trim();
     created.push(
       await createGroup({
         name,
@@ -347,7 +383,7 @@ export async function importGroups(rows) {
       }),
     );
   }
-  return created;
+  return { created, duplicates, invalid };
 }
 
 async function memberCountsBySlug() {
@@ -398,22 +434,7 @@ function facturesForMembers(memberIds, memberNames, factures) {
 }
 
 function computeGroupStats(invoices) {
-  let paid = 0;
-  let due = 0;
-  let discount = 0;
-  for (const f of invoices) {
-    const statut = String(f.statut || "").trim();
-    if (statut === "Brouillon" || statut === "Refusée") continue;
-    const amount = parseAmountFr(f.total);
-    const rabais = parseAmountFr(f.rabaisFcfa || "");
-    if (statut === "Payé" || statut === "Payée") {
-      paid += amount;
-      discount += rabais;
-    } else if (statut === "En attente") {
-      due += amount;
-      discount += rabais;
-    }
-  }
+  const { paid, due, discount } = computeInvoiceTotals(invoices);
   return {
     wallet: moneyLabel(0),
     expenses: moneyLabel(paid),
@@ -476,7 +497,7 @@ export async function getGroupDetailForPage(rawId) {
     ]),
     factures,
   ).map((f) => ({
-    id: f.id,
+    ...f,
     facture: f.facture || f.nom || `F-${f.id}`,
     client: f.client || "",
     date: f.date || "",
@@ -512,14 +533,12 @@ export async function getGroupDetailForPage(rawId) {
     }
   }
 
-  const displayId =
-    group.id === 1 ? "32ju76" : `G-${String(group.id).padStart(4, "0")}`;
-
   return {
     ...group,
     documents: groupDocumentsRaw,
     clientCount: members.length,
-    displayId,
+    displayId: `G-${String(group.id).padStart(4, "0")}`,
+    memberClients,
     stats: computeGroupStats(invoices),
     members,
     invoices,

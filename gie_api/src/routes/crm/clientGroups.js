@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   authenticate,
   requireCompanyStaff,
+  requireEnabledCompanyModule,
   requireModuleAccess,
   requireRole,
 } from "../../middleware/auth.js";
@@ -20,7 +21,12 @@ import {
 
 const router = Router();
 
-router.use(authenticate, requireCompanyStaff, requireModuleAccess("crm"));
+router.use(
+  authenticate,
+  requireCompanyStaff,
+  requireEnabledCompanyModule("crm"),
+  requireModuleAccess("crm"),
+);
 
 async function getCompanyId(req, res) {
   try {

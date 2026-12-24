@@ -4,15 +4,20 @@ import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ImagePreviewStub from "../../components/ui/ImagePreviewStub";
 import RowActionsMenu from "../../components/ui/RowActionsMenu";
 import ZebraDataTable from "../../components/ui/ZebraDataTable";
+import EmptyState from "../../components/ui/EmptyState";
 import Badge from "../../components/ui/Badge";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
-import { ActionsDropdown, invoiceActions } from "../../components/OptionAction";
+import { ActionsDropdown } from "../../components/OptionAction";
 import {
   EyeIcon,
   DownloadIcon,
+  PrinterIcon,
   TrashIcon,
 } from "../../components/OptionAction/InvoiceActionIcons";
+import { getFactureById } from "../../services/factureService";
+import { downloadInvoicePdf } from "../../utils/invoicePdf";
+import { INVOICE_STATUT_VARIANT, buildInvoicePreviewState } from "../../utils/crmInvoices";
 import {
   IconWalletExpenses,
   IconTotalDue,
@@ -34,12 +39,12 @@ import CrmDocumentModal from "./CrmDocumentModal";
 import PlusIcon from "../../components/icons/PlusIcon";
 import "../../styles/produits.css";
 
-const INVOICE_STATUT_VARIANT = {
-  Payé: "success",
-  Payée: "success",
-  "En attente": "warning",
-  Refusée: "error",
-};
+/** Gestion des factures (édition, encaissement…) : module Factures. */
+const GROUP_INVOICE_ACTIONS = [
+  { id: "voir", icon: EyeIcon, label: "Voir la facture" },
+  { id: "telecharger", icon: DownloadIcon, label: "Télécharger facture" },
+  { id: "imprimer", icon: PrinterIcon, label: "Imprimer la facture" },
+];
 
 const GROUP_DOCUMENT_ACTIONS = [
   { id: "visualiser", icon: EyeIcon, label: "Visualiser" },
@@ -61,9 +66,7 @@ export default function DetailGroupe() {
   const [menuOpenMemberId, setMenuOpenMemberId] = useState(null);
   const [invoiceRows, setInvoiceRows] = useState([]);
   const [documentRows, setDocumentRows] = useState([]);
-  const [deleteInvoiceRow, setDeleteInvoiceRow] = useState(null);
   const [deleteDocRow, setDeleteDocRow] = useState(null);
-  const [invoiceDeleteSuccessOpen, setInvoiceDeleteSuccessOpen] = useState(false);
   const [docDeleteSuccessOpen, setDocDeleteSuccessOpen] = useState(false);
   const [memberDeleteOpen, setMemberDeleteOpen] = useState(false);
   const [memberDeleteTargetId, setMemberDeleteTargetId] = useState(null);
@@ -112,60 +115,48 @@ export default function DetailGroupe() {
     }
   }, [group]);
 
-  const invoicePreviewRowsFor = useCallback((row) => {
-    const totalRaw = String(row.total ?? "").replace(/\s*FCFA/gi, "").trim();
-    return [
-      {
-        id: row.id,
-        nom: row.facture,
-        quantite: "1",
-        prixUnitaire: "",
-        tva: "",
-        montantHT: totalRaw || row.total,
-      },
-    ];
-  }, []);
+  const memberClientFor = useCallback(
+    (facture) => {
+      const members = group?.memberClients || [];
+      if (facture.clientId != null) {
+        const byId = members.find((c) => String(c.id) === String(facture.clientId));
+        if (byId) return byId;
+      }
+      const name = String(facture.client || "").trim().toLowerCase();
+      return (
+        members.find((c) =>
+          [c.nom, c.crmExtended?.billing?.contactName, c.crmExtended?.billing?.entreprise].some(
+            (n) => String(n || "").trim().toLowerCase() === name,
+          ),
+        ) || null
+      );
+    },
+    [group?.memberClients],
+  );
 
   const handleGroupInvoiceAction = useCallback(
-    (actionId, item) => {
-      const clientName = group?.name || "";
-      switch (actionId) {
-        case "voir":
+    async (actionId, item) => {
+      try {
+        const detail = await getFactureById(item.id);
+        if (!detail) {
+          window.alert("Facture introuvable.");
+          return;
+        }
+        const client = memberClientFor(item);
+        if (actionId === "voir") {
           navigate("/admin/gestion-factures/factures/visualiser", {
-            state: {
-              clientName,
-              rows: invoicePreviewRowsFor(item),
-              description: `Facture du groupe — ${item.facture} — ${item.statut}`,
-            },
+            state: await buildInvoicePreviewState(detail, item, client),
           });
-          break;
-        case "telecharger":
-          window.alert(`Téléchargement PDF (démo) : ${item.facture}`);
-          break;
-        case "imprimer":
-          window.alert(`Impression (démo) : ${item.facture}`);
-          break;
-        case "editer":
-          navigate("/admin/gestion-factures/factures/nouvelle", {
-            state: {
-              editInvoice: {
-                factureId: item.id,
-                clientName,
-                selectedClient: null,
-                rows: invoicePreviewRowsFor(item),
-                description: `Facture du groupe — ${item.facture}`,
-              },
-            },
-          });
-          break;
-        case "supprimer":
-          setDeleteInvoiceRow(item);
-          break;
-        default:
-          window.alert(`Action « ${actionId} » : à brancher sur l’API (facture groupe démo).`);
+        } else if (actionId === "telecharger") {
+          await downloadInvoicePdf(detail, client);
+        } else if (actionId === "imprimer") {
+          await downloadInvoicePdf(detail, client, { mode: "print" });
+        }
+      } catch (e) {
+        window.alert(e?.message || "Action impossible sur cette facture.");
       }
     },
-    [group?.name, navigate, invoicePreviewRowsFor]
+    [memberClientFor, navigate],
   );
 
   const handleDocumentAction = useCallback((actionId, doc) => {
@@ -214,7 +205,7 @@ export default function DetailGroupe() {
         render: (row) => (
           <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
             <ActionsDropdown
-              actions={invoiceActions}
+              actions={GROUP_INVOICE_ACTIONS}
               item={row}
               onAction={handleGroupInvoiceAction}
               align="right"
@@ -351,20 +342,6 @@ export default function DetailGroupe() {
   return (
     <div className="crm-detail-client">
       <ConfirmDangerModal
-        open={!!deleteInvoiceRow}
-        onCancel={() => setDeleteInvoiceRow(null)}
-        onConfirm={() => {
-          if (deleteInvoiceRow) {
-            setInvoiceRows((prev) => prev.filter((r) => r.id !== deleteInvoiceRow.id));
-            setInvoiceDeleteSuccessOpen(true);
-          }
-          setDeleteInvoiceRow(null);
-        }}
-        ariaLabel="Supprimer la facture"
-        subjectType="facture"
-        message={`La facture ${deleteInvoiceRow?.facture ?? ""} sera retirée de la liste. Cette action est irréversible.`}
-      />
-      <ConfirmDangerModal
         open={!!deleteDocRow}
         onCancel={() => setDeleteDocRow(null)}
         onConfirm={async () => {
@@ -382,11 +359,6 @@ export default function DetailGroupe() {
         ariaLabel="Supprimer le document"
         subjectType="document"
         message={`Supprimer « ${deleteDocRow?.name ?? ""} » ? Cette action est irréversible.`}
-      />
-      <SuccessFeedbackModal
-        open={invoiceDeleteSuccessOpen}
-        onClose={() => setInvoiceDeleteSuccessOpen(false)}
-        ariaLabel="Suppression facture réussie"
       />
       <SuccessFeedbackModal
         open={docDeleteSuccessOpen}
@@ -606,9 +578,12 @@ export default function DetailGroupe() {
               {group.members?.length ? (
                 <ZebraDataTable columns={memberColumns} rows={group.members} getRowKey={(r) => r.id} />
               ) : (
-                <p className="crm-detail-empty">
-                  Aucun membre dans ce groupe pour le moment. Ajoutez un client existant ci-dessus.
-                </p>
+                <EmptyState
+                  compact
+                  icon="users"
+                  title="Aucun membre"
+                  hint="Ce groupe ne contient encore aucun client. Ajoutez un client existant avec le bouton ci-dessus."
+                />
               )}
             </div>
           )}
@@ -618,7 +593,12 @@ export default function DetailGroupe() {
               {invoiceRows.length ? (
                 <ZebraDataTable columns={invoiceColumns} rows={invoiceRows} getRowKey={(r) => r.id} />
               ) : (
-                <p className="crm-detail-empty">Aucune facture liée à ce groupe pour le moment.</p>
+                <EmptyState
+                  compact
+                  icon="invoice"
+                  title="Aucune facture"
+                  hint="Les factures des clients de ce groupe apparaîtront ici."
+                />
               )}
             </div>
           )}
@@ -644,7 +624,12 @@ export default function DetailGroupe() {
               {documentRows.length ? (
                 <ZebraDataTable columns={dossierColumns} rows={documentRows} getRowKey={(r) => r.id} />
               ) : (
-                <p className="crm-detail-empty">Aucun document enregistré pour ce groupe.</p>
+                <EmptyState
+                  compact
+                  icon="folder"
+                  title="Aucun document"
+                  hint="Les documents partagés avec ce groupe seront regroupés ici."
+                />
               )}
             </div>
           )}

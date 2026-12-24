@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   authenticate,
   requireCompanyStaff,
+  requireEnabledCompanyModule,
   requireModuleAccess,
   requireRole,
 } from "../../middleware/auth.js";
@@ -40,7 +41,11 @@ async function getCompanyId(req, res) {
  * second middleware optionnel — en pratique company_admin a tous les modules.
  */
 const readCrm = requireModuleAccess("crm", { openRead: true });
-const writeCrm = [requireModuleAccess("crm"), requireRole(...COMPANY_MANAGER_ROLES)];
+const writeCrm = [
+  requireEnabledCompanyModule("crm"),
+  requireModuleAccess("crm"),
+  requireRole(...COMPANY_MANAGER_ROLES),
+];
 
 /**
  * @openapi
@@ -101,8 +106,17 @@ router.post("/batch", ...writeCrm, async (req, res) => {
       ? req.body.clients
       : [];
   try {
-    const created = await createClientsBatch(companyId, items);
-    return res.status(201).json(created);
+    const bilan = await createClientsBatch(companyId, items);
+    // Une synchro Quitus par client peut être longue : elle ne bloque pas
+    // l'import, et les échecs rejouables partent en file d'attente.
+    if (bilan.created.length) {
+      void (async () => {
+        for (const client of bilan.created) {
+          await synchroniserTiersQuitus(companyId, client, "enregistrer");
+        }
+      })();
+    }
+    return res.status(201).json(bilan);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

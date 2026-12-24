@@ -10,6 +10,7 @@ import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SuccessFeedbackModal from "../../components/ui/SuccessFeedbackModal";
 import SurfaceModal from "../../components/ui/SurfaceModal";
 import RhListFilterToggle from "../../components/features/ressources-humaines/RhListFilterToggle";
+import EmptyState, { ListSkeleton } from "../../components/ui/EmptyState";
 import {
   listTickets,
   createTicket,
@@ -22,7 +23,7 @@ import "../../styles/produits.css";
 
 const STATUS_VARIANT = {
   Ouvert: "warning",
-  "En cours": "default",
+  "En cours": "info",
   Résolu: "success",
   Fermé: "default",
 };
@@ -51,7 +52,9 @@ export default function TicketsAssistance() {
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [recherche, setRecherche] = useState("");
   const [filtreStatut, setFiltreStatut] = useState("");
+  const [filtrePriorite, setFiltrePriorite] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -64,7 +67,8 @@ export default function TicketsAssistance() {
   const reload = useCallback(() => {
     listTickets()
       .then(setItems)
-      .catch(() => setItems([]));
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -89,8 +93,16 @@ export default function TicketsAssistance() {
       );
     }
     if (filtreStatut) list = list.filter((t) => t.status === filtreStatut);
+    if (filtrePriorite) list = list.filter((t) => t.priority === filtrePriorite);
     return list;
-  }, [items, recherche, filtreStatut]);
+  }, [items, recherche, filtreStatut, filtrePriorite]);
+
+  const activeFilters = [recherche.trim(), filtreStatut, filtrePriorite].filter(Boolean).length;
+  const resetFilters = () => {
+    setRecherche("");
+    setFiltreStatut("");
+    setFiltrePriorite("");
+  };
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / perPage));
   const paginated = useMemo(() => {
@@ -100,7 +112,7 @@ export default function TicketsAssistance() {
 
   useEffect(() => {
     setPage(1);
-  }, [recherche, filtreStatut]);
+  }, [recherche, filtreStatut, filtrePriorite]);
 
   const selected = useMemo(
     () => items.find((t) => String(t.id) === String(selectedId)) || null,
@@ -405,6 +417,7 @@ export default function TicketsAssistance() {
             open={filtersOpen}
             onToggle={() => setFiltersOpen((o) => !o)}
             controlsId="crm-tickets-filters"
+            activeCount={activeFilters}
           />
         }
         actions={
@@ -441,16 +454,56 @@ export default function TicketsAssistance() {
               <option value="Fermé">Fermé</option>
             </select>
           </label>
+          <label className="rh-list-filter">
+            <span>Priorité</span>
+            <select
+              className="crm-select"
+              value={filtrePriorite}
+              onChange={(e) => setFiltrePriorite(e.target.value)}
+            >
+              <option value="">Toutes</option>
+              <option value="Basse">Basse</option>
+              <option value="Normale">Normale</option>
+              <option value="Haute">Haute</option>
+              <option value="Urgente">Urgente</option>
+            </select>
+          </label>
+          <div className="rh-list-filter-reset">
+            <button type="button" className="btn-outline" onClick={resetFilters} disabled={!activeFilters}>
+              Réinitialiser
+            </button>
+          </div>
         </div>
       ) : null}
 
-      {filtered.length ? (
+      {loading ? (
+        <ListSkeleton />
+      ) : filtered.length ? (
         <>
           <ZebraDataTable columns={columns} rows={paginated} getRowKey={(r) => r.id} />
-          <TablePagination page={page} pageCount={pageCount} onPageChange={setPage} />
+          <TablePagination
+            page={page}
+            pageCount={pageCount}
+            totalItems={filtered.length}
+            perPage={perPage}
+            onPageChange={setPage}
+            formatRange={(from, to, total) => `Affichage ${from} - ${to} sur ${total} tickets`}
+          />
         </>
       ) : (
-        <p className="crm-detail-empty">Aucun ticket pour le moment.</p>
+        <EmptyState
+          icon="ticket"
+          filtered={items.length > 0}
+          onResetFilters={resetFilters}
+          title="Aucun ticket d'assistance"
+          hint="Les demandes de vos clients apparaîtront ici. Créez un ticket pour suivre une demande de son ouverture à sa résolution."
+          actions={
+            <button type="button" className="btn-primary" onClick={openCreate}>
+              <PlusIcon />
+              <span>Nouveau ticket</span>
+            </button>
+          }
+        />
       )}
     </div>
   );

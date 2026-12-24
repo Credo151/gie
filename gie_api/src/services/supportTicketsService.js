@@ -75,8 +75,19 @@ function normalizePayload(payload = {}, existing = {}) {
   };
 }
 
+/** Le client doit appartenir à l'entreprise ; son nom fait foi. */
+async function resolveTicketClient(companyId, fields) {
+  if (fields.clientId == null) return fields;
+  const client = await one(
+    `SELECT nom FROM clients WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
+    [fields.clientId, companyId],
+  );
+  if (!client) throw httpError(400, "Client introuvable pour cette entreprise");
+  return { ...fields, clientName: client.nom || fields.clientName };
+}
+
 export async function createTicket(companyId, payload = {}) {
-  const fields = normalizePayload(payload);
+  const fields = await resolveTicketClient(companyId, normalizePayload(payload));
   if (!fields.subject) throw httpError(400, "Le sujet du ticket est requis");
 
   const { id } = await run(
@@ -102,7 +113,10 @@ export async function updateTicket(id, companyId, payload = {}) {
   const existing = await getTicketById(ticketId, companyId);
   if (!existing) throw httpError(404, "Ticket introuvable");
 
-  const fields = normalizePayload(payload, existing);
+  let fields = normalizePayload(payload, existing);
+  if (fields.clientId !== existing.clientId) {
+    fields = await resolveTicketClient(companyId, fields);
+  }
   if (!fields.subject) throw httpError(400, "Le sujet du ticket est requis");
 
   await run(

@@ -84,6 +84,15 @@ function billingToShippingCore(b) {
   };
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Indicatif + numéro ; vide si aucun numéro n'est saisi (l'indicatif seul n'est pas un téléphone). */
+function joinPhone(phoneCountry, phone) {
+  const number = String(phone || "").trim();
+  if (!number) return "";
+  return [phoneCountry, number].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+}
+
 function parseTelephone(telephone) {
   const t = (telephone || "").replace(/\s+/g, " ").trim();
   for (const code of DIAL_CODES_DESC) {
@@ -207,6 +216,7 @@ export default function NouveauClient() {
   const [editBase, setEditBase] = useState(null);
   const [editLoadError, setEditLoadError] = useState(false);
   const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [groupOptions, setGroupOptions] = useState([]);
 
   useEffect(() => {
@@ -275,10 +285,12 @@ export default function NouveauClient() {
   };
 
   const handleSaveClient = async () => {
+    if (saving) return;
     const contactName = (billing.nom || "").trim();
     const email = (billing.email || "").trim();
     const phone = (billing.phone || "").trim();
     const address = (billing.address || "").trim();
+    const shipEmail = (shipping.email || "").trim();
 
     if (!contactName) {
       setFormError("Le nom du contact est requis.");
@@ -290,9 +302,24 @@ export default function NouveauClient() {
       setTab(0);
       return;
     }
+    if (email && !EMAIL_RE.test(email)) {
+      setFormError(`Adresse e-mail invalide : ${email}`);
+      setTab(0);
+      return;
+    }
+    if (phone && phone.replace(/\D/g, "").length < 6) {
+      setFormError("Le numéro de téléphone semble incomplet.");
+      setTab(0);
+      return;
+    }
     if (!address) {
       setFormError("L'adresse de facturation est requise pour les factures.");
       setTab(0);
+      return;
+    }
+    if (shipEmail && !EMAIL_RE.test(shipEmail)) {
+      setFormError(`Adresse e-mail de livraison invalide : ${shipEmail}`);
+      setTab(1);
       return;
     }
     setFormError("");
@@ -303,16 +330,8 @@ export default function NouveauClient() {
     const adresse = [billing.address, billing.ville, billing.region, paysFacturation]
       .filter(Boolean)
       .join(", ");
-    const telephone = [billing.phoneCountry, billing.phone]
-      .filter(Boolean)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
-    const shipPhone = [shipping.phoneCountry, shipping.phone]
-      .filter(Boolean)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
+    const telephone = joinPhone(billing.phoneCountry, billing.phone);
+    const shipPhone = joinPhone(shipping.phoneCountry, shipping.phone);
 
     const defaultStats = { wallet: "—", expenses: "—", totalDue: "—", discount: "—" };
     const baseEx =
@@ -358,6 +377,7 @@ export default function NouveauClient() {
       documents: Array.isArray(baseEx.documents) ? baseEx.documents : [],
     };
 
+    setSaving(true);
     try {
       if (isEdit) {
         if (!editBase) return;
@@ -389,7 +409,9 @@ export default function NouveauClient() {
       });
       navigate("/admin/crm/clients", { state: { clientCreated: true } });
     } catch (e) {
-      window.alert(e?.message || "Impossible d'enregistrer le client.");
+      setFormError(e?.message || "Impossible d'enregistrer le client.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -775,6 +797,8 @@ export default function NouveauClient() {
           <button
             type="button"
             className="crm-btn-next"
+            disabled={saving}
+            aria-busy={saving}
             onClick={() => {
               if (isLast) {
                 void handleSaveClient();
@@ -783,7 +807,13 @@ export default function NouveauClient() {
               setTab((t) => Math.min(TABS.length - 1, t + 1));
             }}
           >
-            {isLast ? (isEdit ? "Enregistrer les modifications" : "Ajouter le client") : "Suivant"}
+            {isLast
+              ? saving
+                ? "Enregistrement…"
+                : isEdit
+                  ? "Enregistrer les modifications"
+                  : "Ajouter le client"
+              : "Suivant"}
           </button>
         </div>
       </div>

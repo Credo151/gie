@@ -4,14 +4,19 @@ import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ImagePreviewStub from "../../components/ui/ImagePreviewStub";
 import RowActionsMenu from "../../components/ui/RowActionsMenu";
 import ZebraDataTable from "../../components/ui/ZebraDataTable";
+import EmptyState from "../../components/ui/EmptyState";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import Badge from "../../components/ui/Badge";
 import {
   deleteClient,
   getClientById,
-  getEntrepots,
   updateClient,
 } from "../../services/clientService";
+import {
+  INVOICE_STATUT_VARIANT,
+  buildInvoicePreviewState,
+  computeInvoiceTotals,
+} from "../../utils/crmInvoices";
 import {
   CLIENTS_UPDATED_EVENT,
   getClientDisplayContactName,
@@ -22,7 +27,6 @@ import {
   formatClientMatricule,
   resolveBillingCountryIso2,
 } from "../../utils/countryIso";
-import { parseAmountFr } from "../../utils/invoiceAmounts";
 import { formatCurrency, resolveCompanyCurrency } from "../../utils/currency";
 import { getFiscalConfig } from "../../services/fiscalConfigService";
 import {
@@ -51,14 +55,6 @@ const DETAIL_TABS = [
   { id: "invoices", label: "Les factures" },
   { id: "dossier", label: "Dossier rattaché" },
 ];
-
-const INVOICE_STATUT_VARIANT = {
-  Payé: "success",
-  Payée: "success",
-  "En attente": "warning",
-  Brouillon: "default",
-  Refusée: "error",
-};
 
 /** Factures liées au client (clientId prioritaire, sinon rapprochement par nom). */
 function facturesForClient(client, list) {
@@ -168,45 +164,16 @@ export default function DetailClient() {
     [client, factures],
   );
 
-  const invoiceStats = useMemo(() => {
-    let paid = 0;
-    let due = 0;
-    let discount = 0;
-    for (const f of linkedInvoices) {
-      const statut = String(f.statut || "").trim();
-      const isPaid = statut === "Payé" || statut === "Payée";
-      const isPending = statut === "En attente";
-      const isDraft = statut === "Brouillon";
-      const isRefused = statut === "Refusée";
-
-      if (isDraft || isRefused) continue;
-
-      const amount = parseAmountFr(
-        String(f.total || "").replace(/[^\d\s,.-]/g, ""),
-      );
-      const rabais = parseAmountFr(f.rabaisFcfa || "");
-
-      if (isPaid) {
-        paid += amount;
-        discount += rabais;
-      } else if (isPending) {
-        due += amount;
-        discount += rabais;
-      }
-    }
+  const stats = useMemo(() => {
+    const { paid, due, discount } = computeInvoiceTotals(linkedInvoices);
     return {
       /** Pas encore de portefeuille crédit : solde à 0 tant que non alimenté. */
       wallet: moneyLabel(0),
-      /** Montants déjà réglés par le client. */
       expenses: moneyLabel(paid),
-      /** Uniquement factures émises en attente de paiement. */
       totalDue: moneyLabel(due),
-      /** Remises des factures émises (en attente + payées). */
       discount: moneyLabel(discount),
     };
   }, [linkedInvoices]);
-
-  const stats = invoiceStats;
 
   const headerMatricule = useMemo(() => {
     if (!client) return "—";
@@ -217,32 +184,15 @@ export default function DetailClient() {
     async (facture) => {
       try {
         const detail = await getFactureById(facture.id);
-        if (!detail) return;
-        let entrepotLabel = "";
-        if (client?.entrepotId) {
-          try {
-            const ents = await getEntrepots();
-            entrepotLabel =
-              ents.find((e) => e.id === client.entrepotId)?.label ?? "";
-          } catch {
-            entrepotLabel = "";
-          }
+        if (!detail) {
+          window.alert("Facture introuvable.");
+          return;
         }
         navigate("/admin/gestion-factures/factures/visualiser", {
-          state: {
-            factureId: detail.id,
-            clientName: detail.client || facture.client,
-            selectedClient: client,
-            entrepotLabel,
-            rows: detail.lignes,
-            description: detail.description || "",
-            codePromo: detail.codePromo || "",
-            rabaisFcfa: detail.rabaisFcfa || "",
-            paiement: detail.paiement || null,
-          },
+          state: await buildInvoicePreviewState(detail, facture, client),
         });
       } catch (e) {
-        console.error(e);
+        window.alert(e?.message || "Impossible d'ouvrir la facture.");
       }
     },
     [client, navigate],
@@ -487,12 +437,23 @@ export default function DetailClient() {
                   navigate(`/admin/crm/clients/${client.id}/modifier`);
                   return;
                 }
-                if (key === "mail" && client.email) {
+                if (key === "mail") {
+                  setMenuOpen(false);
+                  if (!client.email) {
+                    window.alert("Ce client n'a pas d'adresse e-mail.");
+                    return;
+                  }
                   window.location.href = `mailto:${encodeURIComponent(client.email)}`;
                   return;
                 }
                 if (key === "sms") {
-                  window.alert(`SMS (à brancher) : ${client.telephone || "—"}`);
+                  setMenuOpen(false);
+                  const tel = String(client.telephone || "").replace(/[^\d+]/g, "");
+                  if (!tel) {
+                    window.alert("Ce client n'a pas de numéro de téléphone.");
+                    return;
+                  }
+                  window.location.href = `sms:${tel}`;
                 }
               }}
             />
@@ -587,7 +548,12 @@ export default function DetailClient() {
                   {ship.email ? <Kv label="E-mail" value={ship.email} /> : null}
                 </>
               ) : (
-                <p className="crm-detail-empty">Aucune adresse de livraison distincte enregistrée.</p>
+                <EmptyState
+                  compact
+                  icon="truck"
+                  title="Aucune adresse de livraison"
+                  hint="Les livraisons se font à l'adresse principale du client. Modifiez la fiche pour en ajouter une distincte."
+                />
               )}
             </div>
           )}
@@ -597,7 +563,12 @@ export default function DetailClient() {
               {linkedInvoices.length ? (
                 <ZebraDataTable columns={invoiceColumns} rows={linkedInvoices} getRowKey={(r) => r.id} />
               ) : (
-                <p className="crm-detail-empty">Aucune facture liée à ce client pour le moment.</p>
+                <EmptyState
+                  compact
+                  icon="invoice"
+                  title="Aucune facture"
+                  hint="Les factures émises pour ce client apparaîtront ici avec leur statut de paiement."
+                />
               )}
             </div>
           )}
@@ -617,7 +588,12 @@ export default function DetailClient() {
               {dossierRows.length ? (
                 <ZebraDataTable columns={dossierColumns} rows={dossierRows} getRowKey={(r) => r.id} />
               ) : (
-                <p className="crm-detail-empty">Aucun document enregistré pour ce client.</p>
+                <EmptyState
+                  compact
+                  icon="folder"
+                  title="Aucun document"
+                  hint="Contrats, devis et pièces justificatives liés à ce client seront regroupés ici."
+                />
               )}
             </div>
           )}

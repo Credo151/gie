@@ -35,6 +35,12 @@ export function mapClientRow(row) {
   return client;
 }
 
+/** Un indicatif seul (« +229 ») n'est pas un numéro. */
+function normalizeTelephone(raw) {
+  const value = String(raw ?? "").trim();
+  return value.replace(/\D/g, "").length >= 6 ? value : "";
+}
+
 function normalizePayload(payload = {}, existing = {}) {
   const crmExtended =
     payload.crmExtended !== undefined
@@ -46,9 +52,9 @@ function normalizePayload(payload = {}, existing = {}) {
     adresse: String(
       payload.adresse ?? payload.address ?? existing.adresse ?? "",
     ).trim(),
-    telephone: String(
-      payload.telephone ?? payload.phone ?? payload.tel ?? existing.telephone ?? "",
-    ).trim(),
+    telephone: normalizeTelephone(
+      payload.telephone ?? payload.phone ?? payload.tel ?? existing.telephone,
+    ),
     email: String(payload.email ?? payload.mail ?? existing.email ?? "").trim(),
     entrepotId: String(
       payload.entrepotId ??
@@ -99,12 +105,36 @@ export async function getClientById(id, companyId) {
   return mapClientRow(row);
 }
 
+export const CLIENTS_BATCH_MAX = 2000;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Message d'erreur de validation, ou null si la fiche est valide. */
+function validateClientFields(fields, { checkEmailFormat = true } = {}) {
+  if (!fields.nom) return "Le nom du client est requis";
+  if (!fields.email && !fields.telephone) {
+    return "Un e-mail ou un téléphone est requis";
+  }
+  if (checkEmailFormat && fields.email && !EMAIL_RE.test(fields.email)) {
+    return `Adresse e-mail invalide : ${fields.email}`;
+  }
+  return null;
+}
+
+function emailKey(email) {
+  return String(email || "").trim().toLowerCase();
+}
+
+/** Les 8 derniers chiffres : « +229 01 97 00 00 00 » et « 0197000000 » se rejoignent. */
+function phoneKey(telephone) {
+  const digits = String(telephone || "").replace(/\D/g, "");
+  return digits.length >= 8 ? digits.slice(-8) : "";
+}
+
 export async function createClient(companyId, payload) {
   const fields = normalizePayload(payload);
-  if (!fields.nom) throw httpError(400, "Le nom du client est requis");
-  if (!fields.email && !fields.telephone) {
-    throw httpError(400, "Un e-mail ou un téléphone est requis");
-  }
+  const invalid = validateClientFields(fields);
+  if (invalid) throw httpError(400, invalid);
 
   const { id } = await run(
     `INSERT INTO clients (
@@ -118,30 +148,82 @@ export async function createClient(companyId, payload) {
   return getClientById(id, companyId);
 }
 
+/**
+ * Import en lot. Une ligne est un doublon si son e-mail ou son téléphone
+ * existe déjà (en base ou plus haut dans le même lot).
+ * @returns {Promise<{ created: object[], duplicates: object[], invalid: object[] }>}
+ */
 export async function createClientsBatch(companyId, items) {
   const list = Array.isArray(items) ? items : [];
-  if (!list.length) return [];
+  if (list.length > CLIENTS_BATCH_MAX) {
+    throw httpError(
+      413,
+      `Import limité à ${CLIENTS_BATCH_MAX} clients par fichier (${list.length} reçus). Découpez le fichier.`,
+    );
+  }
 
-  const created = [];
-  await tx(async (db) => {
-    for (const item of list) {
-      const fields = normalizePayload(item);
-      if (!fields.nom) continue;
-      const result = await db.run(
-        `INSERT INTO clients (
-          company_id, nom, adresse, telephone, email, entrepot_id, avatar_url, crm_extended_json
-        ) VALUES (
-          @companyId, @nom, @adresse, @telephone, @email, @entrepotId, @avatarUrl, @crmExtendedJson
-        )`,
-        clientParams(fields, { companyId }),
-      );
-      created.push(result.id);
+  const existing = await listClients(companyId);
+  const byEmail = new Map();
+  const byPhone = new Map();
+  for (const c of existing) {
+    const e = emailKey(c.email);
+    const p = phoneKey(c.telephone);
+    if (e && !byEmail.has(e)) byEmail.set(e, c.nom);
+    if (p && !byPhone.has(p)) byPhone.set(p, c.nom);
+  }
+
+  const toInsert = [];
+  const duplicates = [];
+  const invalid = [];
+  list.forEach((item, index) => {
+    const fields = normalizePayload(item);
+    const ligne = index + 1;
+    const reason = validateClientFields(fields);
+    if (reason) {
+      invalid.push({ ligne, nom: fields.nom, raison: reason });
+      return;
     }
+    const e = emailKey(fields.email);
+    const p = phoneKey(fields.telephone);
+    const dejaPar =
+      (e && byEmail.has(e) && { champ: "e-mail", valeur: fields.email, nom: byEmail.get(e) }) ||
+      (p && byPhone.has(p) && { champ: "téléphone", valeur: fields.telephone, nom: byPhone.get(p) }) ||
+      null;
+    if (dejaPar) {
+      duplicates.push({
+        ligne,
+        nom: fields.nom,
+        raison: `Même ${dejaPar.champ} (${dejaPar.valeur}) que « ${dejaPar.nom} »`,
+      });
+      return;
+    }
+    if (e) byEmail.set(e, fields.nom);
+    if (p) byPhone.set(p, fields.nom);
+    toInsert.push(fields);
   });
 
-  const all = await listClients(companyId);
-  const idSet = new Set(created.map(Number));
-  return all.filter((c) => idSet.has(Number(c.id)));
+  const createdIds = [];
+  if (toInsert.length) {
+    await tx(async (db) => {
+      for (const fields of toInsert) {
+        const result = await db.run(
+          `INSERT INTO clients (
+            company_id, nom, adresse, telephone, email, entrepot_id, avatar_url, crm_extended_json
+          ) VALUES (
+            @companyId, @nom, @adresse, @telephone, @email, @entrepotId, @avatarUrl, @crmExtendedJson
+          )`,
+          clientParams(fields, { companyId }),
+        );
+        createdIds.push(Number(result.id));
+      }
+    });
+  }
+
+  const idSet = new Set(createdIds);
+  const created = idSet.size
+    ? (await listClients(companyId)).filter((c) => idSet.has(Number(c.id)))
+    : [];
+  return { created, duplicates, invalid };
 }
 
 export async function updateClient(id, companyId, payload) {
@@ -150,10 +232,10 @@ export async function updateClient(id, companyId, payload) {
   if (!existing) throw httpError(404, "Client introuvable");
 
   const fields = normalizePayload(payload, existing);
-  if (!fields.nom) throw httpError(400, "Le nom du client est requis");
-  if (!fields.email && !fields.telephone) {
-    throw httpError(400, "Un e-mail ou un téléphone est requis");
-  }
+  const invalid = validateClientFields(fields, {
+    checkEmailFormat: emailKey(fields.email) !== emailKey(existing.email),
+  });
+  if (invalid) throw httpError(400, invalid);
 
   await run(
     `UPDATE clients SET
