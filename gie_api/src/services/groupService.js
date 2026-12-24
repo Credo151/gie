@@ -402,6 +402,19 @@ export async function createSubsidiaryForHolding(holdingId, payload, audit = {})
     );
   }
 
+  // Siège : filiale rattachée directement au groupe (sans entreprise mère).
+  const attachTo = String(payload?.attachTo || "").trim().toLowerCase();
+  if (attachTo === "group") {
+    return createCompany(
+      {
+        ...basePayload,
+        companyType: SUBSIDIARY,
+        parentId: holdingId,
+      },
+      audit,
+    );
+  }
+
   // Siège : filiale rattachée à une mère (GIE ou catalogue SAS / PROPERTIES).
   if (!payload?.motherId && payload?.motherId !== 0) {
     const err = new Error(

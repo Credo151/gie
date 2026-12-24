@@ -40,6 +40,7 @@ const EMPTY_FORM = {
   adminFullName: "",
   documents: {},
   motherId: "",
+  attachTo: "mother",
 };
 
 /** @typedef {'mother' | 'subsidiary'} EntityKind */
@@ -88,6 +89,8 @@ export default function NouvelleFilialeRh() {
 
   const creerMere = estSiegeGroupe && kind === "mother";
   const entityLabel = creerMere ? "entreprise mère" : "filiale";
+  const rattacheeAuGroupe =
+    estSiegeGroupe && !creerMere && form.attachTo === "group";
 
   const devise = useMemo(
     () => getDeviseForPays(form.country) || "",
@@ -115,7 +118,7 @@ export default function NouvelleFilialeRh() {
       setError("Sélectionnez le pays de la filiale.");
       return;
     }
-    if (estSiegeGroupe && !creerMere && !form.motherId) {
+    if (estSiegeGroupe && !creerMere && !rattacheeAuGroupe && !form.motherId) {
       setError("Choisissez l’entreprise mère de rattachement.");
       return;
     }
@@ -137,7 +140,9 @@ export default function NouvelleFilialeRh() {
     try {
       const result = await createSubsidiary({
         kind: creerMere ? "mother" : "subsidiary",
-        motherId: creerMere ? undefined : form.motherId || undefined,
+        attachTo: creerMere ? undefined : rattacheeAuGroupe ? "group" : "mother",
+        motherId:
+          creerMere || rattacheeAuGroupe ? undefined : form.motherId || undefined,
         name: form.name.trim(),
         country: form.country.trim(),
         city: form.city.trim(),
@@ -211,9 +216,18 @@ export default function NouvelleFilialeRh() {
           </>
         ) : (
           <>
-            Ajoutez une filiale rattachée à une entreprise mère de{" "}
-            <strong>{groupeNom}</strong>. Le pays fixe la devise et le modèle de
-            fiche de paie.
+            {rattacheeAuGroupe ? (
+              <>
+                Ajoutez une filiale rattachée directement au groupe{" "}
+                <strong>{groupeNom}</strong>
+              </>
+            ) : (
+              <>
+                Ajoutez une filiale rattachée à une entreprise mère de{" "}
+                <strong>{groupeNom}</strong>
+              </>
+            )}
+            . Le pays fixe la devise et le modèle de fiche de paie.
           </>
         )}
       </p>
@@ -278,6 +292,23 @@ export default function NouvelleFilialeRh() {
 
           <div className="rh-group-form__grid">
             {estSiegeGroupe && !creerMere ? (
+              <label className="rh-group-form__field rh-group-form__field--full">
+                <span>Rattachement</span>
+                <select
+                  className="crm-select"
+                  value={form.attachTo}
+                  onChange={(e) => {
+                    setField("attachTo", e.target.value);
+                    if (e.target.value === "group") setField("motherId", "");
+                  }}
+                >
+                  <option value="mother">À une entreprise mère</option>
+                  <option value="group">Directement au groupe ({groupeNom})</option>
+                </select>
+              </label>
+            ) : null}
+
+            {estSiegeGroupe && !creerMere && !rattacheeAuGroupe ? (
               <label className="rh-group-form__field rh-group-form__field--full">
                 <span>
                   Entreprise mère <em aria-hidden>*</em>
