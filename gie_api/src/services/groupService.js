@@ -25,7 +25,7 @@ import { suggestMatriculePrefix } from "../utils/matricule.js";
 import { logActivity } from "./activityService.js";
 import { requestSubsidiaryAdminEmailChange } from "./accountEmailService.js";
 import { countEmployees, getEmployeeUsage } from "./headcountService.js";
-import { compactTelephone } from "./quitusClient.js";
+import { compactTelephone, emailDisponibleQuitus } from "./quitusClient.js";
 import { transmettreDemandeQuitus } from "./quitusTiersSync.js";
 import {
   ensureCompanySettings,
@@ -575,6 +575,26 @@ async function creerEntiteGroupe(holdingId, payload, audit = {}) {
     payload?.isMother === true;
 
   const parentHasQuitus = Boolean(root?.withQuitus);
+  if (parentHasQuitus) {
+    const adminEmail = String(payload?.adminEmail || "").trim().toLowerCase();
+    if (adminEmail) {
+      const disponible = await emailDisponibleQuitus(adminEmail);
+      if (disponible === false) {
+        const err = new Error(
+          "Cet e-mail a déjà un compte Quitus : choisissez un autre e-mail.",
+        );
+        err.status = 422;
+        throw err;
+      }
+      if (disponible === null) {
+        const err = new Error(
+          "Quitus est injoignable : la création n'a pas été effectuée. Réessayez plus tard.",
+        );
+        err.status = 503;
+        throw err;
+      }
+    }
+  }
   const parentModules = await getEnabledModuleKeys(holdingId);
   let modules = payload.modules;
   if (!Array.isArray(modules) || modules.length === 0) {

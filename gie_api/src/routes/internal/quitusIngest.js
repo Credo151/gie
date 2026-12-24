@@ -6,6 +6,7 @@
 import { Router } from "express";
 import { config } from "../../config.js";
 import { createApplicationFromQuitus } from "../../services/applicationsService.js";
+import { creerEntiteAutoApprouvee, emailDisponibleGie } from "../../services/quitusAutoApproveService.js";
 import {
   archiveCompaniesByQuitusIds,
   getCompanyQuitusLink,
@@ -56,11 +57,36 @@ function requireIngestSecret(req, res, next) {
  */
 router.post("/applications", requireIngestSecret, async (req, res) => {
   try {
+    // Mère / filiale créée côté Quitus : créée tout de suite sous son parent, sans file « En examen ».
+    if (req.body?.autoApprove === true) {
+      const result = await creerEntiteAutoApprouvee(req.body || {}, {
+        actorName: "Quitus",
+        ipAddress: req.ip,
+      });
+      return res.status(result.etat === "creee" ? 201 : 200).json(result);
+    }
     const result = await createApplicationFromQuitus(req.body || {}, {
       actorName: "Quitus",
       ipAddress: req.ip,
     });
     return res.status(result.created ? 201 : 200).json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message, code: err.code || null });
+  }
+});
+
+/**
+ * Quitus → GIE : vérification préalable avant de créer une mère / filiale côté Quitus.
+ * Lecture seule. `disponible: false` = e-mail déjà lié à une autre entreprise GIE.
+ */
+router.get("/email-disponible", requireIngestSecret, async (req, res) => {
+  try {
+    const email = String(req.query?.email || "").trim().toLowerCase();
+    if (!email) {
+      return res.status(400).json({ message: "email requis" });
+    }
+    const disponible = await emailDisponibleGie(email);
+    return res.json({ email, disponible });
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

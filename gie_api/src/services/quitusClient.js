@@ -312,6 +312,34 @@ export async function retirerTiersQuitus({ quitusSocieteId, gieId }) {
 }
 
 /**
+ * GIE → Quitus : vérification préalable (lecture seule) avant de créer une mère ou une filiale.
+ * Retourne true si l'e-mail est libre côté Quitus, false s'il a déjà un compte actif,
+ * ou null si Quitus est injoignable / en erreur.
+ */
+export async function emailDisponibleQuitus(email) {
+  const propre = texte(email).toLowerCase();
+  if (!propre) return false;
+  if (!config.quitus.apiUrl || !config.quitusIngestSecret) {
+    return null;
+  }
+  try {
+    const url = `${config.quitus.apiUrl}/api/plateforme/internal/gie/email-disponible?email=${encodeURIComponent(propre)}`;
+    const res = await fetch(url, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        [INGEST_HEADER]: config.quitusIngestSecret,
+      },
+    });
+    if (!res.ok) return null;
+    const body = await res.json().catch(() => null);
+    return typeof body?.disponible === "boolean" ? body.disponible : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * GIE → Quitus : demande « Quitus + GIE » après approbation côté GIE.
  * Quitus la place dans sa file d'inscriptions ; la société est reliée (lien) à l'approbation Quitus.
  * Réponse : { etat: "creee" | "deja_connue", demandeId }.
