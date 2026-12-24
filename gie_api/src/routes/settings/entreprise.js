@@ -7,9 +7,12 @@ import {
 } from "../../middleware/auth.js";
 import { COMPANY_ADMIN_ROLES, COMPANY_STAFF_ROLES } from "../../constants/roles.js";
 import { requestEmployeeCountChange } from "../../services/employeeCountService.js";
-import { requireResolvedCompanyId } from "../../utils/companyScope.js";
+import { isHoldingAdmin, requireResolvedCompanyId } from "../../utils/companyScope.js";
+import { many } from "../../db/client.js";
+import { getGroupOverview } from "../../services/groupService.js";
 import {
   assertCompanyActive,
+  getCompanyById,
   getCompanyQuitusLink,
   syncModulesFromQuitusGie,
 } from "../../services/companiesService.js";
@@ -307,7 +310,7 @@ router.get("/module-requests", async (req, res) => {
   }
 });
 
-/** Demande de modules complémentaires (GIE seul). Réservée aux responsables de l'entreprise. */
+/** Demande de modules complémentaires (transmise à Quitus si l'offre l'inclut). Réservée aux responsables. */
 router.post("/module-requests", requireRole(...COMPANY_ADMIN_ROLES), async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
@@ -452,6 +455,55 @@ router.delete("/types-conges/:id", requireRole(...COMPANY_STAFF_ROLES), async (r
   if (companyId == null) return undefined;
   try {
     return res.json(await deleteLeaveType(companyId, req.params.id));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * Adresses à afficher sur la carte : l'entreprise courante et, pour un siège ou une mère,
+ * ses entreprises mères et filiales.
+ */
+router.get("/locations", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    const self = await getCompanyById(companyId);
+    const entities = [
+      { id: companyId, name: self?.name || "", companyType: self?.companyType || "standalone", status: self?.status || "active", motherName: "" },
+    ];
+    if (Number(req.user.companyId) === Number(companyId) && (await isHoldingAdmin(req.user))) {
+      const overview = await getGroupOverview(companyId);
+      for (const mere of overview.mothers || []) {
+        if (mere.id) entities.push({ ...mere, motherName: "" });
+      }
+      for (const sub of overview.subsidiaries || []) entities.push(sub);
+    }
+
+    const ids = entities.map((e) => Number(e.id));
+    const rows = await many(
+      `SELECT * FROM company_settings WHERE company_id IN (${ids.map(() => "?").join(", ")})`,
+      ids,
+    );
+    const byId = new Map(rows.map((row) => [Number(row.company_id), row]));
+
+    return res.json(
+      entities.map((e) => {
+        const s = byId.get(Number(e.id)) || {};
+        return {
+          id: e.id,
+          name: s.company_name || e.name || "",
+          companyType: e.companyType || "standalone",
+          status: e.status || "active",
+          motherName: e.motherName || "",
+          country: s.country || e.country || "",
+          city: s.city || "",
+          address: s.address || "",
+          phone: s.company_phone || s.phone || "",
+          isCurrent: Number(e.id) === Number(companyId),
+        };
+      }),
+    );
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

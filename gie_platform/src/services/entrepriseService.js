@@ -229,6 +229,35 @@ export async function getEntrepriseSettings({ scoped = false } = {}) {
   return res.json();
 }
 
+/**
+ * Entreprise courante et, pour un siège / une mère, ses entités du groupe, avec leur adresse.
+ * @returns {Promise<Array<{ id, name, companyType, status, motherName, country, city, address, phone, isCurrent }>>}
+ */
+export async function getEntrepriseLocations() {
+  if (USE_MOCK_JSON) {
+    const settings = toPublicSettings(readMockSettings());
+    return [
+      {
+        id: settings.companyId,
+        name: settings.companyName,
+        companyType: settings.companyType,
+        status: "active",
+        motherName: "",
+        country: settings.country,
+        city: settings.city,
+        address: settings.address,
+        phone: settings.companyPhone,
+        isCurrent: true,
+      },
+    ];
+  }
+  const res = await fetch(`${API_BASE_URL}/settings/entreprise/locations`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Impossible de charger les adresses de l'entreprise");
+  return res.json();
+}
+
 /** @returns {Promise<{ companyName: string, matriculePrefix: string, nextMatriculePreview: string }>} */
 export async function updateEntrepriseSettings({ matriculePrefix }) {
   if (USE_MOCK_JSON) {

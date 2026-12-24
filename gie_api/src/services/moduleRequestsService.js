@@ -6,14 +6,19 @@ import {
 import {
   getCompanyQuitusLink,
   getEnabledModuleKeys,
+  syncModulesFromQuitusGie,
   updateCompanyModules,
 } from "./companiesService.js";
 import { logActivity } from "./activityService.js";
+import { transmettreNotificationQuitus } from "./quitusTiersSync.js";
 
 /*
- * Demandes de modules complémentaires pour une entreprise GIE seule.
- * Une entreprise avec Quitus passe par l'offre GIE + Quitus (demande Quitus), pas par ici.
- * Une seule demande peut être en attente à la fois ; GIE fusionne les modules, sans rien retirer.
+ * Demandes de modules complémentaires.
+ * - GIE seul : validées par le super-admin GIE, qui fusionne les modules sans rien retirer.
+ * - GIE + Quitus : le contrat est porté par Quitus. La demande est enregistrée ici puis
+ *   transmise à Quitus (notification `modules_demandes_gie`) ; les modules s'activent quand
+ *   Quitus les accorde (synchro GET /societes/{id}/gie) et la demande se clôt alors seule.
+ * Une seule demande peut être en attente à la fois.
  */
 
 const SELECT_DEMANDE = `
@@ -62,11 +67,48 @@ export function modulesDemandablesSansQuitus() {
   return DEFAULT_COMPANY_MODULES.filter((key) => !QUITUS_DEPENDENT_MODULES.includes(key));
 }
 
+/** Modules demandables selon l'offre (avec Quitus : tout le catalogue GIE). */
+function modulesDemandables(withQuitus) {
+  return withQuitus ? [...DEFAULT_COMPANY_MODULES] : modulesDemandablesSansQuitus();
+}
+
+/** Aligne les modules sur le contrat Quitus avant lecture ; ne bloque jamais l'écran. */
+async function alignerSurQuitus(companyId, link) {
+  if (!link.withQuitus || !link.societeId) return { ok: true, linked: false };
+  try {
+    const sync = await syncModulesFromQuitusGie(companyId);
+    if (sync.reason === "quitus_error") return { ok: false, linked: true, message: sync.message };
+    return { ok: true, linked: true };
+  } catch (err) {
+    return { ok: false, linked: true, message: err.message };
+  }
+}
+
+/** Avec Quitus : une demande dont tous les modules sont désormais actifs est close (accordée par Quitus). */
+async function clorDemandeAccordeeParQuitus(companyId, actifs) {
+  const row = await one(
+    `${SELECT_DEMANDE} WHERE r.company_id = ? AND r.status = 'pending' ORDER BY r.id DESC LIMIT 1`,
+    [companyId],
+  );
+  const demande = mapDemande(row);
+  if (!demande || !demande.modules.every((key) => actifs.includes(key))) return;
+  await run(
+    `UPDATE company_module_requests
+     SET status = 'approved', review_note = ?, reviewed_by = ?, reviewed_at = ?
+     WHERE id = ?`,
+    ["Modules accordés dans Quitus", "Quitus", new Date().toISOString(), demande.id],
+  );
+}
+
 /** État pour l'écran Paramètres : actifs, disponibles, demande en attente et dernière demande traitée. */
-export async function lireEtatDemandesModules(companyId) {
+export async function lireEtatDemandesModules(companyId, { synchroniser = true } = {}) {
   const id = Number(companyId);
   const link = await getCompanyQuitusLink(id);
+  const withQuitus = Boolean(link.withQuitus);
+  const quitusSync = synchroniser ? await alignerSurQuitus(id, link) : { ok: true };
   const actifs = await getEnabledModuleKeys(id);
+  if (withQuitus) await clorDemandeAccordeeParQuitus(id, actifs);
+
   const enAttente = await one(
     `${SELECT_DEMANDE} WHERE r.company_id = ? AND r.status = 'pending' ORDER BY r.id DESC LIMIT 1`,
     [id],
@@ -76,9 +118,10 @@ export async function lireEtatDemandesModules(companyId) {
     [id],
   );
   return {
-    withQuitus: Boolean(link.withQuitus),
+    withQuitus,
+    quitusSync,
     modulesActifs: actifs,
-    disponibles: modulesDemandablesSansQuitus().filter((key) => !actifs.includes(key)),
+    disponibles: modulesDemandables(withQuitus).filter((key) => !actifs.includes(key)),
     demandeEnAttente: mapDemande(enAttente),
     derniereDemande: mapDemande(derniere),
   };
@@ -87,15 +130,10 @@ export async function lireEtatDemandesModules(companyId) {
 export async function creerDemandeModules(companyId, modulesDemandes, audit = {}) {
   const id = Number(companyId);
   const link = await getCompanyQuitusLink(id);
-  if (link.withQuitus) {
-    throw httpError(
-      403,
-      "Votre entreprise a l’offre GIE + Quitus : les modules se demandent depuis le dossier Quitus.",
-    );
-  }
+  const withQuitus = Boolean(link.withQuitus);
 
   const actifs = await getEnabledModuleKeys(id);
-  const demandables = modulesDemandablesSansQuitus();
+  const demandables = modulesDemandables(withQuitus);
   const choisis = [
     ...new Set(
       (Array.isArray(modulesDemandes) ? modulesDemandes : [])
@@ -115,7 +153,8 @@ export async function creerDemandeModules(companyId, modulesDemandes, audit = {}
     throw httpError(409, "Une demande de modules est déjà en attente de validation.");
   }
 
-  await run(
+  const demandeLe = new Date().toISOString();
+  const { id: requestId } = await run(
     `INSERT INTO company_module_requests
        (company_id, requested_by, requested_by_name, modules, status, created_at)
      VALUES (?, ?, ?, ?, 'pending', ?)`,
@@ -124,20 +163,38 @@ export async function creerDemandeModules(companyId, modulesDemandes, audit = {}
       audit.actorId != null ? String(audit.actorId) : null,
       audit.actorName || null,
       JSON.stringify(choisis),
-      new Date().toISOString(),
+      demandeLe,
     ],
   );
 
+  let transmission = null;
+  if (withQuitus && link.societeId) {
+    const company = await one("SELECT name FROM companies WHERE id = ?", [id]);
+    transmission = await transmettreNotificationQuitus(id, {
+      notificationId: `modules_demandes_gie:${requestId}`,
+      evenement: "modules_demandes_gie",
+      gieCompanyId: String(id),
+      quitusSocieteId: String(link.societeId),
+      companyName: company?.name || "",
+      modules: choisis,
+      modulesActifs: actifs,
+      demandePar: audit.actorName || null,
+      demandeLe,
+    });
+  }
+
   await logActivity({
     type: "company_modules_requested",
-    label: "Demande de modules GIE",
-    detail: `Entreprise #${id} : ${choisis.join(", ")}`,
+    label: withQuitus ? "Demande de modules transmise à Quitus" : "Demande de modules GIE",
+    detail: `Entreprise #${id} : ${choisis.join(", ")}${
+      transmission ? ` (Quitus : ${transmission.etat})` : ""
+    }`,
     actorId: audit.actorId,
     actorName: audit.actorName,
     ipAddress: audit.ipAddress,
   });
 
-  return lireEtatDemandesModules(id);
+  return { ...(await lireEtatDemandesModules(id, { synchroniser: false })), transmission };
 }
 
 /** Demandes en attente, éventuellement limitées à une entreprise (fiche super-admin). */
@@ -163,6 +220,13 @@ export async function approuverDemandeModules(requestId, audit = {}, note = null
   const demande = await chargerDemande(requestId);
   if (demande.status !== "pending") {
     throw httpError(409, "Cette demande a déjà été traitée.");
+  }
+  const link = await getCompanyQuitusLink(demande.companyId);
+  if (link.withQuitus) {
+    throw httpError(
+      409,
+      "Entreprise avec l’offre GIE + Quitus : la demande se valide dans Quitus, les modules s’activent ensuite ici automatiquement.",
+    );
   }
 
   const actifs = await getEnabledModuleKeys(demande.companyId);

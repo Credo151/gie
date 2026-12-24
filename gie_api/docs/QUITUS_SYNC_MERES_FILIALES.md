@@ -297,9 +297,42 @@ Réponse GIE :
 - **Suppression d'un siège dans GIE** : toutes ses mères, filiales directes et filiales des mères sont supprimées
   dans GIE ; Quitus reçoit une seule notification avec toute la cascade reliée.
 
+### 6.5 Demande de modules complémentaires depuis GIE (nouveau)
+
+Une entreprise GIE + Quitus voit dans GIE la **même** liste de modules manquants que dans Quitus
+(GIE se synchronise sur `GET /societes/{id}/gie` → `gie_modules` à chaque ouverture de l'écran).
+Elle peut demander des modules depuis GIE : la demande est envoyée à Quitus via le même point
+d'entrée de notifications, avec un nouvel événement :
+
+```json
+{
+  "notificationId": "modules_demandes_gie:42",
+  "evenement": "modules_demandes_gie",
+  "gieCompanyId": "17",
+  "quitusSocieteId": "soc_TOGO",
+  "companyName": "KP PAY TOGO",
+  "modules": ["stock", "crm"],
+  "modulesActifs": ["rh", "finance"],
+  "demandePar": "Awa Koné",
+  "demandeLe": "2026-12-24T10:00:00.000Z"
+}
+```
+
+Attendu côté Quitus :
+
+- créer une demande de modules pour la société (même file que les demandes faites dans Quitus), idempotente sur `notificationId` ;
+- à la validation, ajouter les modules au contrat : ils remontent dans `gie_modules`, GIE les active
+  à la synchronisation suivante et clôt la demande automatiquement ;
+- en cas de refus, aucun retour n'est requis pour l'instant (la demande reste « en attente » côté GIE).
+
+GIE ne valide **jamais** ces demandes lui-même (la synchro Quitus écraserait les modules).
+Tant que Quitus ne gère pas l'événement, il répond `200` et l'ignore (section 6) : la demande reste en attente.
+
 ---
 
 ## 7. Checklist Quitus
+
+- [ ] Événement `modules_demandes_gie` (6.5) : création de la demande de modules, idempotente sur `notificationId`.
 
 - [ ] `POST /api/plateforme/internal/gie/demandes` accepte les nouveaux champs (`parent*`, `groupe*`, `autoApprove`).
 - [ ] Contrôle : `parentQuitusSocieteId` existe, est actif et est lié à `parentGieCompanyId`.
