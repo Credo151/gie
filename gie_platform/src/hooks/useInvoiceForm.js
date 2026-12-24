@@ -3,6 +3,31 @@ import { formatLineMontantHTDisplay } from "../utils/invoiceAmounts";
 import { KPPAY_ID } from "../services/kppayService";
 import { getDefaultTax } from "../services/fiscalConfigService";
 
+function todayIso() {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function toIsoDate(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return "";
+}
+
+export function addDaysToIsoDate(iso, delai) {
+  const base = toIsoDate(iso) || todayIso();
+  const days = Number(String(delai || "").match(/\d+/)?.[0] || 0);
+  const [y, m, d] = base.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 function taxDefaults() {
   const tax = getDefaultTax();
   return {
@@ -58,6 +83,9 @@ export function useInvoiceForm(initialRows = 1) {
   const [codePromo, setCodePromo] = useState("");
   /** Rabais global en FCFA (déduit du TTC). */
   const [rabaisFcfa, setRabaisFcfa] = useState("");
+  const [dateFacture, setDateFacture] = useState(() => todayIso());
+  const [dateEcheance, setDateEcheance] = useState(() => todayIso());
+  const [echeanceCustom, setEcheanceCustom] = useState(false);
   const [conditionId, setConditionId] = useState("");
   const [canalKind, setCanalKind] = useState("");
   const [modeId, setModeId] = useState("");
@@ -111,6 +139,10 @@ export function useInvoiceForm(initialRows = 1) {
     setDescription("");
     setCodePromo("");
     setRabaisFcfa("");
+    const today = todayIso();
+    setDateFacture(today);
+    setDateEcheance(today);
+    setEcheanceCustom(false);
     setConditionId("");
     setCanalKind("");
     setModeId("");
@@ -136,6 +168,11 @@ export function useInvoiceForm(initialRows = 1) {
     setDescription(payload.description ?? "");
     setCodePromo(payload.codePromo ?? "");
     setRabaisFcfa(payload.rabaisFcfa ?? "");
+    const issueIso = toIsoDate(payload.dateFacture ?? payload.dateIso ?? payload.date) || todayIso();
+    const dueIso = toIsoDate(payload.dateEcheance) || issueIso;
+    setDateFacture(issueIso);
+    setDateEcheance(dueIso >= issueIso ? dueIso : issueIso);
+    setEcheanceCustom(Boolean(payload.dateEcheance));
     setConditionId(payload.conditionId ?? payload.paiement?.conditionId ?? "");
     const paiement = payload.paiement || {};
     setCanalKind(
@@ -177,6 +214,12 @@ export function useInvoiceForm(initialRows = 1) {
     setCodePromo,
     rabaisFcfa,
     setRabaisFcfa,
+    dateFacture,
+    setDateFacture,
+    dateEcheance,
+    setDateEcheance,
+    echeanceCustom,
+    setEcheanceCustom,
     conditionId,
     setConditionId,
     canalKind,

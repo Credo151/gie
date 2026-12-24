@@ -70,6 +70,28 @@ function normalizeLignes(rawLignes, factureId) {
   });
 }
 
+function toIsoDate(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return "";
+}
+
+function isoToFr(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  const [y, m, d] = iso.split("-");
+  return `${d}-${m}-${y}`;
+}
+
+function addDaysIso(iso, days) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + (Number(days) || 0))).toISOString().slice(0, 10);
+}
+
 function enrichFacture(facture) {
   if (!facture) return null;
   const lignes = facture.lignes
@@ -78,8 +100,38 @@ function enrichFacture(facture) {
   const paiement = facture.paiement && typeof facture.paiement === "object"
     ? facture.paiement
     : null;
+  const dateIso = facture.dateIso || toIsoDate(facture.date);
+  const delai = Number(String(paiement?.conditionDelai || "").match(/\d+/)?.[0] || 0);
+  const dateEcheance =
+    facture.dateEcheance ||
+    toIsoDate(facture.dateEcheanceAffiche) ||
+    (dateIso ? addDaysIso(dateIso, delai) : "");
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const statut = facture.statut || "En attente";
+  const open = !["Payé", "Créditée", "Brouillon", "Refusée"].includes(statut);
+  const enRetard =
+    typeof facture.enRetard === "boolean"
+      ? facture.enRetard
+      : Boolean(open && dateEcheance && dateEcheance < todayIso);
+  const joursRetard =
+    typeof facture.joursRetard === "number"
+      ? facture.joursRetard
+      : enRetard
+        ? Math.max(
+            0,
+            Math.round(
+              (Date.parse(`${todayIso}T00:00:00Z`) - Date.parse(`${dateEcheance}T00:00:00Z`)) / 86400000,
+            ),
+          )
+        : 0;
   return {
     ...facture,
+    date: facture.date || (dateIso ? isoToFr(dateIso) : ""),
+    dateIso,
+    dateEcheance,
+    dateEcheanceAffiche: facture.dateEcheanceAffiche || (dateEcheance ? isoToFr(dateEcheance) : ""),
+    enRetard,
+    joursRetard,
     ...(lignes ? { lignes } : {}),
     paiement,
   };
@@ -294,14 +346,15 @@ function findByPayToken(list, token) {
   return list.find((f) => String(f.paiement?.payToken || "") === tokenStr) || null;
 }
 
-export async function getFacturePaiementPublic(token) {
+export async function getFacturePaiementPublic(token, sessionId = "") {
   if (USE_MOCK_JSON) {
     const list = await getFactures();
     return findByPayToken(list, token);
   }
 
+  const query = sessionId ? `?session=${encodeURIComponent(sessionId)}` : "";
   const res = await fetch(
-    `${API_BASE_URL}/public/paiement/${encodeURIComponent(token)}`,
+    `${API_BASE_URL}/public/paiement/${encodeURIComponent(token)}${query}`,
   );
   if (!res.ok) {
     if (res.status === 404) return null;
@@ -366,6 +419,31 @@ export async function encaisserFacture(id, payload) {
   return res.json();
 }
 
+export async function getEncaissements(id) {
+  if (USE_MOCK_JSON) return [];
+  const res = await fetch(`${API_BASE_URL}/factures/${id}/encaissements`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: "Paiements indisponibles" }));
+    throw new Error(error.message || "Paiements indisponibles");
+  }
+  return res.json();
+}
+
+/** @param {"valider"|"rejeter"} decision */
+export async function decideEncaissement(id, encaissementId, decision) {
+  const res = await fetch(
+    `${API_BASE_URL}/factures/${id}/encaissements/${encaissementId}/${decision}`,
+    { method: "POST", headers: authHeaders() },
+  );
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: "Action impossible" }));
+    throw new Error(error.message || "Action impossible");
+  }
+  return res.json();
+}
+
 export async function sendFactureLienPaiement(id, { to, clientName } = {}) {
   if (USE_MOCK_JSON) {
     const facture = await getFactureById(id);
@@ -396,6 +474,67 @@ export async function sendFactureLienPaiement(id, { to, clientName } = {}) {
       .json()
       .catch(() => ({ message: "Envoi du lien impossible" }));
     throw new Error(error.message || "Envoi du lien impossible");
+  }
+  return res.json();
+}
+
+export async function getFactureRelances(id) {
+  if (USE_MOCK_JSON) return [];
+  const res = await fetch(`${API_BASE_URL}/factures/${id}/relances`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: "Historique des relances indisponible" }));
+    throw new Error(error.message || "Historique des relances indisponible");
+  }
+  return res.json();
+}
+
+export async function sendFactureRelance(id, payload = {}) {
+  if (USE_MOCK_JSON) {
+    return {
+      relance: {
+        id: Date.now(),
+        factureId: id,
+        canal: payload.canal || "mail",
+        destinataire: payload.to || "—",
+        statut: "simulée",
+        message: payload.message || "",
+        createdAt: new Date().toISOString(),
+      },
+      delivery: { sent: false, simulated: true },
+    };
+  }
+  const res = await fetch(`${API_BASE_URL}/factures/${id}/relances`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: "Envoi de la relance impossible" }));
+    throw new Error(error.message || "Envoi de la relance impossible");
+  }
+  return res.json();
+}
+
+export async function relancerFacturesEnRetard(payload = {}) {
+  if (USE_MOCK_JSON) {
+    return { totalEnRetard: 0, envoyeesCount: 0, dejaRelanceesAujourdhui: 0, sansEmail: 0, relances: [] };
+  }
+  const res = await fetch(`${API_BASE_URL}/factures/relancer-retards`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: "Relance groupée impossible" }));
+    throw new Error(error.message || "Relance groupée impossible");
   }
   return res.json();
 }

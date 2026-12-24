@@ -4,13 +4,15 @@ import { Table, Badge, AddButton } from "../../../components/ui";
 import Breadcrumb from "../../../components/navigation/Breadcrumb";
 import { ExporterButton, ImporterButton } from "../../../components/shared";
 import { ActionsDropdown, invoiceActions } from "../../../components/OptionAction";
-import { getFactures, getFactureById, deleteFacture, updateFacture, createFacture, sendFactureLienPaiement, encaisserFacture } from "../../../services/factureService";
+import { getFactures, getFactureById, deleteFacture, updateFacture, createFacture, sendFactureRelance, relancerFacturesEnRetard, encaisserFacture, getEncaissements, decideEncaissement } from "../../../services/factureService";
 import { parseAmountFr } from "../../../utils/invoiceAmounts";
 import { getClients, getEntrepots } from "../../../services/clientService";
 import { downloadInvoicePdf } from "../../../utils/invoicePdf";
 import { ConfirmRelanceModal } from "../../../components/invoices/ConfirmRelanceModal";
 import TablePagination from "../../../components/ui/TablePagination";
 import RhListFilterToggle from "../../../components/features/ressources-humaines/RhListFilterToggle";
+import EmptyState, { ListSkeleton } from "../../../components/ui/EmptyState";
+import PlusIcon from "../../../components/icons/PlusIcon";
 import "./list-invoices.css";
 
 const HEADERS = [
@@ -34,6 +36,34 @@ const STATUT_VARIANT = {
 
 const MODES_ENCAISSEMENT = ["Virement", "Mobile Money", "Espèces", "Chèque", "Carte", "Autre"];
 
+const SETTLED_STATUTS = ["Payé", "Créditée", "Partiellement payée"];
+const PENDING_ENCAISSEMENTS = new Set(["déclaré", "en_attente"]);
+
+/** Une facture émise est verrouillée : ni édition ni suppression, seulement annulation ou avoir. */
+function isActionAvailable(actionId, facture) {
+    const draft = facture.statut === "Brouillon";
+    const cancelled = facture.statut === "Refusée";
+    switch (actionId) {
+        case "editer":
+        case "supprimer":
+            return draft;
+        case "annuler":
+            return !draft && !cancelled && !(Number(facture.totalEncaisse) > 0);
+        case "changerStatut":
+            return !SETTLED_STATUTS.includes(facture.statut);
+        case "payer":
+            if (draft || cancelled) return false;
+            return Number(facture.paiementsDeclares) > 0
+                || !(Number.isFinite(Number(facture.solde)) && Number(facture.solde) <= 0.009);
+        case "relanceMail":
+        case "relanceSms":
+            if (draft || cancelled || ["Payé", "Créditée"].includes(facture.statut)) return false;
+            return !(Number.isFinite(Number(facture.solde)) && Number(facture.solde) <= 0.009);
+        default:
+            return true;
+    }
+}
+
 async function findClientForFacture(facture, clientsList) {
     if (facture.clientId != null) {
         const byId = clientsList.find((c) => String(c.id) === String(facture.clientId));
@@ -55,9 +85,19 @@ export default function ListInvoices() {
     const [filtreStatut, setFiltreStatut] = useState("");
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [encaissement, setEncaissement] = useState(null);
+    const [bulkRelancing, setBulkRelancing] = useState(false);
+    const [loading, setLoading] = useState(true);
+
+    const overdueCount = useMemo(
+        () => data.filter((f) => Boolean(f.enRetard)).length,
+        [data],
+    );
 
     const reload = useCallback(() => {
-        getFactures().then(setData).catch(console.error);
+        getFactures()
+            .then(setData)
+            .catch(console.error)
+            .finally(() => setLoading(false));
     }, []);
 
     useEffect(() => {
@@ -79,14 +119,17 @@ export default function ListInvoices() {
         if (!rows?.length) return;
         try {
             for (const [idx, r] of rows.entries()) {
+                const total = r.total || r.Total || "0";
                 await createFacture({
                     nom: r.nom || r.Nom || `Facture${data.length + idx + 1}`,
                     facture: r.facture || r.Facture || "",
                     client: r.client || r.Client || "",
                     date: r.date || r.Date || "",
-                    total: r.total || r.Total || "0",
+                    total,
                     statut: r.statut || r.Statut || "En attente",
-                    lignes: [],
+                    lignes: [
+                        { nom: "Montant importé", quantite: "1", prixUnitaire: String(parseAmountFr(total)), tva: "0" },
+                    ],
                 });
             }
             reload();
@@ -107,11 +150,20 @@ export default function ListInvoices() {
                     f.client?.toLowerCase().includes(q),
             );
         }
-        if (filtreStatut) {
+        if (filtreStatut === "__RETARD__") {
+            list = list.filter((f) => Boolean(f.enRetard));
+        } else if (filtreStatut) {
             list = list.filter((f) => f.statut === filtreStatut);
         }
         return list;
     }, [data, recherche, filtreStatut]);
+
+    const activeFilters = [recherche.trim(), filtreStatut].filter(Boolean).length;
+    const resetFilters = () => {
+        setRecherche("");
+        setFiltreStatut("");
+    };
+    const openCreate = () => navigate("/admin/gestion-factures/factures/nouvelle", { state: {} });
 
     useEffect(() => {
         setPage(1);
@@ -151,7 +203,8 @@ export default function ListInvoices() {
                                 factureId: detail.id,
                                 factureNumero: detail.facture || facture.facture || "",
                                 reference: detail.nom || "",
-                                date: detail.date || facture.date || "",
+                                date: detail.dateIso || detail.date || facture.date || "",
+                                dateEcheance: detail.dateEcheance || facture.dateEcheance || "",
                                 statut: detail.statut || facture.statut || "",
                                 clientName: detail.client || facture.client,
                                 selectedClient: client,
@@ -178,6 +231,8 @@ export default function ListInvoices() {
                                 editInvoice: {
                                     factureId: detail.id,
                                     factureNumero: detail.facture || "",
+                                    dateFacture: detail.dateIso || detail.date || "",
+                                    dateEcheance: detail.dateEcheance || "",
                                     statut: detail.statut || facture.statut || "",
                                     clientName: detail.client || facture.client || "",
                                     selectedClient: client,
@@ -195,7 +250,7 @@ export default function ListInvoices() {
                         const email = client?.email?.trim() || "—";
                         setRelance({
                             type: "mail",
-                            factureId: facture.id,
+                            facture,
                             clientName: facture.client || "—",
                             contact: email,
                         });
@@ -205,13 +260,14 @@ export default function ListInvoices() {
                         const tel = client?.telephone?.trim() || "—";
                         setRelance({
                             type: "sms",
+                            facture,
                             clientName: facture.client || "—",
                             contact: tel,
                         });
                         break;
                     }
                     case "changerStatut": {
-                        if (["Payé", "Créditée", "Partiellement payée"].includes(facture.statut)) {
+                        if (SETTLED_STATUTS.includes(facture.statut)) {
                             window.alert("Ce statut suit les encaissements et les avoirs.");
                             break;
                         }
@@ -220,6 +276,9 @@ export default function ListInvoices() {
                             : facture.statut === "En attente"
                               ? "Refusée"
                               : "En attente";
+                        if (next === "Refusée" && !window.confirm(`Annuler la facture ${facture.facture} ?`)) {
+                            break;
+                        }
                         await updateFacture(facture.id, { statut: next });
                         reload();
                         break;
@@ -265,25 +324,46 @@ export default function ListInvoices() {
 
     const closeRelance = () => setRelance(null);
 
-    const confirmRelance = async () => {
-        if (relance?.type === "mail") {
-            try {
-                await sendFactureLienPaiement(relance.factureId, {
-                    to: relance.contact,
-                    clientName: relance.clientName,
-                });
-                window.alert(
-                  relance.contact && relance.contact !== "—"
-                    ? `Lien de paiement envoyé à ${relance.contact}.`
-                    : "Relance enregistrée (aucun e-mail client).",
-                );
-            } catch (err) {
-                window.alert(err?.message || "Envoi impossible.");
-            }
-        } else if (relance?.type === "sms") {
-            console.info("[relance SMS] envoi simulé vers", relance.contact);
+    const confirmRelance = async ({ to, message } = {}) => {
+        if (!relance?.facture?.id) {
+            closeRelance();
+            return;
         }
+        const res = await sendFactureRelance(relance.facture.id, {
+            canal: relance.type,
+            to,
+            message,
+        });
         closeRelance();
+        reload();
+        const statut = res?.relance?.statut || "enregistrée";
+        window.alert(
+            relance.type === "sms"
+                ? `Relance SMS enregistrée pour ${to} (${statut}).`
+                : `Relance e-mail (${statut}) pour ${to}.`,
+        );
+    };
+
+    const handleRelancerRetards = async () => {
+        if (!overdueCount || bulkRelancing) return;
+        if (!window.confirm(`Envoyer un e-mail de relance pour les ${overdueCount} facture(s) en retard ?`)) {
+            return;
+        }
+        setBulkRelancing(true);
+        try {
+            const res = await relancerFacturesEnRetard();
+            const details = [
+                `${res.envoyeesCount || 0} relance(s) envoyée(s)`,
+                ...(res.sansEmail ? [`${res.sansEmail} sans e-mail client`] : []),
+                ...(res.dejaRelanceesAujourdhui ? [`${res.dejaRelanceesAujourdhui} déjà relancée(s) aujourd'hui`] : []),
+            ];
+            window.alert(details.join(" · "));
+            reload();
+        } catch (err) {
+            window.alert(err?.message || "Relance groupée impossible.");
+        } finally {
+            setBulkRelancing(false);
+        }
     };
 
     return (
@@ -291,6 +371,7 @@ export default function ListInvoices() {
             <ConfirmRelanceModal
                 open={!!relance}
                 type={relance?.type || "mail"}
+                facture={relance?.facture || null}
                 clientName={relance?.clientName || ""}
                 contact={relance?.contact || "—"}
                 onConfirm={confirmRelance}
@@ -307,20 +388,28 @@ export default function ListInvoices() {
                             open={filtersOpen}
                             onToggle={() => setFiltersOpen((o) => !o)}
                             controlsId="factures-list-filters"
+                            activeCount={activeFilters}
                         />
                     </h1>
 
                     <div className="list-invoices-page__actions">
+                        {overdueCount > 0 ? (
+                            <button
+                                type="button"
+                                className="btn-outline"
+                                disabled={bulkRelancing}
+                                onClick={handleRelancerRetards}
+                            >
+                                {bulkRelancing ? "Relance…" : `Relancer les retards (${overdueCount})`}
+                            </button>
+                        ) : null}
                         <ExporterButton data={filtered} filename="factures.csv" className="btn-outline">
                             Exporter
                         </ExporterButton>
                         <ImporterButton onImport={handleImport} className="btn-outline">
                             Importer
                         </ImporterButton>
-                        <AddButton
-                            label="une facture"
-                            onClick={() => navigate("/admin/gestion-factures/factures/nouvelle", { state: {} })}
-                        />
+                        <AddButton label="une facture" onClick={openCreate} />
                     </div>
                 </div>
             </div>
@@ -350,69 +439,101 @@ export default function ListInvoices() {
                             <option value="Partiellement payée">Partiellement payée</option>
                             <option value="Créditée">Créditée</option>
                             <option value="En attente">En attente</option>
+                            <option value="__RETARD__">En retard</option>
                             <option value="Refusée">Refusée</option>
                         </select>
                     </label>
                     <div className="rh-list-filter-reset">
-                        <button
-                            type="button"
-                            className="btn-outline"
-                            onClick={() => {
-                                setRecherche("");
-                                setFiltreStatut("");
-                            }}
-                        >
+                        <button type="button" className="btn-outline" onClick={resetFilters} disabled={!activeFilters}>
                             Réinitialiser
                         </button>
                     </div>
                 </div>
             ) : null}
 
-            <Table
-                className="list-invoices-table-wrap"
-                headers={HEADERS}
-                data={paginated}
-                renderRow={(item) => (
-                    <>
-                        <td className="ui-table-td">{item.nom}</td>
-                        <td className="ui-table-td">{item.facture}</td>
-                        <td className="ui-table-td">{item.client}</td>
-                        <td className="ui-table-td">{item.date}</td>
-                        <td className="ui-table-td">
-                            {item.total}
-                            {Number.isFinite(Number(item.solde)) && Number(item.solde) + 0.01 < Number(item.montantDu || 0) ? (
-                                <span className="list-invoices-solde">Solde {item.soldeAffiche}</span>
-                            ) : null}
-                        </td>
-                        <td className="ui-table-td">
-                            <Badge variant={STATUT_VARIANT[item.statut] || "default"} size="md">
-                                {item.statut}
-                            </Badge>
-                        </td>
-                        <td className="ui-table-td ui-table-cell--center">
-                            <ActionsDropdown
-                                actions={invoiceActions.filter((action) => {
-                                    if (action.id !== "payer") return true;
-                                    if (item.statut === "Brouillon" || item.statut === "Refusée") return false;
-                                    return !(Number.isFinite(Number(item.solde)) && Number(item.solde) <= 0.009);
-                                })}
-                                item={item}
-                                onAction={handleInvoiceAction}
-                                align="right"
-                            />
-                        </td>
-                    </>
-                )}
-            />
+            {loading ? (
+                <ListSkeleton label="Chargement des factures…" />
+            ) : filtered.length === 0 ? (
+                <EmptyState
+                    icon="invoice"
+                    filtered={data.length > 0}
+                    onResetFilters={resetFilters}
+                    title="Aucune facture"
+                    hint="Créez votre première facture : elle sera numérotée automatiquement et vous pourrez l'envoyer, la relancer et suivre son encaissement."
+                    actions={
+                        <button type="button" className="btn-primary" onClick={openCreate}>
+                            <PlusIcon />
+                            <span>Nouvelle facture</span>
+                        </button>
+                    }
+                />
+            ) : (
+                <>
+                    <Table
+                        className="list-invoices-table-wrap"
+                        headers={HEADERS}
+                        data={paginated}
+                        renderRow={(item) => (
+                            <>
+                                <td className="ui-table-td">{item.nom}</td>
+                                <td className="ui-table-td">{item.facture}</td>
+                                <td className="ui-table-td">{item.client}</td>
+                                <td className="ui-table-td">
+                                    {item.date}
+                                    {item.dateEcheanceAffiche && item.statut !== "Brouillon" ? (
+                                        <span className={`list-invoices-solde${item.enRetard ? " list-invoices-solde--overdue" : ""}`}>
+                                            Éch. {item.dateEcheanceAffiche}
+                                        </span>
+                                    ) : null}
+                                </td>
+                                <td className="ui-table-td">
+                                    {item.total}
+                                    {Number.isFinite(Number(item.solde)) && Number(item.solde) + 0.01 < Number(item.montantDu || 0) ? (
+                                        <span className="list-invoices-solde">Solde {item.soldeAffiche}</span>
+                                    ) : null}
+                                </td>
+                                <td className="ui-table-td">
+                                    <div className="list-invoices-status-stack">
+                                        <Badge variant={STATUT_VARIANT[item.statut] || "default"} size="md">
+                                            {item.statut}
+                                        </Badge>
+                                        {item.enRetard ? (
+                                            <Badge variant="error" size="sm">
+                                                En retard{item.joursRetard ? ` (${item.joursRetard} j)` : ""}
+                                            </Badge>
+                                        ) : null}
+                                    </div>
+                                    {Number(item.paiementsDeclares) > 0 ? (
+                                        <span className="list-invoices-solde">Paiement déclaré à valider</span>
+                                    ) : null}
+                                    {Number(item.relancesCount) > 0 ? (
+                                        <span className="list-invoices-solde">
+                                            Relancée {item.relancesCount} fois
+                                        </span>
+                                    ) : null}
+                                </td>
+                                <td className="ui-table-td ui-table-cell--center">
+                                    <ActionsDropdown
+                                        actions={invoiceActions.filter((action) => isActionAvailable(action.id, item))}
+                                        item={item}
+                                        onAction={handleInvoiceAction}
+                                        align="right"
+                                    />
+                                </td>
+                            </>
+                        )}
+                    />
 
-            <TablePagination
-                page={page}
-                pageCount={pageCount}
-                totalItems={filtered.length}
-                perPage={perPage}
-                onPageChange={setPage}
-                formatRange={(from, to, total) => `Affichage ${from} - ${to} sur ${total} factures`}
-            />
+                    <TablePagination
+                        page={page}
+                        pageCount={pageCount}
+                        totalItems={filtered.length}
+                        perPage={perPage}
+                        onPageChange={setPage}
+                        formatRange={(from, to, total) => `Affichage ${from} - ${to} sur ${total} factures`}
+                    />
+                </>
+            )}
 
             {encaissement ? (
                 <EncaissementModal
@@ -437,6 +558,35 @@ function EncaissementModal({ facture, onClose, onDone }) {
     const [reference, setReference] = useState("");
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
+    const [pending, setPending] = useState([]);
+
+    useEffect(() => {
+        let ignore = false;
+        getEncaissements(facture.id)
+            .then((list) => {
+                if (!ignore) setPending(list.filter((enc) => PENDING_ENCAISSEMENTS.has(enc.statut)));
+            })
+            .catch(() => {});
+        return () => {
+            ignore = true;
+        };
+    }, [facture.id]);
+
+    const decide = async (enc, decision) => {
+        if (saving) return;
+        if (decision === "valider" && !window.confirm(
+            `Confirmer la réception de ${enc.montant} (réf. ${enc.reference}) ? Le solde de la facture sera mis à jour.`,
+        )) return;
+        setSaving(true);
+        setError("");
+        try {
+            await decideEncaissement(facture.id, enc.id, decision);
+            onDone();
+        } catch (err) {
+            setError(err?.message || "Action impossible.");
+            setSaving(false);
+        }
+    };
 
     const submit = async (event) => {
         event.preventDefault();
@@ -475,6 +625,27 @@ function EncaissementModal({ facture, onClose, onDone }) {
                 <p className="relance-modal__text">
                     Solde ouvert : {facture.soldeAffiche || facture.total}. Le statut passe à Payé seulement quand ce solde est couvert.
                 </p>
+                {pending.length ? (
+                    <div className="enc-pending">
+                        <strong>Paiements à vérifier</strong>
+                        {pending.map((enc) => (
+                            <div key={enc.id} className="enc-pending__row">
+                                <span>
+                                    {enc.montant} {enc.devise || ""} · {enc.mode} · réf. {enc.reference}
+                                    {enc.statut === "en_attente" ? " (passerelle, non confirmé)" : " (déclaré par le client)"}
+                                </span>
+                                <span className="enc-pending__actions">
+                                    <button type="button" className="relance-modal__btn relance-modal__btn--primary" disabled={saving} onClick={() => decide(enc, "valider")}>
+                                        Valider
+                                    </button>
+                                    <button type="button" className="relance-modal__btn relance-modal__btn--secondary" disabled={saving} onClick={() => decide(enc, "rejeter")}>
+                                        Rejeter
+                                    </button>
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                ) : null}
                 <div className="enc-form">
                     <label>
                         Montant

@@ -15,6 +15,10 @@ import {
 
 export default function InvoicePaymentFields({
   config,
+  dateFacture,
+  onDateFacture,
+  dateEcheance,
+  onDateEcheance,
   conditionId,
   onConditionId,
   canalKind,
@@ -79,22 +83,49 @@ export default function InvoicePaymentFields({
         sur la facture s’affichent ensuite.
       </p>
 
-      <label className="nouvelle-facture-paiement__field">
-        <span>Condition de paiement</span>
-        <select
-          className="crm-select"
-          value={conditionId}
-          onChange={(e) => onConditionId(e.target.value)}
-        >
-          <option value="">Aucune</option>
-          {conditions.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.nom}
-              {item.delai ? ` — ${item.delai}` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="nouvelle-facture-paiement__dates-grid">
+        {onDateFacture ? (
+          <label className="nouvelle-facture-paiement__field">
+            <span>Date de facture</span>
+            <input
+              type="date"
+              className="crm-input"
+              value={dateFacture || ""}
+              onChange={(e) => onDateFacture(e.target.value)}
+            />
+          </label>
+        ) : null}
+
+        <label className="nouvelle-facture-paiement__field">
+          <span>Condition de paiement</span>
+          <select
+            className="crm-select"
+            value={conditionId}
+            onChange={(e) => onConditionId(e.target.value)}
+          >
+            <option value="">Aucune</option>
+            {conditions.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.nom}
+                {item.delai ? ` — ${item.delai}` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {onDateEcheance ? (
+          <label className="nouvelle-facture-paiement__field">
+            <span>Date d’échéance</span>
+            <input
+              type="date"
+              className="crm-input"
+              min={dateFacture || undefined}
+              value={dateEcheance || ""}
+              onChange={(e) => onDateEcheance(e.target.value)}
+            />
+          </label>
+        ) : null}
+      </div>
 
       <div className="nouvelle-facture-paiement__canaux" role="radiogroup" aria-label="Canal de règlement">
         <button

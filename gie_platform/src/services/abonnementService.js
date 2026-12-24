@@ -82,3 +82,21 @@ export async function deleteAbonnement(id) {
   if (!res.ok) await parseError(res, "Suppression impossible");
   return res.json();
 }
+
+export async function emettreAbonnement(id) {
+  const res = await fetch(`${API_BASE_URL}/factures/abonnements/${id}/emettre`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) await parseError(res, "Impossible d'émettre la facture d'abonnement");
+  return res.json();
+}
+
+export async function genererEcheancesAbonnements() {
+  const res = await fetch(`${API_BASE_URL}/factures/abonnements/generer-echeances`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) await parseError(res, "Impossible de générer les échéances dues");
+  return res.json();
+}

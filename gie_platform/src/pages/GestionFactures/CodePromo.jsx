@@ -9,6 +9,9 @@ import {
   updateCodePromo,
 } from "../../services/codePromoService";
 import RhListFilterToggle from "../../components/features/ressources-humaines/RhListFilterToggle";
+import EmptyState, { ListSkeleton } from "../../components/ui/EmptyState";
+import ExporterButton from "../../components/shared/ExporterButton";
+import PlusIcon from "../../components/icons/PlusIcon";
 import "./code-promo.css";
 
 const HEADERS = [
@@ -63,7 +66,6 @@ export default function CodePromo() {
   });
 
   const reload = () => {
-    setLoading(true);
     getCodesPromo()
       .then(setItems)
       .catch(() => setItems([]))
@@ -89,6 +91,13 @@ export default function CodePromo() {
     if (filtreType) list = list.filter((p) => p.type === filtreType);
     return list;
   }, [items, recherche, filtreStatut, filtreType]);
+
+  const activeFilters = [recherche.trim(), filtreStatut, filtreType].filter(Boolean).length;
+  const resetFilters = () => {
+    setRecherche("");
+    setFiltreStatut("");
+    setFiltreType("");
+  };
 
   const breadcrumbItems = useMemo(() => {
     return [
@@ -199,17 +208,21 @@ export default function CodePromo() {
                 open={filtersOpen}
                 onToggle={() => setFiltersOpen((o) => !o)}
                 controlsId="codes-promo-filters"
+                activeCount={activeFilters}
               />
             </h1>
 
             <div className="code-promo-actions">
-              <button type="button" className="btn-outline">
+              <ExporterButton
+                data={filtered}
+                filename="codes-promo-export.csv"
+                fields={["code", "type", "valeur", "conditions", "expireAt", "utilisations", "statut"]}
+                className="btn-outline"
+              >
                 Exporter
-              </button>
-              <button type="button" className="btn-outline">
-                Importer
-              </button>
+              </ExporterButton>
               <button type="button" className="btn-primary" onClick={openCreate}>
+                <PlusIcon />
                 <span>Créer un code promo</span>
               </button>
             </div>
@@ -252,15 +265,7 @@ export default function CodePromo() {
                 </select>
               </label>
               <div className="rh-list-filter-reset">
-                <button
-                  type="button"
-                  className="btn-outline"
-                  onClick={() => {
-                    setRecherche("");
-                    setFiltreStatut("");
-                    setFiltreType("");
-                  }}
-                >
+                <button type="button" className="btn-outline" onClick={resetFilters} disabled={!activeFilters}>
                   Réinitialiser
                 </button>
               </div>
@@ -268,32 +273,46 @@ export default function CodePromo() {
           ) : null}
 
           {loading ? (
-            <p className="code-promo-loading">Chargement des codes promo…</p>
-          ) : null}
-
-          <Table
-            className="code-promo-table-wrap"
-            headers={HEADERS}
-            data={filtered}
-            renderRow={(item) => (
-              <>
-                <td className="ui-table-td">{item.code}</td>
-                <td className="ui-table-td">{item.type}</td>
-                <td className="ui-table-td">{item.valeur}</td>
-                <td className="ui-table-td">{item.conditions}</td>
-                <td className="ui-table-td">{item.expireAt}</td>
-                <td className="ui-table-td">{item.utilisations}</td>
-                <td className="ui-table-td">
-                  <Badge variant={STATUT_VARIANT[item.statut] || "default"} size="md">
-                    {item.statut}
-                  </Badge>
-                </td>
-                <td className="ui-table-td ui-table-cell--center">
-                  <ActionsDropdown actions={promoActions} item={item} onAction={onAction} align="right" />
-                </td>
-              </>
-            )}
-          />
+            <ListSkeleton label="Chargement des codes promo…" />
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              icon="tag"
+              filtered={items.length > 0}
+              onResetFilters={resetFilters}
+              title="Aucun code promotionnel"
+              hint="Créez des codes de réduction (pourcentage ou montant fixe) avec conditions d'achat, date d'expiration et nombre d'utilisations."
+              actions={
+                <button type="button" className="btn-primary" onClick={openCreate}>
+                  <PlusIcon />
+                  <span>Créer un code promo</span>
+                </button>
+              }
+            />
+          ) : (
+            <Table
+              className="code-promo-table-wrap"
+              headers={HEADERS}
+              data={filtered}
+              renderRow={(item) => (
+                <>
+                  <td className="ui-table-td">{item.code}</td>
+                  <td className="ui-table-td">{item.type}</td>
+                  <td className="ui-table-td">{item.valeur}</td>
+                  <td className="ui-table-td">{item.conditions}</td>
+                  <td className="ui-table-td">{item.expireAt}</td>
+                  <td className="ui-table-td">{item.utilisations}</td>
+                  <td className="ui-table-td">
+                    <Badge variant={STATUT_VARIANT[item.statut] || "default"} size="md">
+                      {item.statut}
+                    </Badge>
+                  </td>
+                  <td className="ui-table-td ui-table-cell--center">
+                    <ActionsDropdown actions={promoActions} item={item} onAction={onAction} align="right" />
+                  </td>
+                </>
+              )}
+            />
+          )}
 
           {confirmDelete ? (
             <div className="code-promo-modal-backdrop" role="presentation" onClick={() => setConfirmDelete(null)}>

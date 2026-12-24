@@ -4,7 +4,7 @@ import Breadcrumb from "../../../components/navigation/Breadcrumb";
 import { getNouvelleFactureConfig } from "../../../services/nouvelleFactureService";
 import { getClients, getClientById, getEntrepots } from "../../../services/clientService";
 import { CLIENTS_UPDATED_EVENT } from "../../../services/unifiedClientRegistry";
-import { useInvoiceForm } from "../../../hooks/useInvoiceForm";
+import { addDaysToIsoDate, useInvoiceForm } from "../../../hooks/useInvoiceForm";
 import {
   InvoiceHeader,
   ClientSearch,
@@ -112,6 +112,12 @@ export default function NewInvoice() {
     setCodePromo,
     rabaisFcfa,
     setRabaisFcfa,
+    dateFacture,
+    setDateFacture,
+    dateEcheance,
+    setDateEcheance,
+    echeanceCustom,
+    setEcheanceCustom,
     conditionId,
     setConditionId,
     canalKind,
@@ -262,6 +268,37 @@ export default function NewInvoice() {
     setSavedStatut(editInvoice.statut || null);
   }, [editInvoice?.factureId, editInvoice?.factureNumero, editInvoice?.statut]);
 
+  const handleDateFactureChange = useCallback(
+    (nextDate) => {
+      setDateFacture(nextDate);
+      if (!echeanceCustom) {
+        const cond = findPaiementConfigItem(paiementConfig.conditions, conditionId);
+        setDateEcheance(addDaysToIsoDate(nextDate, cond?.delai));
+      } else if (dateEcheance && nextDate && dateEcheance < nextDate) {
+        setDateEcheance(nextDate);
+      }
+    },
+    [conditionId, dateEcheance, echeanceCustom, paiementConfig.conditions, setDateEcheance, setDateFacture],
+  );
+
+  const handleConditionChange = useCallback(
+    (nextCondId) => {
+      setConditionId(nextCondId);
+      setEcheanceCustom(false);
+      const cond = findPaiementConfigItem(paiementConfig.conditions, nextCondId);
+      setDateEcheance(addDaysToIsoDate(dateFacture, cond?.delai));
+    },
+    [dateFacture, paiementConfig.conditions, setConditionId, setDateEcheance, setEcheanceCustom],
+  );
+
+  const handleDateEcheanceChange = useCallback(
+    (nextDue) => {
+      setDateEcheance(nextDue);
+      setEcheanceCustom(Boolean(nextDue));
+    },
+    [setDateEcheance, setEcheanceCustom],
+  );
+
   const buildInvoicePayload = useCallback(
     (statut) => {
       const client = (clientName || selectedClient?.nom || "").trim();
@@ -283,6 +320,8 @@ export default function NewInvoice() {
         client,
         clientId: selectedClient?.id ?? null,
         clientName: client,
+        dateIso: dateFacture,
+        dateEcheance,
         description,
         codePromo,
         rabaisFcfa,
@@ -297,6 +336,8 @@ export default function NewInvoice() {
     [
       clientName,
       selectedClient,
+      dateFacture,
+      dateEcheance,
       rows,
       rabaisFcfa,
       paiementConfig,
@@ -319,23 +360,19 @@ export default function NewInvoice() {
     const clientOk = Boolean(selectedClient?.id);
     const lineOk = hasCreatedLine(rows);
     if (!clientOk || !lineOk) return;
+    if (savedStatut && savedStatut !== "Brouillon") return;
 
     const timer = setTimeout(async () => {
       if (savingDraftRef.current || saving) return;
       savingDraftRef.current = true;
-      const keepStatut =
-        savedStatut && savedStatut !== "Brouillon" ? savedStatut : "Brouillon";
-      const payload = buildInvoicePayload(keepStatut);
+      const payload = buildInvoicePayload("Brouillon");
       try {
         const id = draftIdRef.current;
         if (id) {
           await updateFacture(id, payload);
           setDraftSavedAt(Date.now());
         } else {
-          const created = await createFacture({
-            ...payload,
-            statut: "Brouillon",
-          });
+          const created = await createFacture(payload);
           draftIdRef.current = created.id;
           setDraftId(created.id);
           setDraftNumero(created.facture || "");
@@ -356,6 +393,8 @@ export default function NewInvoice() {
     description,
     codePromo,
     rabaisFcfa,
+    dateFacture,
+    dateEcheance,
     conditionId,
     canalKind,
     modeId,
@@ -448,6 +487,8 @@ export default function NewInvoice() {
       description,
       codePromo,
       rabaisFcfa,
+      dateFacture,
+      dateEcheance,
       conditionId,
       canalKind,
       modeId,
@@ -464,6 +505,8 @@ export default function NewInvoice() {
         resumeForm,
         factureId: resumeForm.factureId,
         factureNumero: resumeForm.factureNumero,
+        date: dateFacture,
+        dateEcheance,
         statut: resumeForm.statut,
         clientName,
         selectedClient,
@@ -589,8 +632,12 @@ export default function NewInvoice() {
 
         <InvoicePaymentFields
           config={paiementConfig}
+          dateFacture={dateFacture}
+          onDateFacture={handleDateFactureChange}
+          dateEcheance={dateEcheance}
+          onDateEcheance={handleDateEcheanceChange}
           conditionId={conditionId}
-          onConditionId={setConditionId}
+          onConditionId={handleConditionChange}
           canalKind={canalKind}
           onCanalKind={setCanalKind}
           modeId={modeId}

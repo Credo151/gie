@@ -12,6 +12,8 @@ import { assertCompanyActive } from "../../services/companiesService.js";
 import {
   createAbonnement,
   deleteAbonnement,
+  emettreFactureAbonnement,
+  genererFacturesAbonnementsEchus,
   getAbonnementById,
   listAbonnements,
   updateAbonnement,
@@ -48,6 +50,30 @@ router.post("/", requireRole(...COMPANY_MANAGER_ROLES), async (req, res) => {
   if (companyId == null) return undefined;
   try {
     return res.status(201).json(await createAbonnement(companyId, req.body || {}));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.post(
+  "/generer-echeances",
+  requireRole(...COMPANY_MANAGER_ROLES),
+  async (req, res) => {
+    const companyId = await getCompanyId(req, res);
+    if (companyId == null) return undefined;
+    try {
+      return res.json(await genererFacturesAbonnementsEchus({ companyId }));
+    } catch (err) {
+      return res.status(err.status || 500).json({ message: err.message });
+    }
+  },
+);
+
+router.post("/:id/emettre", requireRole(...COMPANY_MANAGER_ROLES), async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.status(201).json(await emettreFactureAbonnement(companyId, req.params.id));
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

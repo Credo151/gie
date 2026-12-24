@@ -784,6 +784,7 @@ function ensureFacturesTables(db) {
     db.exec("ALTER TABLE factures ADD COLUMN devise TEXT");
   }
   ensureFacturePayTokenColumn(db);
+  ensureFacturesTypedColumns(db);
 
   // Factures reçues (fournisseurs) : TVA payée. Date au format ISO AAAA-MM-JJ.
   db.exec(`
@@ -846,6 +847,160 @@ function ensureFacturePayTokenColumn(db) {
   db.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_factures_pay_token ON factures (pay_token) WHERE pay_token IS NOT NULL",
   );
+}
+
+function parseMigrationNumber(raw, fallback = 0) {
+  if (raw == null || raw === "") return fallback;
+  const cleaned = String(raw).replace(/\s+/g, "").replace(/,/g, ".").replace(/[^\d.-]/g, "");
+  const n = parseFloat(cleaned);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function parseMigrationIsoDate(raw) {
+  const s = String(raw || "").trim();
+  let y;
+  let m;
+  let d;
+  let match = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (match) {
+    [, y, m, d] = match;
+  } else {
+    match = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+    if (!match) return null;
+    [, d, m, y] = match;
+  }
+  const year = Number(y);
+  const month = Number(m);
+  const day = Number(d);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== month - 1 || dt.getUTCDate() !== day) {
+    return null;
+  }
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function addDaysIsoMigration(isoDate, days) {
+  if (!isoDate || !days) return isoDate;
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+/** Migration 031 : dates ISO, échéance et montants typés sur factures & facture_lignes. */
+function ensureFacturesTypedColumns(db) {
+  const factureCols = [
+    ["date_iso", "TEXT"],
+    ["date_echeance", "TEXT"],
+    ["montant_ht", "REAL NOT NULL DEFAULT 0"],
+    ["montant_tva", "REAL NOT NULL DEFAULT 0"],
+    ["montant_ttc", "REAL NOT NULL DEFAULT 0"],
+    ["rabais_montant", "REAL NOT NULL DEFAULT 0"],
+  ];
+  for (const [col, def] of factureCols) {
+    if (!hasColumn(db, "factures", col)) {
+      db.exec(`ALTER TABLE factures ADD COLUMN ${col} ${def}`);
+    }
+  }
+
+  const ligneCols = [
+    ["quantite_num", "REAL NOT NULL DEFAULT 0"],
+    ["prix_unitaire_num", "REAL NOT NULL DEFAULT 0"],
+    ["tva_taux", "REAL NOT NULL DEFAULT 18"],
+    ["montant_ht", "REAL NOT NULL DEFAULT 0"],
+    ["tax_id", "TEXT"],
+    ["tax_nom", "TEXT"],
+  ];
+  for (const [col, def] of ligneCols) {
+    if (!hasColumn(db, "facture_lignes", col)) {
+      db.exec(`ALTER TABLE facture_lignes ADD COLUMN ${col} ${def}`);
+    }
+  }
+
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_factures_company_date_iso
+      ON factures (company_id, date_iso);
+    CREATE INDEX IF NOT EXISTS idx_factures_company_echeance
+      ON factures (company_id, date_echeance);
+  `);
+
+  const linesToBackfill = db
+    .prepare(
+      `SELECT id, quantite, prix_unitaire, tva
+       FROM facture_lignes
+       WHERE quantite_num = 0 AND prix_unitaire_num = 0
+         AND (COALESCE(quantite, '') <> '' OR COALESCE(prix_unitaire, '') <> '')`,
+    )
+    .all();
+  if (linesToBackfill.length) {
+    const updateLine = db.prepare(
+      `UPDATE facture_lignes
+       SET quantite_num = ?, prix_unitaire_num = ?, tva_taux = ?, montant_ht = ?
+       WHERE id = ?`,
+    );
+    for (const line of linesToBackfill) {
+      const q = parseMigrationNumber(line.quantite, 0);
+      const pu = parseMigrationNumber(line.prix_unitaire, 0);
+      const taux = parseMigrationNumber(line.tva, 18);
+      const ht = Math.round(q * pu * 100) / 100;
+      updateLine.run(q, pu, taux, ht, line.id);
+    }
+  }
+
+  const facturesToBackfill = db
+    .prepare(
+      `SELECT id, date, date_iso, date_echeance, total, rabais_fcfa, paiement_json, montant_ht, montant_ttc
+       FROM factures
+       WHERE date_iso IS NULL OR (montant_ttc = 0 AND montant_ht = 0)`,
+    )
+    .all();
+  if (facturesToBackfill.length) {
+    const selectLines = db.prepare(
+      `SELECT quantite_num, prix_unitaire_num, tva_taux FROM facture_lignes WHERE facture_id = ?`,
+    );
+    const updateFacture = db.prepare(
+      `UPDATE factures
+       SET date_iso = ?, date_echeance = ?, rabais_montant = ?, montant_ht = ?, montant_tva = ?, montant_ttc = ?
+       WHERE id = ?`,
+    );
+    for (const row of facturesToBackfill) {
+      const iso = row.date_iso || parseMigrationIsoDate(row.date);
+      let delaiDays = 0;
+      if (row.paiement_json) {
+        try {
+          const parsed = JSON.parse(row.paiement_json);
+          delaiDays = Number(String(parsed?.conditionDelai || "").match(/\d+/)?.[0] || 0);
+        } catch {
+          delaiDays = 0;
+        }
+      }
+      const echeance = row.date_echeance || (iso ? addDaysIsoMigration(iso, delaiDays) : null);
+      const lines = selectLines.all(row.id);
+      const rabais = Math.max(0, Math.round(parseMigrationNumber(row.rabais_fcfa, 0) * 100) / 100);
+      let ht = Number(row.montant_ht || 0);
+      let tva = 0;
+      let ttc = Number(row.montant_ttc || 0);
+      if (ht === 0 && ttc === 0) {
+        if (lines.length > 0) {
+          let sumHt = 0;
+          let sumTva = 0;
+          for (const l of lines) {
+            const lineHt = Number(l.quantite_num || 0) * Number(l.prix_unitaire_num || 0);
+            sumHt += lineHt;
+            sumTva += lineHt * (Number(l.tva_taux ?? 18) / 100);
+          }
+          ht = Math.round(sumHt * 100) / 100;
+          tva = Math.round(sumTva * 100) / 100;
+          ttc = Math.round(Math.max(0, sumHt + sumTva - rabais) * 100) / 100;
+        } else {
+          const totalNum = Math.max(0, Math.round(parseMigrationNumber(row.total, 0) * 100) / 100);
+          ht = totalNum;
+          tva = 0;
+          ttc = totalNum;
+        }
+      }
+      updateFacture.run(iso, echeance, rabais, ht, tva, ttc, row.id);
+    }
+  }
 }
 
 function ensureCommercialCycleTables(db) {
@@ -928,7 +1083,50 @@ function ensureCommercialCycleTables(db) {
 
     CREATE INDEX IF NOT EXISTS idx_abonnements_company
       ON abonnements (company_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS facture_relances (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      facture_id INTEGER NOT NULL,
+      canal TEXT NOT NULL,
+      destinataire TEXT NOT NULL DEFAULT '',
+      statut TEXT NOT NULL DEFAULT 'envoyée',
+      message TEXT,
+      jours_retard INTEGER NOT NULL DEFAULT 0,
+      actor_id INTEGER,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (facture_id) REFERENCES factures(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_facture_relances_facture
+      ON facture_relances (company_id, facture_id, id);
   `);
+
+  const aboCols = [
+    ["tva", "TEXT NOT NULL DEFAULT '18'"],
+    ["derniere_facture_id", "INTEGER"],
+    ["derniere_emission", "TEXT"],
+    ["factures_emises", "INTEGER NOT NULL DEFAULT 0"],
+  ];
+  for (const [col, def] of aboCols) {
+    if (!hasColumn(db, "abonnements", col)) {
+      db.exec(`ALTER TABLE abonnements ADD COLUMN ${col} ${def}`);
+    }
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_abonnements_due ON abonnements (statut, prochaine_echeance)");
+
+  const facRelanceCols = [
+    ["abonnement_id", "INTEGER"],
+    ["relances_count", "INTEGER NOT NULL DEFAULT 0"],
+    ["derniere_relance_at", "TEXT"],
+  ];
+  for (const [col, def] of facRelanceCols) {
+    if (!hasColumn(db, "factures", col)) {
+      db.exec(`ALTER TABLE factures ADD COLUMN ${col} ${def}`);
+    }
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_factures_abonnement ON factures (company_id, abonnement_id)");
 }
 
 function ensureCodesPromoTable(db) {

@@ -145,7 +145,14 @@ export function createApp() {
   );
   app.use(maskServerErrors);
   app.use(UPLOAD_ROUTES, express.json({ limit: UPLOAD_BODY_LIMIT }));
-  app.use(express.json({ limit: DEFAULT_BODY_LIMIT }));
+  app.use(
+    express.json({
+      limit: DEFAULT_BODY_LIMIT,
+      verify: (req, _res, buf) => {
+        req.rawBody = buf;
+      },
+    }),
+  );
   app.use("/api", apiLimiter);
   app.use("/api", requireCsrfHeader);
   app.use("/api", enforcePlatformMaintenance);

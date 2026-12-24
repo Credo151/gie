@@ -4,10 +4,12 @@
  * Usage : API lancée (`npm run dev`), SMTP non configuré, puis `npm test`.
  */
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { changePassword, login, request as rawRequest } from "./testClient.js";
 
 const SUPER_ADMIN = { username: "admin.gie@k-polygone.fr", password: process.env.SEED_SUPER_ADMIN_PASSWORD || process.env.TEST_SUPER_ADMIN_PASSWORD };
+const WEBHOOK_SECRET = process.env.KPPAY_WEBHOOK_SECRET || "";
 const NEW_PASSWORD = "Nouveau@Pass2026";
 
 function request(path, { token, ...options } = {}) {
@@ -141,7 +143,7 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
       token: superToken,
       body: { modules: ["rh", "factures"], note: "Test automatique" },
     });
-    assert.equal(approved.status, 200, JSON.stringify(approved.data));
+    assert.equal(approved.status, 201, JSON.stringify(approved.data));
     assert.equal(approved.data.application.status, "approved");
     holdingId = approved.data.company.id;
     createdCompanyIds.push(holdingId);
@@ -275,22 +277,36 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
     assert.equal(foreign.status, 404, "une entreprise hors du groupe n'est pas gérable");
   });
 
-  test("factures : numérotation, lignes, lien de paiement public, suppression", async () => {
+  test("factures : brouillon sans numéro, émission, total serveur, verrouillage", async () => {
     assert.ok(adminToken, "dépend du test d'approbation");
-    const payToken = `tok-${stamp}`;
-    const first = await request("/factures", {
+    const lignes = [{ nom: "Prestation", quantite: "2", prixUnitaire: "1000", tva: "18" }];
+
+    const draft = await request("/factures", {
       method: "POST",
       token: adminToken,
-      body: {
-        client: "Client Core",
-        devise: "XOF",
-        lignes: [{ nom: "Prestation", quantite: "2", prixUnitaire: "1000", tva: "18" }],
-        paiement: { payToken },
-      },
+      body: { client: "Client Core", devise: "XOF", statut: "Brouillon", lignes, total: "1 FCFA" },
     });
-    assert.equal(first.status, 201, JSON.stringify(first.data));
-    assert.equal(first.data.facture, "1001");
-    assert.equal(first.data.lignes.length, 1);
+    assert.equal(draft.status, 201, JSON.stringify(draft.data));
+    assert.equal(draft.data.facture, "", "un brouillon ne consomme pas de numéro");
+    assert.equal(draft.data.montantDu, 2360, "le total envoyé par le client est ignoré");
+
+    const edited = await request(`/factures/${draft.data.id}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { lignes: [...lignes, { nom: "Déplacement", quantite: "1", prixUnitaire: "300", tva: "0" }] },
+    });
+    assert.equal(edited.status, 200, JSON.stringify(edited.data));
+    assert.equal(edited.data.lignes.length, 2);
+    assert.equal(edited.data.montantDu, 2660);
+
+    const issued = await request(`/factures/${draft.data.id}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { statut: "En attente" },
+    });
+    assert.equal(issued.status, 200, JSON.stringify(issued.data));
+    assert.equal(issued.data.facture, "1001");
+    assert.equal(issued.data.nom, "Facture1001");
 
     const second = await request("/factures", {
       method: "POST",
@@ -299,36 +315,596 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
     });
     assert.equal(second.data.facture, "1002");
 
-    const updated = await request(`/factures/${first.data.id}`, {
+    const locked = await request(`/factures/${draft.data.id}`, {
       method: "PATCH",
       token: adminToken,
-      body: {
-        lignes: [
-          { nom: "Prestation", quantite: "2", prixUnitaire: "1000", tva: "18" },
-          { nom: "Déplacement", quantite: "1", prixUnitaire: "300", tva: "0" },
-        ],
-      },
+      body: { lignes },
     });
-    assert.equal(updated.status, 200, JSON.stringify(updated.data));
-    assert.equal(updated.data.lignes.length, 2);
-    assert.equal(updated.data.facture, "1001");
+    assert.equal(locked.status, 409, "une facture émise ne se modifie plus");
 
-    const publicView = await request(`/public/paiement/${payToken}`);
-    assert.equal(publicView.status, 200);
-    assert.equal(publicView.data.client, "Client Core");
+    const sameContent = await request(`/factures/${draft.data.id}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { lignes: edited.data.lignes, paiement: { modeNom: "Virement" } },
+    });
+    assert.equal(sameContent.status, 200, JSON.stringify(sameContent.data));
 
-    const paid = await request(`/public/paiement/${payToken}/confirmer`, { method: "POST" });
-    assert.equal(paid.status, 200, JSON.stringify(paid.data));
-    assert.equal(paid.data.statut, "Payé");
+    const backToDraft = await request(`/factures/${draft.data.id}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { statut: "Brouillon" },
+    });
+    assert.equal(backToDraft.status, 409);
 
-    const list = await request("/factures", { token: adminToken });
-    assert.equal(list.data.length, 2 - 0);
+    const removeIssued = await request(`/factures/${second.data.id}`, {
+      method: "DELETE",
+      token: adminToken,
+    });
+    assert.equal(removeIssued.status, 409, "une facture émise ne se supprime pas");
 
-    const removed = await request(`/factures/${second.data.id}`, {
+    const duplicate = await request("/factures", {
+      method: "POST",
+      token: adminToken,
+      body: { client: "Import", facture: "1001", lignes },
+    });
+    assert.equal(duplicate.status, 409, "un numéro existant n'est pas réattribué");
+
+    const otherDraft = await request("/factures", {
+      method: "POST",
+      token: adminToken,
+      body: { client: "Brouillon jetable", statut: "Brouillon", lignes },
+    });
+    const removed = await request(`/factures/${otherDraft.data.id}`, {
       method: "DELETE",
       token: adminToken,
     });
     assert.equal(removed.status, 200);
-    assert.equal((await request(`/factures/${second.data.id}`, { token: adminToken })).status, 404);
+    assert.equal((await request(`/factures/${otherDraft.data.id}`, { token: adminToken })).status, 404);
+  });
+
+  test("factures : paiement public déclaré puis validé par l'entreprise", async () => {
+    assert.ok(adminToken, "dépend du test d'approbation");
+    const payToken = `tok-${stamp}`;
+    const created = await request("/factures", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        client: "Client Paiement",
+        devise: "XOF",
+        lignes: [{ nom: "Prestation", quantite: "1", prixUnitaire: "1000", tva: "0" }],
+        paiement: { payToken, modeNom: "Mobile Money" },
+      },
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    const token = created.data.paiement.payToken;
+    assert.notEqual(token, payToken, "le jeton public est attribué par l'API");
+
+    const publicView = await request(`/public/paiement/${token}`);
+    assert.equal(publicView.status, 200);
+    assert.equal(publicView.data.client, "Client Paiement");
+
+    const noRef = await request(`/public/paiement/${token}/confirmer`, { method: "POST" });
+    assert.equal(noRef.status, 400);
+
+    const declared = await request(`/public/paiement/${token}/confirmer`, {
+      method: "POST",
+      body: { reference: "MM-123456" },
+    });
+    assert.equal(declared.status, 200, JSON.stringify(declared.data));
+    assert.equal(declared.data.statut, "En attente", "une déclaration ne solde pas la facture");
+    assert.equal(declared.data.enVerification, true);
+
+    const again = await request(`/public/paiement/${token}/confirmer`, {
+      method: "POST",
+      body: { reference: "MM-999999" },
+    });
+    assert.equal(again.status, 409);
+
+    const fakeSession = await request(`/public/paiement/${token}/confirmer`, {
+      method: "POST",
+      body: { sessionId: "ses-inventee" },
+    });
+    assert.equal(fakeSession.data.statut, "En attente", "un retour de passerelle ne confirme rien");
+
+    const encaissements = await request(`/factures/${created.data.id}/encaissements`, { token: adminToken });
+    assert.equal(encaissements.status, 200);
+    const pending = encaissements.data.find((enc) => enc.statut === "déclaré");
+    assert.ok(pending);
+
+    const validated = await request(
+      `/factures/${created.data.id}/encaissements/${pending.id}/valider`,
+      { method: "POST", token: adminToken },
+    );
+    assert.equal(validated.status, 200, JSON.stringify(validated.data));
+    assert.equal(validated.data.facture.statut, "Payé");
+
+    const unsigned = await request("/public/paiement/webhook/kppay", {
+      method: "POST",
+      body: { session: "ses-inventee", status: "success" },
+    });
+    assert.ok([401, 503].includes(unsigned.status), "webhook non signé refusé");
+  });
+
+  test(
+    "factures : passerelle hébergée confirmée uniquement par webhook signé",
+    { skip: !WEBHOOK_SECRET && "KPPAY_WEBHOOK_SECRET non défini (API et test)" },
+    async () => {
+      assert.ok(adminToken, "dépend du test d'approbation");
+      const created = await request("/factures", {
+        method: "POST",
+        token: adminToken,
+        body: {
+          client: "Client Passerelle",
+          devise: "XOF",
+          lignes: [{ nom: "Abonnement", quantite: "1", prixUnitaire: "5000", tva: "0" }],
+          paiement: {
+            passerelleType: "Hébergée",
+            passerelleNom: "KPPAY",
+            lienPaiement: "https://pay.kppay.ci/checkout",
+            lienPublic: "http://localhost:5173/paiement/retour",
+          },
+        },
+      });
+      assert.equal(created.status, 201, JSON.stringify(created.data));
+      const token = created.data.paiement.payToken;
+
+      const session = await request(`/public/paiement/${token}/session`, { method: "POST" });
+      assert.equal(session.status, 201, JSON.stringify(session.data));
+      const { sessionId } = session.data;
+
+      const back = await request(`/public/paiement/${token}/confirmer`, {
+        method: "POST",
+        body: { sessionId },
+      });
+      assert.equal(back.data.statut, "En attente");
+      assert.equal(back.data.sessionStatut, "en_attente");
+
+      const send = (payload, signature) => {
+        const rawBody = JSON.stringify(payload);
+        const sig = signature ?? crypto.createHmac("sha256", WEBHOOK_SECRET).update(rawBody).digest("hex");
+        return request("/public/paiement/webhook/kppay", {
+          method: "POST",
+          rawBody,
+          csrf: false,
+          headers: { "X-Kppay-Signature": sig },
+        });
+      };
+      const event = { session: sessionId, status: "success", amount: 5000, currency: "XOF" };
+
+      assert.equal((await send(event, "00".repeat(32))).status, 401, "signature fausse refusée");
+
+      const confirmed = await send(event);
+      assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data));
+      assert.equal(confirmed.data.statut, "confirmé");
+
+      const replay = await send(event);
+      assert.equal(replay.data.statut, "confirmé", "rejeu idempotent");
+
+      const facture = await request(`/factures/${created.data.id}`, { token: adminToken });
+      assert.equal(facture.data.statut, "Payé");
+      assert.equal(facture.data.totalEncaisse, 5000);
+    },
+  );
+
+  test("factures : dates ISO, échéance, montants typés, retard et filtres", async () => {
+    assert.ok(adminToken, "dépend du test d'approbation");
+
+    const badDate = await request("/factures", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        client: "Client Date KO",
+        date: "31-02-2026",
+        lignes: [{ nom: "Test", quantite: "1", prixUnitaire: "1000" }],
+      },
+    });
+    assert.equal(badDate.status, 400);
+
+    const badDue = await request("/factures", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        client: "Client Echeance KO",
+        dateIso: "2025-05-10",
+        dateEcheance: "2025-05-01",
+        lignes: [{ nom: "Test", quantite: "1", prixUnitaire: "1000" }],
+      },
+    });
+    assert.equal(badDue.status, 400);
+
+    const overdue = await request("/factures", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        client: "Client Échu",
+        devise: "XOF",
+        date: "15-01-2025",
+        rabaisFcfa: "100",
+        paiement: { conditionDelai: "30 jours", conditionNom: "Net 30" },
+        lignes: [
+          {
+            nom: "Maintenance",
+            quantite: "2",
+            prixUnitaire: "1000",
+            tva: "18",
+            taxId: "tax-tva-18",
+            taxNom: "TVA",
+          },
+        ],
+      },
+    });
+    assert.equal(overdue.status, 201, JSON.stringify(overdue.data));
+    assert.equal(overdue.data.dateIso, "2025-01-15");
+    assert.equal(overdue.data.date, "15-01-2025");
+    assert.equal(overdue.data.dateEcheance, "2025-02-14");
+    assert.equal(overdue.data.dateEcheanceAffiche, "14-02-2025");
+    assert.equal(overdue.data.montantHt, 2000);
+    assert.equal(overdue.data.montantTva, 360);
+    assert.equal(overdue.data.rabaisMontant, 100);
+    assert.equal(overdue.data.montantTtc, 2260);
+    assert.equal(overdue.data.enRetard, true);
+    assert.ok(overdue.data.joursRetard > 0);
+    assert.equal(overdue.data.lignes[0].taxId, "tax-tva-18");
+    assert.equal(overdue.data.lignes[0].taxNom, "TVA");
+    assert.equal(overdue.data.lignes[0].quantiteNum, 2);
+    assert.equal(overdue.data.lignes[0].montantHt, 2000);
+
+    const lateList = await request("/factures?enRetard=1", { token: adminToken });
+    assert.equal(lateList.status, 200);
+    assert.ok(lateList.data.some((f) => f.id === overdue.data.id));
+
+    const janList = await request("/factures?du=2025-01-01&au=2025-01-31", { token: adminToken });
+    assert.equal(janList.status, 200);
+    assert.equal(janList.data.length, 1);
+    assert.equal(janList.data[0].id, overdue.data.id);
+
+    const paid = await request(`/factures/${overdue.data.id}/encaissements`, {
+      method: "POST",
+      token: adminToken,
+      body: { montant: 2260, mode: "Virement", reference: "VIR-2025-01" },
+    });
+    assert.equal(paid.status, 201, JSON.stringify(paid.data));
+    assert.equal(paid.data.facture.statut, "Payé");
+    assert.equal(paid.data.facture.enRetard, false);
+    assert.equal(paid.data.facture.joursRetard, 0);
+  });
+
+  test("factures : codes promo (vérification, calcul serveur, plafond), abonnements et relances", async () => {
+    assert.ok(adminToken, "dépend du test d'approbation");
+
+    // --- 1. Codes promo ---
+    const promo = await request("/factures/codes-promo", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        code: `promo10-${stamp}`,
+        type: "%",
+        valeur: "10",
+        conditions: "Min 1000",
+        expireAt: "2099-12-31",
+        utilisationsMax: 1,
+      },
+    });
+    assert.equal(promo.status, 201, JSON.stringify(promo.data));
+
+    const expiredPromo = await request("/factures/codes-promo", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        code: `exp-${stamp}`,
+        type: "FCFA",
+        valeur: "500",
+        expireAt: "2020-01-01",
+        utilisationsMax: 5,
+      },
+    });
+    assert.equal(expiredPromo.status, 201);
+    assert.equal(expiredPromo.data.statut, "Expiré");
+
+    const checkOk = await request("/factures/codes-promo/verifier", {
+      method: "POST",
+      token: adminToken,
+      body: { code: promo.data.code, montantBrut: 5000 },
+    });
+    assert.equal(checkOk.status, 200, JSON.stringify(checkOk.data));
+    assert.equal(checkOk.data.rabaisMontant, 500);
+
+    const checkTooLow = await request("/factures/codes-promo/verifier", {
+      method: "POST",
+      token: adminToken,
+      body: { code: promo.data.code, montantBrut: 500 },
+    });
+    assert.equal(checkTooLow.status, 400, "minimum d'achat non atteint");
+
+    const checkExpired = await request("/factures/codes-promo/verifier", {
+      method: "POST",
+      token: adminToken,
+      body: { code: expiredPromo.data.code, montantBrut: 5000 },
+    });
+    assert.equal(checkExpired.status, 400, "code expiré refusé");
+
+    const draftPromo = await request("/factures", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        client: "Client Promo",
+        devise: "XOF",
+        statut: "Brouillon",
+        codePromo: promo.data.code.toLowerCase(),
+        rabaisFcfa: "999999",
+        lignes: [{ nom: "Pack", quantite: "2", prixUnitaire: "1000", tva: "0" }],
+      },
+    });
+    assert.equal(draftPromo.status, 201, JSON.stringify(draftPromo.data));
+    assert.equal(draftPromo.data.rabaisMontant, 200, "rabais recalculé par le serveur (10% de 2000)");
+    assert.equal(draftPromo.data.montantTtc, 1800);
+
+    const promoBeforeIssue = await request(`/factures/codes-promo/${promo.data.id}`, {
+      token: adminToken,
+    });
+    assert.equal(promoBeforeIssue.data.utilisationsCount, 0, "brouillon ne consomme pas le quota");
+
+    const issuedPromo = await request(`/factures/${draftPromo.data.id}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { statut: "En attente" },
+    });
+    assert.equal(issuedPromo.status, 200, JSON.stringify(issuedPromo.data));
+    assert.equal(issuedPromo.data.montantTtc, 1800);
+
+    const promoAfterIssue = await request(`/factures/codes-promo/${promo.data.id}`, {
+      token: adminToken,
+    });
+    assert.equal(promoAfterIssue.data.utilisationsCount, 1);
+    assert.equal(promoAfterIssue.data.statut, "Expiré", "quota atteint -> Expiré");
+
+    const overQuota = await request("/factures", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        client: "Client Trop Tard",
+        codePromo: promo.data.code,
+        lignes: [{ nom: "Pack", quantite: "2", prixUnitaire: "1000", tva: "0" }],
+      },
+    });
+    assert.equal(overQuota.status, 400, "code épuisé refusé");
+
+    // --- 2. Abonnements automatisés ---
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const aboDue = await request("/factures/abonnements", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        client: "Client Abonné",
+        libelle: "Infogérance mensuelle",
+        montant: "10000",
+        tva: "18",
+        devise: "XOF",
+        periodicite: "Mensuel",
+        dateDebut: todayIso,
+        prochaineEcheance: todayIso,
+      },
+    });
+    assert.equal(aboDue.status, 201, JSON.stringify(aboDue.data));
+    assert.equal(aboDue.data.echeanceDue, true);
+
+    const aboFuture = await request("/factures/abonnements", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        client: "Client Futur",
+        libelle: "Licence annuelle",
+        montant: "50000",
+        tva: "0",
+        devise: "XOF",
+        periodicite: "Annuel",
+        dateDebut: "2099-01-01",
+        prochaineEcheance: "2099-01-01",
+      },
+    });
+    assert.equal(aboFuture.status, 201);
+    assert.equal(aboFuture.data.echeanceDue, false);
+
+    const batch1 = await request("/factures/abonnements/generer-echeances", {
+      method: "POST",
+      token: adminToken,
+    });
+    assert.equal(batch1.status, 200, JSON.stringify(batch1.data));
+    assert.equal(batch1.data.emisesCount, 1);
+    assert.equal(batch1.data.factures[0].abonnementId, aboDue.data.id);
+    assert.equal(batch1.data.factures[0].montantHt, 10000);
+    assert.equal(batch1.data.factures[0].montantTva, 1800);
+    assert.equal(batch1.data.factures[0].montantTtc, 11800);
+    assert.equal(batch1.data.abonnements[0].facturesEmises, 1);
+    assert.ok(batch1.data.abonnements[0].prochaineEcheance > todayIso);
+
+    const batch2 = await request("/factures/abonnements/generer-echeances", {
+      method: "POST",
+      token: adminToken,
+    });
+    assert.equal(batch2.status, 200);
+    assert.equal(batch2.data.emisesCount, 0, "idempotent une fois l'échéance avancée");
+
+    // --- 3. Relances enrichies & groupées ---
+    const clientBody = {
+      nom: `Client Relance ${stamp}`,
+      email: `relance-${stamp}@client.test`,
+      telephone: "+22890112233",
+    };
+    const crmOff = await request("/clients", { method: "POST", token: adminToken, body: clientBody });
+    assert.equal(crmOff.status, 403, "module CRM non activé : écriture refusée");
+    assert.equal((await request("/clients", { token: adminToken })).status, 200, "lecture ouverte à la facturation");
+    const crmOn = await request(`/admin/companies/${holdingId}/modules`, {
+      method: "PUT",
+      token: superToken,
+      body: { modules: ["rh", "factures", "crm"] },
+    });
+    assert.equal(crmOn.status, 200, JSON.stringify(crmOn.data));
+
+    const clientRelance = await request("/clients", {
+      method: "POST",
+      token: adminToken,
+      body: clientBody,
+    });
+    assert.equal(clientRelance.status, 201, JSON.stringify(clientRelance.data));
+
+    const lateInv = await request("/factures", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        client: clientRelance.data.nom,
+        clientId: clientRelance.data.id,
+        devise: "XOF",
+        dateIso: "2025-03-01",
+        dateEcheance: "2025-03-15",
+        lignes: [{ nom: "Audit", quantite: "1", prixUnitaire: "15000", tva: "0" }],
+      },
+    });
+    assert.equal(lateInv.status, 201, JSON.stringify(lateInv.data));
+    assert.equal(lateInv.data.enRetard, true);
+
+    const bulk1 = await request("/factures/relancer-retards", {
+      method: "POST",
+      token: adminToken,
+      body: { message: "Merci de régulariser sous 48h." },
+    });
+    assert.equal(bulk1.status, 200, JSON.stringify(bulk1.data));
+    assert.ok(bulk1.data.envoyeesCount >= 1);
+
+    const bulk2 = await request("/factures/relancer-retards", {
+      method: "POST",
+      token: adminToken,
+    });
+    assert.equal(bulk2.status, 200);
+    assert.equal(bulk2.data.envoyeesCount, 0, "pas de double relance automatique le même jour");
+    assert.ok(bulk2.data.dejaRelanceesAujourdhui >= 1);
+
+    const smsRelance = await request(`/factures/${lateInv.data.id}/relances`, {
+      method: "POST",
+      token: adminToken,
+      body: { canal: "sms", message: "Rappel SMS facture échue" },
+    });
+    assert.equal(smsRelance.status, 201, JSON.stringify(smsRelance.data));
+    assert.equal(smsRelance.data.facture.relancesCount, 2);
+
+    const history = await request(`/factures/${lateInv.data.id}/relances`, {
+      token: adminToken,
+    });
+    assert.equal(history.status, 200);
+    assert.equal(history.data.length, 2);
+    assert.equal(history.data[0].canal, "sms");
+    assert.equal(history.data[1].canal, "mail");
+
+    const draftNoRelance = await request("/factures", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        client: clientRelance.data.nom,
+        statut: "Brouillon",
+        lignes: [{ nom: "Test", quantite: "1", prixUnitaire: "1000", tva: "0" }],
+      },
+    });
+    const relanceDraft = await request(`/factures/${draftNoRelance.data.id}/relances`, {
+      method: "POST",
+      token: adminToken,
+      body: { canal: "mail", to: "a@b.test" },
+    });
+    assert.equal(relanceDraft.status, 400, "un brouillon ne se relance pas");
+  });
+
+  test("CRM : validation, import en lot dédoublonné, groupes, tickets, module désactivé", async () => {
+    assert.ok(adminToken, "dépend du test d'approbation");
+    const post = (path, body) => request(path, { method: "POST", token: adminToken, body });
+    const groupeDe = async (id) =>
+      (await request(`/clients/${id}`, { token: adminToken })).data.crmExtended?.other?.groupeClient;
+
+    // --- 1. Validation d'une fiche ---
+    const indicatifSeul = await post("/clients", { nom: "Sans numéro", telephone: "+229" });
+    assert.equal(indicatifSeul.status, 400, "un indicatif seul n'est pas un téléphone");
+    const mauvaisMail = await post("/clients", { nom: "Mail KO", email: "pas-un-mail" });
+    assert.equal(mauvaisMail.status, 400);
+
+    const alpha = await post("/clients", {
+      nom: `Alpha ${stamp}`,
+      email: `alpha-${stamp}@crm.test`,
+      telephone: "+229 01 97 11 22 33",
+    });
+    assert.equal(alpha.status, 201, JSON.stringify(alpha.data));
+
+    // --- 2. Import en lot ---
+    const lot = await post("/clients/batch", {
+      clients: [
+        { nom: "Alpha bis", email: `ALPHA-${stamp}@crm.test` },
+        { nom: "Alpha tel", telephone: "0197112233" },
+        { nom: `Beta ${stamp}`, email: `beta-${stamp}@crm.test`, telephone: "+228 90 00 11 22" },
+        { nom: "Beta encore", telephone: "90001122" },
+        { nom: "", email: "vide@crm.test" },
+        { nom: "Mail cassé", email: "x@y" },
+      ],
+    });
+    assert.equal(lot.status, 201, JSON.stringify(lot.data));
+    assert.equal(lot.data.created.length, 1);
+    assert.equal(lot.data.created[0].nom, `Beta ${stamp}`);
+    assert.deepEqual(lot.data.duplicates.map((d) => d.ligne), [1, 2, 4]);
+    assert.deepEqual(lot.data.invalid.map((d) => d.ligne), [5, 6]);
+    const beta = lot.data.created[0];
+
+    const reimport = await post("/clients/batch", {
+      clients: [{ nom: `Beta ${stamp}`, email: `beta-${stamp}@crm.test` }],
+    });
+    assert.equal(reimport.status, 201);
+    assert.equal(reimport.data.created.length, 0, "réimporter le même fichier ne duplique rien");
+    assert.equal(reimport.data.duplicates.length, 1);
+
+    const tropGros = await post("/clients/batch", {
+      clients: Array.from({ length: 2001 }, (_, i) => ({ nom: `C${i}`, telephone: `9000${String(i).padStart(4, "0")}` })),
+    });
+    assert.equal(tropGros.status, 413);
+
+    // --- 3. Groupes ---
+    const vip = await post("/client-groups", { name: `VIP ${stamp}` });
+    assert.equal(vip.status, 201, JSON.stringify(vip.data));
+    const membres = await post(`/client-groups/${vip.data.id}/members`, { clientIds: [alpha.data.id, beta.id] });
+    assert.equal(membres.status, 201, JSON.stringify(membres.data));
+    const countOf = async (id) =>
+      (await request("/client-groups", { token: adminToken })).data.find((g) => g.id === id)?.clientCount;
+    assert.equal(await countOf(vip.data.id), 2);
+
+    const renomme = await request(`/client-groups/${vip.data.id}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { slug: `gold-${stamp}` },
+    });
+    assert.equal(renomme.status, 200, JSON.stringify(renomme.data));
+    assert.equal(await countOf(vip.data.id), 2, "les membres suivent le changement de slug");
+    assert.equal(await groupeDe(alpha.data.id), `gold-${stamp}`);
+
+    const supprime = await request(`/client-groups/${vip.data.id}`, { method: "DELETE", token: adminToken });
+    assert.equal(supprime.status, 200);
+    assert.equal(supprime.data.detachedCount, 2);
+    assert.equal(await groupeDe(alpha.data.id), undefined, "plus de groupe orphelin sur le client");
+
+    const recree = await post("/client-groups", { name: `VIP ${stamp}`, slug: `gold-${stamp}` });
+    assert.equal(recree.status, 201, "un slug de groupe supprimé ne bloque pas la création");
+    assert.notEqual(recree.data.slug, `gold-${stamp}`, "ni n'est recyclé");
+    assert.equal(await countOf(recree.data.id), 0);
+
+    // --- 4. Tickets ---
+    const ticket = await post("/support-tickets", { subject: "Panne", clientId: alpha.data.id, clientName: "Faux nom" });
+    assert.equal(ticket.status, 201, JSON.stringify(ticket.data));
+    assert.equal(ticket.data.clientName, `Alpha ${stamp}`, "le nom vient de la fiche client");
+    const ticketEtranger = await post("/support-tickets", { subject: "Intrus", clientId: 99999999 });
+    assert.equal(ticketEtranger.status, 400, "client d'une autre entreprise refusé");
+
+    // --- 5. Module désactivé ---
+    const off = await request(`/admin/companies/${holdingId}/modules`, {
+      method: "PUT",
+      token: superToken,
+      body: { modules: ["rh", "factures"] },
+    });
+    assert.equal(off.status, 200);
+    assert.equal((await post("/client-groups", { name: "Interdit" })).status, 403);
+    assert.equal((await request("/support-tickets", { token: adminToken })).status, 403);
+    assert.equal((await request("/clients", { token: adminToken })).status, 200, "la facturation lit toujours les clients");
   });
 });

@@ -168,3 +168,49 @@ export async function deleteCodePromo(id) {
 
   return res.json();
 }
+
+/**
+ * Vérifie un code promo et calcule la remise sur `montantBrut` (HT + TVA).
+ * @param {string} code
+ * @param {number} [montantBrut=0]
+ * @returns {Promise<{promo: object, code: string, rabaisMontant: number, minAchat: number}>}
+ */
+export async function verifierCodePromo(code, montantBrut = 0) {
+  const normalized = String(code || "").trim().toUpperCase();
+  if (!normalized) throw new Error("Saisissez un code promo.");
+
+  if (USE_MOCK_JSON) {
+    const list = await getCodesPromo();
+    const promo = list.find((p) => String(p.code || "").trim().toUpperCase() === normalized);
+    if (!promo) throw new Error(`Code promo « ${normalized} » introuvable.`);
+    if (promo.statut && promo.statut !== "Actif") {
+      throw new Error(`Le code promo « ${promo.code} » n'est plus actif.`);
+    }
+    const rawVal = String(promo.valeur || "").replace(/\s+/g, "").replace(/,/g, ".").replace(/[^\d.-]/g, "");
+    const valNum = parseFloat(rawVal) || 0;
+    const brut = Math.max(0, Number(montantBrut) || 0);
+    const isPct = String(promo.type || "").trim() === "%" || String(promo.valeur || "").includes("%");
+    const rabaisMontant = isPct
+      ? Math.round(brut * (Math.min(100, Math.max(0, valNum)) / 100) * 100) / 100
+      : Math.min(brut, Math.max(0, Math.round(valNum * 100) / 100));
+    return { promo, code: promo.code, rabaisMontant, minAchat: 0 };
+  }
+
+  const res = await fetch(`${API_BASE_URL}/factures/codes-promo/verifier`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify({ code: normalized, montantBrut }),
+  });
+
+  if (!res.ok) {
+    const error = await res
+      .json()
+      .catch(() => ({ message: "Code promo invalide" }));
+    throw new Error(error.message || "Code promo invalide");
+  }
+
+  return res.json();
+}
