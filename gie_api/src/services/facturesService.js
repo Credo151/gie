@@ -771,7 +771,8 @@ async function applyClientSnapshot(db, companyId, fields) {
   };
   if (fields.entrepotId === undefined) fields.entrepotId = client?.entrepot_id || null;
   fields.entrepotNom = fields.entrepotId
-    ? listEntrepots().find((e) => e.id === fields.entrepotId)?.label || fields.entrepotId
+    ? (await listEntrepots(companyId, db)).find((e) => e.id === String(fields.entrepotId))
+        ?.label || fields.entrepotId
     : null;
 }
 

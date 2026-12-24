@@ -2,7 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useLocation } from "react-router-dom";
 import Breadcrumb from "../../../components/navigation/Breadcrumb";
 import { getNouvelleFactureConfig } from "../../../services/nouvelleFactureService";
-import { getClients, getClientById, getEntrepots } from "../../../services/clientService";
+import {
+  getClients,
+  getClientById,
+  getEntrepots,
+  updateClient,
+} from "../../../services/clientService";
 import { CLIENTS_UPDATED_EVENT } from "../../../services/unifiedClientRegistry";
 import { addDaysToIsoDate, useInvoiceForm } from "../../../hooks/useInvoiceForm";
 import {
@@ -273,6 +278,18 @@ export default function NewInvoice() {
       }
     },
     [setClientName, setSelectedClient, setEntrepotId]
+  );
+
+  /** Correction rapide de la fiche client depuis la facture (enregistrée dans le CRM). */
+  const handleSaveClient = useCallback(
+    async (patch) => {
+      if (!selectedClient?.id) return;
+      const updated = await updateClient(selectedClient.id, patch);
+      const merged = { ...selectedClient, ...updated };
+      setSelectedClient(merged);
+      setClientName(merged.nom || patch.nom);
+    },
+    [selectedClient, setSelectedClient, setClientName]
   );
 
   const [saving, setSaving] = useState(false);
@@ -623,6 +640,7 @@ export default function NewInvoice() {
             entrepotOptions={entrepotOptions}
             entrepotId={entrepotId}
             onEntrepotChange={setEntrepotId}
+            onSaveClient={selectedClient?.id ? handleSaveClient : undefined}
           />
         </div>
 

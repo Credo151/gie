@@ -306,14 +306,13 @@ export async function replaceCompanyClients(companyId, clients) {
   return listClients(companyId);
 }
 
-/** Liste statique d'entrepôts (référentiel facturation / CRM). */
-export const ENTREPOT_OPTIONS = [
-  { id: "benin", label: "Bénin" },
-  { id: "togo", label: "Togo" },
-  { id: "cote-ivoire", label: "Côte d'Ivoire" },
-  { id: "senegal", label: "Sénégal" },
-];
-
-export function listEntrepots() {
-  return ENTREPOT_OPTIONS.map((e) => ({ ...e }));
+/** Entrepôts actifs de l'entreprise (Gestion produits → Entrepôts), pour la facturation / CRM. */
+export async function listEntrepots(companyId, db = { many }) {
+  const rows = await db.many(
+    `SELECT id, name FROM product_warehouses
+     WHERE company_id = ? AND deleted_at IS NULL AND status = 'Actif'
+     ORDER BY lower(name) ASC, id ASC`,
+    [Number(companyId)],
+  );
+  return rows.map((row) => ({ id: String(row.id), label: row.name }));
 }
