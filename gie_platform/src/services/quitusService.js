@@ -89,29 +89,50 @@ export async function listQuitusSocietes() {
   return Array.isArray(body) ? body : body.items || body.societes || [];
 }
 
+function requeteExercice(exerciceId) {
+  return exerciceId ? `?exerciceId=${encodeURIComponent(exerciceId)}` : "";
+}
+
+/**
+ * Exercices du dossier Quitus lié, le plus récent en premier.
+ * @param {string} societeId
+ * @returns {Promise<Array<{ id: string, label: string, starts_on: string, ends_on: string, status: string }>>}
+ */
+export async function listQuitusExercices(societeId) {
+  if (!societeId) {
+    throw new Error("Identifiant de société Quitus manquant");
+  }
+  const body = await fetchQuitusJson(
+    `/quitus/societes/${encodeURIComponent(societeId)}/exercices`,
+  );
+  return Array.isArray(body) ? body : [];
+}
+
 /**
  * Résumé comptable lecture seule pour une société Quitus.
  * @param {string} societeId
+ * @param {string} [exerciceId] absent = exercice en cours (choisi par Quitus)
  */
-export async function getResumeGie(societeId) {
+export async function getResumeGie(societeId, exerciceId) {
   if (!societeId) {
     throw new Error("Identifiant de société Quitus manquant");
   }
   return fetchQuitusJson(
-    `/quitus/societes/${encodeURIComponent(societeId)}/resume-gie`,
+    `/quitus/societes/${encodeURIComponent(societeId)}/resume-gie${requeteExercice(exerciceId)}`,
   );
 }
 
 /**
  * Clients / fournisseurs + soldes pour une société Quitus.
  * @param {string} societeId
+ * @param {string} [exerciceId] absent = exercice en cours (choisi par Quitus)
  */
-export async function getResumeGieTiers(societeId) {
+export async function getResumeGieTiers(societeId, exerciceId) {
   if (!societeId) {
     throw new Error("Identifiant de société Quitus manquant");
   }
   return fetchQuitusJson(
-    `/quitus/societes/${encodeURIComponent(societeId)}/resume-gie-tiers`,
+    `/quitus/societes/${encodeURIComponent(societeId)}/resume-gie-tiers${requeteExercice(exerciceId)}`,
   );
 }
 

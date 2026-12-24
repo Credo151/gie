@@ -14,6 +14,7 @@ import {
 import { PLATFORM_STAFF_ROLES } from "../../constants/roles.js";
 import { getCompanyQuitusLink } from "../../services/companiesService.js";
 import {
+  getQuitusExercices,
   getResumeGie,
   getResumeGieTiers,
   listQuitusSocietes,
@@ -75,15 +76,51 @@ router.get("/societes", async (req, res) => {
     const liste = Array.isArray(data) ? data : data?.items || data?.societes || [];
     return res.json(liste.filter((s) => String(s?.id ?? "") === liee));
   } catch (err) {
-    return res.status(err.status || 502).json({
-      message: err.message || "Erreur Quitus",
-      ...(err.payload ? { detail: err.payload } : {}),
-    });
+    return envoyerErreurQuitus(res, err);
   }
 });
 
 // Résumés comptables : offre GIE + Quitus obligatoire.
 router.use(requireCompanyQuitusOffer);
+
+function envoyerErreurQuitus(res, err) {
+  return res.status(err.status || 502).json({
+    message: err.message || "Erreur Quitus",
+    ...(err.payload ? { detail: err.payload } : {}),
+  });
+}
+
+/**
+ * @openapi
+ * /api/quitus/societes/{id}/exercices:
+ *   get:
+ *     tags: [Quitus]
+ *     summary: Exercices comptables du dossier Quitus lié (ouverts et clôturés)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Liste { id, label, starts_on, ends_on, status }, la plus récente en premier
+ */
+router.get("/societes/:id/exercices", exigerSocieteLiee, async (req, res) => {
+  try {
+    const data = await getQuitusExercices(req.params.id);
+    const liste = Array.isArray(data) ? data : [];
+    return res.json(
+      liste
+        .map(({ id, label, starts_on, ends_on, status }) => ({ id, label, starts_on, ends_on, status }))
+        .sort((a, b) => String(b.starts_on).localeCompare(String(a.starts_on))),
+    );
+  } catch (err) {
+    return envoyerErreurQuitus(res, err);
+  }
+});
 
 /**
  * @openapi
@@ -99,6 +136,12 @@ router.use(requireCompanyQuitusOffer);
  *         required: true
  *         schema:
  *           type: string
+ *       - in: query
+ *         name: exerciceId
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Exercice Quitus ; absent = exercice en cours
  *     responses:
  *       200:
  *         description: JSON resume-gie
@@ -107,13 +150,9 @@ router.use(requireCompanyQuitusOffer);
  */
 router.get("/societes/:id/resume-gie", exigerSocieteLiee, async (req, res) => {
   try {
-    const data = await getResumeGie(req.params.id);
-    return res.json(data);
+    return res.json(await getResumeGie(req.params.id, req.query.exerciceId));
   } catch (err) {
-    return res.status(err.status || 502).json({
-      message: err.message || "Erreur Quitus",
-      ...(err.payload ? { detail: err.payload } : {}),
-    });
+    return envoyerErreurQuitus(res, err);
   }
 });
 
@@ -131,6 +170,12 @@ router.get("/societes/:id/resume-gie", exigerSocieteLiee, async (req, res) => {
  *         required: true
  *         schema:
  *           type: string
+ *       - in: query
+ *         name: exerciceId
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Exercice Quitus ; absent = exercice en cours
  *     responses:
  *       200:
  *         description: JSON resume-gie-tiers
@@ -139,13 +184,9 @@ router.get("/societes/:id/resume-gie", exigerSocieteLiee, async (req, res) => {
  */
 router.get("/societes/:id/resume-gie-tiers", exigerSocieteLiee, async (req, res) => {
   try {
-    const data = await getResumeGieTiers(req.params.id);
-    return res.json(data);
+    return res.json(await getResumeGieTiers(req.params.id, req.query.exerciceId));
   } catch (err) {
-    return res.status(err.status || 502).json({
-      message: err.message || "Erreur Quitus",
-      ...(err.payload ? { detail: err.payload } : {}),
-    });
+    return envoyerErreurQuitus(res, err);
   }
 });
 

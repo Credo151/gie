@@ -26,6 +26,8 @@ import { formatMontantQuitus, getResumeGie } from "../../services/quitusService"
 import useSocieteQuitusLiee, {
   MESSAGE_SANS_DOSSIER,
 } from "../../hooks/useSocieteQuitusLiee";
+import useExercicesQuitus from "../../hooks/useExercicesQuitus";
+import ExerciceQuitusSelect from "../../components/features/comptabilite/ExerciceQuitusSelect";
 import "../../styles/ressources-humaines.css";
 import "../../styles/comptabilite.css";
 
@@ -141,11 +143,17 @@ export default function TableauDeBordCompta() {
     recharger,
   } = useSocieteQuitusLiee();
   const societeId = societe ? String(societe.id) : "";
+  const {
+    exercices,
+    exerciceId,
+    setExerciceId,
+    pret: exercicesPrets,
+  } = useExercicesQuitus(societeId);
   const [resume, setResume] = useState(null);
   const [loadingResume, setLoadingResume] = useState(false);
   const [erreurResume, setErreurResume] = useState("");
 
-  const loadResume = useCallback(async (id) => {
+  const loadResume = useCallback(async (id, exercice) => {
     if (!id) {
       setResume(null);
       return;
@@ -153,7 +161,7 @@ export default function TableauDeBordCompta() {
     setLoadingResume(true);
     setErreurResume("");
     try {
-      setResume(await getResumeGie(id));
+      setResume(await getResumeGie(id, exercice));
     } catch (err) {
       setResume(null);
       setErreurResume(err.message || "Erreur au chargement du résumé comptable");
@@ -163,9 +171,9 @@ export default function TableauDeBordCompta() {
   }, []);
 
   useEffect(() => {
-    if (loadingList) return;
-    loadResume(societeId);
-  }, [societeId, loadingList, loadResume]);
+    if (loadingList || !exercicesPrets) return;
+    loadResume(societeId, exerciceId);
+  }, [societeId, exerciceId, loadingList, exercicesPrets, loadResume]);
 
   const error =
     erreurSociete ||
@@ -177,11 +185,11 @@ export default function TableauDeBordCompta() {
       recharger();
       return;
     }
-    loadResume(societeId);
+    loadResume(societeId, exerciceId);
   };
 
   const devise = resume?.devise || "XAF";
-  const busy = loadingList || loadingResume;
+  const busy = loadingList || !exercicesPrets || loadingResume;
   const derived = useMemo(
     () => (resume ? buildDerived(resume) : null),
     [resume],
@@ -221,6 +229,14 @@ export default function TableauDeBordCompta() {
           <span className="compta-chip" title="Dossier Quitus de votre entreprise">
             {societe ? societeLabel(societe) : "Aucun dossier"}
           </span>
+
+          <ExerciceQuitusSelect
+            exercices={exercices}
+            valeur={exerciceId}
+            exerciceAffiche={resume?.exercice_id}
+            onChange={setExerciceId}
+            disabled={busy}
+          />
 
           <button
             type="button"

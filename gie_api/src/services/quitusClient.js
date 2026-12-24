@@ -146,22 +146,39 @@ export async function getQuitusGieStatus(societeId) {
   return quitusFetch(`/api/plateforme/societes/${id}/gie`);
 }
 
+/** "?exerciceId=…" ou "" : sans exercice, Quitus prend l'exercice en cours. */
+function requeteExercice(exerciceId) {
+  const valeur = texte(exerciceId);
+  return valeur ? `?exerciceId=${encodeURIComponent(valeur)}` : "";
+}
+
+/**
+ * Exercices comptables d'une société Quitus (ouverts et clôturés).
+ * @param {string|number} societeId
+ */
+export async function getQuitusExercices(societeId) {
+  const id = encodeURIComponent(String(societeId));
+  return quitusFetch(`/api/comptabilite/societes/${id}/exercices`);
+}
+
 /**
  * Résumé comptable lecture seule pour une société Quitus.
  * @param {string|number} societeId
+ * @param {string} [exerciceId]
  */
-export async function getResumeGie(societeId) {
+export async function getResumeGie(societeId, exerciceId) {
   const id = encodeURIComponent(String(societeId));
-  return quitusFetch(`/api/comptabilite/societes/${id}/resume-gie`);
+  return quitusFetch(`/api/comptabilite/societes/${id}/resume-gie${requeteExercice(exerciceId)}`);
 }
 
 /**
  * Clients / fournisseurs + soldes (contrat resume-gie-tiers).
  * @param {string|number} societeId
+ * @param {string} [exerciceId]
  */
-export async function getResumeGieTiers(societeId) {
+export async function getResumeGieTiers(societeId, exerciceId) {
   const id = encodeURIComponent(String(societeId));
-  return quitusFetch(`/api/comptabilite/societes/${id}/resume-gie-tiers`);
+  return quitusFetch(`/api/comptabilite/societes/${id}/resume-gie-tiers${requeteExercice(exerciceId)}`);
 }
 
 /**

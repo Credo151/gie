@@ -19,6 +19,8 @@ import { formatMontantQuitus, getResumeGieTiers } from "../../services/quitusSer
 import useSocieteQuitusLiee, {
   MESSAGE_SANS_DOSSIER,
 } from "../../hooks/useSocieteQuitusLiee";
+import useExercicesQuitus from "../../hooks/useExercicesQuitus";
+import ExerciceQuitusSelect from "../../components/features/comptabilite/ExerciceQuitusSelect";
 import "../../styles/ressources-humaines.css";
 import "../../styles/comptabilite.css";
 
@@ -83,6 +85,12 @@ export default function TiersQuitusPage({ kind }) {
     recharger,
   } = useSocieteQuitusLiee();
   const societeId = societe ? String(societe.id) : "";
+  const {
+    exercices,
+    exerciceId,
+    setExerciceId,
+    pret: exercicesPrets,
+  } = useExercicesQuitus(societeId);
   const [payload, setPayload] = useState(null);
   const [loadingTiers, setLoadingTiers] = useState(false);
   const [erreurTiers, setErreurTiers] = useState("");
@@ -92,7 +100,7 @@ export default function TiersQuitusPage({ kind }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
-  const loadTiers = useCallback(async (id) => {
+  const loadTiers = useCallback(async (id, exercice) => {
     if (!id) {
       setPayload(null);
       return;
@@ -100,7 +108,7 @@ export default function TiersQuitusPage({ kind }) {
     setLoadingTiers(true);
     setErreurTiers("");
     try {
-      setPayload(await getResumeGieTiers(id));
+      setPayload(await getResumeGieTiers(id, exercice));
     } catch (err) {
       setPayload(null);
       setErreurTiers(err.message || "Erreur au chargement des tiers Quitus");
@@ -110,9 +118,9 @@ export default function TiersQuitusPage({ kind }) {
   }, []);
 
   useEffect(() => {
-    if (loadingList) return;
-    loadTiers(societeId);
-  }, [societeId, loadingList, loadTiers]);
+    if (loadingList || !exercicesPrets) return;
+    loadTiers(societeId, exerciceId);
+  }, [societeId, exerciceId, loadingList, exercicesPrets, loadTiers]);
 
   const error =
     erreurSociete ||
@@ -124,10 +132,10 @@ export default function TiersQuitusPage({ kind }) {
       recharger();
       return;
     }
-    loadTiers(societeId);
+    loadTiers(societeId, exerciceId);
   };
 
-  const busy = loadingList || loadingTiers;
+  const busy = loadingList || !exercicesPrets || loadingTiers;
   const devise = payload?.devise || "XAF";
   const lignesBrutes = useMemo(() => {
     const raw = isClients ? payload?.clients : payload?.fournisseurs;
@@ -143,7 +151,7 @@ export default function TiersQuitusPage({ kind }) {
 
   useEffect(() => {
     setPage(1);
-  }, [recherche, tri, pageSize, kind, societeId]);
+  }, [recherche, tri, pageSize, kind, societeId, exerciceId]);
 
   const basculerTri = (cle) => {
     setTri((courant) => {
@@ -245,6 +253,14 @@ export default function TiersQuitusPage({ kind }) {
           <span className="compta-chip" title="Dossier Quitus de votre entreprise">
             {societe ? societeLabel(societe) : "Aucun dossier"}
           </span>
+
+          <ExerciceQuitusSelect
+            exercices={exercices}
+            valeur={exerciceId}
+            exerciceAffiche={payload?.exercice_id}
+            onChange={setExerciceId}
+            disabled={busy}
+          />
 
           <button
             type="button"

@@ -333,6 +333,29 @@
   background: var(--Couleurs-Primaire-900, #2563EB);
 }
 
+.compta-exercice-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--Couleurs-Primaire-900, #2563EB);
+}
+
+.compta-exercice-select select {
+  appearance: none;
+  padding: 8px 32px 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--brand-primary, #2563EB) 35%, transparent);
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%232563EB' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  font: inherit;
+  color: #1a1a1a;
+  cursor: pointer;
+}
+
 .compta-chip--soft {
   color: var(--Couleurs-Primaire-900, #2563EB);
   background: color-mix(in srgb, var(--brand-primary, #2563EB) 10%, transparent);
