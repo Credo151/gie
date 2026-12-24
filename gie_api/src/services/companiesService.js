@@ -1498,12 +1498,9 @@ export async function assertCompanyActive(companyId) {
   }
 }
 
+/** Même règle que le menu : sans paramétrage, les modules par défaut s'appliquent. */
 export async function isModuleEnabled(companyId, moduleKey) {
-  const row = await one(
-    `SELECT enabled FROM company_modules WHERE company_id = ? AND module_key = ?`,
-    [Number(companyId), moduleKey],
-  );
-  return row ? Boolean(row.enabled) : false;
+  return (await getEnabledModuleKeys(companyId)).includes(moduleKey);
 }
 
 export async function getEnabledModuleKeys(companyId) {
