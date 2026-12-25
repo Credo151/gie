@@ -236,6 +236,10 @@ html[data-brand="violet"] .submenu-link.active {
   border-radius: 4px;
 }
 
+.brand-logo__mark--pending {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .brand-logo__img {
   width: 100%;
   height: 100%;

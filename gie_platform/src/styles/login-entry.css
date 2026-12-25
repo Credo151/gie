@@ -705,9 +705,34 @@
     display: flex;
   }
 
+  /* Logo KP + « GIE » : même hauteur, moins d'écart */
+  .login-page.login-entry .login-entry__mobile-brand .brand-logo {
+    gap: 6px;
+    align-items: center;
+  }
+
+  .login-page.login-entry .login-entry__mobile-brand .brand-logo__mark--kp {
+    width: auto;
+    height: 23px;
+    padding: 0;
+    background: transparent;
+  }
+
+  .login-page.login-entry .login-entry__mobile-brand .brand-logo__kp {
+    width: auto;
+    height: 23px;
+  }
+
+  .login-page.login-entry .login-entry__mobile-brand .brand-logo__line {
+    font-size: 32px;
+    line-height: 32px;
+    letter-spacing: 0.01em;
+  }
+
   .login-page.login-entry .login-entry__heading h1 {
     font-size: 24px;
-  }}
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .login-entry__rise,
