@@ -192,6 +192,46 @@ class AuthService {
     }
   }
 
+  /**
+   * Admin du groupe : ouvre, en lecture seule, le compte admin d'une filiale.
+   * La session du navigateur devient celle de ce compte (cookie posé par l'API).
+   */
+  async impersonate(companyId) {
+    if (USE_MOCK_JSON) {
+      throw new Error("« Se connecter en tant que » nécessite l'API GIE.");
+    }
+    const response = await fetch(`${API_BASE_URL}/auth/impersonate/companies/${companyId}`, {
+      method: "POST",
+    });
+    if (!response.ok) {
+      throw await readError(response, "Impossible d'ouvrir ce compte");
+    }
+    const data = await response.json();
+    // Évite les fuites de scope (filiale, Quitus) entre le compte d'origine et la filiale.
+    clearCompanyScopedCaches();
+    return storeSession(data.user);
+  }
+
+  /** Fin de la consultation : retour à la session de l'admin d'origine. */
+  async stopImpersonation() {
+    const response = await fetch(`${API_BASE_URL}/auth/impersonate/stop`, {
+      method: "POST",
+    });
+    if (!response.ok) {
+      // Session de consultation expirée ou révoquée : retour à la connexion.
+      this.clearLocalSession();
+      throw await readError(response, "La consultation est terminée, reconnectez-vous");
+    }
+    const data = await response.json();
+    clearCompanyScopedCaches();
+    return storeSession(data.user);
+  }
+
+  /** Profil de la consultation en cours (« connecté en tant que »), sinon null. */
+  getImpersonation() {
+    return this.getUser()?.impersonation || null;
+  }
+
   async changePassword({ currentPassword, newPassword, confirmPassword }) {
     if (USE_MOCK_JSON) {
       if (newPassword !== confirmPassword) {

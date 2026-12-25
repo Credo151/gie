@@ -30,7 +30,7 @@ const Input = ({
   isTextArea = false,
   rows = 3,
   className = "",
-  jsx,
+  jsx: _jsx,
   ...props
 }) => {
   const InputComponent = isTextArea ? "textarea" : "input";

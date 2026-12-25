@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS contrats (
   reference TEXT NOT NULL,
   type TEXT NOT NULL DEFAULT 'Client',
   societe TEXT NOT NULL,
-  montant REAL NOT NULL DEFAULT 0,
+  montant DOUBLE PRECISION NOT NULL DEFAULT 0,
   devise TEXT NOT NULL DEFAULT 'FCFA',
   signe_le TEXT,
   expire_le TEXT,

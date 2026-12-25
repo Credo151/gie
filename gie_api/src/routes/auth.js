@@ -7,8 +7,10 @@ import {
   assertCompanyActive,
   companyHasQuitus,
   getCompanyQuitusLink,
+  getCompanyRecord,
   getEnabledModuleKeys,
   hasGroupView,
+  isSubsidiaryOf,
 } from "../services/companiesService.js";
 import {
   ACCESS_NONE,
@@ -29,7 +31,11 @@ import {
   getUserPermissionsMap,
 } from "../services/adminPlatformService.js";
 import { getCompanyUserAccess } from "../services/companyTeamService.js";
-import { enrichUserWithCompanyType } from "../utils/companyScope.js";
+import { enrichUserWithCompanyType, isHoldingAdmin } from "../utils/companyScope.js";
+import {
+  IMPERSONATION_EXPIRES_IN,
+  IMPERSONATION_MAX_AGE_MS,
+} from "../utils/impersonation.js";
 import {
   loginAccountLimiter,
   loginIpLimiter,
@@ -56,7 +62,11 @@ const router = Router();
 // Compare même si l'identifiant est inconnu : temps de réponse identique.
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync("gie-timing-equalizer", 10);
 
-async function buildUserResponse(row) {
+/**
+ * @param {object} row ligne `users`
+ * @param {object|null} [imp] revendication `imp` du jeton (session « connecté en tant que »)
+ */
+async function buildUserResponse(row, imp = null) {
   const enriched = await enrichUserWithCompanyType(row);
   const response = {
     id: String(enriched.id),
@@ -65,7 +75,17 @@ async function buildUserResponse(row) {
     role: enriched.role,
     fullName: enriched.full_name,
     status: enriched.status || "active",
-    mustChangePassword: Boolean(enriched.must_change_password),
+    mustChangePassword: imp ? false : Boolean(enriched.must_change_password),
+    ...(imp
+      ? {
+          impersonation: {
+            readOnly: true,
+            byId: String(imp.by),
+            byName: imp.byName || "",
+            byEmail: imp.byEmail || "",
+          },
+        }
+      : {}),
     ...(enriched.company_id != null ? { companyId: enriched.company_id } : {}),
     ...(enriched.employee_id != null ? { employeeId: enriched.employee_id } : {}),
     ...(enriched.company_type
@@ -110,7 +130,7 @@ async function buildUserResponse(row) {
   return response;
 }
 
-async function signToken(userRow) {
+async function signToken(userRow, { imp = null, expiresIn = config.jwtExpiresIn } = {}) {
   const enriched = await enrichUserWithCompanyType(userRow);
   return jwt.sign(
     {
@@ -122,9 +142,10 @@ async function signToken(userRow) {
       companyType: enriched.company_type ?? null,
       parentId: enriched.parent_id ?? null,
       tv: Number(enriched.token_version || 0),
+      ...(imp ? { imp } : {}),
     },
     config.jwtSecret,
-    { algorithm: config.jwtAlgorithm, expiresIn: config.jwtExpiresIn },
+    { algorithm: config.jwtAlgorithm, expiresIn },
   );
 }
 
@@ -300,7 +321,7 @@ router.get("/me", authenticate, async (req, res) => {
   if (!userRow) {
     return res.status(401).json({ message: "Session invalide ou expirée" });
   }
-  return res.json({ user: await buildUserResponse(userRow) });
+  return res.json({ user: await buildUserResponse(userRow, req.user.imp || null) });
 });
 
 /**
@@ -316,6 +337,137 @@ router.get("/me", authenticate, async (req, res) => {
 router.post("/logout", (_req, res) => {
   clearSessionCookie(res);
   return res.json({ ok: true });
+});
+
+/**
+ * @openapi
+ * /api/auth/impersonate/companies/{companyId}:
+ *   post:
+ *     tags: [Authentification]
+ *     summary: Se connecter en tant que l'admin d'une filiale (lecture seule)
+ *     description: >
+ *       Réservé à l'admin du siège / de l'entreprise mère. Ouvre pendant 1 h une
+ *       session en lecture seule sur le compte admin de la filiale ciblée, même
+ *       si elle est suspendue. Aucune modification n'est possible.
+ *     parameters:
+ *       - in: path
+ *         name: companyId
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       200:
+ *         description: Session de consultation ouverte
+ *       403:
+ *         description: Entreprise hors du groupe ou droits insuffisants
+ *       404:
+ *         description: Entreprise ou compte admin introuvable
+ */
+router.post("/impersonate/companies/:companyId", authenticate, async (req, res) => {
+  if (req.user.imp) {
+    return res.status(403).json({
+      message: "Revenez d'abord à votre compte avant de consulter une autre entreprise",
+    });
+  }
+  if (!(await isHoldingAdmin(req.user))) {
+    return res.status(403).json({
+      message:
+        "Accès réservé aux administrateurs du siège groupe ou d'une entreprise mère",
+    });
+  }
+
+  const targetCompanyId = Number(req.params.companyId);
+  if (!Number.isInteger(targetCompanyId) || targetCompanyId <= 0) {
+    return res.status(400).json({ message: "Identifiant d'entreprise invalide" });
+  }
+  if (targetCompanyId === Number(req.user.companyId)) {
+    return res.status(400).json({ message: "Vous êtes déjà connecté à cette entreprise" });
+  }
+  if (!(await isSubsidiaryOf(req.user.companyId, targetCompanyId))) {
+    return res.status(403).json({ message: "Cette entreprise ne fait pas partie de votre groupe" });
+  }
+
+  const company = await getCompanyRecord(targetCompanyId);
+  if (!company || company.deleted_at) {
+    return res.status(404).json({ message: "Entreprise introuvable" });
+  }
+
+  // Compte admin principal de l'entreprise : le plus ancien compte admin actif.
+  const target = await one(
+    `SELECT * FROM users
+     WHERE company_id = ? AND role IN ('company_admin', 'admin')
+       AND COALESCE(status, 'active') != 'disabled'
+     ORDER BY id ASC LIMIT 1`,
+    [targetCompanyId],
+  );
+  if (!target) {
+    return res.status(404).json({
+      message: "Cette entreprise n'a pas de compte administrateur actif",
+    });
+  }
+
+  const admin = await findUserById(req.user.sub);
+  if (!admin) {
+    return res.status(401).json({ message: "Session invalide ou expirée" });
+  }
+
+  const imp = {
+    by: admin.id,
+    byName: admin.full_name || admin.username,
+    byEmail: admin.email || "",
+    tv: Number(admin.token_version || 0),
+  };
+  const token = await signToken(target, { imp, expiresIn: IMPERSONATION_EXPIRES_IN });
+  setSessionCookie(res, token, IMPERSONATION_MAX_AGE_MS);
+
+  await logActivity({
+    type: "impersonation_started",
+    label: "Connexion en tant que (lecture seule)",
+    detail: `${imp.byName} → ${company.name} (${target.email || target.username})`,
+    actorId: admin.id,
+    actorName: imp.byName,
+    ipAddress: req.ip,
+  });
+
+  return res.json({
+    user: await buildUserResponse(target, imp),
+    ...(config.exposeTokenInBody ? { token } : {}),
+  });
+});
+
+/**
+ * @openapi
+ * /api/auth/impersonate/stop:
+ *   post:
+ *     tags: [Authentification]
+ *     summary: Revenir à son propre compte après une consultation « connecté en tant que »
+ *     responses:
+ *       200:
+ *         description: Session de l'admin d'origine rouverte
+ *       400:
+ *         description: La session en cours n'est pas une consultation
+ */
+router.post("/impersonate/stop", authenticate, async (req, res) => {
+  const imp = req.user.imp;
+  if (!imp) {
+    return res.status(400).json({ message: "Aucune consultation en cours" });
+  }
+  const admin = await findUserById(imp.by);
+  if (!admin || (admin.status || "active") === "disabled") {
+    clearSessionCookie(res);
+    return res.status(401).json({ message: "Session invalide ou expirée" });
+  }
+
+  const target = await findUserById(req.user.sub);
+  await logActivity({
+    type: "impersonation_stopped",
+    label: "Fin de la connexion en tant que",
+    detail: `${imp.byName || admin.username} ← ${target?.email || target?.username || req.user.sub}`,
+    actorId: admin.id,
+    actorName: imp.byName || admin.full_name || admin.username,
+    ipAddress: req.ip,
+  });
+
+  return sendSession(res, admin);
 });
 
 /**

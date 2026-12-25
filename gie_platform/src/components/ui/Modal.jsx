@@ -21,8 +21,6 @@ const Modal = ({
   size = "md",
   className = "",
   showCloseButton = true,
-  jsx,
-  ...props
 }) => {
   // Empêcher le scroll du body quand le modal est ouvert
   useEffect(() => {

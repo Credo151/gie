@@ -25,7 +25,7 @@ const Button = ({
   rightIcon,
   className = "",
   type = "button",
-  jsx,
+  jsx: _jsx,
   ...props
 }) => {
   const baseClass = "btn-ui";

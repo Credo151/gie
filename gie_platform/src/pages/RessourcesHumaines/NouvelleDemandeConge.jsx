@@ -67,7 +67,7 @@ export default function NouvelleDemandeConge() {
   const [employeConges, setEmployeConges] = useState([]);
   const [leaveTypes, setLeaveTypes] = useState([]);
   const [loading, setLoading] = useState(isEdit);
-  const [nbJoursManual, setNbJoursManual] = useState(false);
+  const [, setNbJoursManual] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
   useEffect(() => {

@@ -8,6 +8,7 @@ import authService from "../services/authService";
 import { syncFiscalConfig } from "../services/fiscalConfigService";
 import Topbar from "../components/navigation/Topbar";
 import Sidebar from "../components/navigation/Sidebar";
+import ImpersonationBanner from "../components/navigation/ImpersonationBanner";
 import RequireCompanyModule from "../components/routing/RequireCompanyModule";
 import { getPageTitle } from "../constants/navigationConfig";
 import { setDocumentTitle } from "../utils/documentTitle";
@@ -70,6 +71,7 @@ export default function MainLayout() {
       </div>
 
       <div className="main-content">
+        <ImpersonationBanner />
         <Topbar
           currentPage={currentPageLabel}
           onLogout={handleLogout}

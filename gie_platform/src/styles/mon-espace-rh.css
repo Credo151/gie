@@ -100,7 +100,7 @@
 }
 
 .employee-topbar .brand-logo__line {
-  font-size: 13px;
+  font-size: 32px;
 }
 
 .employee-topbar__brand-text {
@@ -241,7 +241,7 @@ body.employee-menu-open {
   }
 
   .employee-topbar .brand-logo__line {
-    font-size: 12px;
+    font-size: 26px;
   }
 
   .employee-topbar__user-name {

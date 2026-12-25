@@ -142,18 +142,6 @@ function lireAppartenanceGroupeQuitus(societeId) {
   }
 }
 
-function trouverMockParNom(legalName) {
-  const cle = String(legalName || "")
-    .trim()
-    .toLowerCase();
-  if (!cle) return null;
-  return (
-    SOCIETES_QUITUS_MOCK.find(
-      (s) => String(s.legalName || "").trim().toLowerCase() === cle,
-    ) || null
-  );
-}
-
 /**
  * Enrichit une société API brute avec le catalogue mock / appartenances Quitus.
  * @param {object} brute

@@ -4,7 +4,6 @@ import {
   getCompanyBrand,
 } from "../../services/companyBrand";
 import kpLogo from "../../assets/kp-logo.png";
-import { useLanguage } from "../../i18n/LanguageContext";
 
 /**
  * Marque GIE (logo KP) ou logo entreprise si `preferCompanyLogo`
@@ -16,7 +15,6 @@ export default function BrandLogo({
   compact = false,
   preferCompanyLogo = false,
 }) {
-  const { t } = useLanguage();
   const [brand, setBrand] = useState({ logoUrl: null, companyName: "" });
 
   useEffect(() => {
@@ -71,8 +69,7 @@ export default function BrandLogo({
       )}
       {!compact && !logoUrl ? (
         <div className={`brand-logo__text ${titleClassName}`.trim()}>
-          <span className="brand-logo__line">{t("brand.line1")}</span>
-          <span className="brand-logo__line">{t("brand.line2")}</span>
+          <span className="brand-logo__line">GIE</span>
         </div>
       ) : null}
     </div>

@@ -2,6 +2,7 @@
  * Tests de sécurité : isolation entre entreprises, portail employé cantonné,
  * anti brute-force sur le login.
  * Usage : API lancée (`npm run dev`) + base seedée (`npm run seed`), puis `npm test`.
+ * L'API doit tourner avec `LOGIN_RATE_LIMIT_MAX=3` (hors prod, la limite par défaut est 50).
  *
  * Chaque exécution compte 4 échecs de connexion pour l'IP locale : au-delà de
  * 3 exécutions en 15 min, la limite par IP bloque aussi les connexions valides
@@ -18,8 +19,8 @@ import {
 
 const ACCOUNTS = {
   superAdmin: { username: "admin.gie@k-polygone.fr", password: process.env.SEED_SUPER_ADMIN_PASSWORD || process.env.TEST_SUPER_ADMIN_PASSWORD },
-  rhA: { username: "admin", password: "admin123" },
-  employee: { username: "employe", password: "employe123" },
+  rhA: { username: "admin@gie-platform.com", password: "admin123" },
+  employee: { username: "jeanne@gmail.com", password: "employe123" },
 };
 
 const NEW_PASSWORD = "Nouveau@Pass2026";
@@ -403,7 +404,7 @@ describe("gestionnaires délégués (rôles de l'entreprise)", () => {
     assert.equal(created.status, 201, JSON.stringify(created.data));
     assert.ok(created.data.account.temporaryPassword, "sans SMTP, le mot de passe temporaire est renvoyé");
     const account = {
-      username: created.data.account.username,
+      username: created.data.account.email,
       password: created.data.account.temporaryPassword,
     };
     const firstLogin = await loginToken(account);
@@ -562,7 +563,7 @@ describe("gestionnaires délégués (rôles de l'entreprise)", () => {
     });
     assert.equal(reset.status, 200);
     const relog = await login({
-      username: reset.data.account.username,
+      username: reset.data.account.email,
       password: reset.data.account.temporaryPassword,
     });
     assert.equal(relog.user.mustChangePassword, true);
@@ -614,7 +615,7 @@ describe("erreurs serveur", () => {
 
 describe("anti brute-force login", () => {
   test("3 échecs sur un compte → 429 à la 4ᵉ tentative, autres comptes non bloqués", async () => {
-    const username = `brute-force-${Date.now()}`;
+    const username = `brute-force-${Date.now()}@example.com`;
     const attempt = () =>
       request("/auth/login", {
         method: "POST",

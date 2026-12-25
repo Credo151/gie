@@ -364,7 +364,6 @@ export default function AgendasRendezVous() {
   const visibleEvents = useMemo(() => sortEvents(expandEvents(events)), [events]);
   const eventsByDate = useMemo(() => groupEventsByDate(visibleEvents), [visibleEvents]);
   const selectedIso = selectedDay || toIso(currentDate);
-  const selectedDate = useMemo(() => parseIso(selectedIso), [selectedIso]);
   const activeYear = currentDate.getFullYear();
   const activeMonth = currentDate.getMonth();
   const yearLabel = String(activeYear);
@@ -597,17 +596,6 @@ export default function AgendasRendezVous() {
     }
   };
 
-  const yearEventsByMonth = useMemo(
-    () =>
-      events.reduce((acc, event) => {
-        const date = parseIso(event.date);
-        const m = date.getMonth();
-        acc[m] = (acc[m] || 0) + 1;
-        return acc;
-      }, {}),
-    [events],
-  );
-
   const movePeriod = (direction) => {
     const next = viewMode === "annee"
       ? addYears(currentDate, direction)
@@ -622,17 +610,6 @@ export default function AgendasRendezVous() {
 
   const previousPeriod = () => movePeriod(-1);
   const nextPeriod = () => movePeriod(1);
-
-  const selectMonth = (monthIndex) => {
-    const nextDate = new Date(
-      activeYear,
-      monthIndex,
-      Math.min(currentDate.getDate(), 28),
-    );
-    setCurrentDate(nextDate);
-    setViewMode("mois");
-    setSelectedDay(toIso(clampDay(nextDate)));
-  };
 
   const onDaySelect = (iso) => {
     setSelectedDay(iso);

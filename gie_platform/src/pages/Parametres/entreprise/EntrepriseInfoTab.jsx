@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Download, FileText, ImagePlus, Trash2, X } from "lucide-react";
+import { Download, FileText, ImagePlus, LogIn, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import AppToast from "../../../components/ui/AppToast";
 import LoadingState from "../../../components/ui/LoadingState";
 import SurfaceModal from "../../../components/ui/SurfaceModal";
-import RowActionsMenu from "../../../components/ui/RowActionsMenu";
+import RowActionIcons from "../../../components/ui/RowActionIcons";
 import ConfirmDangerModal from "../../../components/ui/ConfirmDangerModal";
 import CompanyKycDocumentsField from "../../../components/features/entreprise/CompanyKycDocumentsField";
 import EmployeeCountRequestModal from "../../../components/features/entreprise/EmployeeCountRequestModal";
 import authService from "../../../services/authService";
-import { isCompanyAdmin } from "../../../utils/authRedirect";
+import { getHomeRouteForUser, isCompanyAdmin } from "../../../utils/authRedirect";
 import {
   getEntrepriseKycDocument,
   getEntrepriseProfile,
@@ -130,14 +130,21 @@ export default function EntrepriseInfoTab() {
   const [saveError, setSaveError] = useState("");
   const [toast, setToast] = useState({ open: false, message: "", tone: "success" });
   const [downloadingDocKey, setDownloadingDocKey] = useState("");
-  const [menuOpenId, setMenuOpenId] = useState(null);
+  const [loginAsTarget, setLoginAsTarget] = useState(null);
+  const [loginAsBusyId, setLoginAsBusyId] = useState(null);
   const [statusTarget, setStatusTarget] = useState(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteUpdating, setDeleteUpdating] = useState(false);
   const [deleteDescendants, setDeleteDescendants] = useState(0);
   const [effectifRequestOpen, setEffectifRequestOpen] = useState(false);
-  const canRequestEffectif = isCompanyAdmin(authService.getUser());
+  const currentUser = authService.getUser();
+  const canRequestEffectif = isCompanyAdmin(currentUser);
+  // Admin du siège / d'une mère, hors consultation déjà en cours.
+  const canLoginAs =
+    isCompanyAdmin(currentUser) &&
+    Boolean(currentUser?.hasGroupView) &&
+    !currentUser?.impersonation;
   const logoInputRef = useRef(null);
 
   const loadProfile = useCallback(() => {
@@ -307,6 +314,26 @@ export default function EntrepriseInfoTab() {
           },
         ];
 
+  // « Se connecter en tant que » : l'admin du groupe consulte le compte d'une filiale (lecture seule).
+  const handleLoginAs = async () => {
+    const ligne = loginAsTarget;
+    if (!ligne || loginAsBusyId != null) return;
+    setLoginAsBusyId(ligne.id);
+    try {
+      const { user } = await authService.impersonate(ligne.id);
+      // Rechargement complet : plus aucune donnée du compte d'origine en mémoire.
+      window.location.assign(getHomeRouteForUser(user));
+    } catch (err) {
+      setLoginAsBusyId(null);
+      setLoginAsTarget(null);
+      setToast({
+        open: true,
+        message: err.message || "Impossible d'ouvrir ce compte.",
+        tone: "error",
+      });
+    }
+  };
+
   const handleRowAction = (key, ligne) => {
     if (key === "detail") {
       navigate(`/admin/parametres/entreprise/${ligne.id}`);
@@ -318,6 +345,10 @@ export default function EntrepriseInfoTab() {
         return;
       }
       navigate(`/admin/parametres/entreprise/${ligne.id}/modify`);
+      return;
+    }
+    if (key === "login-as") {
+      setLoginAsTarget(ligne);
       return;
     }
     if (key === "suspend" || key === "reactivate") {
@@ -547,11 +578,7 @@ export default function EntrepriseInfoTab() {
                             className="pe-info-table__actions"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <RowActionsMenu
-                              open={menuOpenId === ligne.id}
-                              onOpenChange={(open) =>
-                                setMenuOpenId(open ? ligne.id : null)
-                              }
+                            <RowActionIcons
                               items={[
                                 {
                                   key: "detail",
@@ -566,6 +593,16 @@ export default function EntrepriseInfoTab() {
                                 ...(isSelf
                                   ? []
                                   : [
+                                      ...(canLoginAs
+                                        ? [
+                                            {
+                                              key: "login-as",
+                                              label: `Se connecter en tant que ${ligne.nom || "cette entreprise"} (lecture seule)`,
+                                              icon: <LogIn aria-hidden />,
+                                              disabled: loginAsBusyId != null,
+                                            },
+                                          ]
+                                        : []),
                                       isActive
                                         ? {
                                             key: "suspend",
@@ -627,6 +664,26 @@ export default function EntrepriseInfoTab() {
         confirmLabel={statusTarget?.status === "active" ? "Suspendre" : "Activer"}
         confirmDanger={statusTarget?.status === "active"}
         ariaLabel="Confirmer le changement de statut"
+      />
+
+      <ConfirmDangerModal
+        open={Boolean(loginAsTarget)}
+        onCancel={() => {
+          if (loginAsBusyId != null) return;
+          setLoginAsTarget(null);
+        }}
+        onConfirm={handleLoginAs}
+        title={`Se connecter au compte de ${loginAsTarget?.nom || "cette entreprise"} ?`}
+        message={
+          "Vous allez quitter votre session et ouvrir le compte de son administrateur, " +
+          "en lecture seule : vous pourrez tout consulter, mais rien modifier. " +
+          "Un bandeau vous permettra de revenir à votre compte à tout moment. " +
+          "Cette connexion est enregistrée dans le journal d’activité."
+        }
+        confirmLabel={loginAsBusyId != null ? "Connexion…" : "Se connecter"}
+        confirmDanger={false}
+        showIcon={false}
+        ariaLabel="Confirmer la connexion au compte"
       />
 
       <ConfirmDangerModal

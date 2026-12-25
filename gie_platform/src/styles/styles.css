@@ -382,5 +382,5 @@ html[data-brand] .login-brand .brand-logo__line,
 }
 
 .login-page:not(.pwd-page) .brand-logo__line {
-  font-size: 12px;
+  font-size: 34px;
 }

@@ -9,6 +9,14 @@
  */
 
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
+// DÉMO FINANCE — données fictives de présentation (voir financeDemo.js pour les retirer).
+import {
+  FINANCE_DEMO,
+  demoExercices,
+  demoResume,
+  demoSocietes,
+  demoTiers,
+} from "./financeDemo";
 
 /** Cold start Render / réseau lent — au-delà, on arrête le spinner. */
 const QUITUS_FETCH_TIMEOUT_MS = 20_000;
@@ -85,6 +93,7 @@ async function fetchQuitusJson(path) {
  * @returns {Promise<Array<{ id: string, legal_name?: string, currency_code?: string }>>}
  */
 export async function listQuitusSocietes() {
+  if (FINANCE_DEMO) return demoSocietes(); // DÉMO FINANCE
   const body = await fetchQuitusJson("/quitus/societes");
   return Array.isArray(body) ? body : body.items || body.societes || [];
 }
@@ -99,6 +108,7 @@ function requeteExercice(exerciceId) {
  * @returns {Promise<Array<{ id: string, label: string, starts_on: string, ends_on: string, status: string }>>}
  */
 export async function listQuitusExercices(societeId) {
+  if (FINANCE_DEMO) return demoExercices(); // DÉMO FINANCE
   if (!societeId) {
     throw new Error("Identifiant de société Quitus manquant");
   }
@@ -114,6 +124,7 @@ export async function listQuitusExercices(societeId) {
  * @param {string} [exerciceId] absent = exercice en cours (choisi par Quitus)
  */
 export async function getResumeGie(societeId, exerciceId) {
+  if (FINANCE_DEMO) return demoResume(exerciceId); // DÉMO FINANCE
   if (!societeId) {
     throw new Error("Identifiant de société Quitus manquant");
   }
@@ -128,6 +139,7 @@ export async function getResumeGie(societeId, exerciceId) {
  * @param {string} [exerciceId] absent = exercice en cours (choisi par Quitus)
  */
 export async function getResumeGieTiers(societeId, exerciceId) {
+  if (FINANCE_DEMO) return demoTiers(exerciceId); // DÉMO FINANCE
   if (!societeId) {
     throw new Error("Identifiant de société Quitus manquant");
   }

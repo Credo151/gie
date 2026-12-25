@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS password_resets (
   attempts INTEGER NOT NULL DEFAULT 0,
   expires_at TEXT NOT NULL,
   used_at TEXT,
-  created_at TEXT NOT NULL
+  created_at TIMESTAMP(0) NOT NULL DEFAULT (now() AT TIME ZONE 'utc')
 );
 
 CREATE INDEX IF NOT EXISTS password_resets_user_idx

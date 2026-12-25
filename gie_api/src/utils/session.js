@@ -14,10 +14,10 @@ function cookieOptions() {
   };
 }
 
-export function setSessionCookie(res, token) {
+export function setSessionCookie(res, token, maxAgeMs = sessionCookie.maxAgeMs) {
   res.cookie(sessionCookie.name, token, {
     ...cookieOptions(),
-    maxAge: sessionCookie.maxAgeMs,
+    maxAge: maxAgeMs,
   });
 }
 

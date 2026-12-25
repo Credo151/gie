@@ -4,6 +4,9 @@
 > Objet : ce que Quitus doit paramétrer et implémenter pour que les **entreprises mères** et **filiales**
 > créées dans GIE par un siège déjà validé obtiennent automatiquement leur société Quitus, et soient reliées à GIE ;
 > et pour que les **suppressions** restent propres à chaque plateforme, avec notification de l'autre (section 6).
+> Le sens inverse (mère / filiale créée dans Quitus puis dans GIE) est décrit en section 7, et la
+> vérification croisée des e-mails administrateurs en section 8.
+> Référence complète de l'API GIE : [`API_INTEGRATION.md`](./API_INTEGRATION.md).
 
 ---
 
@@ -330,7 +333,124 @@ Tant que Quitus ne gère pas l'événement, il répond `200` et l'ignore (sectio
 
 ---
 
-## 7. Checklist Quitus
+## 7. Quitus → GIE : mère ou filiale créée dans Quitus
+
+Le sens inverse de la section 3 : une mère ou une filiale créée **dans Quitus** sous une société déjà
+reliée à GIE est créée tout de suite dans GIE, sans passer par la file « En examen » du super-admin.
+
+```
+POST {GIE_API}/api/internal/quitus/applications
+X-Gie-Quitus-Ingest-Secret: <QUITUS_INGEST_SECRET>
+Content-Type: application/json
+```
+
+### 7.1 Corps attendu
+
+```json
+{
+  "autoApprove": true,
+  "companyType": "subsidiary",
+  "quitusSocieteId": "soc_BENIN",
+  "parentQuitusSocieteId": "soc_TOGO",
+  "companyName": "KP PAY BENIN",
+  "contactName": "Koffi Mensah",
+  "contactEmail": "admin@kppay.bj",
+  "country": "BJ",
+  "city": "Cotonou",
+  "address": "Rue 12",
+  "companyPhone": "+22990000000",
+  "taxId": "IFU123456",
+  "gieModules": ["rh", "finances"]
+}
+```
+
+| Champ | Obligatoire | Règle |
+|---|---|---|
+| `autoApprove` | Oui | Doit valoir `true` ; sinon la requête suit le circuit « demande à examiner » classique |
+| `companyType` | Oui | `mother` ou `subsidiary` (alias `organizationType`) |
+| `quitusSocieteId` | Oui | Société Quitus créée (alias `companyId`), 80 caractères max |
+| `parentQuitusSocieteId` | Oui | Société Quitus du parent ; GIE retrouve lui-même l'entreprise parente |
+| `companyName` | Oui | Alias `legalName`, 160 caractères max |
+| `contactEmail` | Oui | E-mail valide de l'administrateur de l'entité |
+| `contactName` | Non | Par défaut : `companyName` |
+| `gieModules` | Non | Alias `modules` : modules GIE à activer |
+| `country` / `countryCode`, `city`, `address`, `companyPhone` / `phone`, `taxId` | Non | Fiche entreprise |
+
+### 7.2 Traitement côté GIE
+
+1. **Idempotence** : si une entreprise GIE est déjà reliée à `quitusSocieteId`, GIE répond `200`
+   `deja_connue` avec son identifiant, sans rien créer.
+2. Le parent est l'entreprise GIE reliée à `parentQuitusSocieteId` : il doit exister, être actif et
+   être relié à **cette** société Quitus.
+3. Création de l'entité sous ce parent, avec l'offre Quitus active, et de son administrateur
+   (`contactEmail`).
+4. Le lien GIE ↔ Quitus est posé immédiatement : aucun callback `companies/link` n'est nécessaire.
+5. GIE envoie son propre e-mail « Définir mon mot de passe » (lien valable 7 jours). Quitus envoie le
+   sien pour l'accès Quitus : l'administrateur reçoit donc deux e-mails au total. Un échec d'envoi
+   ne défait pas la création.
+
+### 7.3 Réponses
+
+| Statut | Corps | Action Quitus |
+|---|---|---|
+| `201` | `{ "etat": "creee", "gieCompanyId": "42", "companyId": 42 }` | Terminé |
+| `200` | `{ "etat": "deja_connue", "gieCompanyId": "42", "companyId": 42 }` | Terminé (rejeu) |
+| `409` `parent_non_relie` | Parent introuvable ou relié à une autre société Quitus | **Relancer plus tard** |
+| `422` `parent_suspendu` | Parent suspendu dans GIE | Ne pas relancer |
+| `422` `email_deja_utilise` | L'e-mail a déjà un compte GIE actif | Ne pas relancer ; choisir un autre e-mail |
+| `400` `type_invalide`, `champs_requis`, `email_invalide` | Données invalides | Ne pas relancer |
+| `401` / `503` | Secret invalide / ingest désactivé côté GIE | Vérifier la configuration |
+
+Les erreurs renvoient `{ "message": "...", "code": "..." }`.
+
+---
+
+## 8. Vérification préalable de l'e-mail administrateur
+
+Un compte (GIE ou Quitus) ne sert qu'une seule entreprise. Avant de créer une mère ou une filiale,
+chaque plateforme vérifie donc que l'e-mail de l'administrateur est libre **chez l'autre**.
+
+### 8.1 Quitus interroge GIE
+
+```
+GET {GIE_API}/api/internal/quitus/email-disponible?email=admin@kppay.bj
+X-Gie-Quitus-Ingest-Secret: <QUITUS_INGEST_SECRET>
+```
+
+Réponse `200` : `{ "email": "admin@kppay.bj", "disponible": true }`.
+
+`disponible: false` signifie que l'e-mail appartient à un compte GIE actif rattaché à une entreprise
+existante. Un compte désactivé, ou rattaché à une entreprise supprimée, est considéré comme libre
+(il sera réutilisé). `400` si `email` est absent.
+
+### 8.2 GIE interroge Quitus (point d'entrée à exposer par Quitus)
+
+```
+GET {QUITUS_API}/api/plateforme/internal/gie/email-disponible?email=admin@kppay.bj
+X-Gie-Quitus-Ingest-Secret: <QUITUS_INGEST_SECRET>
+```
+
+Réponse attendue : `{ "disponible": true | false }`.
+
+Côté GIE, lors de la création d'une mère ou d'une filiale sous un parent ayant l'offre Quitus :
+
+- `disponible: false` → création refusée (`422` « Cet e-mail a déjà un compte Quitus ») ;
+- Quitus injoignable, réponse non `2xx` ou sans booléen `disponible` → création refusée (`503`),
+  rien n'est créé ;
+- `disponible: true` → création, puis demande de société Quitus (section 3).
+
+---
+
+## 9. Checklist Quitus
+
+Création depuis Quitus et vérification des e-mails (sections 7 et 8) :
+
+- [ ] Appel `POST /api/internal/quitus/applications` avec `autoApprove: true` à la création d'une mère / filiale dans Quitus.
+- [ ] Relance sur `409 parent_non_relie` uniquement ; arrêt sur les autres `4xx`.
+- [ ] Appel `GET /api/internal/quitus/email-disponible` avant de créer l'administrateur côté Quitus.
+- [ ] Point d'entrée `GET /api/plateforme/internal/gie/email-disponible` exposé par Quitus (secret partagé).
+
+Demandes venant de GIE (sections 3 à 6) :
 
 - [ ] Événement `modules_demandes_gie` (6.5) : création de la demande de modules, idempotente sur `notificationId`.
 
@@ -359,7 +479,7 @@ Suppressions et notifications (section 6) :
 
 ---
 
-## 8. Suivi côté GIE
+## 10. Suivi côté GIE
 
 - Statut visible dans GIE : colonne « Quitus » de la vue groupe (RH), et carte « Connexion Quitus » de la fiche entreprise
   (Relié / En attente / Supprimée côté Quitus, nombre de tentatives en file, dernière erreur, bouton « Réactiver Quitus »).

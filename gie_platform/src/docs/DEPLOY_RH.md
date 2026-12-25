@@ -1,108 +1,171 @@
-# Déploiement RH-only — checklist Nginx + PM2
+# Déploiement en production
 
-Guide pour déployer **Auth + Admin plateforme + RH + portail employé**, sans mock et sans activer les modules incomplets (CRM, factures, etc.).
+Guide pour déployer GIE (API + frontend) pour de vrais clients. Deux méthodes :
 
----
+| Méthode | Principe | Quand la choisir |
+|---|---|---|
+| **A. Docker Compose** (recommandée) | Une image unique sert le front **et** l'API sur le même port, avec PostgreSQL | Serveur dédié ou VPS, déploiement simple et reproductible |
+| **B. Nginx + PM2** | API Node gérée par PM2, front statique servi par Nginx, domaines séparés | Infrastructure existante sans Docker |
 
-## 0. Prérequis
-
-- Serveur Linux (Ubuntu 22.04+ recommandé)
-- Node.js **20+**
-- Domaines (ex.) :
-  - Front : `https://app.exemple.com`
-  - API : `https://api.exemple.com`
-- Nginx + Certbot (HTTPS)
-- PM2 : `npm i -g pm2`
+> La démo commerciale Vercel suit un autre guide : [`DEPLOY_DEMO.md`](./DEPLOY_DEMO.md).
 
 ---
 
-## 1. Backend (`gie_api`)
+## 0. Prérequis communs
 
-```bash
-cd /opt/gie/gie_api   # ou votre chemin
-npm install --omit=dev
-cp .env.example .env
-```
+- Serveur Linux (Ubuntu 22.04+ recommandé), accès Internet sortant (taux de change, e-mails, Quitus).
+- Nom(s) de domaine et HTTPS obligatoire (le cookie de session est `Secure` en production).
+- PostgreSQL recommandé (fourni par Docker Compose, ou service managé type Neon).
+- Secrets générés avec `openssl rand -hex 32` : `JWT_SECRET`, et selon les intégrations
+  `QUITUS_INGEST_SECRET`, `KPPAY_WEBHOOK_SECRET`.
 
-### `.env` API (prod)
+### Fichier `.env` de l'API (production)
 
 ```env
-PORT=3002
 NODE_ENV=production
-JWT_SECRET=<générer: openssl rand -hex 32>
+PORT=3002
+JWT_SECRET=<openssl rand -hex 32>
+JWT_EXPIRES_IN=8h
 CORS_ORIGIN=https://app.exemple.com
 APP_PUBLIC_URL=https://app.exemple.com
-# PostgreSQL Neon (recommandé en production) :
-DATABASE_URL=postgres://utilisateur:motdepasse@ep-xxxx.neon.tech/neondb?sslmode=require
-# Ou SQLite local sur le VPS si pas de PostgreSQL :
-# DATABASE_PATH=./data/gie.sqlite
+DATABASE_URL=postgres://utilisateur:motdepasse@hote:5432/gie?sslmode=require
+
+# E-mails (invitations, mots de passe, liens de paiement, relances)
+MAIL_PROVIDER=resend
+RESEND_API_KEY=re_xxx
+MAIL_FROM=GIE <noreply@exemple.com>
+
+# Intégrations (si utilisées)
+# QUITUS_API_URL=https://...
+# QUITUS_EMAIL=...
+# QUITUS_PASSWORD=...
+# QUITUS_INGEST_SECRET=...
+# KPPAY_WEBHOOK_SECRET=...
 ```
 
-Session : le navigateur reçoit un cookie **HttpOnly + Secure** `gie_session` (illisible en JavaScript). Conditions :
+Avec `NODE_ENV=production`, l'API :
 
-- HTTPS obligatoire sur l'API (sinon le cookie Secure n'est pas enregistré) ;
+- refuse de démarrer si `JWT_SECRET` est absent ou fait moins de 32 caractères ;
+- désactive Swagger (`/api/docs`), la connexion sans mot de passe et la route `/api/demo/reset` ;
+- n'inclut jamais le jeton dans la réponse de connexion (cookie HttpOnly uniquement) ;
+- active les limites de débit (3 échecs de connexion par IP + e-mail / 15 min, 2 000 requêtes / min / IP) ;
+- masque le détail des erreurs 5xx (message générique + `errorId`, détail dans les logs) ;
+- bloque toutes les commandes de seed destructives.
+
+Toutes les variables sont commentées dans `gie_api/.env.example`.
+
+---
+
+## A. Déploiement Docker Compose
+
+Fichiers à la racine du dépôt : `Dockerfile`, `docker-compose.yml`, `gie_api/server.prod.js`.
+
+- Le `Dockerfile` construit le front avec `VITE_API_BASE_URL=/api` puis installe l'API
+  (Node 22). `server.prod.js` sert `gie_platform/dist` et l'API `/api` **sur le même port 3002**.
+- `docker-compose.yml` lance PostgreSQL 16 (volume `pgdata`) et l'application, avec contrôles de
+  santé. Le port n'est exposé que sur `127.0.0.1:3002` : placez un proxy HTTPS devant.
+
+### Mise en route
+
+```bash
+git clone <dépôt> /opt/gie && cd /opt/gie
+cp gie_api/.env.example .env      # puis compléter (voir ci-dessus) — DATABASE_URL est fourni par compose
+export POSTGRES_PASSWORD="<mot-de-passe-fort>"
+docker compose up -d --build
+docker compose logs -f app        # migrations appliquées au démarrage
+```
+
+Le fichier d'environnement peut être changé avec `GIE_ENV_FILE=/chemin/.env`.
+Ici front et API partagent le domaine : `CORS_ORIGIN` et `APP_PUBLIC_URL` valent tous deux
+`https://app.exemple.com`.
+
+### Proxy HTTPS (Nginx)
+
+```nginx
+server {
+  server_name app.exemple.com;
+  client_max_body_size 40m;          # fichiers envoyés en base64 dans le JSON
+
+  location / {
+    proxy_pass http://127.0.0.1:3002;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+}
+```
+
+```bash
+sudo certbot --nginx -d app.exemple.com
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+### Premier super-admin (base vierge uniquement)
+
+```bash
+docker compose exec -e SUPER_ADMIN_PASSWORD="<mot-de-passe-fort>" app npm run create-super-admin
+```
+
+### Mise à jour
+
+```bash
+cd /opt/gie && git pull && docker compose up -d --build
+```
+
+---
+
+## B. Déploiement Nginx + PM2
+
+Domaines exemples : front `https://app.exemple.com`, API `https://api.exemple.com`.
+Prérequis : Node.js 20+, Nginx + Certbot, `npm i -g pm2`.
+
+### 1. API (`gie_api`)
+
+```bash
+cd /opt/gie/gie_api
+npm install --omit=dev
+cp .env.example .env        # compléter (voir §0)
+pm2 start src/index.js --name gie-api
+pm2 save && pm2 startup
+```
+
+Logs : `pm2 logs gie-api` (rechercher l'`errorId` d'une erreur signalée par un utilisateur).
+
+Session : le navigateur reçoit le cookie **HttpOnly + Secure** `gie_session`. Conditions :
+
+- HTTPS sur l'API ;
 - front et API sur le **même site** (`app.exemple.com` + `api.exemple.com`) ;
 - `CORS_ORIGIN` = URL exacte du front.
 
-En production, les erreurs 500 renvoient un message générique avec un `errorId` ; le détail est dans `pm2 logs gie-api` (rechercher cet `errorId`).
+Si front et API sont sur des sites différents, il faut `COOKIE_SAMESITE=none` (HTTPS imposé) ; la
+méthode A évite ce cas.
 
-Taux de change des factures (devise de l'entreprise → devise du client, si elles diffèrent) : `GET /api/exchange-rates` interroge `open.er-api.com` (cache 60 min). Le serveur doit avoir un accès Internet sortant ; sinon les factures utilisent les derniers taux connus ou la parité fixe XOF/XAF (655,957).
+### 2. Frontend (`gie_platform`)
 
-### Initialisation de la base de production (non destructive)
-
-- **Base existante (ex. Neon `GIE` déjà peuplée)** : **ne lancer aucune commande d'initialisation**. Au démarrage (`pm2 start`), `initDb()` applique uniquement les éventuelles nouvelles migrations SQL sans toucher aux données.
-- **Base totalement vierge** : créer uniquement le premier compte super-admin (aucune suppression, aucun jeu de démo injecté) :
-
-```bash
-SUPER_ADMIN_PASSWORD="<mot-de-passe-fort>" npm run create-super-admin
-# → crée admin.gie@k-polygone.fr uniquement si aucun super_admin n'existe encore
-```
-
-> **Attention** : ne jamais lancer `npm run seed`, `npm run seed:demo` ni `npm run demo:reset` sur un serveur de production (ces commandes sont d'ailleurs bloquées par garde-fou dès que `NODE_ENV=production`).
-
-### PM2
-
-```bash
-pm2 start src/index.js --name gie-api
-pm2 save
-pm2 startup
-```
-
-Logs : `pm2 logs gie-api`
-
----
-
-## 2. Frontend (`gie_platform`)
-
-### `.env` **au moment du build** (obligatoire)
+`.env` **au moment du build** :
 
 ```env
 VITE_USE_MOCK_JSON=false
 VITE_API_BASE_URL=https://api.exemple.com/api
 ```
 
-Sans `VITE_API_BASE_URL`, le front retombe en mock JSON / localStorage.
+Sans `VITE_API_BASE_URL`, le build de production refuse de démarrer.
 
 ```bash
 cd /opt/gie/gie_platform
 npm install
-npm run build
-# → dossier dist/
+npm run build              # → dist/
 ```
 
-Servir `dist/` via Nginx (pas besoin de PM2 pour le front).
+### 3. Nginx
 
----
-
-## 3. Nginx
-
-### API (`api.exemple.com`)
+API :
 
 ```nginx
 server {
   server_name api.exemple.com;
-
-  # Documents RH : 5 fichiers de 5 Mo max, encodés en base64 dans le JSON
   client_max_body_size 40m;
 
   location / {
@@ -116,7 +179,7 @@ server {
 }
 ```
 
-### Front (`app.exemple.com`) — SPA
+Front (SPA) :
 
 ```nginx
 server {
@@ -135,76 +198,102 @@ server {
 }
 ```
 
-HTTPS :
-
 ```bash
 sudo certbot --nginx -d app.exemple.com -d api.exemple.com
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
----
+### 4. Mise à jour
 
-## 4. Configuration métier RH-only
-
-1. Connexion `admin.gie@k-polygone.fr` → changer le mot de passe (menu du compte → « Changer mon mot de passe »).
-   Tout compte créé ensuite (admin entreprise, RH, employé, utilisateur GIE) devra choisir son mot de passe à la 1re connexion.
-2. **Paramètres plateforme** : modules par défaut = **`["rh"]`** uniquement.
-3. **Entreprises → Nouvelle entreprise** : cocher **uniquement RH**.
-4. Créer le compte admin / RH de l’entreprise.
-5. Login admin entreprise → doit arriver sur **`/rh/tableau-de-bord`**.
-6. Sidebar : pas de CRM / factures / produits / projets.
-7. URL directe `/crm` ou `/gestion-factures` → **redirigée** (module bloqué).
+```bash
+cd /opt/gie/gie_api && git pull && npm install --omit=dev && pm2 restart gie-api
+cd /opt/gie/gie_platform && git pull && npm install && npm run build
+```
 
 ---
 
-## 5. Vérifications
+## Initialisation de la base
+
+- **Base existante** : ne lancer **aucune** commande d'initialisation. Au démarrage, l'API applique
+  uniquement les nouvelles migrations SQL, sans toucher aux données.
+- **Base vierge** : créer le premier super-admin (rien n'est supprimé, aucune donnée de démo) :
+
+```bash
+SUPER_ADMIN_PASSWORD="<mot-de-passe-fort>" npm run create-super-admin
+# crée admin.gie@k-polygone.fr uniquement si aucun super_admin n'existe
+```
+
+> Ne jamais lancer `npm run seed`, `seed:demo`, `demo:reset` ni `demo:prepare` en production
+> (bloqués par garde-fou dès que `NODE_ENV=production`).
+
+Migration d'une ancienne base SQLite : `DATABASE_URL=... npm run db:copy-to-pg`.
+
+---
+
+## Configuration métier après installation
+
+1. Se connecter sur `/login` avec `admin.gie@k-polygone.fr` → changer le mot de passe (imposé).
+   Tout compte créé ensuite devra définir son mot de passe (lien e-mail) ou le changer à la 1re connexion.
+2. **Paramètres plateforme** : nom, e-mail de support, inscriptions ouvertes ou non, politique de mots de passe.
+3. **Modules → modules par défaut** des nouvelles entreprises. Disponibles : `rh`, `crm`,
+   `factures`, `produits`, `projets`, `administrations`, `statistiques` (écran à venir),
+   `finances` (offre GIE + Quitus uniquement).
+4. **Offres & tarifs** : publier les offres de la page publique `/tarifs`.
+5. **Entreprises → Nouvelle entreprise** (ou validation d'une demande d'inscription) : choisir les
+   modules, l'offre Quitus, le quota d'employés. L'administrateur reçoit son e-mail d'accès.
+6. Pour un déploiement **RH uniquement** : ne cocher que `rh`. L'admin entreprise arrive alors sur
+   `/admin/rh/tableau-de-bord`, la barre latérale masque les autres modules et leurs URL sont redirigées ;
+   l'API refuse aussi ces modules (`403 Module non activé`).
+
+---
+
+## Vérifications
 
 | Test | Attendu |
-|------|---------|
-| `GET https://api.exemple.com/api/health` | OK |
-| Login super-admin | `/admin` |
-| Login admin entreprise (RH only) | `/rh/tableau-de-bord` |
-| Login employé | `/mon-espace` |
-| Créer employé / congé / bulletin | Données dans SQLite |
-| Ouvrir DevTools → Network | Appels vers `api.exemple.com`, pas `public/data` |
-| localStorage navigateur démo | Vider si tests mock précédents |
+|---|---|
+| `GET https://<domaine-api>/api/health` | `{"status":"ok"}` |
+| `GET https://<domaine-api>/api/docs` | `404` (Swagger désactivé en production) |
+| Connexion super-admin | `/super-admin/dashboard` |
+| Connexion admin entreprise | `/admin/dashboard` (ou `/admin/rh/tableau-de-bord` si RH seul) |
+| Connexion employé | `/mon-espace` |
+| DevTools → Network | Appels vers `/api` (ou `api.exemple.com`), jamais vers `/data/*.json` ; cookie `gie_session` HttpOnly + Secure |
+| Créer un employé, valider un congé, générer la paie | Données persistées après redémarrage |
 
-Sur la machine API :
-
-```bash
-cd gie_api && npm test
-```
+Les tests automatisés (`npm test` dans `gie_api`) créent et modifient des données : lancez-les sur
+un environnement de recette chargé avec `demo:reset`, **jamais** sur la production.
 
 ---
 
-## 6. Sauvegardes
+## Sauvegardes
+
+PostgreSQL (Docker Compose) :
 
 ```bash
-# Exemple quotidien
-cp /opt/gie/gie_api/data/gie.sqlite /backup/gie.sqlite.$(date +%F)
+docker compose exec -T db pg_dump -U gie gie | gzip > /backup/gie-$(date +%F).sql.gz
 ```
 
-Conserver aussi `.env` (hors git) et les certificats.
+PostgreSQL managé : `pg_dump "$DATABASE_URL" | gzip > /backup/gie-$(date +%F).sql.gz`
+(ou les sauvegardes automatiques de l'hébergeur).
+
+SQLite (si utilisé) : arrêter l'API ou utiliser `sqlite3 gie.sqlite ".backup /backup/gie-$(date +%F).sqlite"`.
+
+Conserver aussi le `.env` (hors Git) et les certificats. Tester régulièrement une restauration.
 
 ---
 
-## 7. Mise à jour
+## Intégrations optionnelles
 
-```bash
-# API
-cd /opt/gie/gie_api && git pull && npm install --omit=dev && pm2 restart gie-api
-
-# Front (rebuild avec le même .env API)
-cd /opt/gie/gie_platform && git pull && npm install && npm run build
-# Nginx sert déjà dist/ — pas de restart sauf cache
-```
+| Intégration | Variables | Documentation |
+|---|---|---|
+| Quitus (comptabilité, offre GIE + Quitus) | `QUITUS_API_URL`, `QUITUS_EMAIL`, `QUITUS_PASSWORD`, `QUITUS_INGEST_SECRET` | `gie_api/docs/QUITUS_SYNC_MERES_FILIALES.md` |
+| Paiement en ligne KPPAY | `KPPAY_WEBHOOK_SECRET` + configuration dans Paramètres plateforme | `gie_api/docs/API_INTEGRATION.md` §12.1 |
+| Applications tierces | Compte de service + `CORS_ORIGIN` si navigateur | `gie_api/docs/API_INTEGRATION.md` §13 |
 
 ---
 
-## 8. Ce qui reste volontairement hors prod
+## Ce qui reste hors périmètre
 
-- CRM, Factures, Produits, Projets, Finances, Stats  
-- Connecteurs DGI / banque / KPPAY réel  
-- Mode `VITE_USE_MOCK_JSON=true`
-
-Les activer plus tard **entreprise par entreprise** via Admin → modules, une fois l’API et les écrans prêts.
+- Écrans « Bientôt disponible » : Statistiques, Formations, Fournisseurs, Étiquettes, Rendement,
+  Configurations produits, certaines sous-pages Impôts et états comptables.
+- Bons de commande : interface sans enregistrement en base.
+- Mode `VITE_USE_MOCK_JSON=true` : jamais en production.

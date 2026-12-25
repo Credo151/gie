@@ -27,6 +27,7 @@ const TECHNICAL_TIMESTAMPS = new Set([
   "deleted_at",
   "reviewed_at",
   "password_changed_at",
+  "moved_at",
 ]);
 const DATETIME_TEXT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 

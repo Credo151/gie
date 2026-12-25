@@ -4,8 +4,8 @@ import { pgTypes } from "./driver.js";
 import { migratePg } from "./migrate.js";
 
 const DATETIME_TEXT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
-// Ligne créée par la migration 001, remplacée par celle de la source.
-const BOOTSTRAP_TABLE = "platform_settings";
+// Tables pré-remplies par les migrations (001 platform_settings, 030 pricing_plans), remplacées par la source.
+const BOOTSTRAP_TABLES = new Set(["platform_settings", "pricing_plans"]);
 const MAX_PARAMS = 30000;
 const MAX_REPORTED_PROBLEMS = 20;
 
@@ -212,19 +212,23 @@ export async function copySqliteToPg({ sqlitePath, connectionString, dryRun = fa
     try {
       if (reset) {
         await client.query(
-          `TRUNCATE ${[...pgTables.keys()].filter((t) => t !== BOOTSTRAP_TABLE).map(quote).join(", ")} RESTART IDENTITY CASCADE`,
+          `TRUNCATE ${[...pgTables.keys()].filter((t) => !BOOTSTRAP_TABLES.has(t)).map(quote).join(", ")} RESTART IDENTITY CASCADE`,
         );
       }
       const notEmpty = [];
       for (const table of pgTables.keys()) {
-        if (table === BOOTSTRAP_TABLE) continue;
+        if (BOOTSTRAP_TABLES.has(table)) continue;
         const { rows } = await client.query(`SELECT EXISTS (SELECT 1 FROM ${quote(table)}) AS found`);
         if (rows[0].found) notEmpty.push(table);
       }
       if (notEmpty.length) {
         throw new CopyError("La base PostgreSQL contient déjà des données (rien n'a été modifié) :", notEmpty);
       }
-      if (sourceTables.includes(BOOTSTRAP_TABLE)) await client.query(`DELETE FROM ${quote(BOOTSTRAP_TABLE)}`);
+      for (const table of BOOTSTRAP_TABLES) {
+        if (sourceTables.includes(table)) {
+          await client.query(`DELETE FROM ${quote(table)}`);
+        }
+      }
 
       const report = [];
       const verifyProblems = [];

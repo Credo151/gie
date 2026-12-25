@@ -12,8 +12,8 @@ const ACCOUNTS = {
     password: process.env.SEED_SUPER_ADMIN_PASSWORD || process.env.TEST_SUPER_ADMIN_PASSWORD,
     role: "super_admin",
   },
-  rh: { username: "admin", password: "admin123", role: "company_admin" },
-  employee: { username: "employe", password: "employe123", role: "employee" },
+  rh: { username: "admin@gie-platform.com", password: "admin123", role: "company_admin" },
+  employee: { username: "jeanne@gmail.com", password: "employe123", role: "employee" },
 };
 
 function request(path, { token, ...options } = {}) {

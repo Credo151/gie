@@ -20,8 +20,6 @@ const DropdownMenu = ({
   className = "",
   /** Classes appliquées au panneau portail (ex. `actions-dropdown` pour le style liste factures). */
   menuClassName = "",
-  jsx,
-  ...props
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef(null);

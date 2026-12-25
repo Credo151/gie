@@ -17,6 +17,7 @@ import {
   SUBSIDIARY,
   COMPANY_TYPES,
 } from "../constants/companyTypes.js";
+import { isImpersonationSession } from "../utils/impersonation.js";
 import { suggestMatriculePrefix } from "../utils/matricule.js";
 import { generateTemporaryPassword } from "../utils/password.js";
 import {
@@ -1576,7 +1577,8 @@ export async function assertCompanyActive(companyId) {
     err.status = 404;
     throw err;
   }
-  if (row.status !== "active") {
+  // Consultation en lecture seule par l'admin du groupe : permise même suspendue.
+  if (row.status !== "active" && !isImpersonationSession()) {
     const err = new Error("L'accès à cette entreprise est suspendu");
     err.status = 403;
     throw err;

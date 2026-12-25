@@ -475,13 +475,13 @@
 .pe-info-table tbody td:nth-child(5) { width: 20%; } /* E-mail */
 .pe-info-table thead th:nth-child(6),
 .pe-info-table tbody td:nth-child(6) {
-  width: 7.5rem;
-  min-width: 7.5rem;
+  width: 11.5rem;
+  min-width: 11.5rem;
   white-space: nowrap;
-} /* Actions */
+} /* Actions : jusqu'à 5 icônes côte à côte */
 
 .pe-info-table__actions {
-  text-align: center;
+  text-align: left;
   vertical-align: middle;
   overflow: visible;
 }

@@ -9,8 +9,8 @@ CREATE TABLE IF NOT EXISTS company_module_requests (
   status TEXT NOT NULL DEFAULT 'pending',
   review_note TEXT,
   reviewed_by TEXT,
-  reviewed_at TEXT,
-  created_at TEXT
+  reviewed_at TIMESTAMP(0),
+  created_at TIMESTAMP(0) DEFAULT (now() AT TIME ZONE 'utc')
 );
 
 CREATE INDEX IF NOT EXISTS company_module_requests_company_idx

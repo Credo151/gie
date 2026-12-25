@@ -243,6 +243,7 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
         country: "Sénégal",
         adminEmail: `filiale.${stamp}@example.com`,
         modules: ["rh"],
+        attachTo: "group",
       },
     });
     assert.equal(sub.status, 201, JSON.stringify(sub.data));
@@ -256,7 +257,7 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
     assert.equal(overview.data.summary.subsidiariesActive, 1);
 
     const dashboard = await request("/dashboard/stats", { token: adminToken });
-    const filiales = dashboard.data.find((card) => card.title === "Filiales actives");
+    const filiales = dashboard.data.find((card) => card.title === "Nombre de filiales");
     assert.equal(filiales.value, "1");
     assert.equal(filiales.subtitle, "Sénégal");
 
@@ -818,6 +819,25 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
       request(`/admin/companies/${holdingId}/modules`, { method: "PUT", token: superToken, body: { modules } });
     assert.equal((await setModules(["rh", "factures", "crm", "produits"])).status, 200);
 
+    const vides = await request("/entrepots", { token: adminToken });
+    assert.equal(vides.status, 200, JSON.stringify(vides.data));
+    assert.deepEqual(vides.data, [], "aucun entrepôt fictif sans entrepôt renseigné");
+
+    const creerEntrepot = async (nom) => {
+      const res = await request("/produits/entrepots", { method: "POST", token: adminToken, body: { nom } });
+      assert.equal(res.status, 201, JSON.stringify(res.data));
+      return String(res.data.id);
+    };
+    const togo = await creerEntrepot("Togo");
+    const benin = await creerEntrepot("Bénin");
+    const senegal = await creerEntrepot("Sénégal");
+    const entrepots = await request("/entrepots", { token: adminToken });
+    assert.deepEqual(
+      entrepots.data.map((e) => e.id).sort(),
+      [togo, benin, senegal].sort(),
+      "les entrepôts réels de l'entreprise sont proposés",
+    );
+
     const client = await request("/clients", {
       method: "POST",
       token: adminToken,
@@ -825,7 +845,7 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
         nom: `Client Entrepôt ${stamp}`,
         email: `entrepot-${stamp}@client.test`,
         adresse: "Rue 1, Lomé",
-        entrepotId: "togo",
+        entrepotId: togo,
       },
     });
     assert.equal(client.status, 201, JSON.stringify(client.data));
@@ -850,7 +870,7 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
       },
     });
     assert.equal(draft.status, 201, JSON.stringify(draft.data));
-    assert.equal(draft.data.entrepotId, "togo", "entrepôt du client par défaut");
+    assert.equal(draft.data.entrepotId, togo, "entrepôt du client par défaut");
     assert.equal(draft.data.entrepotNom, "Togo");
     assert.equal(draft.data.clientSnapshot.adresse, "Rue 1, Lomé");
     assert.equal(draft.data.lignes[0].produitId, produit.data.id);
@@ -859,13 +879,13 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
     const autreEntrepot = await request(`/factures/${draft.data.id}`, {
       method: "PATCH",
       token: adminToken,
-      body: { entrepotId: "benin" },
+      body: { entrepotId: benin },
     });
     assert.equal(autreEntrepot.status, 200, JSON.stringify(autreEntrepot.data));
     assert.equal(autreEntrepot.data.entrepotNom, "Bénin");
     assert.equal(
       (await request(`/clients/${client.data.id}`, { token: adminToken })).data.entrepotId,
-      "togo",
+      togo,
       "la fiche client n'est pas modifiée",
     );
 
@@ -884,12 +904,12 @@ describe("socle plateforme (staff GIE, équipe, groupe, factures)", () => {
     assert.equal(moved.status, 200, JSON.stringify(moved.data));
     const frozen = await request(`/factures/${draft.data.id}`, { token: adminToken });
     assert.equal(frozen.data.clientSnapshot.adresse, "Rue 1, Lomé", "facture émise : coordonnées figées");
-    assert.equal(frozen.data.entrepotId, "benin");
+    assert.equal(frozen.data.entrepotId, benin);
 
     const lockedEntrepot = await request(`/factures/${draft.data.id}`, {
       method: "PATCH",
       token: adminToken,
-      body: { entrepotId: "senegal" },
+      body: { entrepotId: senegal },
     });
     assert.equal(lockedEntrepot.status, 409, "entrepôt verrouillé après émission");
 

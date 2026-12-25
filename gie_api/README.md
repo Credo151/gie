@@ -1,60 +1,142 @@
 # GIE API
 
-Backend REST pour la plateforme GIE (module RH — phase 2).
+Backend REST de la plateforme GIE (Gestion Intégrée des Entreprises) : administration plateforme,
+espace entreprise (RH, CRM, facturation, produits, projets, administration, finance Quitus) et portail employé.
 
-## Prérequis
+- Node.js 20+ · Express 5 · JWT (cookie HttpOnly ou Bearer) · bcrypt · Swagger
+- Base : **SQLite** en local (`better-sqlite3`), **PostgreSQL** dès que `DATABASE_URL` est défini
+- Documentation complète des endpoints et guide d'intégration : [`docs/API_INTEGRATION.md`](docs/API_INTEGRATION.md)
 
-- Node.js 20+
-
-## Installation
+## Installation locale
 
 ```bash
 cd gie_api
 npm install
-cp .env.example .env
-npm run dev
+cp .env.example .env          # renseigner au moins SEED_SUPER_ADMIN_PASSWORD
+npm run demo:reset            # base de démonstration (seed + paie / CA fictifs)
+npm run dev                   # http://localhost:3002 (rechargement automatique)
 ```
 
-### Données initiales (local vs production)
-
-**En développement local (SQLite, `DATABASE_URL` absent)** :
+Pour repartir d'une base SQLite vide :
 
 ```bash
 rm -f data/gie.sqlite data/gie.sqlite-wal data/gie.sqlite-shm
-npm run demo:reset    # seed + paie / CA fictifs (préféré pour le dev / démo)
-# ou : npm run seed:demo && npm run demo:prepare
-npm run dev
+npm run demo:reset
 ```
 
-**En production (base vierge uniquement — non destructif)** :
+L'API écoute sur `http://localhost:3002`. Documentation interactive (hors production) :
+
+| URL | Contenu |
+|---|---|
+| [http://localhost:3002/api/docs](http://localhost:3002/api/docs) | Swagger UI |
+| `GET /api/openapi.json` | Spécification OpenAPI (générée par `swagger-jsdoc` depuis les commentaires `@openapi`) |
+| `GET /api/permissions/matrix` | Matrice rôles × modules |
+| `GET /api/health` | Santé (toujours active) |
+
+## Comptes de démonstration
+
+Après `npm run seed` ou `npm run demo:reset`. **La connexion se fait uniquement par e-mail.**
+
+| Profil | E-mail | Mot de passe | Page de connexion |
+|---|---|---|---|
+| Super-admin GIE | `admin.gie@k-polygone.fr` | valeur de `SEED_SUPER_ADMIN_PASSWORD` | `/login` |
+| Admin entreprise | `admin@gie-platform.com` | `admin123` | `/login` ou `/connexxionn` |
+| Employé (Jeanne Dubois) | `jeanne@gmail.com` | `employe123` | `/login` ou `/connexxionn` |
+
+`npm run seed:minimal` et `npm run seed:demo` sont des alias de `npm run seed`.
+
+## Scripts npm
+
+| Script | Rôle |
+|---|---|
+| `dev` / `start` | Lancer l'API (avec / sans rechargement) |
+| `seed` (`seed:demo`, `seed:minimal`) | Super-admin + entreprise démo + données (**destructif**) |
+| `demo:prepare` | Bulletins de paie et chiffre d'affaires fictifs |
+| `demo:reset` | `seed` + `demo:prepare` (**destructif**) |
+| `create-super-admin` | Premier super-admin sur une base vierge (**non destructif**) |
+| `db:migrate:pg` | Appliquer seules les migrations PostgreSQL |
+| `db:copy-to-pg` | Copier une base SQLite vers PostgreSQL |
+| `paie:recalc` | Recalculer les bulletins existants |
+| `test` | Tests d'intégration (API lancée et base de démo chargée) |
+| `test:db` / `test:pg` | Tests de la couche base (SQLite / PostgreSQL) |
+
+### Garde-fous
+
+`seed`, `seed:demo`, `demo:reset`, `demo:prepare` et `purge-pg` refusent de s'exécuter si
+`NODE_ENV=production`, ou si `DATABASE_URL` est défini sans `ALLOW_DESTRUCTIVE_SEED=yes`.
+La route `POST /api/demo/reset` n'est jamais montée en production.
+
+## Production
+
+Base vierge uniquement (aucune donnée de démo, rien n'est supprimé) :
 
 ```bash
 SUPER_ADMIN_PASSWORD="<mot-de-passe-fort>" npm run create-super-admin
 ```
 
-> Garde-fous actifs : `seed`, `seed:demo`, `demo:reset`, `demo:prepare` et `purge-pg` refusent de s'exécuter si `NODE_ENV=production`, ou si `DATABASE_URL` est défini sans `ALLOW_DESTRUCTIVE_SEED=yes`. La route `/api/demo/reset` n'est jamais montée en production.
+Sur une base existante, ne lancez aucune commande d'initialisation : les nouvelles migrations
+s'appliquent au démarrage.
 
-Déploiement Vercel démo (reseed Postgres après push) : `gie_platform/src/docs/DEPLOY_DEMO.md`.
+Variables obligatoires en production : `NODE_ENV=production`, `JWT_SECRET` (≥ 32 caractères,
+`openssl rand -hex 32`), `CORS_ORIGIN`, `APP_PUBLIC_URL`, `DATABASE_URL` (recommandé). Toutes les
+variables sont commentées dans [`.env.example`](.env.example).
 
-L'API écoute sur `http://localhost:3002`.
+Guides de déploiement :
 
-### Pont Quitus (ingest)
+- serveur (Docker ou Nginx + PM2) : [`gie_platform/src/docs/DEPLOY_RH.md`](../gie_platform/src/docs/DEPLOY_RH.md) ;
+- démo Vercel : [`gie_platform/src/docs/DEPLOY_DEMO.md`](../gie_platform/src/docs/DEPLOY_DEMO.md).
 
-- `POST /api/internal/quitus/applications` — crée une demande GIE après approbation Quitus+GIE (`X-Gie-Quitus-Ingest-Secret`).
-- `POST /api/internal/quitus/companies/archive` — soft-delete miroir quand une société est suspendue/supprimée sur Quitus.
-- Secret : `QUITUS_INGEST_SECRET` (identique à `GIE_INGEST_SECRET` côté Quitus).
+## Sécurité en bref
 
-Documentation interactive (Swagger) : [http://localhost:3002/api/docs](http://localhost:3002/api/docs)
+- Session : cookie HttpOnly `gie_session` (navigateur) ou `Authorization: Bearer` (outils, intégrations).
+- Anti-CSRF : en-tête `X-Requested-With` exigé sur les écritures authentifiées par cookie.
+- Révocation des sessions au changement de mot de passe ou à la désactivation du compte.
+- Mot de passe temporaire à changer avant tout accès (`PASSWORD_CHANGE_REQUIRED`).
+- Limites de débit (connexion, mot de passe oublié, formulaires publics, plafond global).
+- Erreurs 5xx masquées en production (message générique + `errorId` à retrouver dans les logs).
 
-La spec est générée au démarrage par `swagger-jsdoc` à partir des commentaires `@openapi` au-dessus des routes.
+## Intégrations
 
-## Comptes (un seul `npm run seed`)
+| Intégration | Configuration | Documentation |
+|---|---|---|
+| Quitus (comptabilité) | `QUITUS_API_URL`, `QUITUS_EMAIL`, `QUITUS_PASSWORD`, `QUITUS_INGEST_SECRET` | [`docs/QUITUS_SYNC_MERES_FILIALES.md`](docs/QUITUS_SYNC_MERES_FILIALES.md) |
+| Paiement KPPAY (webhook) | `KPPAY_WEBHOOK_SECRET` | [`docs/API_INTEGRATION.md` §12.1](docs/API_INTEGRATION.md#121-webhook-de-paiement-kppay) |
+| E-mails (invitations, liens de paiement, relances) | `MAIL_PROVIDER=resend` + `RESEND_API_KEY`, ou `SMTP_*` | `.env.example` |
+| Taux de change | `EXCHANGE_RATES_URL`, `EXCHANGE_RATES_TTL_MINUTES` | `.env.example` |
 
-- **Super-admin** (`/login`) : `admin.gie@k-polygone.fr` (mot de passe via `SEED_SUPER_ADMIN_PASSWORD` dans `.env`)
-- **Admin entreprise** (`/connexxionn`) : `admin` / `admin123`
-- **Employé** (`/connexxionn`) : `employe` / `employe123`
+Sans configuration e-mail, le super-admin voit le mot de passe temporaire à l'écran.
 
-`npm run seed:minimal` est un alias de `npm run seed` (rétrocompatibilité).
+## Structure
+
+```
+gie_api/
+├── server.prod.js        # Production Docker : sert le front (dist) + l'API sur le même port
+├── src/
+│   ├── index.js / app.js # Démarrage, middlewares, montage des routes
+│   ├── config.js         # Variables d'environnement
+│   ├── db/               # Client SQLite / PostgreSQL, migrations (pg/migrations/*.sql)
+│   ├── middleware/       # auth, groupAuth, rateLimits, maintenance, erreurs
+│   ├── routes/           # admin, auth, rh, crm, factures, produits, projets, employee, group, settings, public, internal…
+│   ├── services/         # Logique métier + accès SQL
+│   ├── domain/           # Règles (paie, soldes de congés, effectifs)
+│   ├── constants/        # Rôles, types d'entreprise, préréglages fiscaux
+│   └── docs/             # Swagger, matrice des permissions
+├── scripts/              # Seed, migrations, tests
+└── docs/                 # Documentation (intégration API, Quitus)
+```
+
+## Tests
+
+API lancée sur une base de **démonstration** (jamais la production : les tests créent et modifient
+des données), puis :
+
+```bash
+npm test
+```
+
+Couvre la connexion et les accueils des trois portails, la sécurité (CSRF, révocation, limites),
+la RH, la paie, les effectifs, les offres, le cycle de vie Quitus et la consultation « connecté en
+tant que ». Variable `API_BASE_URL` pour cibler une autre instance (défaut `http://localhost:3002/api`).
 
 ## Frontend
 
@@ -65,16 +147,4 @@ VITE_USE_MOCK_JSON=false
 VITE_API_BASE_URL=http://localhost:3002/api
 ```
 
-Puis `npm run dev` dans `gie_platform`.
-
-Pour un **déploiement production RH-only** (Nginx, PM2, seed minimal, modules désactivés) : voir `gie_platform/src/docs/DEPLOY_RH.md`.
-
-## Tests de branchement (3 portails)
-
-API déjà lancée, puis :
-
-```bash
-npm test
-```
-
-Vérifie login + routes d'accueil Super-admin, RH et Employé (même contrat que le frontend).
+Puis `npm run dev` dans `gie_platform` (voir [`gie_platform/README.md`](../gie_platform/README.md)).

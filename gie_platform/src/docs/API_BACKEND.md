@@ -1,163 +1,109 @@
-# Documentation de l'API Backend
+# Contrat frontend ↔ API
 
-Cette page décrit les endpoints attendus pour le backend.
+Ce document résume comment le frontend `gie_platform` dialogue avec le backend `gie_api`.
+La **référence complète** des endpoints (≈ 280 opérations), des payloads et des règles d'accès est
+dans [`gie_api/docs/API_INTEGRATION.md`](../../../gie_api/docs/API_INTEGRATION.md).
+Documentation interactive : `http://localhost:3002/api/docs` (hors production).
 
 ## Configuration
 
-Créez un fichier `.env` à la racine du projet avec :
+`gie_platform/.env` :
 
 ```env
 VITE_USE_MOCK_JSON=false
 VITE_API_BASE_URL=http://localhost:3002/api
 ```
 
-> **Note :** le port `3002` est utilisé par défaut car `3000` est souvent occupé localement.
+Le port `3002` est celui de l'API par défaut. Quand front et API sont servis sur le même domaine
+(Docker, Vercel), utilisez `VITE_API_BASE_URL=/api`.
 
-## Identifiants (API seed)
+## Session
 
-Après `npm run seed` dans `gie_api` :
+1. `POST /auth/login` avec `{ "email": "...", "password": "..." }` (le champ `username` est
+   accepté comme alias mais doit contenir une adresse e-mail).
+2. L'API pose le cookie **HttpOnly** `gie_session` (`Path=/api`) et renvoie `{ user }`.
+   Le jeton n'est jamais lu ni stocké par le JavaScript ; seul `user` est conservé en
+   `localStorage` pour l'affichage.
+3. Au chargement de l'application, `GET /auth/me` reconstruit la session.
+4. `POST /auth/logout` supprime le cookie.
 
-- **Admin :** `admin` / `admin123`
-- **Employé :** `employe` / `employe123` ou `jeanne@gmail.com` / `employe123` (Jeanne Dubois, id 2)
+`src/services/apiClient.js` ajoute à **toutes** les requêtes vers `VITE_API_BASE_URL` :
 
-En mode JSON mock (`VITE_USE_MOCK_JSON=true`), les identifiants dev du frontend restent utilisables sans API.
+- `credentials: "include"` (envoi du cookie) ;
+- `X-Requested-With: XMLHttpRequest` (protection anti-CSRF exigée par l'API sur les écritures).
 
-## Endpoints Requis
+Il réagit aussi aux réponses :
 
-### 1. POST /auth/login
+| Réponse | Comportement |
+|---|---|
+| `401` (hors `/auth/login`, `/auth/me`, `/auth/logout`…) | Retour à la page de connexion |
+| `403` + `code: "PASSWORD_CHANGE_REQUIRED"` | Redirection vers `/changer-mot-de-passe` |
 
-**Description :** Connexion avec nom d'utilisateur et mot de passe
+## Objet `user`
 
-**Request Body :**
 ```json
 {
-  "username": "string",
-  "password": "string"
+  "id": "12",
+  "username": "admin",
+  "email": "admin@gie-platform.com",
+  "role": "company_admin",
+  "fullName": "Administrateur",
+  "status": "active",
+  "mustChangePassword": false,
+  "companyId": 1,
+  "companyType": "standalone",
+  "companyName": "Entreprise démo",
+  "parentId": null,
+  "modules": ["rh", "crm", "factures", "produits", "projets", "statistiques", "administrations"],
+  "hasGroupView": false,
+  "withQuitus": false,
+  "quitusSocieteId": null
 }
 ```
 
-**Response Success (200) :**
-```json
-{
-  "token": "jwt-token-string",
-  "user": {
-    "id": "string",
-    "username": "string",
-    "email": "string",
-    "role": "string",
-    "companyId": "number|null",
-    "companyType": "holding|subsidiary|standalone",
-    "parentId": "number|null",
-    "withQuitus": "boolean",
-    "quitusSocieteId": "string|null"
-  }
-}
-```
+Selon le rôle s'ajoutent `employeeId` (employé), `permissions` (staff GIE),
+`companyRole` / `companyPermissions` / `companyActions` (gestionnaire `company_user`) et
+`impersonation` (consultation « connecté en tant que », lecture seule).
 
-**Response Error (401) :**
-```json
-{
-  "message": "Nom d'utilisateur ou mot de passe incorrect"
-}
-```
+Rôles : `super_admin`, `gie_finance`, `gie_support`, `gie_ops`, `company_admin` (alias `admin`),
+`rh_manager`, `company_user`, `employee`.
 
-### 2. POST /auth/login-email
+## Contexte filiale
 
-**Description :** Connexion avec email (magic link)
+Un admin de siège ou d'entreprise mère agit sur une filiale avec l'en-tête `X-Company-Id`
+(ou `?companyId=`), géré par `src/services/subsidiaryContext.js`. Une entité hors du périmètre
+répond **403** : il n'y a jamais de repli silencieux vers le siège.
 
-**Request Body :**
-```json
-{
-  "email": "user@example.com"
-}
-```
+## Services frontend → préfixes API
 
-**Response Success (200) :**
-```json
-{
-  "message": "Email envoyé avec succès",
-  "tempToken": "temporary-token-string"
-}
-```
+| Service (`src/services/`) | Préfixe API |
+|---|---|
+| `authService` | `/auth/*` |
+| `adminPlatformService`, `companiesService`, `applicationsService`, `moduleRequestsService`, `pricingPlansService`, `tvaControlService` | `/admin/*`, `/public/applications`, `/public/pricing-plans` |
+| `employesService`, `departementsService`, `congesService`, `leaveTypesService`, `paieService`, `presencesService`, `evaluationsService`, `recrutementService`, `documentsRhService` | `/rh/*`, `/settings/entreprise/types-conges` (et `/employee/*` pour les vues employé) |
+| `impotsService` | `/impots/*` |
+| `groupService`, `subsidiaryContext` | `/group/*` |
+| `clientService`, `crmClientGroupsService`, `supportTicketsService` | `/clients`, `/client-groups`, `/support-tickets`, `/entrepots` |
+| `factureService`, `nouvelleFactureService`, `noteCreditService`, `abonnementService`, `codePromoService`, `exchangeRateService` | `/factures/*`, `/public/paiement/*`, `/exchange-rates` |
+| `produitsService` | `/produits/*` |
+| `projetService`, `projectMessagesService` | `/projects/*` |
+| `contratsService`, `agendaService` | `/contrats`, `/agenda` |
+| `quitusService`, `quitusLinkService` | `/quitus/*`, `/settings/entreprise/quitus` |
+| `entrepriseService`, `fiscalConfigService`, `paiementConfigService`, `companyTeamService` | `/settings/*`, `/employee/entreprise` |
+| `kppayService` | `/paiement/kppay`, `/admin/platform/kppay` |
+| `dashboardService` | `/dashboard/resume` |
+| `employeePortalService` | `/employee/*`, `/notifications` |
+| `formationsService` | Aucun endpoint (module à venir) |
 
-**Response Error (400) :**
-```json
-{
-  "message": "Email invalide"
-}
-```
+## Erreurs
 
-### 3. GET /rh/employes
+Toutes les erreurs ont la forme `{ "message": "...", "code": "..." }` (le `code` est optionnel).
+Statuts usuels : `400` validation, `401` session absente ou expirée, `403` droits / module inactif /
+CSRF, `404` introuvable, `409` conflit métier, `413` fichier trop lourd, `429` trop de requêtes,
+`503` maintenance (`code: "MAINTENANCE"`). En production, les erreurs `5xx` renvoient un message
+générique et un `errorId` à communiquer au support.
 
-**Description :** Liste des employés (format identique à `public/data/employes.json`)
+## Mode sans API
 
-**Headers :** `Authorization: Bearer <token>`
-
-**Response Success (200) :** `Array<Employe>`
-
-### 4. GET /rh/employes/:id
-
-**Description :** Détail d'un employé
-
-**Headers :** `Authorization: Bearer <token>`
-
-**Response Success (200) :** `Employe`
-
-**Response Error (404) :** employé introuvable
-
-## Structure des Données
-
-### User Object
-```json
-{
-  "id": "string",
-  "username": "string",
-  "email": "string",
-  "role": "string",
-  "companyId": "number|null",
-  "companyType": "holding|subsidiary|standalone",
-  "parentId": "number|null",
-  "withQuitus": "boolean",
-  "quitusSocieteId": "string|null",
-  "createdAt": "datetime",
-  "updatedAt": "datetime"
-}
-```
-
-## Groupe (holding) & Quitus
-
-Préfixe `/api/group` — réservé admin siège (`requireHoldingAdmin`) :
-
-| Méthode | Route | Description |
-|---------|-------|-------------|
-| GET | `/group/overview` | Siège + filiales (`withQuitus`, `modules`, `quitusSocieteId`) |
-| GET\|POST | `/group/subsidiaries` | Liste / créer (héritage modules + offre Quitus) |
-| PATCH | `/group/subsidiaries/:id/status` | Activer / suspendre |
-| PUT | `/group/subsidiaries/:id/modules` | Modules filiale (plafond = siège) |
-| POST | `/group/sync-subsidiaries` | Propage offre Quitus + modules |
-
-Lien Quitus (scopable filiale via `x-company-id`) :
-
-| Méthode | Route |
-|---------|-------|
-| GET\|PUT\|DELETE | `/settings/entreprise/quitus` |
-| POST | `/settings/entreprise/quitus/sync-modules` |
-
-Un `x-company-id` (ou `?companyId`) non autorisé répond **403** (pas de fallback silencieux).
-
-Référence complète : `FICHE_PROJET.md` §8 + OpenAPI `http://localhost:3002/api/docs`.
-
-## Stockage Local
-
-Le frontend stocke automatiquement :
-- `authToken` : JWT token d'authentification
-- `user` : Objet utilisateur connecté
-- `tempToken` : Token temporaire pour la connexion par email
-
-## Notes
-
-- Les tokens JWT doivent être inclus dans les headers des requêtes suivantes
-- Format du header : `Authorization: Bearer <token>`
-- Le token est stocké dans `localStorage` par le frontend
-- En cas d'erreur 401, le frontend redirige vers `/login`
-
+Avec `VITE_USE_MOCK_JSON=true`, les services lisent `public/data/*.json` et simulent les comptes
+de démonstration dans `authService` : voir [`DATA_SOURCES.md`](./DATA_SOURCES.md).

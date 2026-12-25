@@ -1,76 +1,85 @@
-# Scénario démo 30 min — 2 portails
+# Scénario de démonstration — 30 min, 2 portails
 
-Portails présentés : **entreprise (RH / back-office)** et **employé**.  
-Le super-admin (`/login`) n’est **pas** dans le parcours démo prospects.
+Portails présentés : **espace entreprise** (back-office RH et commercial) et **portail employé**.
+Le portail super-admin (`/super-admin`) n'est **pas** dans le parcours prospects.
 
 ## Prérequis
 
-- URL démo (Vercel) **ou** local : front `http://localhost:5173` + API `http://localhost:3002`
-- Base démo à jour : `npm run demo:reset` dans `gie_api` (seed + paie).  
-  Sur Vercel, le push **ne suffit pas** — voir [`DEPLOY_DEMO.md`](./DEPLOY_DEMO.md) (`POST /api/demo/reset` ou CLI `DATABASE_URL`).
-- Connexion démo : **`/connexxionn`**
+- URL de démo (Vercel) **ou** en local : front `http://localhost:5173` + API `http://localhost:3002`.
+- Base de démo à jour : `npm run demo:reset` dans `gie_api` (seed + paie + chiffre d'affaires).
+  Sur Vercel, le push **ne suffit pas** : voir [`DEPLOY_DEMO.md`](./DEPLOY_DEMO.md).
+- Page de connexion : **`/connexxionn`** (boutons de connexion rapide) ou `/login`.
 
-| Rôle | Identifiants | Destination |
-|------|--------------|-------------|
-| Entreprise | `admin` / `admin123` | Dashboard / RH |
-| Employé | `employe` / `employe123` | `/mon-espace` |
+| Rôle | E-mail | Mot de passe | Arrivée |
+|---|---|---|---|
+| Entreprise | `admin@gie-platform.com` | `admin123` | Tableau de bord `/admin/dashboard` |
+| Employé | `jeanne@gmail.com` | `employe123` | `/mon-espace` |
 
 ---
 
-## Timing (≈ 30 min)
+## Déroulé (≈ 30 min)
 
 ### 0 — Accroche (2 min)
 
-- Ouvrir `/connexxionn`
-- Montrer les 2 comptes rapides (Entreprise / Employé)
-- Message : « deux espaces liés : back-office RH et portail collaborateur »
+- Ouvrir `/connexxionn` et montrer les deux connexions rapides (Entreprise / Employé).
+- Message : « deux espaces reliés : le back-office de l'entreprise et le portail collaborateur, sur les mêmes données ».
 
-### 1 — Portail entreprise (18 min)
+### 1 — Espace entreprise (20 min)
 
-**Connexion** : Entreprise → `admin` / `admin123`
+Connexion **Entreprise**.
 
 | Min | Module | Actions à montrer |
-|-----|--------|-------------------|
-| 0–3 | **RH — Tableau de bord** | Vue d’ensemble, navigation sidebar |
-| 3–7 | **RH — Employés** | Liste → ouvrir une fiche → mention départements / paie |
-| 7–10 | **RH — Congés** | Liste des demandes (validation côté admin) |
-| 10–13 | **CRM** | Liste clients → fiche (Romuald / Sinotech) → factures liées |
-| 13–15 | **CRM — Groupes** | Groupe VIP / A → membres + bouton « Ajouter un client » |
-| 15–17 | **Factures** | Gérer les factures → ouvrir / prévisualiser une facture |
-| 17–20 | **Projets** | Liste → ouvrir un projet (ex. Adoddle) → Kanban, ouvrir une tâche |
+|---|---|---|
+| 0–2 | **Tableau de bord** | Cartes, graphiques, points à traiter |
+| 2–6 | **RH — Employés** | Liste → fiche employé (infos, documents, salaire) |
+| 6–8 | **RH — Congés** | Valider une demande en attente (elle apparaîtra côté employé) |
+| 8–10 | **RH — Paie** | Bulletins du mois → aperçu PDF |
+| 10–12 | **CRM** | Liste clients → fiche (ex. Romuald / Sinotech) → factures liées ; groupes clients |
+| 12–15 | **Facturation** | Créer une facture depuis le catalogue produits → aperçu PDF → enregistrer un encaissement (le solde et le statut se mettent à jour) |
+| 15–17 | **Produits** | Catalogue, entrepôts et stock, transfert entre entrepôts |
+| 17–19 | **Projets** | Projet « Adoddle » → tableau Kanban → ouvrir une tâche, messagerie du projet |
+| 19–20 | **Administrations** | Contrats et agenda |
 
-*Éviter de démontrer* : Finances, Statistiques, Fournisseurs / Étiquettes / Rendement, Abonnement / Note de crédit, Configurations produits : ces écrans sont visibles mais affichent « Bientôt disponible » (module en cours de développement). Formations RH idem.
+*À éviter* (écrans « Bientôt disponible » ou incomplets) : Statistiques, Formations,
+Fournisseurs / Étiquettes / Rendement / Configurations produits, Bons de commande (interface sans
+enregistrement), sous-pages Impôts autres que charges sociales et impôts sur salaires, états
+comptables. Le module **Comptabilité / Finance** lit Quitus : ne le montrer que si la société démo
+est reliée à un dossier Quitus, ou si le front a été construit avec `VITE_FINANCE_DEMO=true`
+(données fictives).
 
-### 2 — Portail employé (8 min)
+### 2 — Portail employé (6 min)
 
-**Déconnexion** puis **Employé** : `employe` / `employe123`
+Déconnexion puis **Employé**.
 
 | Min | Écran | Actions |
-|-----|-------|---------|
-| 0–2 | Accueil `/mon-espace` | Profil collaborateur |
-| 2–5 | **Mes congés** | Liste + éventuellement nouvelle demande |
-| 5–7 | **Mes bulletins** | Consulter un bulletin |
-| 7–8 | Retour | Souligner le lien avec la RH entreprise (mêmes données) |
+|---|---|---|
+| 0–1 | Accueil `/mon-espace` | Profil collaborateur |
+| 1–3 | **Mes congés** | Voir la demande validée côté entreprise ; soldes ; nouvelle demande |
+| 3–4 | **Mes bulletins** | Consulter et télécharger un bulletin |
+| 4–6 | **Mes projets** | Faire avancer une tâche, envoyer un message ; notifications |
 
-*Note* : l’entrée **Mes formations** est masquée (stub).
+*Note* : l'entrée **Mes formations** affiche « Bientôt disponible ».
 
 ### 3 — Clôture (2 min)
 
-- Récap : RH opérationnelle + CRM/factures/projets pour le cycle commercial
-- Modules encore en construction : produits complets, finances, stats
-- Q&R
+- Récapitulatif : RH et paie opérationnelles, cycle commercial complet (CRM → facture → encaissement),
+  stocks, projets collaboratifs avec l'employé, offre GIE + Quitus pour la comptabilité.
+- À venir : statistiques, formations, fournisseurs et bons de commande.
+- Questions / réponses.
 
 ---
 
 ## Checklist avant présentation
 
-- [ ] Déploiement Vercel Ready **puis** `demo:reset` (HTTP ou CLI) — clients, factures, **projets** visibles
-- [ ] Login entreprise + employé OK sur `/connexxionn`
-- [ ] Sidebar complète : modules cochés en super-admin = entrées visibles (Finances et Statistiques en « Bientôt disponible »)
-- [ ] Parcours Adoddle / Romuald fumé une fois à froid
+- [ ] Déploiement Vercel « Ready » **puis** `demo:reset` (HTTP ou CLI).
+- [ ] Connexion entreprise et employé OK sur `/connexxionn`.
+- [ ] Données visibles : clients, factures, produits, projet Adoddle, bulletins de paie.
+- [ ] Une demande de congé « En attente » disponible pour la validation en direct.
+- [ ] Parcours répété une fois à froid.
 
-## Notes orateur
+## Notes pour l'orateur
 
-- Ne pas promettre la boîte de réception projets comme chat temps réel.
-- Produits : UI catalogue/stocks possible si le prospect insiste, mais préciser « en cours de branchement API ».
-- Super-admin : uniquement si question interne GIE, hors script prospects.
+- La messagerie des projets n'est pas un chat temps réel (rafraîchissement à l'ouverture et périodique).
+- Le paiement en ligne d'une facture (lien de paiement) dépend de la passerelle configurée : en démo,
+  préférer l'encaissement manuel.
+- Super-admin : uniquement en réponse à une question interne GIE, hors script prospects.

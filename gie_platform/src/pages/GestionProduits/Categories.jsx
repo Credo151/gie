@@ -207,10 +207,6 @@ export default function Categories() {
     charger();
   }, []);
 
-  const selected = useMemo(
-    () => items.find((c) => c.id === selectedId) || null,
-    [items, selectedId],
-  );
   const upsertInitial = useMemo(
     () => items.find((c) => c.id === upsertInitialId) || null,
     [items, upsertInitialId],

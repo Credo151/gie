@@ -11,8 +11,6 @@ const Card = ({
   subtitle,
   footer,
   className = "",
-  jsx,
-  ...props
 }) => {
   return (
     <div className={`ui-card ${className}`}>

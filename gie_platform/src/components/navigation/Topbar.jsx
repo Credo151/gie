@@ -1,7 +1,7 @@
 /**
  * Topbar — titre de page + actions (menu mobile, palette, notifs, profil).
  */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bell,
   Building2,
@@ -108,16 +108,19 @@ export default function Topbar({
 
   const serverItems = useRef([]);
 
-  const applyNotificationList = (list) => {
+  const applyNotificationList = useCallback((list) => {
     const items = Array.isArray(list) ? list : [];
     setNotifications(items);
     setUnread(items.filter((n) => !n.read).length);
-  };
+  }, []);
 
-  const publishCompanyNotifications = (local, server = serverItems.current) => {
-    serverItems.current = Array.isArray(server) ? server : [];
-    applyNotificationList(mergeNotifications(local, serverItems.current));
-  };
+  const publishCompanyNotifications = useCallback(
+    (local, server = serverItems.current) => {
+      serverItems.current = Array.isArray(server) ? server : [];
+      applyNotificationList(mergeNotifications(local, serverItems.current));
+    },
+    [applyNotificationList],
+  );
 
   useEffect(() => {
     applyBrand(brand);
@@ -136,7 +139,14 @@ export default function Topbar({
     };
     sync(listNotifications());
     return subscribeNotifications(sync);
-  }, [employee, mergesServerNotifications, user?.companyId, user?.role]);
+  }, [
+    applyNotificationList,
+    employee,
+    mergesServerNotifications,
+    publishCompanyNotifications,
+    user?.companyId,
+    user?.role,
+  ]);
 
   useEffect(() => {
     if (!employee && !mergesServerNotifications) return undefined;
@@ -161,7 +171,12 @@ export default function Topbar({
       window.clearInterval(timer);
       window.removeEventListener("focus", load);
     };
-  }, [employee, mergesServerNotifications]);
+  }, [
+    applyNotificationList,
+    employee,
+    mergesServerNotifications,
+    publishCompanyNotifications,
+  ]);
 
   const handleAvatarChange = (newAvatarUrl) => {
     setAvatarUrl(newAvatarUrl);

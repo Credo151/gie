@@ -113,7 +113,7 @@ describe("cycle RH (employés, congés, paie)", () => {
     assert.equal(updated.data.matricule, portalEmploye.matricule);
 
     const { session, user } = await login({
-      username: portalAccount.username,
+      username: portalAccount.email,
       password: portalAccount.temporaryPassword,
     });
     assert.equal(user.role, "employee");
@@ -242,7 +242,7 @@ describe("cycle RH (employés, congés, paie)", () => {
 
   test("congés : solde, annulation par l'employé, validation RH", async () => {
     const ask = (body) =>
-      request("/employee/conges", { method: "POST", token: employeToken, body });
+      request("/employee/conges", { method: "POST", token: employeToken, body: { motif: "Repos", ...body } });
 
     const tooLong = await ask({ typeConge: "Congé annuel", nbJours: 31 });
     assert.equal(tooLong.status, 400);

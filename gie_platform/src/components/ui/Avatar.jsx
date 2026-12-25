@@ -18,8 +18,6 @@ const Avatar = ({
     size = "md",
     shape = "circle",
     className = "",
-    jsx,
-    ...props
 }) => {
     const [hasError, setHasError] = React.useState(false);
 

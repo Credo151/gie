@@ -12,7 +12,7 @@
     "seed:minimal": "node scripts/seed.js",
     "demo:prepare": "node scripts/demo-prepare.js",
     "demo:reset": "node scripts/demo-reset.js",
-    "test": "node --test --test-concurrency=1 scripts/test-db-client.js src/domain/__tests__/headcount.test.js scripts/test-headcount.js scripts/test-offers.js scripts/test-payroll.js scripts/test-portals.js scripts/test-rh.js scripts/test-core.js scripts/test-security.js",
+    "test": "node --test --test-concurrency=1 scripts/test-db-client.js src/domain/__tests__/headcount.test.js src/utils/__tests__/destructiveSeedGuard.test.js src/services/__tests__/createAdminUserReuse.test.js scripts/test-headcount.js scripts/test-offers.js scripts/test-quitus-lifecycle.js scripts/test-impersonation.js scripts/test-payroll.js scripts/test-portals.js scripts/test-rh.js scripts/test-core.js scripts/test-security.js",
     "test:db": "node --test scripts/test-db-client.js",
     "db:migrate:pg": "node scripts/migrate-pg.js",
     "test:pg": "node --test scripts/test-pg-schema.js scripts/test-pg-client.js scripts/test-pg-copy.js",

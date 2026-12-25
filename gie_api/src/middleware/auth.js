@@ -19,6 +19,11 @@ import {
 } from "../services/companiesService.js";
 import { getCompanyUserAccess } from "../services/companyTeamService.js";
 import { requireResolvedCompanyId } from "../utils/companyScope.js";
+import {
+  IMPERSONATION_READ_ONLY,
+  isWriteBlockedForImpersonation,
+  runInImpersonation,
+} from "../utils/impersonation.js";
 import { readSessionToken } from "../utils/session.js";
 
 export const PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
@@ -79,7 +84,37 @@ export async function authenticate(req, res, next) {
     return res.status(401).json({ message: "Session invalide ou expirée" });
   }
 
-  req.user = { ...payload, mustChangePassword: Boolean(account.must_change_password) };
+  const imp = payload.imp && typeof payload.imp === "object" ? payload.imp : null;
+
+  if (imp) {
+    // « Connecté en tant que » : la session meurt dès que l'admin d'origine est
+    // désactivé ou que ses sessions sont révoquées (mot de passe changé…).
+    const origin = await one(
+      "SELECT status, token_version FROM users WHERE id = ?",
+      [Number(imp.by)],
+    );
+    if (
+      !origin ||
+      (origin.status || "active") === "disabled" ||
+      Number(origin.token_version || 0) !== Number(imp.tv || 0)
+    ) {
+      return res.status(401).json({ message: "Session invalide ou expirée" });
+    }
+    // Lecture seule, garantie côté serveur quel que soit l'état de l'interface.
+    if (isWriteBlockedForImpersonation(req.method, requestPath(req))) {
+      return res.status(403).json({
+        code: IMPERSONATION_READ_ONLY,
+        message:
+          "Vous consultez ce compte en lecture seule : aucune modification n'est possible.",
+      });
+    }
+  }
+
+  // Le mot de passe temporaire du compte consulté ne concerne pas l'admin du groupe.
+  req.user = {
+    ...payload,
+    mustChangePassword: imp ? false : Boolean(account.must_change_password),
+  };
 
   if (req.user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED_PATHS.has(requestPath(req))) {
     return res.status(403).json({
@@ -87,7 +122,7 @@ export async function authenticate(req, res, next) {
       message: "Vous devez changer votre mot de passe avant de continuer",
     });
   }
-  return next();
+  return imp ? runInImpersonation(imp, () => next()) : next();
 }
 
 export function requireRole(...roles) {

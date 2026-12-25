@@ -252,11 +252,13 @@ html[data-brand="violet"] .submenu-link.active {
   min-width: 0;
 }
 
+/* « GIE » : hauteur des majuscules alignée sur celle du logo KP */
 .brand-logo__line {
   color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-size: 38px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
 }

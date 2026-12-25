@@ -13,8 +13,6 @@ const Badge = ({
   variant = "default",
   size = "md",
   className = "",
-  jsx,
-  ...props
 }) => {
   return (
     <span className={`ui-badge ui-badge--${variant} ui-badge--${size} ${className}`}>
