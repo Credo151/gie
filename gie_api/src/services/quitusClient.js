@@ -316,10 +316,13 @@ export async function retirerTiersQuitus({ quitusSocieteId, gieId }) {
  * Retourne true si l'e-mail est libre côté Quitus, false s'il a déjà un compte actif,
  * ou null si Quitus est injoignable / en erreur.
  */
+const DELAI_VERIFICATION_EMAIL_MS = 8000;
+
 export async function emailDisponibleQuitus(email) {
   const propre = texte(email).toLowerCase();
   if (!propre) return false;
   if (!config.quitus.apiUrl || !config.quitusIngestSecret) {
+    console.warn("[quitus] vérification e-mail impossible : QUITUS_API_URL ou QUITUS_INGEST_SECRET non configuré");
     return null;
   }
   try {
@@ -330,11 +333,28 @@ export async function emailDisponibleQuitus(email) {
         Accept: "application/json",
         [INGEST_HEADER]: config.quitusIngestSecret,
       },
+      signal: AbortSignal.timeout(DELAI_VERIFICATION_EMAIL_MS),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const cause =
+        res.status === 401 || res.status === 403
+          ? "secret partagé refusé (vérifier QUITUS_INGEST_SECRET des deux côtés)"
+          : `réponse HTTP ${res.status}`;
+      console.warn(`[quitus] vérification e-mail refusée : ${cause}`);
+      return null;
+    }
     const body = await res.json().catch(() => null);
-    return typeof body?.disponible === "boolean" ? body.disponible : null;
-  } catch {
+    if (typeof body?.disponible !== "boolean") {
+      console.warn("[quitus] vérification e-mail : réponse illisible");
+      return null;
+    }
+    return body.disponible;
+  } catch (err) {
+    const cause =
+      err?.name === "TimeoutError"
+        ? `pas de réponse en ${DELAI_VERIFICATION_EMAIL_MS / 1000} s`
+        : err?.message || "erreur réseau";
+    console.warn(`[quitus] vérification e-mail injoignable : ${cause}`);
     return null;
   }
 }

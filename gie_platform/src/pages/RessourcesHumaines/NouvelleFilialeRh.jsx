@@ -60,6 +60,7 @@ export default function NouvelleFilialeRh() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [quitusIndisponible, setQuitusIndisponible] = useState(false);
   const [createdAccount, setCreatedAccount] = useState(null);
 
   useEffect(() => {
@@ -106,10 +107,11 @@ export default function NouvelleFilialeRh() {
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setError("");
+    setQuitusIndisponible(false);
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
     if (!form.name.trim()) {
       setError(`Le nom de la ${entityLabel} est requis.`);
       return;
@@ -137,6 +139,7 @@ export default function NouvelleFilialeRh() {
     }
     setSaving(true);
     setError("");
+    setQuitusIndisponible(false);
     try {
       const result = await createSubsidiary({
         kind: creerMere ? "mother" : "subsidiary",
@@ -168,6 +171,7 @@ export default function NouvelleFilialeRh() {
       });
     } catch (err) {
       setError(err.message || `Impossible de créer la ${entityLabel}`);
+      setQuitusIndisponible(err?.status === 503);
     } finally {
       setSaving(false);
     }
@@ -536,7 +540,24 @@ export default function NouvelleFilialeRh() {
           />
         </section>
 
-        {error ? <p className="rh-group-error">{error}</p> : null}
+        {error ? (
+          <div className="rh-group-error">
+            <p style={{ margin: 0 }}>{error}</p>
+            {quitusIndisponible ? (
+              <p style={{ margin: "0.5rem 0 0" }}>
+                Vos informations sont conservées : rien n’a été créé.{" "}
+                <button
+                  type="button"
+                  className="btn-outline"
+                  disabled={saving}
+                  onClick={() => handleSubmit()}
+                >
+                  {saving ? "Nouvel essai…" : "Réessayer"}
+                </button>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="rh-group-form__actions">
           <Link to={`${RH_BASE}/vue-groupe`} className="btn-outline">

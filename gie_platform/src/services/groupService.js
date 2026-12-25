@@ -113,7 +113,9 @@ async function apiFetch(url, options = {}) {
 async function handleResponse(res) {
   if (!res.ok) {
     const error = await res.json().catch(() => ({ message: "Erreur API" }));
-    throw new Error(error.message || "Erreur API");
+    const err = new Error(error.message || "Erreur API");
+    err.status = res.status;
+    throw err;
   }
   return res.json();
 }
