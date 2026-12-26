@@ -262,6 +262,24 @@ export async function synchroniserTiersQuitus(companyId, client, action = "enreg
  * @returns {Promise<{ etat: string, demandeId?: string|null, message?: string, status?: number|null }>}
  */
 export async function transmettreDemandeQuitus(companyId, demande) {
+  const resultat = await envoyerDemandeQuitus(companyId, demande);
+  await noterEtatDemande(companyId, resultat);
+  return resultat;
+}
+
+/** Mémorise le dernier état de la demande pour la fiche entreprise. N'empêche jamais l'envoi. */
+async function noterEtatDemande(companyId, { etat, message = "" }) {
+  try {
+    await run(`UPDATE companies SET quitus_demande_json = ? WHERE id = ?`, [
+      JSON.stringify({ etat, message, date: new Date().toISOString() }),
+      Number(companyId),
+    ]);
+  } catch (err) {
+    console.warn(`[quitus] état de la demande non enregistré : ${err.message}`);
+  }
+}
+
+async function envoyerDemandeQuitus(companyId, demande) {
   const refId = String(companyId);
   try {
     const reponse = await demanderSocieteQuitus(demande);
@@ -397,10 +415,16 @@ export async function viderFileQuitus(companyId = null) {
     }
     const payload = JSON.parse(ligne.payload_json);
     try {
-      await envoyerLigne(ligne.kind, payload);
+      const reponse = await envoyerLigne(ligne.kind, payload);
       await run(`DELETE FROM quitus_outbox WHERE id = ?`, [ligne.id]);
+      if (ligne.kind === KIND_DEMANDE) {
+        await noterEtatDemande(ligne.company_id, { etat: reponse?.etat || "envoyee" });
+      }
       envoyes += 1;
     } catch (err) {
+      if (ligne.kind === KIND_DEMANDE) {
+        await noterEtatDemande(ligne.company_id, { etat: "file_attente", message: err.message });
+      }
       await run(
         `UPDATE quitus_outbox
          SET attempts = attempts + 1, last_error = ?, updated_at = CURRENT_TIMESTAMP

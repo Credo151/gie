@@ -720,6 +720,7 @@ Accès : **Admin siège**.
 | PATCH | `/api/group/subsidiaries/:id/status` | `{ status, reactiver? }` — activer / suspendre |
 | PUT | `/api/group/subsidiaries/:id/modules` | `{ modules: [...] }` (plafonné par le siège) |
 | POST | `/api/group/subsidiaries/:id/quitus-request` | Demander / relancer la création de la société Quitus |
+| POST | `/api/group/subsidiaries/:id/resend-credentials` | Renvoyer l'e-mail d'accès de l'administrateur (mot de passe pas encore défini) |
 | GET | `/api/group/subsidiaries/:id/deletion-impact` | Impact d'une suppression |
 | DELETE | `/api/group/subsidiaries/:id` | Supprimer |
 | POST | `/api/group/sync-subsidiaries` | Propager offre Quitus + modules |
@@ -767,7 +768,8 @@ Accès : **Staff GIE** (lecture) ; **SA** pour les actions marquées.
 | PATCH | `/api/admin/companies/:id/name` | SA | `{ name }` |
 | POST | `/api/admin/companies/:id/resend-credentials` | Staff | Renvoyer l'e-mail d'accès |
 | PUT | `/api/admin/companies/:id/modules` | Staff | `{ modules }` |
-| PUT | `/api/admin/companies/:id/quitus-offer` | SA | `{ withQuitus }` |
+| PUT | `/api/admin/companies/:id/quitus-offer` | SA | `{ withQuitus }`. À l'activation, envoie aussi la demande à Quitus (`quitusDemande`) |
+| POST | `/api/admin/companies/:id/quitus-request` | SA | Envoyer ou renvoyer la demande de création de la société à Quitus (`409` si l'offre n'est pas active) |
 | DELETE | `/api/admin/companies/:id` | SA | Soft delete |
 | GET / PUT | `/api/admin/companies/:id/employee-usage` | Staff | Quota d'employés `{ quota }` |
 | GET / PUT | `/api/admin/companies/:id/declared-headcount` | Staff (écriture : droit effectif) | Effectif déclaré `{ employeeCount }` |

@@ -117,6 +117,7 @@ const {
   deleteSubsidiaryForHolding,
   getSubsidiaryDeletionImpact,
   requestSubsidiaryQuitus,
+  resendSubsidiaryCredentials,
   syncSubsidiariesFromHolding,
   updateSubsidiaryProfile,
 } = await import("../src/services/groupService.js");
@@ -558,6 +559,91 @@ describe("cycle Quitus ↔ GIE (mères, filiales, suppressions et notifications)
       await viderFileQuitus(attente.data.company.id);
       assert.equal(quitusDemandes.length, envoyees + 1);
       assert.equal(quitusDemandes.at(-1).contactEmail, "attente@sa.test");
+      assert.equal(
+        (await getCompanyById(attente.data.company.id)).quitusDemande.etat,
+        "creee",
+        "la fiche suit l'envoi fait depuis la file",
+      );
+
+      // Fiche entreprise : envoi manuel, puis activation de l'offre.
+      const relancer = (id) =>
+        request(`/admin/companies/${id}/quitus-request`, { method: "POST", session });
+      const changerOffre = (id, withQuitus) =>
+        request(`/admin/companies/${id}/quitus-offer`, {
+          method: "PUT",
+          session,
+          body: { withQuitus },
+        });
+      const enFile = (id) =>
+        one("SELECT id FROM quitus_outbox WHERE company_id = ? AND kind = 'demande_quitus'", [id]);
+
+      const id = gieSeul.data.company.id;
+      let total = quitusDemandes.length;
+      assert.equal((await relancer(id)).status, 409, "offre GIE seule : rien à demander");
+      assert.equal((await relancer(999999)).status, 404);
+      assert.equal(quitusDemandes.length, total);
+
+      const active = await changerOffre(id, true);
+      assert.equal(active.status, 200, JSON.stringify(active.data));
+      assert.equal(active.data.withQuitus, true);
+      assert.equal(active.data.quitusDemande.etat, "creee");
+      assert.equal(quitusDemandes.length, (total += 1), "activer l'offre envoie la demande");
+
+      const renvoi = await relancer(id);
+      assert.equal(renvoi.status, 200, JSON.stringify(renvoi.data));
+      assert.equal(renvoi.data.quitusDemande.etat, "creee");
+      assert.equal(quitusDemandes.length, (total += 1));
+      assert.equal(quitusDemandes.at(-1).gieCompanyId, String(id));
+      const fiche = await getCompanyById(id);
+      assert.equal(fiche.quitusDemande.etat, "creee");
+      assert.ok(fiche.quitusDemande.date, "date du dernier envoi conservée");
+
+      demandesEnPanne = 422;
+      const refus = await relancer(id);
+      assert.equal(refus.status, 200);
+      assert.equal(refus.data.quitusDemande.etat, "erreur");
+      assert.match(refus.data.quitusDemande.message, /Demande non reçue/);
+
+      demandesEnPanne = 503;
+      assert.equal((await relancer(id)).data.quitusDemande.etat, "file_attente");
+      assert.ok(await enFile(id));
+      await changerOffre(id, false);
+      assert.ok(!(await enFile(id)), "offre retirée : la demande en file ne part plus");
+      demandesEnPanne = 0;
+
+      // Déjà reliée : aucun nouvel envoi.
+      await changerOffre(id, true);
+      total = quitusDemandes.length;
+      await setCompanyQuitusLink(id, { societeId: "quitus-sa-1" });
+      assert.equal((await relancer(id)).data.quitusDemande.etat, "deja_relie");
+      assert.equal(quitusDemandes.length, total);
+
+      // Messagerie en panne : l'échec est annoncé, le mot de passe ne sort jamais du serveur.
+      const { config } = await import("../src/config.js");
+      const smtp = { ...config.smtp };
+      Object.assign(config.smtp, { host: "127.0.0.1", port: 1 });
+      try {
+        const panne = await creer("SA mail en panne", "mail.panne@sa.test", { withQuitus: false });
+        assert.equal(panne.status, 201);
+        assert.equal(panne.data.adminAccount.emailSent, false);
+        assert.ok(panne.data.adminAccount.emailError);
+        assert.equal(panne.data.adminAccount.temporaryPassword, undefined);
+        const acces = await request(
+          `/admin/companies/${panne.data.company.id}/resend-credentials`,
+          { method: "POST", session, body: {} },
+        );
+        assert.equal(acces.status, 200);
+        assert.equal(acces.data.emailSent, false);
+        assert.equal(acces.data.temporaryPassword, undefined);
+      } finally {
+        Object.assign(config.smtp, smtp);
+      }
+
+      // Le siège renvoie les accès de ses entités, pas ceux d'une entreprise hors du groupe.
+      const accesFiliale = await resendSubsidiaryCredentials(holdingId, motherId);
+      assert.equal(accesFiliale.emailSimulated, true);
+      assert.equal("temporaryPassword" in accesFiliale, false);
+      await assert.rejects(resendSubsidiaryCredentials(holdingId, id), { status: 404 });
     } finally {
       demandesEnPanne = 0;
       await new Promise((resolve) => server.close(resolve));

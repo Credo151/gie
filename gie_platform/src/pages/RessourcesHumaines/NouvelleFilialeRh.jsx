@@ -9,6 +9,7 @@ import {
   createSubsidiary,
   listGroupMothers,
   peekGroupMothers,
+  resendSubsidiaryCredentials,
 } from "../../services/groupService";
 import {
   isMotherAdmin,
@@ -158,16 +159,11 @@ export default function NouvelleFilialeRh() {
         documents: serializeKycDocuments(form.documents),
       });
       setCreatedAccount({
+        companyId: result.company?.id,
         email: result.adminAccount.email,
-        username: result.adminAccount.username,
-        temporaryPassword: result.adminAccount.temporaryPassword,
         fullName: result.adminAccount.fullName,
         emailSent: result.adminAccount.emailSent,
         emailSimulated: result.adminAccount.emailSimulated,
-        emailError: result.adminAccount.emailError,
-        credentialsEmailScheduled:
-          result.adminAccount.credentialsEmailScheduled,
-        credentialsEmailDelayMs: result.adminAccount.credentialsEmailDelayMs,
       });
     } catch (err) {
       setError(err.message || `Impossible de créer la ${entityLabel}`);
@@ -185,6 +181,7 @@ export default function NouvelleFilialeRh() {
         employeName={createdAccount?.fullName}
         title={creerMere ? "Entreprise mère créée" : "Filiale et compte créés"}
         introPrefix="Le compte administrateur de"
+        onResend={() => resendSubsidiaryCredentials(createdAccount.companyId)}
         onClose={() => {
           setCreatedAccount(null);
           navigate(`${RH_BASE}/vue-groupe`);

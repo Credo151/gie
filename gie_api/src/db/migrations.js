@@ -124,6 +124,9 @@ export function runMigrations(db) {
   if (!hasColumn(db, "companies", "quitus_archived_at")) {
     db.exec("ALTER TABLE companies ADD COLUMN quitus_archived_at TEXT");
   }
+  if (!hasColumn(db, "companies", "quitus_demande_json")) {
+    db.exec("ALTER TABLE companies ADD COLUMN quitus_demande_json TEXT");
+  }
   if (!hasColumn(db, "users", "status")) {
     db.exec("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
   }

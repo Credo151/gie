@@ -153,6 +153,14 @@ export async function getEmployeeCountRequests() {
   return Array.isArray(data) ? data : [];
 }
 
+/** Envoie ou renvoie à Quitus la demande de création de la société (résultat dans `quitusDemande`). */
+export async function requestCompanyQuitus(id) {
+  const res = await apiFetch(`${API_BASE_URL}/admin/companies/${id}/quitus-request`, {
+    method: "POST",
+  });
+  return handleResponse(res);
+}
+
 /** Active ou retire l'offre GIE + Quitus pour une entreprise. */
 export async function updateCompanyQuitusOffer(id, withQuitus) {
   const res = await apiFetch(`${API_BASE_URL}/admin/companies/${id}/quitus-offer`, {

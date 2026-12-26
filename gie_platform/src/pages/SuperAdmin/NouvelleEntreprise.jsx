@@ -15,7 +15,7 @@ import {
   COMPANY_TYPE_DESCRIPTIONS,
 } from "../../constants/companyTypes";
 import { COUNTRY_CURRENCY_OPTIONS } from "../../constants/countriesCurrencies";
-import { createCompany } from "../../services/companiesService";
+import { createCompany, resendCompanyCredentials } from "../../services/companiesService";
 import { getPlatformSettings } from "../../services/adminPlatformService";
 import { serializeKycDocuments } from "../../utils/companyKycFiles";
 import CompanyKycDocumentsField from "../../components/features/entreprise/CompanyKycDocumentsField";
@@ -124,15 +124,9 @@ export default function NouvelleEntreprise() {
         companyId: result.company?.id,
         quitus: messageQuitus(result.quitusDemande),
         email: result.adminAccount.email,
-        username: result.adminAccount.username,
-        temporaryPassword: result.adminAccount.temporaryPassword,
         fullName: result.adminAccount.fullName,
         emailSent: result.adminAccount.emailSent,
         emailSimulated: result.adminAccount.emailSimulated,
-        emailError: result.adminAccount.emailError,
-        credentialsEmailScheduled:
-          result.adminAccount.credentialsEmailScheduled,
-        credentialsEmailDelayMs: result.adminAccount.credentialsEmailDelayMs,
       });
     } catch (err) {
       setError(err.message || "Impossible de créer l'entreprise");
@@ -151,6 +145,7 @@ export default function NouvelleEntreprise() {
         introPrefix="Le compte administrateur de"
         warning={createdAccount?.quitus?.warning}
         info={createdAccount?.quitus?.info}
+        onResend={() => resendCompanyCredentials(createdAccount.companyId)}
         onClose={() => {
           const id = createdAccount?.companyId;
           setCreatedAccount(null);

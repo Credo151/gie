@@ -37,12 +37,10 @@ import {
   resolveBillingRootId,
 } from "./headcountService.js";
 import {
-  sendApplicationReceivedApplicantEmail,
+  motDePasseSansMessagerie,
   sendCompanyAdminCredentialsEmail,
   sendStaffCredentialsEmail,
-  scheduleDelayedTask,
 } from "./mailService.js";
-import { config } from "../config.js";
 
 function mailOutcome(mail) {
   return {
@@ -118,6 +116,7 @@ function mapCompanyRow(row, modules = [], extras = {}) {
     quitusSocieteId: row.quitus_societe_id || null,
     quitusLink,
     quitusArchivedAt: row.quitus_archived_at || null,
+    quitusDemande: parseQuitusLinkJson(row.quitus_demande_json),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     modules,
@@ -838,7 +837,8 @@ export async function createCompany(payload, audit = {}, options = {}) {
 
   if (result.adminAccount && options.sendCredentialsEmail !== false) {
     const companyName = result.company?.name || name;
-    const credentialsPayload = {
+    // Accès envoyés tout de suite : l'écran annonce ainsi un envoi réellement fait (ou son échec).
+    const mail = await sendCompanyAdminCredentialsEmail({
       to: result.adminAccount.email,
       fullName: result.adminAccount.fullName,
       username: result.adminAccount.username,
@@ -847,34 +847,12 @@ export async function createCompany(payload, audit = {}, options = {}) {
       companyType,
       userId: result.adminAccount.id,
       tokenVersion: result.adminAccount.tokenVersion ?? 0,
-    };
-
-    // 1) Accusé de réception / étude du dossier (immédiat).
-    const ack = await sendApplicationReceivedApplicantEmail({
-      to: result.adminAccount.email,
-      contactName: result.adminAccount.fullName,
-      companyName,
-      source: "registration",
     });
-
-    // 2) Accès ~1 min plus tard (ne bloque pas la réponse SA).
-    const delayMs = config.mail.credentialsDelayMs;
-    scheduleDelayedTask(async () => {
-      const mail = await sendCompanyAdminCredentialsEmail(credentialsPayload);
-      console.log(
-        `[mail] accès admin après accusé (${delayMs}ms) → ${credentialsPayload.to}`,
-        mail.sent ? "envoyé" : mail.simulated ? "simulé" : mail.error || "échec",
-      );
-      return mail;
-    }, delayMs);
 
     result.adminAccount = {
       ...result.adminAccount,
-      // Mot de passe encore utile à l'écran SA (l'e-mail d'accès part plus tard).
-      acknowledgmentEmailSent: Boolean(ack?.sent || ack?.simulated),
-      credentialsEmailScheduled: true,
-      credentialsEmailDelayMs: delayMs,
-      ...mailOutcome(ack),
+      temporaryPassword: motDePasseSansMessagerie(mail, result.adminAccount.temporaryPassword),
+      ...mailOutcome(mail),
     };
   }
 
@@ -984,8 +962,7 @@ export async function resendCompanyCredentials(companyId, payload = {}, audit = 
     userId: String(user.id),
     email: user.email,
     fullName: user.full_name,
-    // Transmis au super-admin uniquement si l'e-mail n'est pas parti.
-    ...(mail.sent ? {} : { temporaryPassword }),
+    temporaryPassword: motDePasseSansMessagerie(mail, temporaryPassword),
     ...mailOutcome(mail),
   };
 }
@@ -1269,6 +1246,11 @@ export async function updateCompanyQuitusOffer(
           [id, key],
         );
       }
+      // Offre retirée : une demande encore en file ne doit plus partir.
+      await db.run(
+        `DELETE FROM quitus_outbox WHERE company_id = ? AND kind = 'demande_quitus'`,
+        [id],
+      );
     } else {
       for (const key of QUITUS_INCLUDED_MODULES) {
         await db.run(

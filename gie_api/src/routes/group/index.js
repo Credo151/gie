@@ -9,6 +9,7 @@ import {
   getSubsidiaryDeletionImpact,
   getSubsidiaryDetail,
   requestSubsidiaryQuitus,
+  resendSubsidiaryCredentials,
   syncSubsidiariesFromHolding,
   updateSubsidiaryModules,
   updateSubsidiaryProfile,
@@ -169,6 +170,36 @@ router.post("/subsidiaries/:id/quitus-request", async (req, res) => {
       { reactiver: req.body?.reactiver === true },
     );
     return res.json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/group/subsidiaries/{id}/resend-credentials:
+ *   post:
+ *     tags: [Groupe]
+ *     summary: Renvoyer l'e-mail d'accès de l'administrateur d'une mère ou filiale
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *     responses:
+ *       200:
+ *         description: "{ email, emailSent, emailSimulated, emailError }"
+ *       409:
+ *         description: Compte désactivé ou mot de passe déjà défini
+ */
+router.post("/subsidiaries/:id/resend-credentials", async (req, res) => {
+  try {
+    return res.json(
+      await resendSubsidiaryCredentials(
+        req.user.companyId,
+        req.params.id,
+        await auditFromRequest(req),
+      ),
+    );
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

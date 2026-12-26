@@ -26,7 +26,9 @@ Hiérarchie GIE (`company_type`) :
 `POST /api/plateforme/internal/gie/demandes` → Quitus place la demande dans sa file d'inscriptions →
 validation manuelle Quitus → Quitus crée la société puis appelle `POST /api/internal/quitus/companies/link` sur GIE.
 La même demande (même endpoint, même corps, sans `autoApprove`) part aussi quand le super-admin GIE crée
-directement un siège ou une entreprise autonome avec l'offre « GIE + Quitus ».
+directement un siège ou une entreprise autonome avec l'offre « GIE + Quitus », active cette offre sur une
+entreprise existante, ou clique sur « Renvoyer la demande à Quitus » dans sa fiche. Un renvoi garde le même
+`gieCompanyId` : Quitus doit répondre `deja_connue` sans créer de doublon.
 
 **Nouveau flux** : quand ce siège (déjà validé par Quitus) crée une mère ou une filiale avec l'offre Quitus,
 GIE envoie automatiquement une demande sur **le même endpoint**, marquée `autoApprove: true` et accompagnée

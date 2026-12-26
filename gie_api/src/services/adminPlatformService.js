@@ -21,7 +21,7 @@ import {
 } from "../domain/headcount.js";
 import { generateTemporaryPassword } from "../utils/password.js";
 import { listActivityLogs, logActivity } from "./activityService.js";
-import { sendStaffCredentialsEmail } from "./mailService.js";
+import { motDePasseSansMessagerie, sendStaffCredentialsEmail } from "./mailService.js";
 
 const COMPANY_STAFF_ROLES = ["company_admin", "admin", "rh_manager", "company_user"];
 const sharedClient = { many, one, run };
@@ -300,7 +300,7 @@ export async function createGieUser(payload, audit = {}) {
     account: {
       email,
       username,
-      temporaryPassword: mail.sent ? undefined : temporaryPassword,
+      temporaryPassword: motDePasseSansMessagerie(mail, temporaryPassword),
       fullName,
       role,
       roleLabel,

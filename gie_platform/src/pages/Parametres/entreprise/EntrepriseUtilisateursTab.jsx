@@ -255,7 +255,7 @@ export default function EntrepriseUtilisateursTab() {
     if (type === "reset") {
       const result = await run(() => resetCompanyUserPassword(user.id));
       if (result?.account) {
-        setCredentials({ ...result.account, fullName: user.fullName, reset: true });
+        setCredentials({ ...result.account, userId: user.id, fullName: user.fullName, reset: true });
       }
     }
   };
@@ -432,7 +432,11 @@ export default function EntrepriseUtilisateursTab() {
           setEditing(null);
           await load();
           if (created && result?.account) {
-            setCredentials({ ...result.account, fullName: result.user?.fullName });
+            setCredentials({
+              ...result.account,
+              userId: result.user?.id,
+              fullName: result.user?.fullName,
+            });
           }
         }}
       />
@@ -452,6 +456,7 @@ export default function EntrepriseUtilisateursTab() {
         employeName={credentials?.fullName}
         title={credentials?.reset ? "Mot de passe réinitialisé" : "Compte gestionnaire créé"}
         introPrefix="Le compte de"
+        onResend={async () => (await resetCompanyUserPassword(credentials.userId)).account}
         onClose={() => setCredentials(null)}
       />
     </div>

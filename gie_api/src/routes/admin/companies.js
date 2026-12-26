@@ -12,7 +12,11 @@ import {
   getTvaControl,
   importFacturesRecues,
 } from "../../services/tvaControlService.js";
-import { createCompanyByPlatform } from "../../services/groupService.js";
+import {
+  changerOffreQuitusPlateforme,
+  createCompanyByPlatform,
+  relancerDemandeQuitusPlateforme,
+} from "../../services/groupService.js";
 import {
   deleteCompany,
   getCompanyById,
@@ -22,7 +26,6 @@ import {
   resendCompanyCredentials,
   updateCompanyModules,
   updateCompanyName,
-  updateCompanyQuitusOffer,
   updateCompanyStatus,
 } from "../../services/companiesService.js";
 import { getEmployeeUsage, setEmployeeQuota } from "../../services/headcountService.js";
@@ -398,16 +401,44 @@ router.put("/:id/modules", async (req, res) => {
  *               withQuitus: { type: boolean }
  *     responses:
  *       200:
- *         description: Offre mise à jour
+ *         description: Offre mise à jour ; à l'activation, la demande part à Quitus (`quitusDemande`)
  */
 router.put("/:id/quitus-offer", requireRole(...PLATFORM_FULL_ACCESS_ROLES), async (req, res) => {
   try {
-    const updated = await updateCompanyQuitusOffer(
+    const updated = await changerOffreQuitusPlateforme(
       req.params.id,
-      req.body?.withQuitus,
-      auditFromRequest(req),
+      Boolean(req.body?.withQuitus),
+      await auditFromRequest(req),
     );
     return res.json(updated);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+/**
+ * @openapi
+ * /api/admin/companies/{id}/quitus-request:
+ *   post:
+ *     tags: [Entreprises]
+ *     summary: Envoyer ou renvoyer à Quitus la demande de création de la société
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *     responses:
+ *       200:
+ *         description: Fiche entreprise, avec le résultat de l'envoi dans `quitusDemande`
+ *       404:
+ *         description: Entreprise introuvable
+ *       409:
+ *         description: Offre GIE + Quitus non activée
+ */
+router.post("/:id/quitus-request", requireRole(...PLATFORM_FULL_ACCESS_ROLES), async (req, res) => {
+  try {
+    return res.json(
+      await relancerDemandeQuitusPlateforme(req.params.id, await auditFromRequest(req)),
+    );
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }

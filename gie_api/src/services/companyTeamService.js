@@ -14,7 +14,7 @@ import {
 import { generateTemporaryPassword } from "../utils/password.js";
 import { getCompanyRecord, getEnabledModuleKeys } from "./companiesService.js";
 import { logActivity } from "./activityService.js";
-import { sendStaffCredentialsEmail } from "./mailService.js";
+import { motDePasseSansMessagerie, sendStaffCredentialsEmail } from "./mailService.js";
 
 const ACCESS_LEVELS = [ACCESS_NONE, ACCESS_READ, ACCESS_WRITE];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -407,8 +407,7 @@ async function deliverCredentials(companyId, row, temporaryPassword) {
   return {
     email: row.email,
     username: row.username,
-    // Renvoyé à l'admin seulement si l'e-mail n'est pas parti (transmission manuelle).
-    ...(mail.sent ? {} : { temporaryPassword }),
+    temporaryPassword: motDePasseSansMessagerie(mail, temporaryPassword),
     emailSent: mail.sent,
     emailSimulated: Boolean(mail.simulated),
     emailError: mail.error || null,

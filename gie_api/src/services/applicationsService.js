@@ -15,6 +15,7 @@ import {
 import { logActivity } from "./activityService.js";
 import {
   sendApplicationApprovedEmail,
+  motDePasseSansMessagerie,
   sendApplicationReceivedApplicantEmail,
   sendApplicationReceivedStaffEmail,
   sendApplicationRejectedEmail,
@@ -866,8 +867,7 @@ export async function approveApplication(
     quitusDemande,
     adminAccount: {
       ...adminAccount,
-      // Mot de passe affiché au super-admin seulement si l'e-mail n'est pas parti.
-      temporaryPassword: mail.sent ? undefined : adminAccount.temporaryPassword,
+      temporaryPassword: motDePasseSansMessagerie(mail, adminAccount.temporaryPassword),
       ...mailOutcome(mail),
     },
   };

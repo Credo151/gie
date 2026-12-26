@@ -27,6 +27,7 @@ import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import SurfaceModal from "../../components/ui/SurfaceModal";
 import {
   getCompanyById,
+  requestCompanyQuitus,
   resendCompanyCredentials,
   updateCompanyModules,
   updateCompanyName,
@@ -34,6 +35,7 @@ import {
   updateCompanyStatus,
 } from "../../services/companiesService";
 import { getCompanyAccounts } from "../../services/adminPlatformService";
+import { decrireDemandeQuitus } from "../../utils/quitusDemande";
 import {
   approuverDemandeModules,
   listerDemandesModulesEnAttente,
@@ -41,7 +43,6 @@ import {
 } from "../../services/moduleRequestsService";
 import TvaControlSection from "../../components/features/super-admin/TvaControlSection";
 import EmployeeQuotaPanel from "../../components/features/super-admin/EmployeeQuotaPanel";
-import ManualAccessModal from "../../components/features/super-admin/ManualAccessModal";
 import {
   COMPANY_TYPE_LABELS,
   HOLDING,
@@ -142,7 +143,8 @@ export default function DetailEntreprise() {
   const [renaming, setRenaming] = useState(false);
   const [renvoiCible, setRenvoiCible] = useState(null);
   const [renvoiEnCours, setRenvoiEnCours] = useState(null);
-  const [accesManuel, setAccesManuel] = useState(null);
+  const [confirmQuitus, setConfirmQuitus] = useState(false);
+  const [envoiQuitus, setEnvoiQuitus] = useState(false);
   const [comptesNode, setComptesNode] = useState(null);
   const [comptesHeight, setComptesHeight] = useState(0);
   const [meresOuvertes, setMeresOuvertes] = useState(() => new Set());
@@ -277,7 +279,15 @@ export default function DetailEntreprise() {
         .filter((m) => m.enabled)
         .map((m) => m.moduleKey);
       setModules(enabled.length ? enabled : ["rh"]);
-      notifier(next ? "Offre GIE + Quitus activée." : "Offre Quitus retirée.");
+      if (next) {
+        const demande = decrireDemandeQuitus(updated.quitusDemande);
+        notifier(
+          `Offre GIE + Quitus activée. ${demande.message}`,
+          demande.ton === "danger" ? "error" : "success",
+        );
+      } else {
+        notifier("Offre Quitus retirée.");
+      }
     } catch (err) {
       notifier(
         err.message || "Impossible de modifier l'offre Quitus.",
@@ -285,6 +295,26 @@ export default function DetailEntreprise() {
       );
     } finally {
       setSavingOffer(false);
+    }
+  };
+
+  const handleEnvoiQuitus = async () => {
+    setConfirmQuitus(false);
+    if (company?.demo) {
+      setCompany((actuel) => ({ ...actuel, quitusDemande: { etat: "creee" } }));
+      notifier(decrireDemandeQuitus({ etat: "creee" }).message);
+      return;
+    }
+    setEnvoiQuitus(true);
+    try {
+      const updated = await requestCompanyQuitus(companyId);
+      setCompany(updated);
+      const demande = decrireDemandeQuitus(updated.quitusDemande);
+      notifier(demande.message, demande.ton === "danger" ? "error" : "success");
+    } catch (err) {
+      notifier(err.message || "Impossible d'envoyer la demande à Quitus.", "error");
+    } finally {
+      setEnvoiQuitus(false);
     }
   };
 
@@ -341,11 +371,9 @@ export default function DetailEntreprise() {
       const result = await resendCompanyCredentials(companyId, cible.id);
       if (result.emailSent) {
         notifier(`E-mail d'accès renvoyé à ${result.email}.`);
-      } else if (result.temporaryPassword) {
-        setAccesManuel(result);
       } else {
         notifier(
-          result.emailError || "L'e-mail n'a pas pu être envoyé.",
+          `L'e-mail n'a pas pu partir vers ${result.email}. Réessayez plus tard.`,
           "error",
         );
       }
@@ -449,6 +477,10 @@ export default function DetailEntreprise() {
   const nombreMeres = company.mothersCount ?? meres.length;
   const nombreFiliales = company.subsidiariesCount ?? filiales.length;
   const filialesDirectes = filiales.filter((filiale) => !filiale.motherId);
+
+  const etatQuitus = decrireDemandeQuitus(
+    company.quitusSocieteId ? { etat: "deja_relie" } : company.quitusDemande,
+  );
 
   return (
     <div className="admin-page admin-detail-entreprise flex flex-col gap-4 text-[13px]">
@@ -610,6 +642,31 @@ export default function DetailEntreprise() {
             ? "Offre GIE + Quitus active : Factures, Produits et Finance peuvent être activés."
             : "GIE seul : Factures, Produits et Finance restent indisponibles."}
         </p>
+        {withQuitus ? (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-100 pt-3">
+            <Badge ton={etatQuitus.ton}>{etatQuitus.label}</Badge>
+            <p className="m-0 min-w-0 flex-1 basis-60 text-[13px] leading-relaxed text-slate-600">
+              {etatQuitus.message}
+              {!company.quitusSocieteId && company.quitusDemande?.date
+                ? ` (${formatDate(company.quitusDemande.date)})`
+                : ""}
+            </p>
+            {!company.quitusSocieteId ? (
+              <button
+                type="button"
+                disabled={envoiQuitus || savingOffer}
+                onClick={() => setConfirmQuitus(true)}
+                className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-[#557C91] bg-white px-3 text-xs font-semibold text-[#446578] hover:bg-[#eef3f6] disabled:cursor-wait disabled:opacity-60"
+              >
+                {envoiQuitus
+                  ? "Envoi…"
+                  : company.quitusDemande
+                    ? "Renvoyer la demande à Quitus"
+                    : "Envoyer la demande à Quitus"}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </Panel>
 
       {demandesModules.length > 0 ? (
@@ -1064,9 +1121,17 @@ export default function DetailEntreprise() {
         confirmLabel="Renvoyer"
       />
 
-      <ManualAccessModal
-        access={accesManuel}
-        onClose={() => setAccesManuel(null)}
+      <ConfirmDangerModal
+        open={confirmQuitus}
+        onCancel={() => setConfirmQuitus(false)}
+        onConfirm={handleEnvoiQuitus}
+        showIcon={false}
+        confirmDanger={false}
+        title="Envoyer la demande à Quitus ?"
+        message={`Quitus recevra la demande de création de « ${company.name} ». Les accès Quitus seront associés à ${
+          company.adminAccount?.email || "l'administrateur de l'entreprise"
+        } : vérifiez que cette adresse est correcte.`}
+        confirmLabel="Envoyer"
       />
 
       <SurfaceModal

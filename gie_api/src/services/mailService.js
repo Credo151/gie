@@ -292,13 +292,22 @@ export async function deliverMail({ to, subject, text, html, label }) {
 }
 
 /**
- * Exécute une tâche après un délai (ex. e-mail d'accès après l'accusé).
+ * Mot de passe temporaire à joindre à la réponse de création d'un compte : uniquement si aucune
+ * messagerie n'est configurée (développement, tests). Sinon il ne quitte jamais le serveur ;
+ * après un échec d'envoi, on renvoie l'e-mail d'accès.
+ */
+export function motDePasseSansMessagerie(mail, temporaryPassword) {
+  return mail?.simulated ? temporaryPassword : undefined;
+}
+
+/**
+ * Exécute une tâche sans bloquer la réponse HTTP, après un délai éventuel.
  * Sur Vercel, prolonge l'exécution via waitUntil pour survivre à la réponse HTTP.
  * @param {() => Promise<unknown>} fn
  * @param {number} [delayMs]
  * @returns {Promise<unknown>}
  */
-export function scheduleDelayedTask(fn, delayMs = config.mail.credentialsDelayMs) {
+export function scheduleDelayedTask(fn, delayMs = 0) {
   const ms = Math.max(0, Number(delayMs) || 0);
   const task = (async () => {
     if (ms > 0) {

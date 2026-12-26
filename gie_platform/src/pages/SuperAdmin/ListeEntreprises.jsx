@@ -24,7 +24,6 @@ import { ADMIN_BASE } from "../../constants/routes";
 import { COMPANY_TYPE_LABELS } from "../../constants/companyTypes";
 import AppToast from "../../components/ui/AppToast";
 import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
-import ManualAccessModal from "../../components/features/super-admin/ManualAccessModal";
 import {
   deleteCompany,
   getCompanies,
@@ -164,7 +163,6 @@ export default function ListeEntreprises() {
   const [pendingDelete, setPendingDelete] = useState(null);
   const [pendingStatut, setPendingStatut] = useState(null);
   const [pendingRenvoi, setPendingRenvoi] = useState(null);
-  const [accesManuel, setAccesManuel] = useState(null);
   const [actionError, setActionError] = useState("");
   const [toast, setToast] = useState({ open: false, message: "", tone: "success" });
 
@@ -314,10 +312,8 @@ export default function ListeEntreprises() {
       const result = await resendCompanyCredentials(row.id);
       if (result.emailSent) {
         notifier(`E-mail d'accès renvoyé à ${result.email}.`);
-      } else if (result.temporaryPassword) {
-        setAccesManuel(result);
       } else {
-        notifier(result.emailError || "L'e-mail n'a pas pu être envoyé.", "error");
+        notifier(`L'e-mail n'a pas pu partir vers ${result.email}. Réessayez plus tard.`, "error");
       }
     } catch (err) {
       const texte = err.message || "Impossible de renvoyer l'e-mail d'accès.";
@@ -805,7 +801,6 @@ export default function ListeEntreprises() {
         confirmLabel="Renvoyer"
       />
 
-      <ManualAccessModal access={accesManuel} onClose={() => setAccesManuel(null)} />
 
       <ConfirmDangerModal
         open={Boolean(pendingDelete)}

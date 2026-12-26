@@ -19,6 +19,7 @@ import authService from "../../../services/authService";
 import {
   getSubsidiaryDetail,
   requestSubsidiaryQuitus,
+  resendSubsidiaryCredentials,
   updateSubsidiaryStatus,
 } from "../../../services/groupService";
 import { quitusEntityState } from "../../RessourcesHumaines/groupSubsidiariesTableColumns";
@@ -85,6 +86,7 @@ export default function EntrepriseFiche() {
   const [quitusSending, setQuitusSending] = useState(false);
   const [quitusMessage, setQuitusMessage] = useState("");
   const [reactivationOpen, setReactivationOpen] = useState(false);
+  const [accesSending, setAccesSending] = useState(false);
 
   useEffect(() => {
     const msg = location.state?.successMessage;
@@ -160,6 +162,23 @@ export default function EntrepriseFiche() {
       window.alert(err.message || "Impossible de modifier le statut");
     } finally {
       setStatusUpdating(false);
+    }
+  };
+
+  const renvoyerAcces = async () => {
+    if (!company || accesSending) return;
+    setAccesSending(true);
+    try {
+      const result = await resendSubsidiaryCredentials(company.id);
+      if (!result.emailSent) {
+        throw new Error("L'e-mail d'accès n'a pas pu partir. Réessayez plus tard.");
+      }
+      setSuccessMessage(`Les accès ont été envoyés par e-mail à ${result.email}.`);
+      setSuccessOpen(true);
+    } catch (err) {
+      window.alert(err.message || "Impossible de renvoyer les accès.");
+    } finally {
+      setAccesSending(false);
     }
   };
 
@@ -318,6 +337,17 @@ export default function EntrepriseFiche() {
                   : undefined
               }
             />
+            {canToggleStatus && company.adminAccount?.mustChangePassword ? (
+              <button
+                type="button"
+                className="pe-btn pe-btn--edit"
+                onClick={renvoyerAcces}
+                disabled={accesSending}
+                title="L'administrateur n'a pas encore défini son mot de passe"
+              >
+                {accesSending ? "Envoi…" : "Renvoyer les accès"}
+              </button>
+            ) : null}
             <Link
               to={`/admin/parametres/entreprise/${companyId}/modify`}
               className="pe-btn pe-btn--edit no-underline"

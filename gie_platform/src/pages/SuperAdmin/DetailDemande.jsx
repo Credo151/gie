@@ -19,6 +19,7 @@ import {
   getApplicationById,
   rejectApplication,
 } from "../../services/applicationsService";
+import { resendCompanyCredentials } from "../../services/companiesService";
 import Badge from "./dashboard/Badge";
 
 const STATUTS = {
@@ -170,6 +171,7 @@ export default function DetailDemande() {
         employeName={createdAccount?.fullName}
         title="Entreprise et compte créés"
         introPrefix="Le compte administrateur de"
+        onResend={() => resendCompanyCredentials(createdAccount.companyId)}
         onClose={() => {
           const companyId = createdAccount?.companyId;
           setCreatedAccount(null);

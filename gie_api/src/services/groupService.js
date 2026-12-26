@@ -11,6 +11,7 @@ import {
   isHoldingCompany,
   isSubsidiaryOf,
   listCompanies,
+  resendCompanyCredentials,
   updateCompanyModules,
   updateCompanyQuitusOffer,
   updateCompanyStatus,
@@ -490,6 +491,55 @@ export async function createCompanyByPlatform(payload = {}, audit = {}) {
   const result = await createCompany(payload, audit);
   result.quitusDemande = await demanderQuitusPourEntreprise(result.company.id, audit);
   return result;
+}
+
+/**
+ * Fiche super-admin : (r)envoie à Quitus la demande de création de la société.
+ * Une demande déjà reçue n'est pas doublée : Quitus répond `deja_connue`.
+ */
+export async function relancerDemandeQuitusPlateforme(companyId, audit = {}) {
+  const company = await getCompanyById(companyId);
+  if (!company) {
+    const err = new Error("Entreprise introuvable");
+    err.status = 404;
+    throw err;
+  }
+  if (!company.withQuitus) {
+    const err = new Error("Activez d'abord l'offre GIE + Quitus pour cette entreprise.");
+    err.status = 409;
+    throw err;
+  }
+  const quitusDemande = await demanderQuitusPourEntreprise(company.id, audit);
+  return { ...(await getCompanyById(company.id)), quitusDemande };
+}
+
+/** Offre Quitus changée par l'équipe GIE : l'activer envoie aussi la demande à Quitus. */
+export async function changerOffreQuitusPlateforme(companyId, withQuitus, audit = {}) {
+  const updated = await updateCompanyQuitusOffer(companyId, withQuitus, audit);
+  return withQuitus ? relancerDemandeQuitusPlateforme(companyId, audit) : updated;
+}
+
+/**
+ * Renvoie l'e-mail d'accès de l'administrateur d'une mère ou filiale du groupe
+ * (tant qu'il n'a pas défini son mot de passe). Le mot de passe n'est jamais transmis.
+ */
+export async function resendSubsidiaryCredentials(holdingId, subsidiaryId, audit = {}) {
+  if (!(await isGroupOperatorCompany(holdingId))) {
+    const err = new Error("Seul le siège ou une entreprise mère peut gérer ses filiales");
+    err.status = 403;
+    throw err;
+  }
+  if (!(await isSubsidiaryOf(holdingId, subsidiaryId))) {
+    const err = new Error("Filiale introuvable pour ce siège");
+    err.status = 404;
+    throw err;
+  }
+  const { email, emailSent, emailSimulated, emailError } = await resendCompanyCredentials(
+    subsidiaryId,
+    {},
+    audit,
+  );
+  return { email, emailSent, emailSimulated, emailError };
 }
 
 /** Mères et filiales du groupe (filiales directes du siège + filiales des mères). */

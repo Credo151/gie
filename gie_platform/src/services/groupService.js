@@ -358,6 +358,16 @@ export async function requestSubsidiaryQuitus(subsidiaryId, { reactiver = false 
   return result;
 }
 
+/** Renvoie l'e-mail d'accès de l'administrateur d'une mère ou filiale (mot de passe pas encore défini). */
+export async function resendSubsidiaryCredentials(subsidiaryId) {
+  if (USE_MOCK_JSON) return { emailSent: false, emailSimulated: true };
+  const res = await apiFetch(
+    `${API_BASE_URL}/group/subsidiaries/${subsidiaryId}/resend-credentials`,
+    { method: "POST" },
+  );
+  return handleResponse(res);
+}
+
 export async function updateSubsidiaryStatus(subsidiaryId, status) {
   if (USE_MOCK_JSON) {
     const list = readMockCreatedSubsidiaries();

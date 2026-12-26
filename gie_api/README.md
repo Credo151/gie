@@ -104,7 +104,8 @@ Guides de déploiement :
 | E-mails (invitations, liens de paiement, relances) | `MAIL_PROVIDER=resend` + `RESEND_API_KEY`, ou `SMTP_*` | `.env.example` |
 | Taux de change | `EXCHANGE_RATES_URL`, `EXCHANGE_RATES_TTL_MINUTES` | `.env.example` |
 
-Sans configuration e-mail, le super-admin voit le mot de passe temporaire à l'écran.
+À la création d'un compte, les accès partent aussitôt par e-mail et l'écran affiche seulement l'adresse
+destinataire. Le mot de passe temporaire n'est renvoyé par l'API que si aucune messagerie n'est configurée.
 
 ## Structure
 

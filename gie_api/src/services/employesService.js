@@ -1,7 +1,7 @@
 import { nomDossierDepartement, rangerContratsEmploye } from "./documentsService.js";
 import { mapEmployeRow } from "../db.js";
 import { many, one, run, tx } from "../db/client.js";
-import { sendEmployeeCredentialsEmail } from "./mailService.js";
+import { motDePasseSansMessagerie, sendEmployeeCredentialsEmail } from "./mailService.js";
 import {
   createEmployeeUserAccount,
   deleteEmployeeUserAccount,
@@ -406,10 +406,10 @@ export async function createEmploye(companyId, payload) {
     account: {
       email: accountCredentials.email,
       username: accountCredentials.username,
-      // Renvoyé à l'admin seulement si l'e-mail n'est pas parti (transmission manuelle).
-      ...(mailResult.sent
-        ? {}
-        : { temporaryPassword: accountCredentials.temporaryPassword }),
+      temporaryPassword: motDePasseSansMessagerie(
+        mailResult,
+        accountCredentials.temporaryPassword,
+      ),
       emailSent: mailResult.sent,
       emailSimulated: Boolean(mailResult.simulated),
       emailError: mailResult.error || null,
