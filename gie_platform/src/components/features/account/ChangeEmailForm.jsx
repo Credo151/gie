@@ -28,6 +28,10 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * @param {{ currentEmail?: string, onSuccess?: (data: object) => void, onCancel?: () => void }} props
  */
 export default function ChangeEmailForm({ currentEmail = "", onSuccess, onCancel }) {
+  const sessionUser = authService.getUser();
+  const syncQuitusLogin =
+    Boolean(sessionUser?.withQuitus) &&
+    (sessionUser?.role === "company_admin" || sessionUser?.role === "admin");
   const [currentPassword, setCurrentPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [newEmail, setNewEmail] = useState("");
@@ -84,7 +88,10 @@ export default function ChangeEmailForm({ currentEmail = "", onSuccess, onCancel
     <form className="pwd-form" onSubmit={handleSubmit} noValidate>
       <p className="pwd-form__forced-hint">
         Cet e-mail sert à la <strong>connexion</strong>. Un lien de confirmation
-        sera envoyé à la <strong>nouvelle adresse.</strong> 
+        sera envoyé à la <strong>nouvelle adresse.</strong>
+        {syncQuitusLogin
+          ? " Après confirmation, Quitus sera informé et renverra ses accès à cette adresse."
+          : ""}
       </p>
 
       {currentEmail ? (

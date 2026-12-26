@@ -76,6 +76,7 @@ export default function EmployeAccountCreatedModal({
   title = "Employé et compte créés",
   introPrefix = "Le compte portail de",
   warning = "",
+  info = "",
 }) {
   const [copiedAll, setCopiedAll] = useState(false);
 
@@ -153,6 +154,11 @@ export default function EmployeAccountCreatedModal({
         {warning ? (
           <p className="m-0 rounded-md border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-orange-950">
             {warning}
+          </p>
+        ) : null}
+        {info ? (
+          <p className="m-0 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium leading-snug text-emerald-900">
+            {info}
           </p>
         ) : null}
         {account.temporaryPassword ? (

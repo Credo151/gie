@@ -6,6 +6,8 @@
 > et pour que les **suppressions** restent propres à chaque plateforme, avec notification de l'autre (section 6).
 > Le sens inverse (mère / filiale créée dans Quitus puis dans GIE) est décrit en section 7, et la
 > vérification croisée des e-mails administrateurs en section 8.
+> La **correction ultérieure** du login administrateur (GIE prévient Quitus, qui renvoie les accès)
+> est décrite dans [`QUITUS_CHANGEMENT_EMAIL_ADMIN.md`](./QUITUS_CHANGEMENT_EMAIL_ADMIN.md).
 > Référence complète de l'API GIE : [`API_INTEGRATION.md`](./API_INTEGRATION.md).
 
 ---
@@ -23,6 +25,8 @@ Hiérarchie GIE (`company_type`) :
 **Flux existant (inchangé)** : un siège demande « GIE + Quitus » → le super-admin GIE valide → GIE envoie
 `POST /api/plateforme/internal/gie/demandes` → Quitus place la demande dans sa file d'inscriptions →
 validation manuelle Quitus → Quitus crée la société puis appelle `POST /api/internal/quitus/companies/link` sur GIE.
+La même demande (même endpoint, même corps, sans `autoApprove`) part aussi quand le super-admin GIE crée
+directement un siège ou une entreprise autonome avec l'offre « GIE + Quitus ».
 
 **Nouveau flux** : quand ce siège (déjà validé par Quitus) crée une mère ou une filiale avec l'offre Quitus,
 GIE envoie automatiquement une demande sur **le même endpoint**, marquée `autoApprove: true` et accompagnée
@@ -421,7 +425,8 @@ Réponse `200` : `{ "email": "admin@kppay.bj", "disponible": true }`.
 
 `disponible: false` signifie que l'e-mail appartient à un compte GIE actif rattaché à une entreprise
 existante. Un compte désactivé, ou rattaché à une entreprise supprimée, est considéré comme libre
-(il sera réutilisé). `400` si `email` est absent.
+(il sera réutilisé). Un compte de l'équipe GIE répond toujours `disponible: false`, même désactivé.
+`400` si `email` est absent.
 
 ### 8.2 GIE interroge Quitus (point d'entrée à exposer par Quitus)
 
@@ -439,6 +444,9 @@ Côté GIE, lors de la création d'une mère ou d'une filiale sous un parent aya
   rien n'est créé ;
 - `disponible: true` → création, puis demande de société Quitus (section 3).
 
+Le même contrôle est rejoué lorsqu'un login administrateur est **corrigé** après création.
+Le contrat de mise à jour côté Quitus est dans [`QUITUS_CHANGEMENT_EMAIL_ADMIN.md`](./QUITUS_CHANGEMENT_EMAIL_ADMIN.md).
+
 ---
 
 ## 9. Checklist Quitus
@@ -449,6 +457,7 @@ Création depuis Quitus et vérification des e-mails (sections 7 et 8) :
 - [ ] Relance sur `409 parent_non_relie` uniquement ; arrêt sur les autres `4xx`.
 - [ ] Appel `GET /api/internal/quitus/email-disponible` avant de créer l'administrateur côté Quitus.
 - [ ] Point d'entrée `GET /api/plateforme/internal/gie/email-disponible` exposé par Quitus (secret partagé).
+- [ ] Point d'entrée `POST /api/plateforme/internal/gie/administrateurs/email` (voir [`QUITUS_CHANGEMENT_EMAIL_ADMIN.md`](./QUITUS_CHANGEMENT_EMAIL_ADMIN.md)).
 
 Demandes venant de GIE (sections 3 à 6) :
 

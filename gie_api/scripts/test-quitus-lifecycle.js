@@ -21,6 +21,9 @@ const SECRET = "test-quitus-ingest-secret";
 const takenQuitusEmails = new Set(["deja.pris@quitus.test"]);
 const quitusDemandes = [];
 const quitusNotifications = [];
+const quitusEmailAdminUpdates = [];
+let emailAdminEndpointReady = true;
+let demandesEnPanne = 0; // statut HTTP renvoyé à la place de 201, 0 = normal
 
 const mockQuitusServer = http.createServer(async (req, res) => {
   const secret = req.headers["x-gie-quitus-ingest-secret"];
@@ -43,6 +46,11 @@ const mockQuitusServer = http.createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : {};
 
   if (req.method === "POST" && url.pathname === "/api/plateforme/internal/gie/demandes") {
+    if (demandesEnPanne) {
+      res.writeHead(demandesEnPanne, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ message: "Demande non reçue" }));
+      return;
+    }
     quitusDemandes.push(body);
     res.writeHead(201, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ etat: "creee", demandeId: `dem-${quitusDemandes.length}` }));
@@ -53,6 +61,26 @@ const mockQuitusServer = http.createServer(async (req, res) => {
     quitusNotifications.push(body);
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ etat: "recu", notificationId: body.notificationId }));
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/plateforme/internal/gie/administrateurs/email") {
+    if (!emailAdminEndpointReady) {
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ message: "Point d'entrée pas encore déployé" }));
+      return;
+    }
+    const nouvelEmail = String(body.nouvelEmail || "").trim().toLowerCase();
+    if (takenQuitusEmails.has(nouvelEmail)) {
+      res.writeHead(422, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ message: "E-mail déjà utilisé", code: "email_deja_utilise" }));
+      return;
+    }
+    quitusEmailAdminUpdates.push(body);
+    takenQuitusEmails.delete(String(body.ancienEmail || "").trim().toLowerCase());
+    takenQuitusEmails.add(nouvelEmail);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ etat: "mis_a_jour" }));
     return;
   }
 
@@ -74,7 +102,7 @@ process.env.RESEND_API_KEY = "";
 process.env.SMTP_HOST = "";
 process.env.CREDENTIALS_EMAIL_DELAY_MS = "0";
 
-const { closeDb, initDb, run } = await import("../src/db/client.js");
+const { closeDb, initDb, one, run } = await import("../src/db/client.js");
 const { SUPER_ADMIN } = await import("../src/constants/roles.js");
 const { HOLDING } = await import("../src/constants/companyTypes.js");
 const {
@@ -90,9 +118,17 @@ const {
   getSubsidiaryDeletionImpact,
   requestSubsidiaryQuitus,
   syncSubsidiariesFromHolding,
+  updateSubsidiaryProfile,
 } = await import("../src/services/groupService.js");
+const { confirmSubsidiaryAdminEmailAndPassword } = await import(
+  "../src/services/accountEmailService.js"
+);
+const { viderFileQuitus } = await import("../src/services/quitusTiersSync.js");
 const { creerEntiteAutoApprouvee, emailDisponibleGie } = await import(
   "../src/services/quitusAutoApproveService.js"
+);
+const { approveApplication, createApplication, createApplicationFromQuitus } = await import(
+  "../src/services/applicationsService.js"
 );
 const { listUserNotifications } = await import("../src/services/adminNotificationsService.js");
 const { listNotificationsForUser } = await import("../src/services/employeeNotificationsService.js");
@@ -267,6 +303,265 @@ describe("cycle Quitus ↔ GIE (mères, filiales, suppressions et notifications)
     const autoSub = await getCompanyById(created.companyId);
     assert.equal(autoSub.parentId, motherId);
     assert.equal(autoSub.withQuitus, true);
+  });
+
+  test("changement du login admin : contrôle Quitus, confirmation GIE, notification et file d'attente", async () => {
+    const detailAvant = await updateSubsidiaryProfile(holdingId, subId, {
+      name: "Horizon Lomé Filiale",
+      country: "Togo",
+      adminEmail: "filiale.lome@horizon.test",
+    });
+    assert.equal(detailAvant.adminEmail, "filiale.lome@horizon.test");
+
+    await assert.rejects(
+      updateSubsidiaryProfile(holdingId, subId, {
+        name: "Horizon Lomé Filiale",
+        country: "Togo",
+        adminEmail: "deja.pris@quitus.test",
+      }),
+      { status: 422 },
+      "un e-mail déjà utilisé sur Quitus est refusé avant l'envoi du lien GIE",
+    );
+
+    const nouvelEmail = "filiale.lome.corrige@horizon.test";
+    emailAdminEndpointReady = false;
+    const demande = await updateSubsidiaryProfile(holdingId, subId, {
+      name: "Horizon Lomé Filiale",
+      country: "Togo",
+      adminEmail: nouvelEmail,
+    });
+    assert.equal(
+      demande.adminEmail,
+      "filiale.lome@horizon.test",
+      "l'ancien login reste actif tant que la nouvelle adresse n'a pas confirmé",
+    );
+    assert.equal(demande.adminEmailChange?.pendingEmail, nouvelEmail);
+    assert.ok(demande.adminEmailChange?.confirmationUrl, "lien de confirmation disponible hors production");
+
+    const token = new URL(demande.adminEmailChange.confirmationUrl).searchParams.get("token");
+    await confirmSubsidiaryAdminEmailAndPassword({
+      token,
+      newPassword: "Horizon!2026",
+      confirmPassword: "Horizon!2026",
+    });
+
+    const adminApres = await one("SELECT email FROM users WHERE id = ?", [subAdminId]);
+    assert.equal(adminApres.email, nouvelEmail);
+    assert.equal(quitusEmailAdminUpdates.length, 0, "Quitus n'a pas encore reçu le changement");
+
+    const enFile = await one(
+      `SELECT kind, ref_id, payload_json FROM quitus_outbox
+       WHERE company_id = ? AND kind = ?`,
+      [subId, "email_admin_gie"],
+    );
+    assert.ok(enFile, "le changement est mis en file tant que Quitus répond 404");
+    const payloadFile = JSON.parse(enFile.payload_json);
+    assert.equal(payloadFile.ancienEmail, "filiale.lome@horizon.test");
+    assert.equal(payloadFile.nouvelEmail, nouvelEmail);
+    assert.equal(payloadFile.renvoyerInvitation, true);
+    assert.equal(payloadFile.quitusSocieteId, "quitus-sub-2");
+
+    emailAdminEndpointReady = true;
+    const relance = await viderFileQuitus(subId);
+    assert.ok(relance.envoyes >= 1, "la file relance le changement d'e-mail admin");
+    assert.equal(quitusEmailAdminUpdates.length, 1);
+    assert.equal(quitusEmailAdminUpdates[0].gieCompanyId, String(subId));
+    assert.equal(quitusEmailAdminUpdates[0].ancienEmail, "filiale.lome@horizon.test");
+    assert.equal(quitusEmailAdminUpdates[0].nouvelEmail, nouvelEmail);
+    assert.equal(quitusEmailAdminUpdates[0].renvoyerInvitation, true);
+
+    const fileVide = await one(
+      `SELECT id FROM quitus_outbox WHERE company_id = ? AND kind = ?`,
+      [subId, "email_admin_gie"],
+    );
+    assert.equal(fileVide, null, "la ligne quitte la file après acceptation Quitus");
+  });
+
+  test("demande d'inscription refusée si l'e-mail a déjà un compte GIE actif", async () => {
+    const compterDemandes = async () =>
+      Number((await one("SELECT COUNT(*) AS n FROM company_applications")).n);
+    const inscription = (contactEmail) => ({
+      companyName: "Doublon SARL",
+      contactName: "Contact Doublon",
+      contactEmail,
+      country: "Bénin",
+      companyPhone: "+2290166658681",
+      requestedModules: ["rh"],
+    });
+    const avant = await compterDemandes();
+
+    for (const source of ["registration", "demo"]) {
+      await assert.rejects(
+        createApplication(inscription("Siege@Horizon.test"), source),
+        { status: 409, code: "EMAIL_ALREADY_REGISTERED" },
+        `dépôt « ${source} » refusé, sans tenir compte de la casse`,
+      );
+    }
+    await assert.rejects(
+      createApplicationFromQuitus({
+        ...inscription("siege@horizon.test"),
+        quitusSocieteId: "quitus-doublon-1",
+      }),
+      { status: 422, code: "email_deja_utilise" },
+    );
+    assert.equal(await compterDemandes(), avant, "aucune demande enregistrée");
+
+    const libre = await createApplication(inscription("libre@horizon.test"));
+    assert.equal(libre.status, "pending");
+    await assert.rejects(
+      createApplication(inscription("libre@horizon.test")),
+      { status: 409 },
+      "une seconde demande en attente reste refusée",
+    );
+
+    // Compte désactivé : réutilisable, la demande est acceptée.
+    await run("UPDATE users SET status = 'disabled' WHERE id = ?", [holdingAdminId]);
+    try {
+      const reprise = await createApplication(inscription("siege@horizon.test"));
+      assert.equal(reprise.status, "pending");
+    } finally {
+      await run("UPDATE users SET status = 'active' WHERE id = ?", [holdingAdminId]);
+    }
+  });
+
+  test("offre GIE + Quitus refusée si l'e-mail est déjà pris dans Quitus (dépôt et approbation)", async () => {
+    const inscription = (contactEmail, withQuitus) => ({
+      companyName: "Pris Quitus SARL",
+      contactName: "Contact Quitus",
+      contactEmail,
+      country: "Bénin",
+      companyPhone: "+2290166658681",
+      requestedModules: ["rh"],
+      withQuitus,
+    });
+    const refus = { status: 409, code: "QUITUS_EMAIL_TAKEN" };
+
+    await assert.rejects(createApplication(inscription("deja.pris@quitus.test", true)), refus);
+    const gieSeul = await createApplication(inscription("deja.pris@quitus.test", false));
+    assert.equal(gieSeul.status, "pending", "l'offre GIE seule n'est pas concernée");
+
+    // E-mail pris dans Quitus entre le dépôt et l'approbation : aucune entreprise créée.
+    const email = "pris.entre.temps@quitus.test";
+    const demande = await createApplication(inscription(email, true));
+    const envoisAvant = quitusDemandes.length;
+    takenQuitusEmails.add(email);
+    try {
+      await assert.rejects(approveApplication(demande.id, { reviewer: "Test" }), refus);
+    } finally {
+      takenQuitusEmails.delete(email);
+    }
+    assert.equal(await one("SELECT id FROM companies WHERE name = ?", ["Pris Quitus SARL"]), null);
+    assert.equal(quitusDemandes.length, envoisAvant, "aucune demande envoyée à Quitus");
+  });
+
+  test("un compte de l'équipe GIE n'est jamais converti en admin d'entreprise", async () => {
+    const email = "sa.test@k-polygone.fr";
+    const lireCompte = () =>
+      one("SELECT role, status, company_id, password_hash FROM users WHERE id = ?", [superAdminId]);
+    const creer = () =>
+      createCompany(
+        { name: "Usurpation SARL", adminEmail: email, country: "Bénin", modules: ["rh"] },
+        { actorName: "Test" },
+        { sendCredentialsEmail: false },
+      );
+
+    try {
+      for (const status of ["active", "disabled"]) {
+        await run("UPDATE users SET status = ? WHERE id = ?", [status, superAdminId]);
+        const avant = await lireCompte();
+
+        assert.equal(await emailDisponibleGie(email), false);
+        await assert.rejects(creer(), { status: 409 }, `création refusée (compte ${status})`);
+        await assert.rejects(
+          createApplication({
+            companyName: "Usurpation SARL",
+            contactName: "Test",
+            contactEmail: email,
+            country: "Bénin",
+            companyPhone: "+2290166658681",
+          }),
+          { status: 409, code: "EMAIL_ALREADY_REGISTERED" },
+        );
+
+        assert.deepEqual(await lireCompte(), avant, "rôle, statut et mot de passe inchangés");
+      }
+    } finally {
+      await run("UPDATE users SET status = 'active' WHERE id = ?", [superAdminId]);
+    }
+    const societe = await one("SELECT id FROM companies WHERE name = ?", ["Usurpation SARL"]);
+    assert.equal(societe, null, "aucune entreprise créée");
+  });
+
+  test("création par le super-admin : Quitus reçoit la demande d'approbation", async () => {
+    const { createApp } = await import("../src/app.js");
+    const { default: bcrypt } = await import("bcryptjs");
+    const server = await new Promise((resolve) => {
+      const instance = createApp().listen(0, "127.0.0.1", () => resolve(instance));
+    });
+    try {
+      process.env.API_BASE_URL = `http://127.0.0.1:${server.address().port}/api`;
+      const { login, request } = await import("./testClient.js");
+      const password = "Test@Pass2026";
+      await run("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?", [
+        bcrypt.hashSync(password, 10),
+        superAdminId,
+      ]);
+      const { session } = await login({ username: "sa.test@k-polygone.fr", password });
+      const creer = (name, adminEmail, extra = {}) =>
+        request("/admin/companies", {
+          method: "POST",
+          session,
+          body: {
+            name,
+            adminEmail,
+            adminFullName: "Admin SA",
+            email: "contact@sa.test",
+            country: "Bénin",
+            phone: "+229 01 66 65 86 81",
+            modules: ["rh"],
+            withQuitus: true,
+            ...extra,
+          },
+        });
+
+      for (const companyType of ["standalone", "holding"]) {
+        const avant = quitusDemandes.length;
+        const res = await creer(`SA ${companyType}`, `${companyType}@sa.test`, { companyType });
+        assert.equal(res.status, 201, JSON.stringify(res.data));
+        assert.equal(res.data.quitusDemande.etat, "creee");
+        assert.equal(quitusDemandes.length, avant + 1, `une demande pour ${companyType}`);
+        const demande = quitusDemandes.at(-1);
+        assert.equal(demande.gieCompanyId, String(res.data.company.id));
+        assert.equal(demande.companyType, companyType);
+        assert.equal(demande.contactEmail, `${companyType}@sa.test`, "login admin, pas l'e-mail de contact");
+        assert.equal(demande.companyPhone, "+2290166658681");
+        assert.ok(demande.gieModules.includes("finances"));
+        assert.equal(demande.autoApprove, undefined, "Quitus doit approuver lui-même");
+      }
+
+      const envoyees = quitusDemandes.length;
+      const gieSeul = await creer("SA GIE seul", "gie.seul@sa.test", { withQuitus: false });
+      assert.equal(gieSeul.status, 201);
+      assert.equal(gieSeul.data.quitusDemande.etat, "sans_quitus");
+
+      const pris = await creer("SA e-mail pris", "deja.pris@quitus.test");
+      assert.equal(pris.status, 409);
+      assert.equal(await one("SELECT id FROM companies WHERE name = ?", ["SA e-mail pris"]), null);
+      assert.equal(quitusDemandes.length, envoyees, "rien envoyé dans ces deux cas");
+
+      // Quitus indisponible : l'entreprise est créée, la demande part plus tard.
+      demandesEnPanne = 503;
+      const attente = await creer("SA en attente", "attente@sa.test");
+      assert.equal(attente.status, 201);
+      assert.equal(attente.data.quitusDemande.etat, "file_attente");
+      demandesEnPanne = 0;
+      await viderFileQuitus(attente.data.company.id);
+      assert.equal(quitusDemandes.length, envoyees + 1);
+      assert.equal(quitusDemandes.at(-1).contactEmail, "attente@sa.test");
+    } finally {
+      demandesEnPanne = 0;
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 
   test("suppression côté GIE d'une mère : cascade sur ses filiales, notification Quitus et notifications in-app", async () => {

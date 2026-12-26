@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { config } from "../config.js";
 import { one, tx } from "../db/client.js";
-import { EMPLOYEE } from "../constants/roles.js";
+import { COMPANY_ADMIN_ROLES, EMPLOYEE } from "../constants/roles.js";
 import { logActivity } from "./activityService.js";
 import { getPlatformSettings } from "./adminPlatformService.js";
 import { applyEmployeeEmailChange } from "./employesService.js";
@@ -19,6 +19,10 @@ import {
   verifySubsidiaryAdminEmailToken,
 } from "../utils/emailChangeToken.js";
 import { PASSWORD_MIN_LENGTH, checkPasswordStrength } from "../utils/password.js";
+import {
+  assertNouvelEmailAdminLibreQuitus,
+  notifierQuitusChangementEmailAdmin,
+} from "./quitusAdminEmailSync.js";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -70,6 +74,9 @@ export async function requestEmailChange(userRow, { currentPassword, newEmail, c
   }
   if (await isEmailTaken(next, userRow.id)) {
     throw httpError(409, "Un compte existe déjà avec cet e-mail");
+  }
+  if (COMPANY_ADMIN_ROLES.includes(userRow.role) && userRow.company_id != null) {
+    await assertNouvelEmailAdminLibreQuitus(userRow.company_id, next, userRow.id);
   }
 
   const token = createEmailChangeToken({
@@ -194,6 +201,12 @@ export async function confirmEmailChange(rawToken, { ipAddress = "" } = {}) {
     });
   }
 
+  await notifierQuitusChangementEmailAdmin({
+    userRow: { ...userRow, email: next },
+    previousEmail: previous,
+    newEmail: next,
+  });
+
   return { email: next, userId };
 }
 
@@ -260,6 +273,9 @@ export async function requestSubsidiaryAdminEmailChange({
   }
   if (await isEmailTaken(next, adminUser.id)) {
     throw httpError(409, "Un compte existe déjà avec cet e-mail");
+  }
+  if (adminUser.company_id != null) {
+    await assertNouvelEmailAdminLibreQuitus(adminUser.company_id, next, adminUser.id);
   }
 
   const token = createSubsidiaryAdminEmailToken({
@@ -421,6 +437,12 @@ export async function confirmSubsidiaryAdminEmailAndPassword(
       /* Non bloquant */
     }
   }
+
+  await notifierQuitusChangementEmailAdmin({
+    userRow: { ...userRow, email: next },
+    previousEmail: previous,
+    newEmail: next,
+  });
 
   return { email: next, userId };
 }

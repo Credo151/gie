@@ -19,8 +19,14 @@ import {
   sendApplicationReceivedStaffEmail,
   sendApplicationRejectedEmail,
 } from "./mailService.js";
-import { compactTelephone, getQuitusGieStatus, listQuitusSocietes } from "./quitusClient.js";
+import {
+  compactTelephone,
+  emailDisponibleQuitus,
+  getQuitusGieStatus,
+  listQuitusSocietes,
+} from "./quitusClient.js";
 import { transmettreDemandeQuitus } from "./quitusTiersSync.js";
+import { emailDisponibleGie } from "./quitusAutoApproveService.js";
 import { SUPER_ADMIN } from "../constants/roles.js";
 
 export const APPLICATION_STATUSES = ["pending", "approved", "rejected"];
@@ -28,9 +34,10 @@ export const APPLICATION_SOURCES = ["registration", "demo", "quitus"];
 
 const ALLOWED_TYPES = [STANDALONE, HOLDING];
 
-function httpError(status, message) {
+function httpError(status, message, code) {
   const err = new Error(message);
   err.status = status;
+  if (code) err.code = code;
   return err;
 }
 
@@ -298,6 +305,20 @@ async function notifyApplicationReceived(application, audit = {}) {
   }
 }
 
+/**
+ * Offre GIE + Quitus : refuse un e-mail déjà pris dans Quitus (compte, invitation ou demande en attente).
+ * Quitus injoignable (null) ne bloque pas : l'e-mail est revérifié à l'approbation, puis par Quitus.
+ */
+async function assertEmailLibreQuitus(email) {
+  if ((await emailDisponibleQuitus(email)) === false) {
+    throw httpError(
+      409,
+      "Cet e-mail a déjà un compte ou une demande en cours dans Quitus : utilisez une autre adresse.",
+      "QUITUS_EMAIL_TAKEN",
+    );
+  }
+}
+
 export async function createApplication(payload, source = "registration", audit = {}) {
   const fields = normalizePayload(payload, source);
 
@@ -318,6 +339,15 @@ export async function createApplication(payload, source = "registration", audit 
     throw httpError(400, "Le téléphone de l'entreprise est requis");
   }
 
+  // Un compte GIE ne sert qu'une entreprise : refus dès le dépôt, pas seulement à l'approbation.
+  if (!(await emailDisponibleGie(fields.contactEmail))) {
+    throw httpError(
+      409,
+      "Un compte GIE existe déjà avec cet e-mail. Connectez-vous ou utilisez une autre adresse.",
+      "EMAIL_ALREADY_REGISTERED",
+    );
+  }
+
   const duplicate = await one(
     `SELECT id FROM company_applications
      WHERE lower(contact_email) = ? AND status = 'pending'`,
@@ -329,6 +359,8 @@ export async function createApplication(payload, source = "registration", audit 
       "Une demande est déjà en cours d'examen pour cet email",
     );
   }
+
+  if (fields.withQuitus) await assertEmailLibreQuitus(fields.contactEmail);
 
   const result = await run(
       `INSERT INTO company_applications (
@@ -520,6 +552,15 @@ export async function createApplicationFromQuitus(payload = {}, audit = {}) {
     160,
   );
   if (contactEmail) {
+    // Même code que la création automatique (mère / filiale) : refus définitif, Quitus ne relance pas.
+    if (!(await emailDisponibleGie(contactEmail))) {
+      throw httpError(
+        422,
+        "Cet e-mail a déjà un compte GIE : choisissez un autre e-mail.",
+        "email_deja_utilise",
+      );
+    }
+
     const pendingEmail = await one(
       `SELECT * FROM company_applications
        WHERE lower(contact_email) = ? AND status = 'pending'
@@ -708,6 +749,8 @@ export async function approveApplication(
     Boolean(existing.quitusSocieteId) ||
     withQuitusOverride === true ||
     withQuitusOverride === 1;
+  // Avant de créer l'entreprise : sinon Quitus refuserait la demande une fois le compte GIE ouvert.
+  if (withQuitus && !existing.quitusSocieteId) await assertEmailLibreQuitus(existing.contactEmail);
   const chosenModules = sanitizeModulesForOffer(parseModules(modules), withQuitus);
   const grantedModules = chosenModules.length
     ? chosenModules

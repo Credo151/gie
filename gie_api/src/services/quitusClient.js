@@ -408,6 +408,39 @@ export async function envoyerFactureQuitus(facture) {
 }
 
 /**
+ * GIE → Quitus : le login administrateur d'une société reliée a été confirmé
+ * dans GIE. Quitus met à jour le compte et renvoie l'invitation à la nouvelle adresse.
+ * Idempotent sur `gieCompanyId` + `nouvelEmail`.
+ * @param {{
+ *   gieCompanyId: string|number,
+ *   quitusSocieteId?: string|null,
+ *   ancienEmail: string,
+ *   nouvelEmail: string,
+ *   contactName?: string,
+ *   renvoyerInvitation?: boolean,
+ *   notificationId?: string,
+ * }} payload
+ */
+export async function mettreAJourEmailAdminQuitus(payload) {
+  const body = {
+    gieCompanyId: texte(payload.gieCompanyId),
+    ancienEmail: texte(payload.ancienEmail).toLowerCase(),
+    nouvelEmail: texte(payload.nouvelEmail).toLowerCase(),
+    renvoyerInvitation: payload.renvoyerInvitation !== false,
+  };
+  if (texte(payload.quitusSocieteId)) body.quitusSocieteId = texte(payload.quitusSocieteId);
+  if (texte(payload.contactName)) body.contactName = texte(payload.contactName);
+  if (texte(payload.notificationId)) body.notificationId = texte(payload.notificationId);
+  try {
+    return await quitusIngestFetch("/api/plateforme/internal/gie/administrateurs/email", body);
+  } catch (err) {
+    // Tant que Quitus n'a pas déployé le point d'entrée, GIE rejoue (file d'attente).
+    if (err?.status === 404) err.retryable = true;
+    throw err;
+  }
+}
+
+/**
  * GIE → Quitus : synchronise l'identité de l'entreprise (nom, téléphone, e-mail, NIF)
  * lorsqu'elle est modifiée dans GIE. Le pays ne change pas après création.
  * @param {{ gieCompanyId: string|number, companyName?: string, companyPhone?: string, companyEmail?: string, taxId?: string }} identite

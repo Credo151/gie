@@ -12,8 +12,8 @@ import {
   getTvaControl,
   importFacturesRecues,
 } from "../../services/tvaControlService.js";
+import { createCompanyByPlatform } from "../../services/groupService.js";
 import {
-  createCompany,
   deleteCompany,
   getCompanyById,
   getCompanyRecord,
@@ -147,6 +147,9 @@ router.get("/stats", async (_req, res) => {
  *                 type: integer
  *                 description: ID du siège (requis si companyType=subsidiary)
  *               country: { type: string }
+ *               withQuitus:
+ *                 type: boolean
+ *                 description: Offre GIE + Quitus, envoie la demande d'approbation à Quitus (résultat dans quitusDemande)
  *               modules:
  *                 type: array
  *                 items: { type: string }
@@ -199,7 +202,7 @@ router.get("/:id", async (req, res) => {
 
 router.post("/", requireSuperAdmin, async (req, res) => {
   try {
-    const result = await createCompany(req.body || {}, await auditFromRequest(req));
+    const result = await createCompanyByPlatform(req.body || {}, await auditFromRequest(req));
     return res.status(201).json(result);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });

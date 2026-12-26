@@ -758,7 +758,7 @@ Accès : **Staff GIE** (lecture) ; **SA** pour les actions marquées.
 | Méthode | Route | Accès | Description |
 |---|---|---|---|
 | GET | `/api/admin/companies` | Staff | Entreprises (`?companyType=&parentId=&topLevel=`) |
-| POST | `/api/admin/companies` | SA | Créer une entreprise |
+| POST | `/api/admin/companies` | SA | Créer une entreprise. Avec `withQuitus: true`, envoie aussi la demande d'approbation à Quitus (résultat dans `quitusDemande`) |
 | GET | `/api/admin/companies/stats` | Staff | Statistiques plateforme |
 | GET | `/api/admin/companies/quota-alerts` | Staff | Clients proches ou au-delà du plafond |
 | GET | `/api/admin/companies/employee-count-requests` | Staff | Demandes de changement d'effectif |
@@ -980,6 +980,7 @@ POST /api/public/applications
 ```
 
 Réponses : `201` enregistrée, `400` champs invalides, `409` demande déjà en cours pour cet e-mail,
+`409` `EMAIL_ALREADY_REGISTERED` si un compte GIE actif existe déjà avec cet e-mail,
 `429` au-delà de 10 envois / heure / IP. `source: "demo"` pour une demande de démonstration.
 
 ---
@@ -1034,7 +1035,7 @@ Authentification par en-tête **`X-Gie-Quitus-Ingest-Secret`** = `QUITUS_INGEST_
 
 | Route | Rôle | Idempotence |
 |---|---|---|
-| `POST /api/internal/quitus/applications` | Crée une demande « En examen » (champs requis : `quitusSocieteId`, `companyName`, `contactEmail`, `contactName`). Avec `autoApprove: true`, crée directement la mère / filiale sous son parent | `201` créée, `200` déjà connue |
+| `POST /api/internal/quitus/applications` | Crée une demande « En examen » (champs requis : `quitusSocieteId`, `companyName`, `contactEmail`, `contactName`). Avec `autoApprove: true`, crée directement la mère / filiale sous son parent. `422` `email_deja_utilise` si l'e-mail a déjà un compte GIE actif (ne pas relancer) | `201` créée, `200` déjà connue |
 | `GET /api/internal/quitus/email-disponible?email=` | Vérifie qu'un e-mail n'est pas déjà lié à une autre entreprise GIE | Lecture |
 | `POST /api/internal/quitus/companies/archive` | Société supprimée côté Quitus : retire l'offre Quitus aux entités liées et notifie | Oui |
 | `POST /api/internal/quitus/companies/link` | Lie une entreprise GIE à une société Quitus (`409` si déjà liée ailleurs, sauf `remplacer: true`) | `deja_relie` |
@@ -1042,6 +1043,11 @@ Authentification par en-tête **`X-Gie-Quitus-Ingest-Secret`** = `QUITUS_INGEST_
 
 Dans l'autre sens, GIE lit Quitus avec un compte technique (`QUITUS_API_URL`, `QUITUS_EMAIL`,
 `QUITUS_PASSWORD`) : ces identifiants ne quittent jamais le serveur.
+
+Après confirmation d'un nouveau login administrateur, GIE appelle aussi
+`POST {QUITUS_API}/api/plateforme/internal/gie/administrateurs/email`
+(voir [`QUITUS_CHANGEMENT_EMAIL_ADMIN.md`](./QUITUS_CHANGEMENT_EMAIL_ADMIN.md)).
+L'e-mail de contact de la fiche entreprise n'emprunte pas ce flux.
 
 ---
 

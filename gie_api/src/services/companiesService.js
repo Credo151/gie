@@ -612,13 +612,16 @@ async function createAdminUser(db, { adminEmail, adminFullName, companyId }) {
         [existing.company_id],
       );
     }
+    // L'équipe GIE n'a pas d'entreprise : sans ce garde-fou, son compte passerait pour orphelin
+    // et serait converti en admin d'entreprise. Jamais réutilisable, même désactivé.
+    const isPlatformStaff = PLATFORM_STAFF_ROLES.includes(existing.role);
     const orphanOrDisabled =
       existing.status === "disabled" ||
       !existing.company_id ||
       !linkedCompany ||
       linkedCompany.deleted_at;
 
-    if (!orphanOrDisabled) {
+    if (isPlatformStaff || !orphanOrDisabled) {
       const err = new Error("Un compte existe déjà avec cet email");
       err.status = 409;
       throw err;

@@ -30,6 +30,31 @@ const TYPES = [
   { id: HOLDING, Icone: Network },
 ];
 
+/** Traduit le résultat de l'envoi à Quitus en message pour le super-admin. */
+function messageQuitus(demande) {
+  switch (demande?.etat) {
+    case undefined:
+    case "sans_quitus":
+    case "deja_relie":
+      return {};
+    case "file_attente":
+      return {
+        warning:
+          "Quitus n'a pas pu recevoir la demande pour l'instant. Elle est en attente et sera renvoyée automatiquement.",
+      };
+    case "erreur":
+      return {
+        warning: `Quitus a refusé la demande d'approbation${
+          demande.message ? ` : ${demande.message}` : "."
+        } L'entreprise est bien créée dans GIE.`,
+      };
+    default:
+      return {
+        info: "Demande d'approbation envoyée à Quitus. L'entreprise sera reliée dès que Quitus l'aura validée.",
+      };
+  }
+}
+
 export default function NouvelleEntreprise() {
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -97,6 +122,7 @@ export default function NouvelleEntreprise() {
       });
       setCreatedAccount({
         companyId: result.company?.id,
+        quitus: messageQuitus(result.quitusDemande),
         email: result.adminAccount.email,
         username: result.adminAccount.username,
         temporaryPassword: result.adminAccount.temporaryPassword,
@@ -123,6 +149,8 @@ export default function NouvelleEntreprise() {
         employeName={createdAccount?.fullName}
         title="Entreprise et compte créés"
         introPrefix="Le compte administrateur de"
+        warning={createdAccount?.quitus?.warning}
+        info={createdAccount?.quitus?.info}
         onClose={() => {
           const id = createdAccount?.companyId;
           setCreatedAccount(null);

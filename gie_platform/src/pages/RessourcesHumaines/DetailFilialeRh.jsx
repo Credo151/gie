@@ -222,8 +222,11 @@ export default function DetailFilialeRh() {
         documents: serializeKycDocuments(form.documentsMap || {}),
       });
       const pendingLogin = updated?.adminEmailChange?.pendingEmail;
+      const entityHasQuitus = Boolean(filiale.withQuitus);
       const msg = pendingLogin
-        ? `Informations enregistrées. Un e-mail a été envoyé à ${pendingLogin} pour confirmer la nouvelle adresse de connexion et définir un mot de passe (l'ancien login reste actif jusque-là).`
+        ? entityHasQuitus
+          ? `Informations enregistrées. Un e-mail a été envoyé à ${pendingLogin} pour confirmer la nouvelle adresse de connexion et définir un mot de passe (l'ancien login reste actif jusque-là). Après confirmation, Quitus sera informé et renverra ses accès à cette adresse.`
+          : `Informations enregistrées. Un e-mail a été envoyé à ${pendingLogin} pour confirmer la nouvelle adresse de connexion et définir un mot de passe (l'ancien login reste actif jusque-là).`
         : isOwnCompany
           ? "Informations de l'entreprise enregistrées."
           : "Informations de la filiale enregistrées.";
@@ -555,6 +558,9 @@ export default function DetailFilialeRh() {
                 Si modifié, un e-mail sera envoyé à la nouvelle adresse pour
                 confirmer et définir un nouveau mot de passe (l&apos;ancien
                 login reste actif jusque-là).
+                {filiale.withQuitus
+                  ? " Après confirmation, Quitus reçoit la nouvelle adresse et renvoie ses accès."
+                  : ""}
               </small>
             </label>
           ) : null}

@@ -45,7 +45,7 @@ const router = Router();
  *       400:
  *         description: Champs invalides
  *       409:
- *         description: Demande déjà en cours pour cet email
+ *         description: Demande déjà en cours, ou compte GIE actif existant, pour cet email
  */
 router.post("/", async (req, res) => {
   try {
@@ -76,7 +76,9 @@ router.post("/", async (req, res) => {
           : "Votre dossier a bien été transmis. L'équipe GIE l'examinera.",
     });
   } catch (err) {
-    return res.status(err.status || 500).json({ message: err.message });
+    return res
+      .status(err.status || 500)
+      .json({ message: err.message, ...(err.status && err.code ? { code: err.code } : {}) });
   }
 });
 

@@ -99,7 +99,7 @@ Guides de déploiement :
 
 | Intégration | Configuration | Documentation |
 |---|---|---|
-| Quitus (comptabilité) | `QUITUS_API_URL`, `QUITUS_EMAIL`, `QUITUS_PASSWORD`, `QUITUS_INGEST_SECRET` | [`docs/QUITUS_SYNC_MERES_FILIALES.md`](docs/QUITUS_SYNC_MERES_FILIALES.md) |
+| Quitus (comptabilité) | `QUITUS_API_URL`, `QUITUS_EMAIL`, `QUITUS_PASSWORD`, `QUITUS_INGEST_SECRET` | [`docs/QUITUS_SYNC_MERES_FILIALES.md`](docs/QUITUS_SYNC_MERES_FILIALES.md), [`docs/QUITUS_CHANGEMENT_EMAIL_ADMIN.md`](docs/QUITUS_CHANGEMENT_EMAIL_ADMIN.md) |
 | Paiement KPPAY (webhook) | `KPPAY_WEBHOOK_SECRET` | [`docs/API_INTEGRATION.md` §12.1](docs/API_INTEGRATION.md#121-webhook-de-paiement-kppay) |
 | E-mails (invitations, liens de paiement, relances) | `MAIL_PROVIDER=resend` + `RESEND_API_KEY`, ou `SMTP_*` | `.env.example` |
 | Taux de change | `EXCHANGE_RATES_URL`, `EXCHANGE_RATES_TTL_MINUTES` | `.env.example` |

@@ -12,6 +12,7 @@
  */
 import { one } from "../db/client.js";
 import { MOTHER, SUBSIDIARY } from "../constants/companyTypes.js";
+import { PLATFORM_STAFF_ROLES } from "../constants/roles.js";
 import { createCompany, getCompanyQuitusLink, setCompanyQuitusLink } from "./companiesService.js";
 import { sendCompanyAdminCredentialsEmail } from "./mailService.js";
 
@@ -32,16 +33,18 @@ function texte(valeur) {
  * Vérification préalable (lecture seule) : l'e-mail peut-il recevoir un compte GIE ?
  * Même règle que la création : un compte désactivé ou orphelin est réutilisable,
  * un compte actif rattaché à une entreprise existante ne l'est pas.
+ * Un compte de l'équipe GIE (sans entreprise) n'est jamais réutilisable, même désactivé.
  */
 export async function emailDisponibleGie(email) {
   const existant = await one(
-    `SELECT u.id, u.status, u.company_id, c.id AS company_row_id, c.deleted_at
+    `SELECT u.id, u.status, u.role, u.company_id, c.id AS company_row_id, c.deleted_at
      FROM users u
      LEFT JOIN companies c ON c.id = u.company_id
      WHERE lower(u.email) = ?`,
     [email],
   );
   if (!existant) return true;
+  if (PLATFORM_STAFF_ROLES.includes(existant.role)) return false;
   if (existant.status === "disabled" || !existant.company_id || !existant.company_row_id || existant.deleted_at) {
     return true;
   }

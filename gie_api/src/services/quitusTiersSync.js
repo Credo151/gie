@@ -7,6 +7,8 @@
  * - Demande « Quitus + GIE » après approbation GIE (kind `demande_quitus`) : même principe de file.
  * - 409 / 503 / Quitus injoignable → file d'attente `quitus_outbox`, relancée périodiquement.
  * - 401 / 404 / 422 → pas de relance automatique : l'erreur est renvoyée à l'écran.
+ * - Exception : le changement d'e-mail admin (`email_admin_gie`) rejoue aussi un 404,
+ *   le temps que Quitus déploie le point d'entrée.
  */
 
 import { many, one, run } from "../db/client.js";
@@ -17,6 +19,7 @@ import {
   enregistrerTiersQuitus,
   envoyerFactureQuitus,
   isQuitusErreurRejouable,
+  mettreAJourEmailAdminQuitus,
   notifierQuitusGie,
   retirerTiersQuitus,
 } from "./quitusClient.js";
@@ -25,7 +28,14 @@ const KIND_TIERS = "tiers";
 const KIND_DEMANDE = "demande_quitus";
 const KIND_FACTURE = "facture";
 const KIND_NOTIFICATION = "notification_gie";
-const KINDS_FILE = [KIND_TIERS, KIND_DEMANDE, KIND_FACTURE, KIND_NOTIFICATION];
+const KIND_EMAIL_ADMIN = "email_admin_gie";
+const KINDS_FILE = [
+  KIND_TIERS,
+  KIND_DEMANDE,
+  KIND_FACTURE,
+  KIND_NOTIFICATION,
+  KIND_EMAIL_ADMIN,
+];
 const INTERVALLE_FILE_MS = 5 * 60_000;
 const TAILLE_LOT_FILE = 100;
 
@@ -102,6 +112,9 @@ async function envoyerLigne(kind, payload) {
   if (kind === KIND_NOTIFICATION) {
     return notifierQuitusGie(payload);
   }
+  if (kind === KIND_EMAIL_ADMIN) {
+    return mettreAJourEmailAdminQuitus(payload);
+  }
   return envoyerTiers(payload);
 }
 
@@ -127,16 +140,72 @@ export async function transmettreNotificationQuitus(companyId, notification) {
 }
 
 /**
+ * Prévient Quitus qu'un login administrateur a été confirmé dans GIE.
+ * Ne lève jamais d'erreur. 404 / 409 / 503 / injoignable → file `email_admin_gie`.
+ * @param {number} companyId
+ * @param {object} payload
+ */
+export async function transmettreEmailAdminQuitus(companyId, payload) {
+  const refId = String(payload.gieCompanyId || companyId);
+  try {
+    await mettreAJourEmailAdminQuitus(payload);
+    await supprimerDeFile(companyId, KIND_EMAIL_ADMIN, refId);
+    return { etat: "envoyee" };
+  } catch (err) {
+    if (isQuitusErreurRejouable(err)) {
+      await mettreEnFile(companyId, KIND_EMAIL_ADMIN, refId, payload, err.message);
+      return { etat: "file_attente", message: err.message, status: err.status ?? null };
+    }
+    return { etat: "erreur", message: err.message, status: err.status ?? null };
+  }
+}
+
+/**
+ * Si une demande de création Quitus est encore en file, aligne `contactEmail`
+ * sur le login administrateur confirmé, pour ne pas recréer le compte avec l'ancienne adresse.
+ */
+export async function actualiserContactEmailDemandeEnFile(
+  companyId,
+  nouvelEmail,
+  contactName = "",
+) {
+  const row = await one(
+    `SELECT payload_json FROM quitus_outbox
+     WHERE company_id = ? AND kind = ? AND ref_id = ?`,
+    [companyId, KIND_DEMANDE, String(companyId)],
+  );
+  if (!row?.payload_json) return false;
+  let payload;
+  try {
+    payload = JSON.parse(row.payload_json);
+  } catch {
+    return false;
+  }
+  payload.contactEmail = String(nouvelEmail || "")
+    .trim()
+    .toLowerCase();
+  if (contactName) payload.contactName = String(contactName).trim();
+  await run(
+    `UPDATE quitus_outbox
+     SET payload_json = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE company_id = ? AND kind = ? AND ref_id = ?`,
+    [JSON.stringify(payload), companyId, KIND_DEMANDE, String(companyId)],
+  );
+  return true;
+}
+
+/**
  * Retire de la file les envois devenus sans objet pour ces entreprises
- * (demandes, tiers, factures) ; les notifications restent à transmettre.
+ * (demandes, tiers, factures) ; les notifications et changements d'e-mail restent à transmettre.
  */
 export async function purgerFileQuitus(companyIds = []) {
   const ids = [...new Set(companyIds.map(Number).filter((id) => id > 0))];
   if (!ids.length) return;
   await run(
     `DELETE FROM quitus_outbox
-     WHERE company_id IN (${ids.map(() => "?").join(", ")}) AND kind <> ?`,
-    [...ids, KIND_NOTIFICATION],
+     WHERE company_id IN (${ids.map(() => "?").join(", ")})
+       AND kind NOT IN (?, ?)`,
+    [...ids, KIND_NOTIFICATION, KIND_EMAIL_ADMIN],
   );
 }
 
@@ -316,7 +385,7 @@ export async function viderFileQuitus(companyId = null) {
 
   let envoyes = 0;
   for (const ligne of lignes) {
-    if (ligne.kind !== KIND_NOTIFICATION) {
+    if (ligne.kind !== KIND_NOTIFICATION && ligne.kind !== KIND_EMAIL_ADMIN) {
       const entreprise = await one(
         `SELECT deleted_at, quitus_archived_at FROM companies WHERE id = ?`,
         [ligne.company_id],

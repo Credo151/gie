@@ -421,6 +421,77 @@ export async function demanderQuitusPourEntite(companyId, audit = {}) {
   }
 }
 
+/**
+ * Demande d'approbation à Quitus pour un siège ou une entreprise autonome.
+ * Sans `autoApprove` : Quitus la place dans sa file, comme après une inscription approuvée.
+ * Mère / filiale : passe par la demande rattachée au parent.
+ * Ne lève jamais d'erreur : le résultat décrit ce qui s'est passé.
+ */
+export async function demanderQuitusPourEntreprise(companyId, audit = {}) {
+  try {
+    const company = await getCompanyById(companyId);
+    if (!company) return { etat: "introuvable" };
+    if (company.companyType === MOTHER || company.companyType === SUBSIDIARY) {
+      return await demanderQuitusPourEntite(companyId, audit);
+    }
+    if (!company.withQuitus) return { etat: "sans_quitus" };
+    if (company.quitusSocieteId) {
+      return { etat: "deja_relie", quitusSocieteId: company.quitusSocieteId };
+    }
+
+    const settings = await getCompanySettings(company.id);
+    const admin = await findCompanyPrimaryAdmin(company.id);
+    const result = await transmettreDemandeQuitus(company.id, {
+      gieCompanyId: String(company.id),
+      companyName: company.name,
+      companyType: company.companyType || "",
+      country: settings?.country || company.country || "",
+      city: settings?.city || "",
+      companyPhone: compactTelephone(settings?.companyPhone || settings?.phone),
+      contactPhone: compactTelephone(settings?.phone),
+      taxId: settings?.taxId || "",
+      contactName: admin?.full_name || company.name,
+      contactEmail: String(admin?.email || settings?.email || "")
+        .trim()
+        .toLowerCase(),
+      gieModules: await getEnabledModuleKeys(company.id),
+    });
+
+    await logActivity({
+      type: "company_quitus_requested",
+      label: "Demande d'approbation Quitus",
+      detail: `${company.name} (${result.etat})`,
+      actorId: audit.actorId,
+      actorName: audit.actorName,
+      ipAddress: audit.ipAddress,
+    });
+
+    return result;
+  } catch (err) {
+    return { etat: "erreur", message: err.message || "Demande Quitus impossible" };
+  }
+}
+
+/**
+ * Création par le super-admin GIE. Avec l'offre « GIE + Quitus », Quitus reçoit la demande
+ * d'approbation. Quitus injoignable ne bloque pas la création : la demande part en file.
+ */
+export async function createCompanyByPlatform(payload = {}, audit = {}) {
+  const adminEmail = String(payload.adminEmail || "").trim().toLowerCase();
+  if (payload.withQuitus && adminEmail && (await emailDisponibleQuitus(adminEmail)) === false) {
+    const err = new Error(
+      "Cet e-mail a déjà un compte ou une demande en cours dans Quitus : utilisez une autre adresse.",
+    );
+    err.status = 409;
+    err.code = "QUITUS_EMAIL_TAKEN";
+    throw err;
+  }
+
+  const result = await createCompany(payload, audit);
+  result.quitusDemande = await demanderQuitusPourEntreprise(result.company.id, audit);
+  return result;
+}
+
 /** Mères et filiales du groupe (filiales directes du siège + filiales des mères). */
 async function listGroupEntities(holdingId) {
   const mothers = await listCompanies({ parentId: holdingId, companyType: MOTHER });
