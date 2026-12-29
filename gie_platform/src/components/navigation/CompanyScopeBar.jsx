@@ -460,7 +460,7 @@ export function CompanyGroupSlot() {
   if (!estSiege) {
     return (
       <span
-        className="inline-flex h-9 max-w-[18rem] shrink-0 items-center overflow-hidden rounded-md border border-blue-300 bg-blue-50 px-2.5 text-sm font-bold text-black"
+        className="inline-flex h-9 max-w-[18rem] min-w-0 items-center overflow-hidden rounded-md border border-blue-300 bg-blue-50 px-2.5 text-sm font-bold text-black"
         title={libelleGroupe}
       >
         <strong className="min-w-0 truncate">{libelleGroupe || "—"}</strong>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
+import { X } from "lucide-react";
 import { ADMIN_MENU_ITEMS } from "../../constants/adminMenu";
 import {
   GIE_ROLE_LABELS,
@@ -31,7 +32,7 @@ function formatBadgeCount(n) {
   return count > 99 ? "99+" : String(count);
 }
 
-export default function AdminSidebar() {
+export default function AdminSidebar({ onMobileClose }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { tr } = useLanguage();
@@ -43,7 +44,7 @@ export default function AdminSidebar() {
   const [panelPos, setPanelPos] = useState({
     top: 0,
     left: 0,
-    backdropLeft: 272,
+    backdropLeft: 304,
     caretTop: CARET_ANCHOR,
   });
   const [pendingDemandes, setPendingDemandes] = useState(0);
@@ -226,10 +227,19 @@ export default function AdminSidebar() {
         className="sidebar"
         role="navigation"
         aria-label="Navigation super-admin"
+        id="app-sidebar"
       >
         <div className="sidebar-scroll-area">
           <div className="sidebar-header">
             <BrandLogo preferCompanyLogo />
+            <button
+              type="button"
+              className="sidebar-mobile-close"
+              onClick={onMobileClose}
+              aria-label="Fermer le menu"
+            >
+              <X size={20} aria-hidden />
+            </button>
           </div>
 
           <hr className="sidebar-separator" />

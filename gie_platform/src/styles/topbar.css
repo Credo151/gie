@@ -127,12 +127,18 @@
   min-width: 0;
 }
 
-.topbar-right {
+.topbar-context,
+.topbar-actions {
   display: flex;
   align-items: center;
   gap: 10px;
   justify-content: flex-end;
   flex: 0 0 auto;
+  min-width: 0;
+}
+
+.topbar-context {
+  margin-left: auto;
 }
 
 /* Actions topbar — secondaire marque + icônes blanches */
@@ -260,7 +266,7 @@ html[data-brand="violet"] .topbar-title {
   display: none;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .topbar-icon-btn--menu {
     display: inline-flex;
   }
@@ -272,6 +278,83 @@ html[data-brand="violet"] .topbar-title {
   .topbar-title {
     font-size: 1.05rem;
   }
+}
+
+/* Téléphone et petite tablette : la barre passe sur plusieurs lignes
+   pour garder le titre, le périmètre, la langue, les notifs et le profil visibles. */
+@media (max-width: 820px) {
+  .topbar {
+    padding: 8px 10px;
+    margin-bottom: 10px;
+  }
+
+  .topbar-inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "menu left actions"
+      "context context context";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 8px;
+  }
+
+  .topbar-inner--company {
+    grid-template-areas:
+      "menu title actions"
+      "left left left"
+      "context context context";
+  }
+
+  .topbar-icon-btn--menu {
+    grid-area: menu;
+  }
+
+  .topbar-left,
+  .topbar-left--scope {
+    grid-area: left;
+    max-width: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .topbar-inner--company .topbar-title {
+    grid-area: title;
+    min-width: 0;
+  }
+
+  .topbar-context {
+    grid-area: context;
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
+  .topbar-actions {
+    grid-area: actions;
+    gap: 8px;
+  }
+
+  .topbar-left .scope-dropdown,
+  .topbar-left > span,
+  .topbar-espace {
+    max-width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .topbar-left .scope-dropdown__trigger,
+  .topbar-context .scope-dropdown__trigger {
+    width: 100%;
+  }
+
+  .topbar-context .scope-dropdown--filiale {
+    flex: 1 1 auto;
+    max-width: none;
+    min-width: 0;
+  }
+
 }
 
 .topbar-notif-wrap {
@@ -301,6 +384,19 @@ html[data-brand="violet"] .topbar-title {
   border: 1px solid var(--primary-200, #BFDBFE);
   background: var(--Couleurs-Blanc, #fff);
   overflow: hidden;
+}
+
+@media (max-width: 820px) {
+  .topbar .topbar-notif-wrap {
+    position: static;
+  }
+
+  .topbar .notif-panel {
+    left: 8px;
+    right: 8px;
+    top: calc(100% + 6px);
+    width: auto;
+  }
 }
 
 .notif-panel__head {

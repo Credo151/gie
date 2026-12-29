@@ -174,35 +174,19 @@ export default function Dashboard() {
       ) : null}
 
       {graphiques ? (
-        <div className="grid gap-4 xl:grid-cols-3">
+        <>
           {graphiques.chiffreAffaires ? (
             <Panel
               title={tr(`Chiffre d'affaires par mois · ${resume.annee}`)}
-              className="xl:col-span-2"
               delay={420}
             >
               <CaMensuelChart mois={graphiques.chiffreAffaires} unite={resume.deviseLabel} />
             </Panel>
           ) : null}
 
-          <Panel
-            title={tr("À traiter")}
-            delay={500}
-            action={
-              resume.aTraiter.length ? (
-                <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200">
-                  {resume.aTraiter.length}
-                </span>
-              ) : null
-            }
-          >
-            <ListeATraiter elements={resume.aTraiter} onOuvrir={ouvrir} />
-          </Panel>
-
           {resume.comptabilitePaie ? (
             <Panel
               title={tr(`Paie · écritures comptables · ${resume.comptabilitePaie.periode}`)}
-              className="xl:col-span-3"
               delay={540}
               action={
                 <button type="button" onClick={() => ouvrir("paie")} className="dashboard-voir-plus">
@@ -214,38 +198,54 @@ export default function Dashboard() {
             </Panel>
           ) : null}
 
-          {graphiques.effectifs ? (
-            <Panel title={tr("Équipe par département")} delay={580}>
-              <Repartition
-                donnees={graphiques.effectifs}
-                unite={tr("employés")}
-                vide={tr("Aucun employé enregistré.")}
-              />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Panel
+              title={tr("À traiter")}
+              delay={500}
+              action={
+                resume.aTraiter.length ? (
+                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200">
+                    {resume.aTraiter.length}
+                  </span>
+                ) : null
+              }
+            >
+              <ListeATraiter elements={resume.aTraiter} onOuvrir={ouvrir} />
             </Panel>
-          ) : null}
 
-          {graphiques.projets ? (
-            <Panel title={tr("Projets")} delay={660}>
-              <Repartition
-                donnees={avecCouleurs(graphiques.projets.parStatut, COULEURS_PROJETS)}
-                unite={tr("projets")}
-                vide={tr("Aucun projet pour le moment.")}
-              />
-              <AvancementTaches taches={graphiques.projets.taches} />
-            </Panel>
-          ) : null}
+            {graphiques.effectifs ? (
+              <Panel title={tr("Équipe par département")} delay={580}>
+                <Repartition
+                  donnees={graphiques.effectifs}
+                  unite={tr("employés")}
+                  vide={tr("Aucun employé enregistré.")}
+                />
+              </Panel>
+            ) : null}
 
-          {graphiques.tickets ? (
-            <Panel title={tr("Support client")} delay={740}>
-              <Repartition
-                variante="barres"
-                donnees={avecCouleurs(graphiques.tickets, COULEURS_TICKETS)}
-                unite={tr("tickets")}
-                vide={tr("Aucun ticket d'assistance.")}
-              />
-            </Panel>
-          ) : null}
-        </div>
+            {graphiques.projets ? (
+              <Panel title={tr("Projets")} delay={660}>
+                <Repartition
+                  donnees={avecCouleurs(graphiques.projets.parStatut, COULEURS_PROJETS)}
+                  unite={tr("projets")}
+                  vide={tr("Aucun projet pour le moment.")}
+                />
+                <AvancementTaches taches={graphiques.projets.taches} />
+              </Panel>
+            ) : null}
+
+            {graphiques.tickets ? (
+              <Panel title={tr("Support client")} delay={740}>
+                <Repartition
+                  variante="barres"
+                  donnees={avecCouleurs(graphiques.tickets, COULEURS_TICKETS)}
+                  unite={tr("tickets")}
+                  vide={tr("Aucun ticket d'assistance.")}
+                />
+              </Panel>
+            ) : null}
+          </div>
+        </>
       ) : null}
     </div>
   );

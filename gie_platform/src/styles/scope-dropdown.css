@@ -5,7 +5,7 @@
   display: inline-flex;
   max-width: 16rem;
   min-width: 0;
-  flex-shrink: 0;
+  flex-shrink: 1;
 }
 
 .scope-dropdown--filiale {

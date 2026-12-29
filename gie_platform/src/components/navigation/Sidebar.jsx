@@ -57,7 +57,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
   const [panelPos, setPanelPos] = useState({
     top: 0,
     left: 0,
-    backdropLeft: 272,
+    backdropLeft: 304,
     caretTop: CARET_ANCHOR,
   });
   const sidebarRef = useRef(null);

@@ -6,11 +6,12 @@
   min-width: 0;
   overflow: hidden;
   background: var(--brand-bg, #f8fafc);
+  --sidebar-width: 304px;
 }
 
 /* Wrapper plein bord — colle au viewport (plus de filet clair en haut) */
 .sidebar-wrapper {
-  width: 272px;
+  width: var(--sidebar-width, 304px);
   position: fixed;
   top: 0;
   left: 0;
@@ -336,6 +337,12 @@ html[data-brand="violet"] .submenu-link.active {
   min-width: 0;
 }
 
+@media (min-width: 1025px) {
+  .sidebar-item-label {
+    white-space: nowrap;
+  }
+}
+
 .sidebar-item-badge {
   margin-left: auto;
   flex-shrink: 0;
@@ -457,7 +464,7 @@ html[data-brand="violet"] .submenu-link.active {
   top: 0;
   right: 0;
   bottom: 0;
-  left: 272px;
+  left: var(--sidebar-width, 304px);
   background: rgba(15, 23, 42, 0.18);
   z-index: 230;
 }
@@ -659,9 +666,9 @@ html[data-brand="violet"] .submenu-link.active {
    Important : largeur bornée au viewport — sinon la Topbar (cloche / profil)
    part hors écran à droite et « on ne voit pas la navbar ». */
 .main-content {
-  margin-left: 272px;
-  width: calc(100vw - 272px);
-  max-width: calc(100vw - 272px);
+  margin-left: var(--sidebar-width, 304px);
+  width: calc(100vw - var(--sidebar-width, 304px));
+  max-width: calc(100vw - var(--sidebar-width, 304px));
   min-width: 0;
   height: 100%;
   max-height: 100dvh;
@@ -673,10 +680,10 @@ html[data-brand="violet"] .submenu-link.active {
   background: var(--brand-bg, #f8fafc);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   /* Laisse de la place à droite pour le flyout latéral */
   .sidebar-wrapper {
-    width: min(272px, calc(100vw - 200px));
+    width: min(var(--sidebar-width, 304px), calc(100vw - 200px));
     min-width: 200px;
     transform: translateX(-105%);
     transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);

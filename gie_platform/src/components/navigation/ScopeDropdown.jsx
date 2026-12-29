@@ -112,7 +112,10 @@ export default function ScopeDropdown({
           style={{
             top: pos.top,
             left: pos.left,
-            minWidth: Math.max(pos.width, tone === "filiale" ? 320 : 0),
+            minWidth: Math.min(
+              Math.max(pos.width, tone === "filiale" ? 320 : 0),
+              window.innerWidth - 16,
+            ),
             width: "max-content",
             maxWidth: Math.min(tone === "filiale" ? 440 : 320, window.innerWidth - 16),
           }}

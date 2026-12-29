@@ -246,25 +246,25 @@ export default function Topbar({
   const barre = (
     <>
       <div className="topbar">
-        <div className="topbar-inner">
+        <div className={`topbar-inner${isCompany ? " topbar-inner--company" : ""}`}>
+          <button
+            type="button"
+            className="topbar-icon-btn topbar-icon-btn--menu"
+            onClick={onMobileMenuOpen}
+            aria-label={t("topbar.openMenu")}
+            aria-controls="app-sidebar"
+          >
+            <Menu size={18} aria-hidden />
+          </button>
           <div
             className={`topbar-left${isCompany ? " topbar-left--scope" : ""}`}
           >
-            <button
-              type="button"
-              className="topbar-icon-btn topbar-icon-btn--menu"
-              onClick={onMobileMenuOpen}
-              aria-label={t("topbar.openMenu")}
-              aria-controls="app-sidebar"
-            >
-              <Menu size={18} aria-hidden />
-            </button>
             {isCompany ? (
               <>
                 <CompanyGroupSlot />
                 {espace ? (
                   <span
-                    className="inline-flex h-9 max-w-[16rem] shrink-0 items-center gap-1 overflow-hidden rounded-md bg-emerald-50 px-2.5 text-sm text-emerald-800 ring-1 ring-emerald-200"
+                    className="topbar-espace inline-flex h-9 max-w-[16rem] min-w-0 items-center gap-1 overflow-hidden rounded-md bg-emerald-50 px-2.5 text-sm text-emerald-800 ring-1 ring-emerald-200"
                     title={`${tr("Espace")} ${tr(espace)}`}
                   >
                     <span className="shrink-0">{tr("Espace")}</span>
@@ -281,12 +281,12 @@ export default function Topbar({
             <h1 className="topbar-title min-w-0 flex-1 truncate">{tr(currentPage)}</h1>
           ) : null}
 
-          <div className="topbar-right">
+          <div className="topbar-context">
             <LanguageSwitcher />
             {isCompany ? <CompanyFilialeSlot /> : null}
             {employee && user?.companyName ? (
               <span
-                className="hidden sm:inline-flex h-9 max-w-[16rem] shrink-0 items-center gap-1.5 overflow-hidden rounded-[4px] border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700"
+                className="hidden sm:inline-flex h-9 max-w-[16rem] min-w-0 items-center gap-1.5 overflow-hidden rounded-[4px] border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700"
                 title={
                   user.parentCompanyName
                     ? `${user.companyName} · ${user.parentCompanyName}`
@@ -297,6 +297,9 @@ export default function Topbar({
                 <span className="min-w-0 truncate">{user.companyName}</span>
               </span>
             ) : null}
+          </div>
+
+          <div className="topbar-actions">
             {hasCompanyColor ? null : (
               <button
                 type="button"

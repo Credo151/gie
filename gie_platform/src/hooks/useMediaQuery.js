@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /**
- * Suit une media query CSS (ex. "(max-width: 900px)").
+ * Suit une media query CSS (ex. "(max-width: 1024px)").
  * SSR-safe : false tant que `window` n'est pas disponible.
  */
 export default function useMediaQuery(query) {

@@ -161,6 +161,7 @@ export const PHRASE_TUPLES = {
   "Vue d'ensemble": ["Overview", "Vista general", "Visão geral", "نظرة عامة"],
   "Revenus & évolution": ["Revenue & growth", "Ingresos y evolución", "Receitas e evolução", "الإيرادات والتطور"],
   "Utilisateurs et Rôles": ["Users & Roles", "Usuarios y roles", "Utilizadores e perfis", "المستخدمون والأدوار"],
+  "Utilisateurs et Permissions": ["Users and Permissions", "Usuarios y permisos", "Utilizadores e permissões", "المستخدمون والصلاحيات"],
   "Journal d'activité": ["Activity log", "Registro de actividad", "Registo de atividade", "سجل النشاط"],
   "Administration GIE": ["GIE Administration", "Administración GIE", "Administração GIE", "إدارة GIE"],
   "Nouvelle entreprise": ["New company", "Nueva empresa", "Nova empresa", "شركة جديدة"],

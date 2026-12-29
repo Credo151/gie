@@ -193,11 +193,11 @@ export default function Organisation() {
     <div className="pe-page">
       <BreadcrumbTrail
         items={[
-          { label: "Organisation", to: "/admin/organisation" },
+          { label: "Utilisateurs et Permissions", to: "/admin/organisation" },
           { label: TABS.find((item) => item.id === tab)?.label, current: true },
         ]}
       />
-      <nav className="pe-tabs" aria-label="Organisation">
+      <nav className="pe-tabs" aria-label="Utilisateurs et Permissions">
         {visibleTabs.map((item) => (
           <button
             key={item.id}

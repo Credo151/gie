@@ -251,7 +251,7 @@ export const NAVIGATION_MODULES = [
   },
   {
     id: "organisation",
-    label: "Organisation",
+    label: "Utilisateurs et Permissions",
     icon: UsersRound,
     basePath: "/admin/organisation",
     children: [

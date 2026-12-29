@@ -62,7 +62,7 @@ export function isMotherAdmin(user) {
   );
 }
 
-/** Organisation : utilisateurs, rôles ou journal. */
+/** Utilisateurs et Permissions : utilisateurs, rôles ou journal. */
 export function canOpenOrganisation(user) {
   if (user?.role === "company_admin" || user?.role === "admin") return true;
   const kind = user?.appointment?.kind;
