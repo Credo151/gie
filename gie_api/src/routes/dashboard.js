@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { authenticate, companyActionsFor, requireCompanyStaff } from "../middleware/auth.js";
+import { EMPLOYEE } from "../constants/roles.js";
 import { requireResolvedCompanyId } from "../utils/companyScope.js";
 import { assertCompanyActive, getEnabledModuleKeys } from "../services/companiesService.js";
 import { getCompanyUserAccess } from "../services/companyTeamService.js";
@@ -11,7 +12,12 @@ import {
 
 const router = Router();
 
-router.use(authenticate, requireCompanyStaff);
+router.use(authenticate, requireCompanyStaff, (req, res, next) => {
+  if (req.user?.role === EMPLOYEE) {
+    return res.status(403).json({ message: "Le tableau de bord n'est pas ouvert aux employés" });
+  }
+  return next();
+});
 
 async function getCompanyId(req, res) {
   try {

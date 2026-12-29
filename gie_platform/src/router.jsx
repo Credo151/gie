@@ -108,6 +108,11 @@ import ConfigurationsPaiements from "./pages/Parametres/ConfigurationsPaiements"
 import ConfigurationsFiscales from "./pages/Parametres/ConfigurationsFiscales";
 import Apparence from "./pages/Parametres/Apparence";
 import Organisation from "./pages/Organisation/Organisation";
+import GestionUtilisateurs from "./pages/Organisation/GestionUtilisateurs";
+import GestionRoles from "./pages/Organisation/GestionRoles";
+import RoleEditor from "./pages/Organisation/RoleEditor";
+import DictionnairePermissions from "./pages/Organisation/DictionnairePermissions";
+import JournalActiviteEntreprise from "./pages/Organisation/JournalActivite";
 
 // Gestion projets
 import ListeProjets from "./pages/GestionProjets/ListeProjets";
@@ -474,6 +479,13 @@ export default function Router() {
         </Route>
 
         <Route path="/admin/organisation" element={<Organisation />} />
+        <Route path="/admin/gestion-utilisateurs" element={<GestionUtilisateurs />} />
+        <Route path="/admin/gestion-roles" element={<GestionRoles />} />
+        <Route path="/admin/gestion-roles/nouveau" element={<RoleEditor mode="create" />} />
+        <Route path="/admin/gestion-roles/:roleId" element={<RoleEditor mode="view" />} />
+        <Route path="/admin/gestion-roles/:roleId/modifier" element={<RoleEditor mode="edit" />} />
+        <Route path="/admin/dictionnaire-permissions" element={<DictionnairePermissions />} />
+        <Route path="/admin/journal-activite" element={<JournalActiviteEntreprise />} />
 
         <Route path="/admin/parametres" element={<ParametresIndex />}> 
           <Route index element={<Navigate to="entreprise" replace />} />

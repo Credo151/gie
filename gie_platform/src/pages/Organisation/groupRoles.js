@@ -39,10 +39,84 @@ export function permissionsFor(catalogue, kind, domain) {
 
 export function groupKindsFor(catalogue) {
   const all = catalogue?.kinds || [];
-  if (catalogue?.pdg) return all;
-  if (catalogue?.secondaryAdmin) return all.filter((item) => item.kind !== "secondary_admin");
+  if (catalogue?.pdg) return all.filter((item) => item.kind !== "responsable");
+  if (catalogue?.secondaryAdmin) {
+    return all.filter((item) => item.kind !== "secondary_admin" && item.kind !== "responsable");
+  }
   if (catalogue?.holdingId) return all.filter((item) => item.kind === "responsable");
   return [];
+}
+
+const GROUP_RANK = {
+  secondary_admin: 10,
+  assistant: 20,
+  executive: 30,
+  regional: 40,
+  country: 50,
+  functional: 60,
+  responsable: 80,
+};
+
+const LOCAL_RANK = {
+  "responsable rh": 90,
+  comptable: 100,
+  "chef de projet": 110,
+  commercial: 120,
+  "gestionnaire de stock": 130,
+  "assistant rh": 140,
+  "support client": 150,
+};
+
+/** Rôle de groupe encodé dans la liste unique : kind, et domaine pour un directeur de fonction. */
+export function parseGroupRoleKey(roleKey) {
+  if (!String(roleKey || "").startsWith("group:")) return null;
+  const rest = roleKey.slice(6);
+  if (rest.startsWith("functional:")) {
+    return { kind: "functional", domain: rest.slice("functional:".length) };
+  }
+  return { kind: rest, domain: null };
+}
+
+export function groupRoleKey(kind, domain) {
+  if (kind === "functional" && domain) return `group:functional:${domain}`;
+  return `group:${kind}`;
+}
+
+/**
+ * Une seule liste, du poste le plus élevé au plus opérationnel.
+ * Le rôle local « Directeur » est retiré : les directions sont les postes du groupe.
+ */
+export function orderedRoleChoices({ roles = [], groupKinds = [], catalogue, canUseLocalRoles, keepRoleId } = {}) {
+  const items = [];
+  for (const item of groupKinds) {
+    if (item.kind === "functional") {
+      for (const domain of catalogue?.domains || []) {
+        items.push({
+          key: groupRoleKey("functional", domain.id),
+          label: domain.title || `Directeur ${String(domain.label || "").toLowerCase()}`,
+          rank: domain.rank || GROUP_RANK.functional,
+        });
+      }
+      continue;
+    }
+    items.push({
+      key: groupRoleKey(item.kind),
+      label: item.label,
+      rank: GROUP_RANK[item.kind] ?? 70,
+    });
+  }
+  if (canUseLocalRoles) {
+    for (const role of roles) {
+      const name = String(role.name || "").trim();
+      if (name.toLowerCase() === "directeur" && String(role.id) !== String(keepRoleId || "")) continue;
+      items.push({
+        key: `local:${role.id}`,
+        label: name,
+        rank: LOCAL_RANK[name.toLowerCase()] ?? 200,
+      });
+    }
+  }
+  return items.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, "fr"));
 }
 
 export function needsCountries(kind) {

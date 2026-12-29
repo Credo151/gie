@@ -16,6 +16,7 @@ import {
   ACCESS_NONE,
   ACCESS_WRITE,
   COMPANY_USER,
+  EMPLOYEE,
   PLATFORM_ADMIN_MODULE_KEYS,
   PLATFORM_FULL_ACCESS_ROLES,
   PLATFORM_STAFF_ROLES,
@@ -31,11 +32,13 @@ import {
   getUserPermissionsMap,
 } from "../services/adminPlatformService.js";
 import { getCompanyUserAccess } from "../services/companyTeamService.js";
+import { getEmployeeAdminAccess } from "../services/employeeAccessService.js";
 import { enrichUserWithCompanyType, isHoldingAdmin } from "../utils/companyScope.js";
 import {
   IMPERSONATION_EXPIRES_IN,
   IMPERSONATION_MAX_AGE_MS,
 } from "../utils/impersonation.js";
+import { assertCanImpersonateUser } from "../services/groupAppointmentService.js";
 import {
   loginAccountLimiter,
   loginIpLimiter,
@@ -128,6 +131,15 @@ async function buildUserResponse(row, imp = null) {
     );
     response.appointment = access.appointment || null;
     response.hasGroupView = Boolean(access.appointment?.groupView);
+  }
+
+  if (enriched.role === EMPLOYEE) {
+    const access = await getEmployeeAdminAccess(enriched.id);
+    response.companyPermissions = access.permissions;
+    response.companyActions = access.actions;
+    response.modules = (response.modules || []).filter(
+      (key) => access.permissions[key] && access.permissions[key] !== ACCESS_NONE,
+    );
   }
 
   return response;
@@ -426,6 +438,59 @@ router.post("/impersonate/companies/:companyId", authenticate, async (req, res) 
     type: "impersonation_started",
     label: "Connexion en tant que (lecture seule)",
     detail: `${imp.byName} → ${company.name} (${target.email || target.username})`,
+    actorId: admin.id,
+    actorName: imp.byName,
+    ipAddress: req.ip,
+  });
+
+  return res.json({
+    user: await buildUserResponse(target, imp),
+    ...(config.exposeTokenInBody ? { token } : {}),
+  });
+});
+
+/**
+ * @openapi
+ * /api/auth/impersonate/users/{userId}:
+ *   post:
+ *     tags: [Authentification]
+ *     summary: Se connecter en tant qu'un utilisateur (lecture seule)
+ *     description: >
+ *       Ouvre pendant 1 h une session en lecture seule sur le compte ciblé.
+ *       Le siège consulte les grands postes, un directeur les responsables de
+ *       son périmètre, l'admin d'entreprise les gestionnaires de son entreprise.
+ */
+router.post("/impersonate/users/:userId", authenticate, async (req, res) => {
+  if (req.user.imp) {
+    return res.status(403).json({
+      message: "Revenez d'abord à votre compte avant de consulter un autre utilisateur",
+    });
+  }
+  try {
+    await assertCanImpersonateUser(req.user, req.params.userId);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+
+  const target = await findUserById(req.params.userId);
+  if (!target) return res.status(404).json({ message: "Utilisateur introuvable" });
+
+  const admin = await findUserById(req.user.sub);
+  if (!admin) return res.status(401).json({ message: "Session invalide ou expirée" });
+
+  const imp = {
+    by: admin.id,
+    byName: admin.full_name || admin.username,
+    byEmail: admin.email || "",
+    tv: Number(admin.token_version || 0),
+  };
+  const token = await signToken(target, { imp, expiresIn: IMPERSONATION_EXPIRES_IN });
+  setSessionCookie(res, token, IMPERSONATION_MAX_AGE_MS);
+
+  await logActivity({
+    type: "impersonation_started",
+    label: "Connexion en tant que (lecture seule)",
+    detail: `${imp.byName} → ${target.full_name || target.username} (${target.email || target.username})`,
     actorId: admin.id,
     actorName: imp.byName,
     ipAddress: req.ip,

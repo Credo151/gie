@@ -8,6 +8,7 @@ import { USE_MOCK_JSON } from "../services/dataConfig";
 import {
   ACCESS_NONE,
   COMPANY_USER_ROLE,
+  EMPLOYEE_ROLE,
   getCompanyAccessLevel,
 } from "./platformRoles";
 
@@ -31,7 +32,10 @@ export const SIDEBAR_MODULE_KEY = {
   // Alimenté par la paie : visible dès que le module RH est actif.
   impots: "rh",
   parametres: "parametres",
-  organisation: null,
+  "gestion-utilisateurs": null,
+  "gestion-roles": null,
+  "dictionnaire-permissions": null,
+  "journal-activite": null,
 };
 
 /** Modules « métier » hors RH — désactivés en déploiement RH-only. */
@@ -87,10 +91,10 @@ export function resolveEnabledModules(rawModules) {
  * Pour un gestionnaire, l'API ne renvoie que les modules de son rôle : liste vide = aucun module.
  */
 export function resolveUserModules(user) {
-  if (user?.role === COMPANY_USER_ROLE) {
+  if (user?.role === COMPANY_USER_ROLE || user?.role === EMPLOYEE_ROLE) {
     const modules = Array.isArray(user.modules) ? user.modules.map(String) : [];
     return getCompanyAccessLevel(user, "parametres") !== ACCESS_NONE
-      ? [...modules, "parametres"]
+      ? [...new Set([...modules, "parametres"])]
       : modules;
   }
   return [...resolveEnabledModules(user?.modules), "parametres"];

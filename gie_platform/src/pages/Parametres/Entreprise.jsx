@@ -36,7 +36,12 @@ export default function Entreprise() {
 
   const legacyTab = searchParams.get("tab");
   if (legacyTab === "utilisateurs" || legacyTab === "roles") {
-    return <Navigate to={`/admin/organisation?tab=${legacyTab}`} replace />;
+    return (
+      <Navigate
+        to={legacyTab === "roles" ? "/admin/gestion-roles" : "/admin/gestion-utilisateurs"}
+        replace
+      />
+    );
   }
 
   const selectTab = (tabId) => {

@@ -101,11 +101,11 @@
 }
 
 .products-table.categories-table thead tr.categories-thead th:first-child {
-  border-top-left-radius: 12px;
+  border-top-left-radius: 4px;
 }
 
 .products-table.categories-table thead tr.categories-thead th:last-child {
-  border-top-right-radius: 12px;
+  border-top-right-radius: 4px;
   text-align: center;
   padding-right: 18px;
 }

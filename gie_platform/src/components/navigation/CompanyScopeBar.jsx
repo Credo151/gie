@@ -519,7 +519,7 @@ export function CompanyFilialeSlot() {
     ? tr("Choisir une entité")
     : listeMeres
       ? tr("Choisir une entreprise mère")
-      : tr("Choisir une filiale");
+      : tr("Filiales");
   const vide = chargement
     ? tr("Chargement…")
     : listeMeres
@@ -551,7 +551,7 @@ export function CompanyFilialeSlot() {
   return (
     <ScopeDropdown
       tone="filiale"
-      aria-label={listeMeres ? tr("Entreprise mère") : tr("Choisir une filiale")}
+      aria-label={listeMeres ? tr("Entreprise mère") : tr("Filiales")}
       value={valeurDroite}
       disabled={chargement || optionsDroite.length === 0}
       options={options}

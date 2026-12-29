@@ -10,8 +10,10 @@ import {
   deleteCompanyUser,
   deleteCustomPermission,
   getAssignableModules,
+  getPermissionCatalog,
   listCompanyRoles,
   listCustomPermissions,
+  savePermissionCatalog,
   listCompanyUsers,
   resetCompanyUserPassword,
   setCompanyUserStatus,
@@ -62,6 +64,17 @@ rolesRouter.get("/", handle(async (req, res) => {
     roles: await listCompanyRoles(req.companyId),
     modules: await getAssignableModules(req.companyId),
     customPermissions: await listCustomPermissions(req.companyId),
+    permissionCatalog: await getPermissionCatalog(req.companyId),
+  });
+}));
+
+rolesRouter.put("/catalog", handle(async (req, res) => {
+  res.json({
+    permissionCatalog: await savePermissionCatalog(
+      req.companyId,
+      req.body,
+      await auditFromRequest(req),
+    ),
   });
 }));
 

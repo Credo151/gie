@@ -112,15 +112,184 @@
 
 .org-action-list {
   display: grid;
-  gap: 8px;
+  gap: 10px;
+  justify-items: stretch;
+  text-align: left;
 }
 
 .org-action-list label {
-  display: flex;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  column-gap: 10px;
+  width: 100%;
+  margin: 0;
   font-size: 0.86rem;
   color: #334155;
+  text-align: left;
+}
+
+.org-action-list input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  justify-self: start;
+}
+
+.employe-permissions-modal.products-modal,
+.employe-activity-modal.products-modal {
+  text-align: left;
+}
+
+.employe-permissions-modal .org-section-intro {
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.products-modal.pe-edit-modal.employe-activity-modal {
+  width: min(680px, calc(100% - 2rem));
+  max-width: 680px;
+  max-height: calc(100vh - 3rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.employe-activity-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.employe-activity-head .pe-edit-modal__title {
+  margin: 0 0 4px;
+  text-align: left;
+}
+
+.employe-activity-head p {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.86rem;
+}
+
+.employe-activity-count {
+  flex: none;
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.employe-activity-scroll {
+  min-height: 0;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.employe-activity-day h4 {
+  margin: 0 0 8px;
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: capitalize;
+}
+
+.employe-activity-day ol {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.employe-activity-day li {
+  display: grid;
+  grid-template-columns: 44px 88px minmax(0, 1fr) minmax(128px, 168px);
+  gap: 10px;
+  align-items: start;
+  padding: 12px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.employe-activity-day li:last-child {
+  border-bottom: 0;
+}
+
+.employe-activity-day time {
+  color: #64748b;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.employe-activity-body strong {
+  display: block;
+  color: #0f172a;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.employe-activity-body p {
+  margin: 3px 0 0;
+  color: #64748b;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.employe-activity-actor {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.employe-activity-actor span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 4px;
+  background: #e2e8f0;
+  color: #1e3a8a;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.employe-activity-actor em {
+  color: #475569;
+  font-size: 0.76rem;
+  font-style: normal;
+  line-height: 1.3;
+  text-align: right;
+}
+
+.employe-activity-empty {
+  margin: 8px 0 0;
+  padding: 18px 14px;
+  border: 1px dashed #e2e8f0;
+  border-radius: 4px;
+  color: #64748b;
+  font-size: 0.86rem;
+  text-align: left;
+}
+
+@media (max-width: 720px) {
+  .employe-activity-day li {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+
+  .employe-activity-day .journal-badge,
+  .employe-activity-actor {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
 }
 
 .rh-assign-card {

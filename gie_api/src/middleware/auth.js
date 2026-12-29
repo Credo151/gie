@@ -18,6 +18,10 @@ import {
   isModuleEnabled,
 } from "../services/companiesService.js";
 import { getCompanyUserAccess } from "../services/companyTeamService.js";
+import {
+  getEmployeeAdminAccess,
+  hasEmployeeAdminAccess,
+} from "../services/employeeAccessService.js";
 import { requireResolvedCompanyId } from "../utils/companyScope.js";
 import {
   IMPERSONATION_READ_ONLY,
@@ -127,10 +131,17 @@ export async function authenticate(req, res, next) {
 
 export function requireRole(...roles) {
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
-      return res.status(403).json({ message: "Accès refusé" });
+    if (req.user && roles.includes(req.user.role)) return next();
+    // Un employé autorisé sur l'administration agit comme un gestionnaire,
+    // uniquement pour les routes déjà ouvertes à ce rôle.
+    if (
+      req.user?.role === EMPLOYEE &&
+      req.employeeAdminAccess &&
+      roles.includes(COMPANY_USER)
+    ) {
+      return next();
     }
-    return next();
+    return res.status(403).json({ message: "Accès refusé" });
   };
 }
 
@@ -152,14 +163,39 @@ export function requireSuperAdmin(req, res, next) {
   return next();
 }
 
-export function requireCompanyStaff(req, res, next) {
-  if (!req.user || !COMPANY_STAFF_ROLES.includes(req.user.role)) {
+export async function requireCompanyStaff(req, res, next) {
+  if (!req.user) {
     return res.status(403).json({ message: "Accès entreprise requis" });
   }
   if (!req.user.companyId) {
     return res.status(403).json({ message: "Entreprise non associée au compte" });
   }
-  return next();
+  if (COMPANY_STAFF_ROLES.includes(req.user.role)) return next();
+  if (req.user.role === EMPLOYEE) {
+    try {
+      const access = await getEmployeeAdminAccess(req.user.sub);
+      if (hasEmployeeAdminAccess(access)) {
+        req.employeeAdminAccess = access;
+        return next();
+      }
+    } catch (err) {
+      return res.status(err.status || 500).json({
+        message: err.message || "Accès entreprise requis",
+      });
+    }
+  }
+  return res.status(403).json({ message: "Accès entreprise requis" });
+}
+
+function isRestrictedCompanyActor(user) {
+  return user?.role === COMPANY_USER || user?.role === EMPLOYEE;
+}
+
+async function restrictedAccess(req) {
+  if (req.user.role === EMPLOYEE) {
+    return req.employeeAdminAccess || getEmployeeAdminAccess(req.user.sub);
+  }
+  return getCompanyUserAccess(req.user.sub);
 }
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -174,8 +210,11 @@ function moduleAllows(level, needWrite) {
   return level === ACCESS_WRITE || (!needWrite && level === ACCESS_READ);
 }
 
-/** Actions RH permises : toutes pour l'admin et le responsable RH, selon le rôle pour un gestionnaire. */
+/** Actions RH permises : toutes pour l'admin et le responsable RH, selon le rôle ou les droits accordés sinon. */
 export async function companyActionsFor(user) {
+  if (user?.role === EMPLOYEE) {
+    return (await getEmployeeAdminAccess(user.sub)).actions;
+  }
   if (user?.role !== COMPANY_USER) {
     return Object.fromEntries(COMPANY_ACTION_KEYS.map((key) => [key, true]));
   }
@@ -198,11 +237,11 @@ export function requireModuleAccess(moduleKey, { openRead = false } = {}) {
 export function requireAnyModuleAccess(moduleKeys, { openRead = false } = {}) {
   const keys = Array.isArray(moduleKeys) ? moduleKeys : [moduleKeys];
   return async (req, res, next) => {
-    if (req.user?.role !== COMPANY_USER) return next();
+    if (!isRestrictedCompanyActor(req.user)) return next();
     const needWrite = !READ_METHODS.has(req.method);
-    if (!needWrite && openRead) return next();
+    if (!needWrite && openRead && req.user?.role !== EMPLOYEE) return next();
 
-    const access = await getCompanyUserAccess(req.user.sub);
+    const access = await restrictedAccess(req);
     const allowed = keys.some((key) =>
       moduleAllows(access.permissions[key] || ACCESS_NONE, needWrite),
     );

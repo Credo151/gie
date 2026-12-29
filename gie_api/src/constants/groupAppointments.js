@@ -36,33 +36,61 @@ export const APPOINTMENT_LABELS = {
 export const FUNCTION_DOMAINS = {
   finance: {
     label: "Financier",
+    title: "Directeur financier",
+    rank: 61,
     modules: ["factures", "finances", "statistiques", "rh"],
   },
-  operations: {
-    label: "Opérations",
-    modules: ["rh", "produits", "projets", "statistiques"],
-  },
-  programs: {
-    label: "Programmes",
-    modules: ["projets", "administrations", "statistiques"],
-  },
-  technology: {
-    label: "Technologies",
-    modules: ["produits", "projets", "statistiques"],
-  },
-  commercial: {
-    label: "Commercial",
-    modules: ["crm", "factures", "produits", "statistiques"],
+  rh: {
+    label: "RH",
+    title: "Directeur RH",
+    rank: 62,
+    modules: ["rh", "administrations", "statistiques"],
   },
   projects: {
     label: "Projets",
+    title: "Directeur de projet",
+    rank: 63,
     modules: ["projets", "rh", "statistiques"],
+  },
+  commercial: {
+    label: "Commercial",
+    title: "Directeur commercial",
+    rank: 64,
+    modules: ["crm", "factures", "produits", "statistiques"],
+  },
+  operations: {
+    label: "Opérations",
+    title: "Directeur des opérations",
+    rank: 65,
+    modules: ["rh", "produits", "projets", "statistiques"],
+  },
+  technology: {
+    label: "Technologies",
+    title: "Directeur technique",
+    rank: 66,
+    modules: ["produits", "projets", "statistiques"],
+  },
+  programs: {
+    label: "Programmes",
+    title: "Directeur des programmes",
+    rank: 67,
+    modules: ["projets", "administrations", "statistiques"],
   },
   other: {
     label: "Autre",
+    title: "Directeur de fonction",
+    rank: 68,
     modules: [...COMPANY_PERMISSION_KEYS],
   },
 };
+
+/** Libellé affiché : un directeur de fonction porte le nom de son domaine. */
+export function appointmentLabel(kind, domain) {
+  if (kind === APPOINTMENT_FUNCTIONAL) {
+    return FUNCTION_DOMAINS[domain]?.title || APPOINTMENT_LABELS[kind];
+  }
+  return APPOINTMENT_LABELS[kind] || kind;
+}
 
 /** Droits que seul le PDG du siège peut exercer. */
 export const PDG_SENSITIVE_ACTIONS = [

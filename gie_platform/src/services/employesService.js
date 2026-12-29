@@ -380,6 +380,42 @@ export function enrichEmploye(emp) {
   };
 }
 
+async function readJson(res, fallback) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || fallback);
+  return data;
+}
+
+export async function getEmployePermissions(id) {
+  if (USE_MOCK_JSON) {
+    throw new Error("Les autorisations employé nécessitent l'API.");
+  }
+  const res = await fetch(`${API_BASE_URL}/rh/employes/${id}/permissions`, {
+    headers: authHeaders(),
+  });
+  return readJson(res, "Impossible de charger les autorisations");
+}
+
+export async function saveEmployePermissions(id, payload) {
+  if (USE_MOCK_JSON) {
+    throw new Error("Les autorisations employé nécessitent l'API.");
+  }
+  const res = await fetch(`${API_BASE_URL}/rh/employes/${id}/permissions`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify(payload || {}),
+  });
+  return readJson(res, "Impossible d'enregistrer les autorisations");
+}
+
+export async function getEmployeActivity(id) {
+  if (USE_MOCK_JSON) return [];
+  const res = await fetch(`${API_BASE_URL}/rh/employes/${id}/activity`, {
+    headers: authHeaders(),
+  });
+  return readJson(res, "Impossible de charger l'activité");
+}
+
 export async function employeFromWizardForm(form, { isCreate = false } = {}) {
   const p = form.personnel || {};
   const pro = form.professionnel || {};

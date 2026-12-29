@@ -212,6 +212,22 @@ class AuthService {
     return storeSession(data.user);
   }
 
+  /** Consultation en lecture seule du compte d'un utilisateur. */
+  async impersonateUser(userId) {
+    if (USE_MOCK_JSON) {
+      throw new Error("« Se connecter en tant que » nécessite l'API GIE.");
+    }
+    const response = await fetch(`${API_BASE_URL}/auth/impersonate/users/${userId}`, {
+      method: "POST",
+    });
+    if (!response.ok) {
+      throw await readError(response, "Impossible d'ouvrir ce compte");
+    }
+    const data = await response.json();
+    clearCompanyScopedCaches();
+    return storeSession(data.user);
+  }
+
   /** Fin de la consultation : retour à la session de l'admin d'origine. */
   async stopImpersonation() {
     const response = await fetch(`${API_BASE_URL}/auth/impersonate/stop`, {

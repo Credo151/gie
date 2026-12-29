@@ -33,6 +33,14 @@ export function canShowGroupView(user) {
   );
 }
 
+/** Admin du groupe, ou admin d'une entreprise autonome : peut autoriser un employé. */
+export function canGrantEmployeeAccess(user) {
+  if (user?.appointment?.kind === "secondary_admin") return true;
+  if (isPdg(user)) return true;
+  const admin = user?.role === "company_admin" || user?.role === "admin";
+  return Boolean(admin && (user?.companyType === STANDALONE || !user?.companyType));
+}
+
 /** PDG du siège : administrateur principal, pas l'admin secondaire. */
 export function isPdg(user) {
   return (
@@ -62,7 +70,15 @@ export function isMotherAdmin(user) {
   );
 }
 
-/** Utilisateurs et Permissions : utilisateurs, rôles ou journal. */
+/** L'admin du siège, ou d'une entreprise autonome, peut modifier le dictionnaire. */
+export function canEditPermissionDictionary(user) {
+  if (user?.role !== "company_admin" && user?.role !== "admin" && user?.appointment?.kind !== "secondary_admin") {
+    return false;
+  }
+  return user?.companyType === HOLDING || user?.companyType === STANDALONE || !user?.companyType;
+}
+
+/** Accès au journal d'activité et au périmètre utilisateurs. */
 export function canOpenOrganisation(user) {
   if (user?.role === "company_admin" || user?.role === "admin") return true;
   const kind = user?.appointment?.kind;

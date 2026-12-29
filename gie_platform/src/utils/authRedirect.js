@@ -5,6 +5,7 @@ import {
   EMPLOYEE_BASE,
 } from "../constants/routes";
 import {
+  ACCESS_NONE,
   COMPANY_ADMIN_ROLE,
   COMPANY_ADMIN_ROLES,
   COMPANY_STAFF_ROLES,
@@ -80,8 +81,17 @@ export function getHomeRouteForUser(user) {
   return DASHBOARD;
 }
 
-/** Guard layout entreprise — bloque staff plateforme et employés. */
+/** Au moins un module d'administration a été accordé à ce compte employé. */
+export function employeeHasAdminAccess(user) {
+  if (!isEmployee(user)) return false;
+  return Object.values(user.companyPermissions || {}).some(
+    (level) => level && level !== ACCESS_NONE,
+  );
+}
+
+/** Guard layout entreprise — staff, ou employé à qui l'admin a ouvert des modules. */
 export function canAccessCompanyPortal(user) {
+  if (employeeHasAdminAccess(user)) return true;
   return isCompanyStaff(user) && !isPlatformStaff(user);
 }
 

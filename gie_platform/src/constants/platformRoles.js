@@ -245,20 +245,24 @@ export const COMPANY_ROLE_PRESETS = [
   },
 ];
 
+function usesGrantedAccess(user) {
+  return user?.role === COMPANY_USER_ROLE || user?.role === EMPLOYEE_ROLE;
+}
+
 /** Droit d'un compte entreprise sur une action sensible (admin et responsable RH : toujours). */
 export function canCompanyAction(user, actionKey) {
-  if (!user || user.role === EMPLOYEE_ROLE) return false;
-  if (user.role !== COMPANY_USER_ROLE) return true;
+  if (!user) return false;
+  if (!usesGrantedAccess(user)) return true;
   return Boolean(user.companyActions?.[actionKey]);
 }
 
 /**
  * Niveau d'accès d'un compte entreprise à un module.
- * Admin et responsable RH : accès complet ; gestionnaire : selon son rôle.
+ * Admin et responsable RH : accès complet ; gestionnaire et employé autorisé : selon leurs droits.
  */
 export function getCompanyAccessLevel(user, moduleKey) {
   if (!user) return ACCESS_NONE;
-  if (user.role !== COMPANY_USER_ROLE) return ACCESS_WRITE;
+  if (!usesGrantedAccess(user)) return ACCESS_WRITE;
   return user.companyPermissions?.[moduleKey] || ACCESS_NONE;
 }
 

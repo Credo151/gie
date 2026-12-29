@@ -1,4 +1,5 @@
 import React from "react";
+import { ScrollText, Shield } from "lucide-react";
 import ImagePreviewStub from "../../components/ui/ImagePreviewStub";
 import RowActionsMenu from "../../components/ui/RowActionsMenu";
 import StatusPill from "../../components/ui/StatusPill";
@@ -19,6 +20,8 @@ export function buildEmployesListTableColumns({
   navigate,
   onDeleteRow,
   onToggleStatus,
+  onPermissions,
+  onActivity,
 }) {
   return [
     {
@@ -87,6 +90,20 @@ export function buildEmployesListTableColumns({
             items={[
               { key: "view", label: "Voir détails", icon: "eye" },
               { key: "edit", label: "Modifier", icon: "edit" },
+              onPermissions
+                ? {
+                    key: "permissions",
+                    label: "Permissions",
+                    icon: <Shield size={18} aria-hidden />,
+                  }
+                : null,
+              onActivity
+                ? {
+                    key: "activity",
+                    label: "Activity logs",
+                    icon: <ScrollText size={18} aria-hidden />,
+                  }
+                : null,
               onToggleStatus
                 ? row.statut === "Actif"
                   ? { key: "toggleStatus", label: "Inactif", icon: "refresh" }
@@ -112,6 +129,16 @@ export function buildEmployesListTableColumns({
               if (key === "edit") {
                 setMenuOpenId(null);
                 navigate?.(`/admin/rh/employes/${row.id}/modifier`);
+                return;
+              }
+              if (key === "permissions") {
+                setMenuOpenId(null);
+                onPermissions?.(row);
+                return;
+              }
+              if (key === "activity") {
+                setMenuOpenId(null);
+                onActivity?.(row);
                 return;
               }
               if (key === "toggleStatus") {

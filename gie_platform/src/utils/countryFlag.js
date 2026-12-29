@@ -73,17 +73,17 @@ const ISO_VERS_NOM = {
   US: "États-Unis",
   KE: "Kenya",
   ZM: "Zambie",
-  CD: "Rep. Dem. Congo",
+  CD: "RDC",
   SD: "Soudan",
   SS: "Sud-Soudan",
-  CF: "République centrafricaine",
+  CF: "RCA",
   TZ: "Tanzanie",
 };
 
 /** Libellés courts pour sélecteurs compacts (topbar filiale). */
 const ISO_VERS_NOM_COURT = {
-  CD: "Rep. Dem. Congo",
-  CF: "Rep. Centraf.",
+  CD: "RDC",
+  CF: "RCA",
   CI: "Côte d’Ivoire",
   BF: "Burkina Faso",
   GB: "R.-U.",
@@ -119,7 +119,7 @@ export function countryLabel(value) {
 }
 
 /**
- * Libellé compact pour topbar / listes étroites (ex. RDC → « Rep. Dem. Congo »).
+ * Libellé compact pour topbar / listes étroites (ex. Congo → « RDC »).
  * @param {string | null | undefined} value
  * @returns {string}
  */
@@ -138,14 +138,15 @@ export function countryShortLabel(value) {
     key === "rdc" ||
     key === "rd congo"
   ) {
-    return "Rep. Dem. Congo";
+    return "RDC";
   }
   if (
     key.includes("republique centrafricaine") ||
     key === "rca" ||
-    key === "rep. centraf."
+    key === "rep. centraf." ||
+    key === "centrafrique"
   ) {
-    return "Rep. Centraf.";
+    return "RCA";
   }
   if (raw && raw.length > 2) return raw;
   return iso || "Sans pays";

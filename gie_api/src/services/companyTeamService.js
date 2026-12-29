@@ -15,6 +15,7 @@ import { generateTemporaryPassword } from "../utils/password.js";
 import { getCompanyRecord, getEnabledModuleKeys } from "./companiesService.js";
 import { logActivity } from "./activityService.js";
 import { motDePasseSansMessagerie, sendStaffCredentialsEmail } from "./mailService.js";
+import { deriveAccessFromGrants, normalizeGrants } from "../constants/permissionGrants.js";
 
 const ACCESS_LEVELS = [ACCESS_NONE, ACCESS_READ, ACCESS_WRITE];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -90,11 +91,14 @@ function parseRoleJson(json) {
   } catch {
     raw = {};
   }
-  const permissions = normalizePermissions(raw);
+  const grants = normalizeGrants(raw.grants);
+  const derived = Object.keys(grants).length ? deriveAccessFromGrants(grants) : null;
+  const permissions = derived ? derived.permissions : normalizePermissions(raw);
   return {
     permissions,
-    actions: normalizeActions(raw.actions, permissions),
+    actions: derived ? derived.actions : normalizeActions(raw.actions, permissions),
     custom: normalizeCustom(raw.custom),
+    grants,
   };
 }
 
@@ -103,7 +107,7 @@ function parsePermissions(json) {
 }
 
 function mapRole(row) {
-  const { permissions, actions, custom } = parseRoleJson(row.permissions_json);
+  const { permissions, actions, custom, grants } = parseRoleJson(row.permissions_json);
   return {
     id: row.id,
     name: row.name,
@@ -111,6 +115,7 @@ function mapRole(row) {
     permissions,
     actions,
     custom,
+    grants,
     usersCount: Number(row.users_count || 0),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -151,7 +156,19 @@ async function validateRolePayload(companyId, payload, exceptId = null) {
   const description = String(payload?.description || "").trim().slice(0, 240);
 
   const assignable = new Set(await getAssignableModules(companyId));
-  const permissions = normalizePermissions(payload?.permissions);
+  const catalog = await getPermissionCatalog(companyId);
+  const incomingGrants = normalizeGrants(payload?.grants);
+  const grants = Object.fromEntries(
+    Object.entries(incomingGrants)
+      .filter(([key]) => assignable.has(key.split(".")[0]))
+      .map(([key, actions]) => [
+        key,
+        catalog ? actions.filter((action) => (catalog[key] || []).includes(action)) : actions,
+      ])
+      .filter(([, actions]) => actions.length),
+  );
+  const derived = Object.keys(grants).length ? deriveAccessFromGrants(grants) : null;
+  const permissions = derived ? derived.permissions : normalizePermissions(payload?.permissions);
   for (const key of Object.keys(permissions)) {
     if (!assignable.has(key)) permissions[key] = ACCESS_NONE;
   }
@@ -166,23 +183,25 @@ async function validateRolePayload(companyId, payload, exceptId = null) {
   if (duplicate && duplicate.id !== exceptId) {
     throw httpError(409, "Un rôle porte déjà ce nom");
   }
-  const actions = normalizeActions(payload?.actions, permissions);
+  const actions = derived
+    ? derived.actions
+    : normalizeActions(payload?.actions, permissions);
   const customIds = new Set(
     (await listCustomPermissions(companyId)).map((perm) => String(perm.id)),
   );
   const custom = normalizeCustom(payload?.custom, customIds);
-  return { name, description, permissions, actions, custom };
+  return { name, description, permissions, actions, custom, grants };
 }
 
 export async function createCompanyRole(companyId, payload, audit) {
-  const { name, description, permissions, actions, custom } = await validateRolePayload(
+  const { name, description, permissions, actions, custom, grants } = await validateRolePayload(
     companyId,
     payload,
   );
   const { id } = await run(
     `INSERT INTO company_roles (company_id, name, description, permissions_json)
      VALUES (?, ?, ?, ?)`,
-    [companyId, name, description, JSON.stringify({ ...permissions, actions, custom })],
+    [companyId, name, description, JSON.stringify({ ...permissions, actions, custom, grants })],
   );
   await audited(audit, "company_role_created", "Rôle entreprise créé", name);
   return mapRole(await getRoleRow(companyId, id));
@@ -190,7 +209,7 @@ export async function createCompanyRole(companyId, payload, audit) {
 
 export async function updateCompanyRole(companyId, roleId, payload, audit) {
   const existing = await getRoleRow(companyId, roleId);
-  const { name, description, permissions, actions, custom } = await validateRolePayload(
+  const { name, description, permissions, actions, custom, grants } = await validateRolePayload(
     companyId,
     payload,
     existing.id,
@@ -202,7 +221,7 @@ export async function updateCompanyRole(companyId, roleId, payload, audit) {
     [
       name,
       description,
-      JSON.stringify({ ...permissions, actions, custom }),
+      JSON.stringify({ ...permissions, actions, custom, grants }),
       existing.id,
       companyId,
     ],
@@ -235,6 +254,38 @@ function mapCustomPermission(row) {
     description: row.description || "",
     createdAt: row.created_at,
   };
+}
+
+export async function getPermissionCatalog(companyId) {
+  const row = await one(
+    "SELECT catalog_json FROM company_permission_catalog WHERE company_id = ?",
+    [companyId],
+  );
+  if (!row) return null;
+  try {
+    return normalizeGrants(JSON.parse(row.catalog_json || "{}"));
+  } catch {
+    return {};
+  }
+}
+
+export async function savePermissionCatalog(companyId, payload, audit) {
+  const company = await getCompanyRecord(companyId);
+  const type = company?.company_type || company?.companyType;
+  if (type !== "holding" && type !== "standalone") {
+    throw httpError(403, "Seul l'administrateur du siège peut modifier le dictionnaire");
+  }
+  const catalog = normalizeGrants(payload?.catalog);
+  await run(
+    `INSERT INTO company_permission_catalog (company_id, catalog_json, updated_at)
+     VALUES (?, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT(company_id) DO UPDATE SET
+       catalog_json = excluded.catalog_json,
+       updated_at = CURRENT_TIMESTAMP`,
+    [companyId, JSON.stringify(catalog)],
+  );
+  await audited(audit, "company_permission_catalog_updated", "Dictionnaire de permissions modifié", "");
+  return catalog;
 }
 
 export async function listCustomPermissions(companyId) {
@@ -332,11 +383,18 @@ export async function listCompanyUsers(companyId) {
   const rows = await many(
     `${USER_SELECT}
      WHERE u.company_id = ? AND u.role IN (${placeholders})
+       AND u.id NOT IN (SELECT user_id FROM group_appointments)
      ORDER BY CASE WHEN u.role IN ('company_admin', 'admin') THEN 0 ELSE 1 END,
               lower(u.full_name)`,
     [companyId, ...TEAM_ROLES],
   );
   return rows.map(mapUser);
+}
+
+/** Les nominations du groupe ne se gèrent pas comme des comptes d'entreprise. */
+async function assertNotGroupAppointment(userId) {
+  const row = await one("SELECT user_id FROM group_appointments WHERE user_id = ?", [Number(userId)]);
+  if (row) throw httpError(403, "Ce compte se gère depuis les nominations du groupe");
 }
 
 /** Gestionnaire créé par l'admin (suspendre / supprimer / reset). */
@@ -347,6 +405,7 @@ async function getMemberRow(companyId, userId) {
     COMPANY_USER,
   ]);
   if (!row) throw httpError(404, "Utilisateur introuvable");
+  await assertNotGroupAppointment(row.id);
   return row;
 }
 
@@ -359,6 +418,7 @@ async function getTeamUserRow(companyId, userId) {
     [Number(userId), companyId, ...TEAM_ROLES],
   );
   if (!row) throw httpError(404, "Utilisateur introuvable");
+  await assertNotGroupAppointment(row.id);
   return row;
 }
 

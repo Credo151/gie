@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { LogIn, Search } from "lucide-react";
 import PlusIcon from "../../../components/icons/PlusIcon";
 import ZebraDataTable from "../../../components/ui/ZebraDataTable";
-import RowActionsMenu from "../../../components/ui/RowActionsMenu";
+import RowActionIcons from "../../../components/ui/RowActionIcons";
 import SurfaceModal from "../../../components/ui/SurfaceModal";
 import ConfirmDangerModal from "../../../components/ui/ConfirmDangerModal";
 import LoadingState from "../../../components/ui/LoadingState";
@@ -26,7 +26,7 @@ import {
   updateNomination,
 } from "../../../services/organisationService";
 import authService from "../../../services/authService";
-import { isCompanyAdmin } from "../../../utils/authRedirect";
+import { getHomeRouteForUser, isCompanyAdmin } from "../../../utils/authRedirect";
 import { canManageNominations } from "../../../constants/companyTypes";
 import {
   ACCESS_NONE,
@@ -38,7 +38,10 @@ import {
   NIVEAUX,
   allowsMultipleCountries,
   groupKindsFor,
+  groupRoleKey,
   needsCountries,
+  orderedRoleChoices,
+  parseGroupRoleKey,
   perimeterLabel,
   permissionsFor,
 } from "../../Organisation/groupRoles";
@@ -78,20 +81,31 @@ function isGroupAccount(user) {
   return Boolean(user?.appointmentKind);
 }
 
-function actionItemsFor(user) {
-  if (isSystemAccount(user)) {
-    return [{ key: "edit", label: "Modifier", icon: "edit" }];
-  }
+function actionItemsFor(user, { currentUserId, impersonating }) {
+  const self = String(user.id) === String(currentUserId);
   const active = user.status !== "disabled";
-  return [
+  const items = [
+    { key: "view", label: "Voir", icon: "eye" },
     { key: "edit", label: "Modifier", icon: "edit" },
-    {
-      key: "status",
-      label: active ? "Suspendre" : "Réactiver",
-      icon: active ? "ban" : "refresh",
-    },
-    { key: "delete", label: "Supprimer", icon: "trash", danger: true },
   ];
+  if (!isSystemAccount(user) && !self && active && !impersonating) {
+    items.push({
+      key: "loginAs",
+      label: "Se connecter en tant que",
+      icon: <LogIn aria-hidden />,
+    });
+  }
+  if (!isSystemAccount(user)) {
+    items.push(
+      {
+        key: "status",
+        label: active ? "Suspendre" : "Réactiver",
+        icon: active ? "ban" : "refresh",
+      },
+      { key: "delete", label: "Supprimer", icon: "trash", danger: true },
+    );
+  }
+  return items;
 }
 
 function fromAppointment(item) {
@@ -164,8 +178,16 @@ function UserFormModal({
   const isEdit = Boolean(initial?.id);
   const systemEdit = isEdit && isSystemAccount(initial);
   const groupEdit = isEdit && isGroupAccount(initial);
-  const selectedGroupKind = draft.roleKey.startsWith("group:") ? draft.roleKey.slice(6) : "";
+  const selectedGroup = parseGroupRoleKey(draft.roleKey);
+  const selectedGroupKind = selectedGroup?.kind || "";
   const isGroupRole = groupEdit || Boolean(selectedGroupKind);
+  const roleChoices = orderedRoleChoices({
+    roles,
+    groupKinds,
+    catalogue,
+    canUseLocalRoles,
+    keepRoleId: initial?.companyRoleId,
+  });
   const multiple = allowsMultipleCountries(selectedGroupKind || initial?.appointmentKind);
   const showCountries = isGroupRole && needsCountries(selectedGroupKind || initial?.appointmentKind);
 
@@ -175,7 +197,7 @@ function UserFormModal({
       setDraft({
         fullName: initial.fullName || "",
         email: initial.email || "",
-        roleKey: `group:${initial.appointmentKind}`,
+        roleKey: groupRoleKey(initial.appointmentKind, initial.domain),
         domain: initial.domain || "finance",
         countries: initial.countries || [],
         permissions: { ...(initial.permissions || {}) },
@@ -198,12 +220,13 @@ function UserFormModal({
 
   const applyGroupKind = (kind, domain = draft.domain) => {
     const next = emptyGroupDraft(catalogue, kind);
+    const nextDomain = kind === "functional" ? domain || catalogue?.domains?.[0]?.id || "finance" : domain;
     setDraft((current) => ({
       ...current,
-      roleKey: `group:${kind}`,
-      domain,
+      roleKey: groupRoleKey(kind, nextDomain),
+      domain: nextDomain,
       countries: [],
-      permissions: permissionsFor(catalogue, kind, domain),
+      permissions: permissionsFor(catalogue, kind, nextDomain),
       actions: next.actions,
     }));
   };
@@ -320,40 +343,28 @@ function UserFormModal({
               value={draft.roleKey}
               onChange={(e) => {
                 const value = e.target.value;
-                if (value.startsWith("group:")) applyGroupKind(value.slice(6));
+                const group = parseGroupRoleKey(value);
+                if (group) applyGroupKind(group.kind, group.domain || draft.domain);
                 else setDraft((d) => ({ ...d, roleKey: value, countries: [] }));
               }}
               required={!groupEdit}
               disabled={groupEdit}
             >
               <option value="">— Choisir un rôle —</option>
-              {canUseLocalRoles && roles.length ? (
-                <optgroup label="Rôles de l'entreprise">
-                  {roles.map((role) => (
-                    <option key={role.id} value={`local:${role.id}`}>
-                      {role.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null}
-              {groupKinds.length ? (
-                <optgroup label="Rôles du groupe">
-                  {groupKinds.map((item) => (
-                    <option key={item.kind} value={`group:${item.kind}`}>
-                      {item.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null}
+              {roleChoices.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.label}
+                </option>
+              ))}
             </select>
           </label>
         )}
         {isGroupRole && KIND_HINTS[selectedGroupKind || initial?.appointmentKind] ? (
           <p className="pe-perm-hint">{KIND_HINTS[selectedGroupKind || initial?.appointmentKind]}</p>
         ) : null}
-        {isGroupRole && (selectedGroupKind || initial?.appointmentKind) === "functional" ? (
+        {isEdit && (selectedGroupKind || initial?.appointmentKind) === "functional" ? (
           <label className="pe-edit-form__field">
-            <span>Domaine</span>
+            <span>Fonction</span>
             <select
               className="crm-select"
               value={draft.domain}
@@ -362,13 +373,14 @@ function UserFormModal({
                 setDraft((prev) => ({
                   ...prev,
                   domain,
+                  roleKey: groupRoleKey("functional", domain),
                   permissions: permissionsFor(catalogue, "functional", domain),
                 }));
               }}
             >
               {(catalogue?.domains || []).map((domain) => (
                 <option key={domain.id} value={domain.id}>
-                  {domain.label}
+                  {domain.title || domain.label}
                 </option>
               ))}
             </select>
@@ -481,11 +493,43 @@ function UserFormModal({
   );
 }
 
+function UserDetailModal({ user, onClose }) {
+  if (!user) return null;
+  const rows = [
+    ["Nom", user.fullName],
+    ["E-mail", user.email || "—"],
+    ["Identifiant", user.username || "—"],
+    ["Rôle", user.roleLabel || "—"],
+    ["Périmètre", perimeterLabel(user)],
+    [
+      "Statut",
+      user.status === "disabled" ? "Désactivé" : user.mustChangePassword ? "En attente" : "Actif",
+    ],
+  ];
+  return (
+    <SurfaceModal open onClose={onClose} ariaLabel={`Fiche de ${user.fullName}`} className="pe-edit-modal">
+      <h3 className="pe-edit-modal__title">{user.fullName}</h3>
+      <dl className="m-0 grid grid-cols-1 gap-3">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
+            <dd className="m-0 mt-0.5 text-sm text-slate-800">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="pe-edit-form__actions">
+        <button type="button" className="pe-btn pe-btn--ghost" onClick={onClose}>
+          Fermer
+        </button>
+      </div>
+    </SurfaceModal>
+  );
+}
+
 export default function EntrepriseUtilisateursTab() {
   const user = authService.getUser();
   const canUseLocalRoles = isCompanyAdmin(user);
   const canUseGroupRoles = canManageNominations(user);
-  const [menuOpenId, setMenuOpenId] = useState(null);
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
   const [catalogue, setCatalogue] = useState(null);
@@ -493,12 +537,18 @@ export default function EntrepriseUtilisateursTab() {
   const [feedback, setFeedback] = useState("");
   const [editing, setEditing] = useState(null);
   const [confirm, setConfirm] = useState(null);
+  const [viewing, setViewing] = useState(null);
+  const [loginAsBusy, setLoginAsBusy] = useState(false);
   const [credentials, setCredentials] = useState(null);
   const [recherche, setRecherche] = useState("");
   const [filtreRole, setFiltreRole] = useState("");
   const [filtreStatut, setFiltreStatut] = useState("");
 
   const groupKinds = useMemo(() => groupKindsFor(catalogue), [catalogue]);
+  const roleChoices = useMemo(
+    () => orderedRoleChoices({ roles, groupKinds, catalogue, canUseLocalRoles }),
+    [roles, groupKinds, catalogue, canUseLocalRoles],
+  );
   const showPerimeter = canUseGroupRoles;
 
   const load = useCallback(async () => {
@@ -540,9 +590,10 @@ export default function EntrepriseUtilisateursTab() {
 
   const handleAction = useCallback(
     (key, row) => {
-      setMenuOpenId(null);
       setFeedback("");
+      if (key === "view") setViewing(row);
       if (key === "edit") setEditing(row);
+      if (key === "loginAs") setConfirm({ type: "loginAs", user: row });
       if (key === "reset" || key === "delete") setConfirm({ type: key, user: row });
       if (key === "status") {
         if (row.status === "disabled") {
@@ -571,6 +622,18 @@ export default function EntrepriseUtilisateursTab() {
           ? setNominationStatus(row.id, "disabled")
           : setCompanyUserStatus(row.id, "disabled"),
       );
+    }
+    if (type === "loginAs") {
+      if (loginAsBusy) return;
+      setLoginAsBusy(true);
+      try {
+        const { user: opened } = await authService.impersonateUser(row.id);
+        window.location.assign(getHomeRouteForUser(opened));
+      } catch (err) {
+        setLoginAsBusy(false);
+        setFeedback(err.message || "Impossible d'ouvrir ce compte.");
+      }
+      return;
     }
     if (type === "reset") {
       const result = await run(() =>
@@ -601,7 +664,11 @@ export default function EntrepriseUtilisateursTab() {
       if (filtreRole === "__system__") {
         if (!isSystemAccount(item)) return false;
       } else if (filtreRole.startsWith("group:")) {
-        if (item.appointmentKind !== filtreRole.slice(6)) return false;
+        const group = parseGroupRoleKey(filtreRole);
+        if (item.appointmentKind !== group?.kind) return false;
+        if (group?.domain && item.domain !== group.domain) return false;
+      } else if (filtreRole.startsWith("local:")) {
+        if (String(item.companyRoleId || "") !== filtreRole.slice(6)) return false;
       } else if (filtreRole && String(item.companyRoleId || "") !== String(filtreRole)) {
         return false;
       }
@@ -652,20 +719,23 @@ export default function EntrepriseUtilisateursTab() {
       {
         key: "actions",
         header: "Actions",
-        align: "center",
+        align: "right",
+        headerClassName: "users-table__col-actions",
+        cellClassName: "users-table__col-actions",
         render: (row) => (
-          <RowActionsMenu
-            open={menuOpenId === row.id}
-            onOpenChange={(open) => setMenuOpenId(open ? row.id : null)}
-            items={actionItemsFor(row)}
+          <RowActionIcons
+            className="w-full justify-end"
+            items={actionItemsFor(row, {
+              currentUserId: user?.id,
+              impersonating: Boolean(user?.impersonation),
+            })}
             onAction={(key) => handleAction(key, row)}
-            variant="crm"
           />
         ),
       },
     );
     return next;
-  }, [menuOpenId, handleAction, showPerimeter]);
+  }, [handleAction, showPerimeter, user?.id, user?.impersonation]);
 
   const canCreate = roles.length > 0 || groupKinds.length > 0;
   const confirmCopy = {
@@ -679,6 +749,11 @@ export default function EntrepriseUtilisateursTab() {
       message: `${confirm?.user.fullName} sera déconnecté et ne pourra plus se connecter jusqu'à réactivation.`,
       label: "Suspendre",
     },
+    loginAs: {
+      title: `Se connecter en tant que ${confirm?.user.fullName || "cet utilisateur"} ?`,
+      message: "Vous consulterez ce compte en lecture seule. Aucune modification ne sera possible.",
+      label: loginAsBusy ? "Connexion…" : "Se connecter",
+    },
   }[confirm?.type];
 
   return (
@@ -688,8 +763,9 @@ export default function EntrepriseUtilisateursTab() {
         <button
           type="button"
           className="pe-btn pe-btn--add"
+          disabled={loading}
           onClick={() => {
-            setFeedback(canCreate ? "" : "Créez d'abord un rôle dans l'onglet Rôles.");
+            setFeedback(canCreate ? "" : "Créez d'abord un rôle dans Gestion des rôles.");
             if (canCreate) setEditing({});
           }}
         >
@@ -722,13 +798,8 @@ export default function EntrepriseUtilisateursTab() {
           >
             <option value="">Tous les rôles</option>
             {canUseLocalRoles ? <option value="__system__">Compte système</option> : null}
-            {roles.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.name}
-              </option>
-            ))}
-            {groupKinds.map((item) => (
-              <option key={item.kind} value={`group:${item.kind}`}>
+            {roleChoices.map((item) => (
+              <option key={item.key} value={item.key}>
                 {item.label}
               </option>
             ))}
@@ -790,12 +861,17 @@ export default function EntrepriseUtilisateursTab() {
         }}
       />
 
+      <UserDetailModal user={viewing} onClose={() => setViewing(null)} />
+
       <ConfirmDangerModal
         open={Boolean(confirmCopy)}
         title={confirmCopy?.title}
         message={confirmCopy?.message}
         confirmLabel={confirmCopy?.label}
-        onCancel={() => setConfirm(null)}
+        onCancel={() => {
+          if (loginAsBusy) return;
+          setConfirm(null);
+        }}
         onConfirm={handleConfirm}
       />
 

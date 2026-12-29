@@ -27,7 +27,15 @@ export async function getCompanyRoles() {
     roles: Array.isArray(data?.roles) ? data.roles : [],
     modules: Array.isArray(data?.modules) ? data.modules : [],
     customPermissions: Array.isArray(data?.customPermissions) ? data.customPermissions : [],
+    permissionCatalog:
+      data?.permissionCatalog && typeof data.permissionCatalog === "object"
+        ? data.permissionCatalog
+        : null,
   };
+}
+
+export function savePermissionCatalog(catalog) {
+  return call("/roles/catalog", { method: "PUT", body: { catalog } });
 }
 
 export function createCustomPermission(payload) {

@@ -21,6 +21,7 @@ import {
   APPOINTMENT_RESPONSABLE,
   APPOINTMENT_SECONDARY_ADMIN,
   FUNCTION_DOMAINS,
+  appointmentLabel,
   appointmentOpensGroupView,
   defaultActionsForAppointment,
   defaultPermissionsForAppointment,
@@ -66,7 +67,7 @@ function mapAppointment(row) {
     userId: row.user_id,
     holdingId: row.holding_id,
     kind: row.kind,
-    label: APPOINTMENT_LABELS[row.kind] || row.kind,
+    label: appointmentLabel(row.kind, row.domain),
     domain: row.domain || null,
     countries,
     companyIds,
@@ -287,18 +288,59 @@ async function assertCanManageAppointment(actor, appointment, { removing = false
     );
     return;
   }
+  if (appointment.kind === APPOINTMENT_RESPONSABLE) {
+    const actorAppointment = await getAppointmentByUserId(actor.sub);
+    const director =
+      actorAppointment?.kind === APPOINTMENT_COUNTRY ||
+      actorAppointment?.kind === APPOINTMENT_REGIONAL;
+    if (!director) {
+      throw httpError(403, removing ? "Retrait non autorisé" : "Modification non autorisée");
+    }
+    const allowed = new Set((actorAppointment.countries || []).map(countryKey));
+    if (allowed.size && !(appointment.countries || []).some((country) => allowed.has(countryKey(country)))) {
+      throw httpError(403, "Ce compte est hors de votre périmètre");
+    }
+    return;
+  }
   if ((await isPdg(actor)) || (await isSecondaryAdmin(actor))) return;
-  const actorAppointment = await getAppointmentByUserId(actor.sub);
-  const director =
-    actorAppointment?.kind === APPOINTMENT_COUNTRY ||
-    actorAppointment?.kind === APPOINTMENT_REGIONAL;
-  if (!director || appointment.kind !== APPOINTMENT_RESPONSABLE) {
-    throw httpError(403, removing ? "Retrait non autorisé" : "Modification non autorisée");
+  throw httpError(403, removing ? "Retrait non autorisé" : "Modification non autorisée");
+}
+
+/**
+ * Qui peut ouvrir une session « connecté en tant que » sur un compte :
+ * le siège sur les grands postes, un directeur sur les responsables de son périmètre,
+ * l'admin d'une entreprise sur les gestionnaires de cette entreprise.
+ */
+export async function assertCanImpersonateUser(actor, targetUserId) {
+  const targetId = Number(targetUserId);
+  if (!Number.isInteger(targetId) || targetId <= 0) throw httpError(400, "Utilisateur invalide");
+  if (Number(actor.sub) === targetId) throw httpError(400, "Vous êtes déjà connecté à ce compte");
+
+  const target = await one(
+    `SELECT id, role, company_id, status FROM users WHERE id = ?`,
+    [targetId],
+  );
+  if (!target) throw httpError(404, "Utilisateur introuvable");
+  if ((target.status || "active") === "disabled") {
+    throw httpError(403, "Ce compte est suspendu");
   }
-  const allowed = new Set((actorAppointment.countries || []).map(countryKey));
-  if (allowed.size && !(appointment.countries || []).some((country) => allowed.has(countryKey(country)))) {
-    throw httpError(403, "Ce compte est hors de votre périmètre");
+
+  const appointment = await getAppointmentByUserId(targetId);
+  if (appointment) {
+    await assertCanManageAppointment(actor, appointment);
+    return target;
   }
+
+  if (!COMPANY_ADMIN_ROLES.includes(actor.role)) {
+    throw httpError(403, "Consultation non autorisée");
+  }
+  if (Number(target.company_id) !== Number(actor.companyId)) {
+    throw httpError(403, "Ce compte n'appartient pas à votre entreprise");
+  }
+  if (target.role !== COMPANY_USER && target.role !== "rh_manager") {
+    throw httpError(403, "Seuls les comptes gestionnaires peuvent être consultés");
+  }
+  return target;
 }
 
 async function deliverAppointmentCredentials(userRow, appointment, temporaryPassword) {
@@ -325,8 +367,8 @@ async function deliverAppointmentCredentials(userRow, appointment, temporaryPass
 
 /**
  * Crée le compte et sa nomination.
- * Le PDG crée les directeurs et, seul, l'admin secondaire.
- * Un directeur de pays ou régional crée un responsable dans son pays.
+ * Le PDG crée les directeurs, son assistant et, seul, l'admin secondaire.
+ * Un directeur de pays ou régional crée les responsables de son périmètre.
  */
 export async function createAppointment(actor, payload, audit = {}) {
   const kind = String(payload?.kind || "");
@@ -347,8 +389,8 @@ export async function createAppointment(actor, payload, audit = {}) {
     const director =
       actorAppointment?.kind === APPOINTMENT_COUNTRY ||
       actorAppointment?.kind === APPOINTMENT_REGIONAL;
-    if (!director && !(await isPdg(actor)) && !(await isSecondaryAdmin(actor))) {
-      throw httpError(403, "Seuls le siège et les directeurs de pays ou régionaux créent un responsable");
+    if (!director) {
+      throw httpError(403, "Seuls les directeurs de pays ou régionaux créent un responsable");
     }
   } else if (!(await isPdg(actor)) && !(await isSecondaryAdmin(actor))) {
     throw httpError(403, "Seul le siège peut créer cette nomination");

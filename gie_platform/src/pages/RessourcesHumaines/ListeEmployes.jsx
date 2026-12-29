@@ -21,6 +21,9 @@ import { buildEmployesListTableColumns } from "./employesListTableColumns";
 import authService from "../../services/authService";
 import { SUBSIDIARY_CONTEXT_EVENT } from "../../services/subsidiaryContext";
 import { canCompanyAction } from "../../constants/platformRoles";
+import { canGrantEmployeeAccess } from "../../constants/companyTypes";
+import EmployePermissionsModal from "../../components/features/ressources-humaines/EmployePermissionsModal";
+import EmployeActivityModal from "../../components/features/ressources-humaines/EmployeActivityModal";
 
 const FILTRES_STATUT = ["", "Actif", "Inactif", "En congé", "Suspendu"];
 const FILTRES_CONTRAT = ["", "CDI", "CDD", "Stage", "Intérim"];
@@ -40,6 +43,9 @@ export default function ListeEmployes() {
   const [successOpen, setSuccessOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [highlightedId, setHighlightedId] = useState(null);
+  const [permissionsEmploye, setPermissionsEmploye] = useState(null);
+  const [activityEmploye, setActivityEmploye] = useState(null);
+  const canGrant = canGrantEmployeeAccess(authService.getUser());
 
   const [quota, setQuota] = useState(null);
 
@@ -162,6 +168,8 @@ export default function ListeEmployes() {
               setDeleteOpen(true);
             }
           : null,
+        onPermissions: canGrant ? (row) => setPermissionsEmploye(row) : null,
+        onActivity: (row) => setActivityEmploye(row),
         onToggleStatus: async (row) => {
           const newStatus = row.statut === "Actif" ? "Inactif" : "Actif";
           try {
@@ -176,7 +184,7 @@ export default function ListeEmployes() {
           }
         },
       }),
-    [menuOpenId, navigate],
+    [menuOpenId, navigate, canGrant],
   );
 
   return (
@@ -359,6 +367,15 @@ export default function ListeEmployes() {
           }
         />
       </div>
+
+      <EmployePermissionsModal
+        employe={permissionsEmploye}
+        onClose={() => setPermissionsEmploye(null)}
+      />
+      <EmployeActivityModal
+        employe={activityEmploye}
+        onClose={() => setActivityEmploye(null)}
+      />
     </div>
   );
 }

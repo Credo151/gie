@@ -172,6 +172,15 @@ export function runMigrations(db) {
   `);
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS company_permission_catalog (
+      company_id INTEGER PRIMARY KEY,
+      catalog_json TEXT NOT NULL DEFAULT '{}',
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
+    );
+  `);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS platform_user_permissions (
       user_id INTEGER NOT NULL,
       module_key TEXT NOT NULL,
@@ -209,6 +218,7 @@ export function runMigrations(db) {
   ensureHeadcountBilling(db);
   ensureEmployeeCountRequestColumns(db);
   ensureEmployeeAssignmentsTable(db);
+  ensureEmployeeAdminGrantColumns(db);
   ensurePricingPlansTable(db);
   ensureFactureSnapshotColumns(db);
 
@@ -1880,6 +1890,15 @@ function backfillCompanyIds(db) {
   db.prepare(
     `UPDATE company_settings SET company_id = ? WHERE company_id IS NULL`,
   ).run(DEFAULT_COMPANY_ID);
+}
+
+function ensureEmployeeAdminGrantColumns(db) {
+  if (!hasColumn(db, "users", "employee_permissions_json")) {
+    db.exec("ALTER TABLE users ADD COLUMN employee_permissions_json TEXT");
+  }
+  if (!hasColumn(db, "users", "employee_actions_json")) {
+    db.exec("ALTER TABLE users ADD COLUMN employee_actions_json TEXT");
+  }
 }
 
 function ensureEmployeeAssignmentsTable(db) {

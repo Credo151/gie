@@ -44,13 +44,14 @@ import {
   Banknote,
   CalendarClock,
   Palette,
+  Shield,
 } from "lucide-react";
 import {
   canManageNominations,
   canOpenOrganisation,
   canShowGroupView,
 } from "./companyTypes";
-import { isCompanyAdmin } from "../utils/authRedirect";
+import { isCompanyAdmin, isEmployee } from "../utils/authRedirect";
 import { canCompanyAction } from "./platformRoles";
 import {
   filterDemoReadyMenuItems,
@@ -250,15 +251,32 @@ export const NAVIGATION_MODULES = [
     ],
   },
   {
-    id: "organisation",
-    label: "Utilisateurs et Permissions",
-    icon: UsersRound,
-    basePath: "/admin/organisation",
-    children: [
-      { to: "", label: "Utilisateurs", icon: Users },
-      { to: "?tab=roles", label: "Rôles et permissions", icon: SlidersHorizontal },
-      { to: "?tab=journal", label: "Journal d'activité", icon: ClipboardList },
-    ],
+    id: "dictionnaire-permissions",
+    label: "Dictionnaire de permission",
+    icon: Shield,
+    basePath: "/admin/dictionnaire-permissions",
+    children: null,
+  },
+  {
+    id: "gestion-roles",
+    label: "Gestion des rôles",
+    icon: SlidersHorizontal,
+    basePath: "/admin/gestion-roles",
+    children: null,
+  },
+  {
+    id: "gestion-utilisateurs",
+    label: "Gestion des Utilisateurs",
+    icon: Users,
+    basePath: "/admin/gestion-utilisateurs",
+    children: null,
+  },
+  {
+    id: "journal-activite",
+    label: "Journal d'activité",
+    icon: ClipboardList,
+    basePath: "/admin/journal-activite",
+    children: null,
   },
   {
     id: "parametres",
@@ -326,9 +344,17 @@ export function getNavigationMenuItems(user, enabledModules) {
   }));
 
   return filterDemoReadyMenuItems(
-    filterSidebarMenuItems(raw, enabledModules).filter(
-      (item) => item.id !== "organisation" || canOpenOrganisation(user),
-    ),
+    filterSidebarMenuItems(raw, enabledModules).filter((item) => {
+      if (item.id === "gestion-utilisateurs") {
+        return isCompanyAdmin(user) || canManageNominations(user);
+      }
+      if (item.id === "gestion-roles" || item.id === "dictionnaire-permissions") {
+        return isCompanyAdmin(user);
+      }
+      if (item.id === "journal-activite") return canOpenOrganisation(user);
+      if (item.id === "dashboard") return !isEmployee(user);
+      return true;
+    }),
   );
 }
 
@@ -349,14 +375,7 @@ export function getSubmenuConfig(moduleId, options = {}) {
     if (child.requireAction && !canCompanyAction(options.user, child.requireAction)) {
       return false;
     }
-    if (mod.id !== "organisation") return true;
-    if (child.to === "") {
-      return isCompanyAdmin(options.user) || canManageNominations(options.user);
-    }
-    if (child.to === "?tab=roles") {
-      return isCompanyAdmin(options.user);
-    }
-    return canOpenOrganisation(options.user);
+    return true;
   });
 
   return {

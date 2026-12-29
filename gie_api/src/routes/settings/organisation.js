@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { authenticate, requireCompanyStaff } from "../../middleware/auth.js";
+import { EMPLOYEE } from "../../constants/roles.js";
 import { COMPANY_ADMIN_ROLES } from "../../constants/roles.js";
 import {
   FUNCTION_DOMAINS,
@@ -26,6 +27,12 @@ import { auditFromRequest } from "../../utils/requestMeta.js";
 
 const router = Router();
 router.use(authenticate, requireCompanyStaff);
+router.use((req, res, next) => {
+  if (req.user?.role === EMPLOYEE) {
+    return res.status(403).json({ message: "Accès réservé à l'organisation" });
+  }
+  return next();
+});
 
 function handle(fn) {
   return async (req, res) => {
@@ -48,10 +55,14 @@ router.get(
       secondaryAdmin: await isSecondaryAdmin(req.user),
       appointment,
       kinds: APPOINTMENT_KINDS.map((kind) => ({ kind, label: APPOINTMENT_LABELS[kind] })),
-      domains: Object.entries(FUNCTION_DOMAINS).map(([id, domain]) => ({
-        id,
-        label: domain.label,
-      })),
+      domains: Object.entries(FUNCTION_DOMAINS)
+        .filter(([id]) => id !== "other")
+        .map(([id, domain]) => ({
+          id,
+          label: domain.label,
+          title: domain.title,
+          rank: domain.rank,
+        })),
       countries: holdingId
         ? (await listGroupCountries(holdingId)).filter((country) => {
             if (!appointment || (appointment.kind !== "country" && appointment.kind !== "regional")) {
@@ -86,7 +97,9 @@ router.get(
     const appointment = await getAppointmentByUserId(req.user.sub);
     const all = await listAppointments(holdingId);
     if ((await isPdg(req.user)) || (await isSecondaryAdmin(req.user))) {
-      return res.json(all);
+      // Le siège voit les grands postes qu'il nomme. Les responsables sont gérés
+      // par les directeurs de pays ou régionaux, dans leurs propres espaces.
+      return res.json(all.filter((item) => item.kind !== "responsable"));
     }
     if (appointment?.kind === "country" || appointment?.kind === "regional") {
       const countries = new Set(appointment.countries.map((country) => country.toLowerCase()));

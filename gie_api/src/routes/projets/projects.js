@@ -11,6 +11,7 @@ import {
   COMPANY_USER,
 } from "../../constants/roles.js";
 import { getCompanyUserAccess } from "../../services/companyTeamService.js";
+import { getEmployeeAdminAccess } from "../../services/employeeAccessService.js";
 import {
   listMessages,
   listThreads,
@@ -65,8 +66,11 @@ const writeProjets = [
  * lecture seule) peut lire et écrire, y compris sur un projet verrouillé.
  */
 async function chatAccess(req, res, next) {
-  if (req.user?.role !== COMPANY_USER) return next();
-  const access = await getCompanyUserAccess(req.user.sub);
+  if (req.user?.role !== COMPANY_USER && req.user?.role !== "employee") return next();
+  const access =
+    req.user.role === "employee"
+      ? req.employeeAdminAccess || (await getEmployeeAdminAccess(req.user.sub))
+      : await getCompanyUserAccess(req.user.sub);
   if ((access.permissions.projets || ACCESS_NONE) !== ACCESS_NONE) return next();
   return res.status(403).json({ message: "Votre rôle ne donne pas accès aux projets" });
 }

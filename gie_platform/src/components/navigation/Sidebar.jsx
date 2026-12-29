@@ -5,7 +5,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Home, X } from "lucide-react";
 import SidebarItem from "./SidebarItem";
 import BrandLogo from "./BrandLogo";
 import "../../styles/sidebar.css";
@@ -19,7 +19,8 @@ import {
   clearSubsidiaryContext,
   SUBSIDIARY_CONTEXT_EVENT,
 } from "../../services/subsidiaryContext";
-import { COMPANY_ADMIN_BASE, DASHBOARD_ADMIN } from "../../constants/routes";
+import { COMPANY_ADMIN_BASE, DASHBOARD_ADMIN, EMPLOYEE_BASE } from "../../constants/routes";
+import { isEmployee } from "../../utils/authRedirect";
 import { getModuleSegment } from "../../constants/sidebarModules";
 import {
   getNavigationMenuItems,
@@ -298,6 +299,14 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
           <hr className="sidebar-separator" />
 
           <nav className="sidebar-nav">
+            {isEmployee(user) ? (
+              <SidebarItem
+                icon={Home}
+                label={tr("Mon espace")}
+                isActive={false}
+                onClick={() => navigate(EMPLOYEE_BASE)}
+              />
+            ) : null}
             {menuItems.map((item) => {
               if (!itemRefs.current[item.id]) {
                 itemRefs.current[item.id] = React.createRef();

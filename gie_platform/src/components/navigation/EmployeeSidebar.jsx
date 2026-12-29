@@ -14,6 +14,10 @@ import { EMPLOYEE_MENU_ITEMS } from "../../constants/employeeMenu";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { getMyProjectsActivity } from "../../services/employeePortalService";
 import useProjectActivityBadge from "../features/projects/useProjectActivityBadge";
+import authService from "../../services/authService";
+import { NAVIGATION_MODULES } from "../../constants/navigationConfig";
+import { SIDEBAR_MODULE_KEY } from "../../constants/sidebarModules";
+import { employeeHasAdminAccess } from "../../utils/authRedirect";
 
 const ICONS = {
   accueil: Home,
@@ -36,6 +40,13 @@ export default function EmployeeSidebar({ mobileOpen = false }) {
   const location = useLocation();
   const { tr } = useLanguage();
   const projetsBadge = useProjectActivityBadge(getMyProjectsActivity);
+  const user = authService.getUser();
+  const adminModules = employeeHasAdminAccess(user)
+    ? NAVIGATION_MODULES.filter((mod) => {
+        const key = SIDEBAR_MODULE_KEY[mod.id];
+        return key && authService.getEnabledModules().includes(key);
+      })
+    : [];
 
   return (
     <aside
@@ -63,6 +74,25 @@ export default function EmployeeSidebar({ mobileOpen = false }) {
             );
           })}
         </nav>
+        {adminModules.length ? (
+          <>
+            <p className="sidebar-section-label">{tr("Administration")}</p>
+            <nav className="sidebar-nav" aria-label={tr("Modules d'administration autorisés")}>
+              {adminModules.map((mod) => (
+                <SidebarItem
+                  key={mod.id}
+                  icon={mod.icon}
+                  label={tr(mod.label)}
+                  isActive={
+                    location.pathname === mod.basePath ||
+                    location.pathname.startsWith(`${mod.basePath}/`)
+                  }
+                  onClick={() => navigate(mod.basePath)}
+                />
+              ))}
+            </nav>
+          </>
+        ) : null}
       </div>
 
       <div className="sidebar-waves" aria-hidden="true">

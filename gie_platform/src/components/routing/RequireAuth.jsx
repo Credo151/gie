@@ -2,6 +2,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { Navigate } from "react-router-dom";
 import authService from "../../services/authService";
 import {
+  employeeHasAdminAccess,
   getHomeRouteForUser,
   getUserPortal,
   mustChangePassword,
@@ -57,7 +58,9 @@ export default function RequireAuth({ portal, children }) {
   if (!userPortal) {
     return <Navigate to={authService.getLoginPath()} replace />;
   }
-  if (userPortal !== portal) {
+  const employeeOnAdmin =
+    portal === "company" && employeeHasAdminAccess(user);
+  if (userPortal !== portal && !employeeOnAdmin) {
     return <Navigate to={getHomeRouteForUser(user)} replace />;
   }
 

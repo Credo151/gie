@@ -27,6 +27,12 @@ import {
   listEmployeeAssignments,
   updateEmployeeAssignment,
 } from "../../services/employeeAssignmentService.js";
+import {
+  assertCanGrantEmployeeAccess,
+  listEmployeeActivity,
+  readEmployeePermissions,
+  saveEmployeePermissions,
+} from "../../services/employeeAccessService.js";
 
 const router = Router();
 
@@ -245,6 +251,45 @@ router.patch("/:id/assignments/:assignmentId", async (req, res) => {
         req.body || {},
       ),
     );
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.get("/:id/permissions", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    await assertCanGrantEmployeeAccess(req.user);
+    return res.json(await readEmployeePermissions(companyId, req.params.id));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.put("/:id/permissions", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    await assertCanGrantEmployeeAccess(req.user);
+    return res.json(
+      await saveEmployeePermissions(
+        companyId,
+        req.params.id,
+        req.body || {},
+        await auditFromRequest(req),
+      ),
+    );
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.get("/:id/activity", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await listEmployeeActivity(companyId, req.params.id, req.query.limit));
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
