@@ -43,8 +43,14 @@ import {
   FileCheck,
   Banknote,
   CalendarClock,
+  Palette,
 } from "lucide-react";
-import { canShowGroupView } from "./companyTypes";
+import {
+  canManageNominations,
+  canOpenOrganisation,
+  canShowGroupView,
+} from "./companyTypes";
+import { isCompanyAdmin } from "../utils/authRedirect";
 import { canCompanyAction } from "./platformRoles";
 import {
   filterDemoReadyMenuItems,
@@ -244,6 +250,17 @@ export const NAVIGATION_MODULES = [
     ],
   },
   {
+    id: "organisation",
+    label: "Organisation",
+    icon: UsersRound,
+    basePath: "/admin/organisation",
+    children: [
+      { to: "", label: "Utilisateurs", icon: Users },
+      { to: "?tab=roles", label: "Rôles et permissions", icon: SlidersHorizontal },
+      { to: "?tab=journal", label: "Journal d'activité", icon: ClipboardList },
+    ],
+  },
+  {
     id: "parametres",
     label: "Paramètres",
     icon: Settings,
@@ -265,6 +282,7 @@ export const NAVIGATION_MODULES = [
         label: "Configurations Fiscales",
         icon: Receipt,
       },
+      { to: "apparence", label: "Apparence", icon: Palette },
     ],
   },
 ];
@@ -308,7 +326,9 @@ export function getNavigationMenuItems(user, enabledModules) {
   }));
 
   return filterDemoReadyMenuItems(
-    filterSidebarMenuItems(raw, enabledModules),
+    filterSidebarMenuItems(raw, enabledModules).filter(
+      (item) => item.id !== "organisation" || canOpenOrganisation(user),
+    ),
   );
 }
 
@@ -324,11 +344,20 @@ export function getSubmenuConfig(moduleId, options = {}) {
   }
 
   const showGroup = canShowGroupView(options.user);
-  const children = mod.children.filter(
-    (child) =>
-      (!child.requireGroupView || showGroup) &&
-      (!child.requireAction || canCompanyAction(options.user, child.requireAction)),
-  );
+  const children = mod.children.filter((child) => {
+    if (!(!child.requireGroupView || showGroup)) return false;
+    if (child.requireAction && !canCompanyAction(options.user, child.requireAction)) {
+      return false;
+    }
+    if (mod.id !== "organisation") return true;
+    if (child.to === "") {
+      return isCompanyAdmin(options.user) || canManageNominations(options.user);
+    }
+    if (child.to === "?tab=roles") {
+      return isCompanyAdmin(options.user);
+    }
+    return canOpenOrganisation(options.user);
+  });
 
   return {
     basePath: mod.basePath,

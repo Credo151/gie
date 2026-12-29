@@ -80,14 +80,30 @@ export function baremeSummary(tranches = []) {
     .join(" · ");
 }
 
+const filled = (value) => value !== null && value !== undefined && String(value).trim() !== "";
+
+/** Condition d'application : « si brut > 41 667 et ≤ 83 333 ». */
+function brutConditionSummary({ brutMin, brutMax }) {
+  const bounds = [
+    filled(brutMin) && toNumber(brutMin) > 0 ? `> ${formatNumber(toNumber(brutMin))}` : "",
+    filled(brutMax) ? `≤ ${formatNumber(toNumber(brutMax))}` : "",
+  ].filter(Boolean);
+  return bounds.length ? `si brut ${bounds.join(" et ")}` : "";
+}
+
 /** Base d'une rubrique configurée : « Brut · 98,25 % · plafond 4 005 · au millier inférieur ». */
 export function rubriqueBaseSummary(rubrique) {
-  if (!rubrique || rubrique.type === "fixe") return "Montant forfaitaire";
+  if (!rubrique) return "";
+  const condition = brutConditionSummary(rubrique);
+  if (rubrique.type === "fixe") return ["Montant forfaitaire", condition].filter(Boolean).join(" · ");
   const parts = [rubrique.assiette === "brut_moins_cotisations" ? "Brut − cotisations" : "Brut"];
   const tauxAssiette = toNumber(rubrique.tauxAssiette || 100);
   if (tauxAssiette !== 100) parts.push(`${formatPercent(tauxAssiette)} de la base`);
+  if (filled(rubrique.abattementMax)) {
+    parts.push(`abattement max. ${formatNumber(toNumber(rubrique.abattementMax))}`);
+  }
   const plancher = toNumber(rubrique.plancher);
-  const hasPlafond = rubrique.plafond !== null && rubrique.plafond !== undefined && rubrique.plafond !== "";
+  const hasPlafond = filled(rubrique.plafond);
   if (plancher > 0 && hasPlafond) {
     parts.push(`de ${formatNumber(plancher)} à ${formatNumber(toNumber(rubrique.plafond))}`);
   } else if (plancher > 0) {
@@ -98,6 +114,10 @@ export function rubriqueBaseSummary(rubrique) {
   if (rubrique.arrondiBase && rubrique.arrondiBase !== "aucun") {
     parts.push(ARRONDI_BASE_LABELS[rubrique.arrondiBase]?.toLowerCase());
   }
+  if (rubrique.type === "bareme" && filled(rubrique.exonerationJusqua)) {
+    parts.push(`exonéré jusqu'à ${formatNumber(toNumber(rubrique.exonerationJusqua))}`);
+  }
+  parts.push(condition);
   return parts.filter(Boolean).join(" · ");
 }
 
@@ -142,13 +162,34 @@ const FR_GROUPE_BY_ID = {
 const lineNature = (line) => line.nature || (line.type === "bareme" ? "impot" : "cotisation");
 const positive = (value) => (toNumber(value) > 0 ? toNumber(value) : null);
 
-function resolveFrGroupe(line) {
-  if (line.groupe) return line.groupe;
-  if (FR_GROUPE_BY_ID[line.id]) return FR_GROUPE_BY_ID[line.id];
-  const nature = lineNature(line);
-  if (nature === "impot") return "Impôts et taxes sur salaire";
-  if (nature === "retenue") return "Autres retenues";
-  return "Cotisations sociales";
+const OTHER_DEDUCTIONS = "Autres retenues";
+const natureLabel = (line) => PAYSLIP_GROUPS.find((g) => g.nature === lineNature(line))?.label;
+
+/** Rubriques regroupées et ordonnées : par rubrique légale en France, par nature ailleurs. */
+function payslipGroups(lines, retenuesEmploye, variant) {
+  const groupOf = (l) => l.groupe || (variant === "fr" && FR_GROUPE_BY_ID[l.id]) || natureLabel(l);
+  const visible = lines.filter(
+    (l) => l.type === "bareme" || positive(l.montantSalarial) || positive(l.montantPatronal),
+  );
+  const ordered = variant === "fr"
+    ? visible
+    : PAYSLIP_GROUPS.flatMap(({ nature }) => visible.filter((l) => lineNature(l) === nature));
+
+  const groups = new Map();
+  ordered.forEach((l) => {
+    const label = groupOf(l);
+    groups.set(label, [...(groups.get(label) || []), l]);
+  });
+  if (retenuesEmploye.length && !groups.has(OTHER_DEDUCTIONS)) groups.set(OTHER_DEDUCTIONS, []);
+
+  const labels = [...groups.keys()];
+  const sorted = variant === "fr"
+    ? [
+        ...FR_GROUP_ORDER.filter((label) => groups.has(label)),
+        ...labels.filter((label) => !FR_GROUP_ORDER.includes(label)),
+      ]
+    : labels;
+  return sorted.map((label) => ({ label, lines: groups.get(label) }));
 }
 
 function pushCotisationLine(push, l) {
@@ -180,10 +221,10 @@ function pushCotisationLine(push, l) {
 /**
  * Lignes du bulletin.
  * @param {object} bulletin
- * @param {{ variant?: string }} [options]  variant "fr" = bulletin simplifié France
+ * @param {{ variant?: string }} [options]  « fr » = bulletin simplifié France, sinon « intl »
  */
 export function buildPayslip(bulletin, options = {}) {
-  const variant = options.variant || "ohada";
+  const variant = options.variant || "intl";
   const snapshot = bulletin?.fiscalSnapshot || {};
   const lines = Array.isArray(snapshot.cotisations) ? snapshot.cotisations : [];
   const gains = Array.isArray(snapshot.gains) ? snapshot.gains : [];
@@ -206,47 +247,13 @@ export function buildPayslip(bulletin, options = {}) {
   gainsSoumis.forEach((g) => push({ label: g.libelle, gain: toNumber(g.montant) }));
   push({ kind: "subtotal", label: "Salaire brut", gain: brut });
 
-  if (variant === "fr") {
-    const visible = lines.filter(
-      (l) => l.type === "bareme" || positive(l.montantSalarial) || positive(l.montantPatronal),
-    );
-    const byGroupe = new Map();
-    visible.forEach((l) => {
-      const g = resolveFrGroupe(l);
-      if (!byGroupe.has(g)) byGroupe.set(g, []);
-      byGroupe.get(g).push(l);
-    });
-    if (retenuesEmploye.length) {
-      const g = "Autres retenues";
-      if (!byGroupe.has(g)) byGroupe.set(g, []);
+  payslipGroups(lines, retenuesEmploye, variant).forEach((group) => {
+    push({ kind: "group", label: group.label });
+    group.lines.forEach((l) => pushCotisationLine(push, l));
+    if (group.label === OTHER_DEDUCTIONS) {
+      retenuesEmploye.forEach((r) => push({ label: r.libelle, retenue: toNumber(r.montant) }));
     }
-    const ordered = [
-      ...FR_GROUP_ORDER.filter((g) => byGroupe.has(g)),
-      ...[...byGroupe.keys()].filter((g) => !FR_GROUP_ORDER.includes(g)),
-    ];
-    ordered.forEach((label) => {
-      const groupLines = byGroupe.get(label) || [];
-      const extras = label === "Autres retenues" ? retenuesEmploye : [];
-      if (!groupLines.length && !extras.length) return;
-      push({ kind: "group", label });
-      groupLines.forEach((l) => pushCotisationLine(push, l));
-      extras.forEach((r) => push({ label: r.libelle, retenue: toNumber(r.montant) }));
-    });
-  } else {
-    PAYSLIP_GROUPS.forEach(({ nature, label }) => {
-      const groupLines = lines.filter(
-        (l) =>
-          lineNature(l) === nature &&
-          (l.type === "bareme" || positive(l.montantSalarial) || positive(l.montantPatronal)),
-      );
-      const extra = nature === "retenue" ? retenuesEmploye : [];
-      if (!groupLines.length && !extra.length) return;
-
-      push({ kind: "group", label });
-      groupLines.forEach((l) => pushCotisationLine(push, l));
-      extra.forEach((r) => push({ label: r.libelle, retenue: toNumber(r.montant) }));
-    });
-  }
+  });
 
   if (!lines.length && !retenuesEmploye.length && retenues > 0) {
     push({ label: "Retenues", retenue: retenues });
@@ -308,7 +315,7 @@ export function buildPayslip(bulletin, options = {}) {
     chargesPatronales,
     coutSalarialTotal: toNumber(bulletin?.coutSalarialTotal) || brut + chargesPatronales,
     heures: toNumber(bulletin?.heures ?? snapshot.heures) || null,
-    netImposable: toNumber(bulletin?.netImposable ?? snapshot.netImposable) || null,
+    netImposable: toNumber(bulletin?.netImposable ?? snapshot.netImposable) || netAvantImpot,
     allegements: toNumber(bulletin?.allegements ?? snapshot.allegements) || null,
   };
 }

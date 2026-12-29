@@ -527,6 +527,18 @@ export async function deleteCompanyUser(companyId, userId, audit) {
 
 /** Rôle et droits d'un gestionnaire (COMPANY_USER). Sans rôle : aucun accès. */
 export async function getCompanyUserAccess(userId) {
+  const { getAppointmentByUserId } = await import("./groupAppointmentService.js");
+  const appointment = await getAppointmentByUserId(userId);
+  if (appointment) {
+    return {
+      roleId: null,
+      roleName: appointment.label,
+      roleDescription: "",
+      permissions: appointment.permissions,
+      actions: appointment.actions,
+      appointment,
+    };
+  }
   const row = await one(
     `SELECT r.id, r.name, r.description, r.permissions_json
      FROM users u
@@ -541,5 +553,6 @@ export async function getCompanyUserAccess(userId) {
     roleDescription: row?.description ?? null,
     permissions: row ? permissions : normalizePermissions({}),
     actions: row ? actions : normalizeActions({}, {}),
+    appointment: null,
   };
 }

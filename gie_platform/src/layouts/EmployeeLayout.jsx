@@ -5,6 +5,7 @@ import Topbar from "../components/navigation/Topbar";
 import { EMPLOYEE_MENU_ITEMS } from "../constants/employeeMenu";
 import { setDocumentTitle } from "../utils/documentTitle";
 import { useLanguage } from "../i18n/LanguageContext";
+import { useCompanyAppearance } from "../hooks/useCompanyAppearance";
 import "../styles/dashboard.css";
 import "../styles/sidebar.css";
 import "../styles/topbar.css";
@@ -30,6 +31,8 @@ export default function EmployeeLayout() {
     () => tr(pageLabelFromPath(location.pathname)),
     [location.pathname, tr],
   );
+
+  useCompanyAppearance();
 
   useEffect(() => {
     setDocumentTitle(pageLabel);

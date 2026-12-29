@@ -10,7 +10,11 @@
  *  - un mode de calcul : « taux » (parts salarié / employeur en %), « bareme »
  *    (progressif par tranches, à la charge du salarié) ou « fixe » (montants fixes) ;
  *  - une base : le brut, ou le brut diminué des cotisations sociales salariales,
- *    limitée à la tranche [plancher, plafond], prise à `tauxAssiette` % puis arrondie.
+ *    limitée à la tranche [plancher, plafond], prise à `tauxAssiette` % puis arrondie
+ *    (`abattementMax` plafonne la part de la base ainsi écartée) ;
+ *  - des conditions facultatives : `brutMin` / `brutMax` (rubrique due seulement si
+ *    brutMin < brut ≤ brutMax) et, pour un barème, `exonerationJusqua` (aucun impôt
+ *    jusqu'à cette base, puis impôt limité à ce qui la dépasse).
  *
  * Brut = salaire de base + primes et indemnités soumises. Les indemnités non soumises
  * et les retenues propres au salarié (avances…) s'ajoutent / se retirent après.
@@ -103,6 +107,12 @@ export function normalizeCotisations(raw) {
         ? 100
         : parsePercent(item.tauxAssiette, `${nom} (base retenue)`);
     if (tauxAssiette === 0) throw httpError(400, `${nom} : la base retenue ne peut pas être 0 %`);
+    const abattementMax = parseAmount(item?.abattementMax, `${nom} (abattement maximal)`, { optional: true });
+    const brutMin = parseAmount(item?.brutMin, `${nom} (brut minimum)`, { optional: true });
+    const brutMax = parseAmount(item?.brutMax, `${nom} (brut maximum)`, { optional: true });
+    if (brutMax !== null && brutMax <= (brutMin ?? 0)) {
+      throw httpError(400, `${nom} : le brut maximum doit être supérieur au brut minimum`);
+    }
 
     const groupe = String(item?.groupe || "").trim().slice(0, 80) || null;
     const common = {
@@ -113,8 +123,11 @@ export function normalizeCotisations(raw) {
       groupe,
       assiette: ASSIETTES.includes(item?.assiette) ? item.assiette : "brut",
       tauxAssiette,
+      abattementMax,
       plancher,
       plafond,
+      brutMin,
+      brutMax,
       arrondiBase: Object.hasOwn(ARRONDIS_BASE, item?.arrondiBase ?? "") ? item.arrondiBase : "aucun",
       statut: item?.statut === "Inactif" ? "Inactif" : "Actif",
     };
@@ -132,7 +145,11 @@ export function normalizeCotisations(raw) {
         montantPatronal: parseAmount(item?.montantPatronal, `${nom} (montant employeur)`),
       };
     }
-    return { ...common, tranches: normalizeTranches(item?.tranches, nom) };
+    return {
+      ...common,
+      exonerationJusqua: parseAmount(item?.exonerationJusqua, `${nom} (exonération)`, { optional: true }),
+      tranches: normalizeTranches(item?.tranches, nom),
+    };
   });
 }
 
@@ -172,12 +189,26 @@ function applyBareme(base, tranches, round) {
 
 function rubriqueBase(rubrique, assietteValue, round) {
   const portion = Math.max(0, Math.min(assietteValue, rubrique.plafond ?? Infinity) - (rubrique.plancher ?? 0));
-  const base = (portion * (rubrique.tauxAssiette ?? 100)) / 100;
+  const base = Math.max(
+    (portion * (rubrique.tauxAssiette ?? 100)) / 100,
+    portion - (rubrique.abattementMax ?? Infinity),
+  );
   const step = ARRONDIS_BASE[rubrique.arrondiBase] || 0;
   return step ? Math.floor(base / step) * step : round(base);
 }
 
-function computeLine(rubrique, assietteValue, round) {
+/** Exonération totale jusqu'au seuil, puis impôt plafonné à la part de base qui le dépasse. */
+function applyExoneration(result, base, seuil, round) {
+  if (seuil === null || seuil === undefined) return result;
+  const max = round(Math.max(0, base - seuil));
+  if (result.montant <= max) return result;
+  return { montant: max, detail: [] };
+}
+
+const isDue = (rubrique, brut) =>
+  brut > (rubrique.brutMin ?? -Infinity) && brut <= (rubrique.brutMax ?? Infinity);
+
+function computeLine(rubrique, assietteValue, round, brut) {
   const line = {
     id: rubrique.id,
     nom: rubrique.nom,
@@ -186,6 +217,17 @@ function computeLine(rubrique, assietteValue, round) {
     groupe: rubrique.groupe || null,
     assiette: rubrique.assiette || "brut",
   };
+  if (!isDue(rubrique, brut)) {
+    return {
+      ...line,
+      ...(line.type === "bareme" ? { tranches: [] } : {}),
+      base: null,
+      partSalariale: null,
+      partPatronale: null,
+      montantSalarial: 0,
+      montantPatronal: 0,
+    };
+  }
   if (line.type === "fixe") {
     return {
       ...line,
@@ -198,7 +240,12 @@ function computeLine(rubrique, assietteValue, round) {
   }
   const base = rubriqueBase(rubrique, assietteValue, round);
   if (line.type === "bareme") {
-    const { montant, detail } = applyBareme(base, rubrique.tranches || [], round);
+    const { montant, detail } = applyExoneration(
+      applyBareme(base, rubrique.tranches || [], round),
+      base,
+      rubrique.exonerationJusqua,
+      round,
+    );
     return {
       ...line,
       base,
@@ -243,14 +290,14 @@ export function computePayroll(input, cotisations = [], options = {}) {
   const active = cotisations.filter((c) => c.statut !== "Inactif");
   const computed = new Map();
   for (const rubrique of active) {
-    if (rubrique.assiette !== "brut_moins_cotisations") computed.set(rubrique, computeLine(rubrique, brut, round));
+    if (rubrique.assiette !== "brut_moins_cotisations") computed.set(rubrique, computeLine(rubrique, brut, round, brut));
   }
   const cotisationsSociales = [...computed.values()]
     .filter((l) => l.nature === "cotisation")
     .reduce((total, l) => total + l.montantSalarial, 0);
   for (const rubrique of active) {
     if (!computed.has(rubrique)) {
-      computed.set(rubrique, computeLine(rubrique, Math.max(0, brut - cotisationsSociales), round));
+      computed.set(rubrique, computeLine(rubrique, Math.max(0, brut - cotisationsSociales), round, brut));
     }
   }
   const lines = active.map((rubrique) => computed.get(rubrique));

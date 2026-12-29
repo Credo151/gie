@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { computePayroll, normalizeCotisations } from "../src/domain/payroll.js";
-import { findFiscalPreset } from "../src/constants/fiscalPresets.js";
+import { FISCAL_PRESETS, findFiscalPreset } from "../src/constants/fiscalPresets.js";
 
 const preset = (country) => normalizeCotisations(findFiscalPreset(country).cotisations);
 const byName = (payroll) => Object.fromEntries(payroll.lines.map((l) => [l.nom, [l.montantSalarial, l.montantPatronal]]));
@@ -60,6 +60,113 @@ test("France : 2 500 € → 20,84 % de cotisations salariales, CSG sur 98,25 %,
   const cadre = byName(computePayroll(5000, preset("France"), { decimales: 2 }));
   assert.deepEqual(cadre["Sécurité sociale – Vieillesse plafonnée"], [276.35, 342.43], "plafond 4 005 €");
   assert.deepEqual(cadre["Retraite complémentaire T2"], [85.97, 128.85], "tranche 4 005 → 32 040 €");
+});
+
+const calc = (country, brut) => {
+  const { arrondi } = findFiscalPreset(country);
+  return computePayroll(brut, preset(country), { decimales: arrondi === "2decimales" ? 2 : 0 });
+};
+
+test("Ghana : 5 000 GHS → SSNIT 275, PAYE 785,75 ; plafond SSNIT", () => {
+  const p = calc("Ghana", 5000);
+  assert.deepEqual(byName(p), { "SSNIT (Tier 1 et Tier 2)": [275, 650], PAYE: [785.75, 0] });
+  assert.equal(p.netAPayer, 3939.25);
+  assert.deepEqual(byName(calc("Ghana", 100000))["SSNIT (Tier 1 et Tier 2)"], [3795, 8970]);
+});
+
+test("Kenya : cotisations déduites du PAYE, plafond NSSF, NITA à la charge de l'employeur", () => {
+  const lines = byName(calc("Kenya", 100000));
+  assert.deepEqual(lines.NSSF, [6000, 6000]);
+  assert.deepEqual(lines["SHIF – Assurance maladie"], [2750, 0]);
+  assert.deepEqual(lines["Affordable Housing Levy"], [1500, 1500]);
+  assert.deepEqual(lines["NITA – Formation"], [0, 50]);
+  // 89 750 : 10 % × 24 000 + 25 % × 8 333 + 30 % × 57 417 − abattement 2 400
+  assert.deepEqual(lines.PAYE, [19308.35, 0]);
+  assert.deepEqual(byName(calc("Kenya", 200000)).NSSF, [6480, 6480]);
+});
+
+test("Zambie : PAYE sur le brut, NAPSA plafonnée", () => {
+  const lines = byName(calc("Zambie", 10000));
+  assert.deepEqual(lines["NAPSA – Pension"], [500, 500]);
+  assert.deepEqual(lines.PAYE, [1326, 0]);
+  assert.deepEqual(lines["Skills Development Levy"], [0, 50]);
+  assert.deepEqual(byName(calc("Zambie", 50000))["NAPSA – Pension"], [1861.8, 1861.8]);
+});
+
+test("Inde : ESI jusqu'à 21 000 de brut, exonération 87A puis lissage", () => {
+  const bas = byName(calc("Inde", 20000));
+  assert.deepEqual(bas["EPF – Fonds de prévoyance"], [2400, 734]);
+  assert.deepEqual(bas["ESI – Assurance maladie"], [150, 650]);
+  assert.deepEqual(byName(calc("Inde", 21001))["ESI – Assurance maladie"], [0, 0]);
+  const tds = (brut) => byName(calc("Inde", brut))["Impôt sur le revenu (TDS)"][0];
+  assert.equal(tds(106250), 0, "12 lakh imposables par an : aucun impôt");
+  assert.equal(tds(107250), 1000, "impôt limité au dépassement");
+  // 18 lakh imposables par an : (20 000 + 40 000 + 60 000 + 40 000) × 1,04 / 12
+  assert.equal(tds(156250), 13867);
+});
+
+test("Canada (Québec) : exemption et plafonds RRQ, RQAP, AE ; pas d'impôt sous les montants de base", () => {
+  const lines = byName(calc("Canada", 5000));
+  assert.deepEqual(lines.RRQ, [296.62, 296.62]);
+  assert.deepEqual(lines["RRQ supplémentaire 2"], [0, 0]);
+  assert.deepEqual(lines["Assurance-emploi (AE)"], [65, 91]);
+  assert.deepEqual(lines.RQAP, [21.5, 30.1]);
+  assert.ok(lines["Impôt du Québec"][0] > 0 && lines["Impôt fédéral"][0] > 0);
+  const haut = byName(calc("Canada", 10000));
+  assert.deepEqual(haut.RRQ, [373.28, 373.28], "salaire admissible plafonné");
+  assert.deepEqual(haut["RRQ supplémentaire 2"], [34.67, 34.67]);
+  const bas = byName(calc("Canada", 1400));
+  assert.deepEqual([bas["Impôt du Québec"], bas["Impôt fédéral"]], [[0, 0], [0, 0]]);
+});
+
+test("RDC : IRPP sur le net de CNSS au millier inférieur, plafonné à 30 % du revenu", () => {
+  const lines = byName(calc("RDC", 1000000));
+  assert.deepEqual(lines["CNSS – Pensions"], [50000, 50000]);
+  assert.deepEqual(lines.IRPP, [4860 + 118200, 0]);
+  const haut = calc("RDC", 20000000).lines.find((l) => l.nom === "IRPP");
+  assert.equal(haut.montantSalarial, haut.base * 0.3);
+});
+
+test("Togo : abattement de 28 % plafonné ; 1 000 000 F → IRPP 56 750", () => {
+  const lines = byName(calc("Togo", 1000000));
+  assert.deepEqual(lines.CNSS, [40000, 175000]);
+  assert.deepEqual(lines["AMU – Assurance maladie"], [50000, 50000]);
+  assert.deepEqual(lines.IRPP, [56750, 0]);
+});
+
+test("République centrafricaine : CNSS plafonnée, IRPP après abattement de 30 %", () => {
+  const lines = byName(calc("République centrafricaine", 300000));
+  assert.deepEqual(lines["CNSS – Pensions"], [9000, 12000]);
+  assert.deepEqual(lines.IRPP, [18235, 0]);
+  assert.deepEqual(lines["CDS (part patronale)"], [0, 30000]);
+  assert.deepEqual(byName(calc("RCA", 900000))["CNSS – Pensions"], [18000, 24000]);
+});
+
+test("Guinée-Bissau : exemples officiels 200 000 et 250 000 F", () => {
+  const visible = (brut) =>
+    calc("Guinée-Bissau", brut).lines.filter((l) => l.montantSalarial > 0).map((l) => [l.nom, l.montantSalarial]);
+  assert.deepEqual(visible(200000), [
+    ["INSS", 16000],
+    ["Imposto Profissional", 12250],
+    ["Imposto de Selo", 600],
+    ["Imposto de Democracia", 2000],
+  ]);
+  assert.deepEqual(visible(250000), [
+    ["INSS", 20000],
+    ["Imposto Profissional", 17083],
+    ["Imposto de Selo", 750],
+    ["Imposto de Democracia", 4000],
+  ]);
+});
+
+test("modèles : tous valides, identifiants uniques, une seule taxe par défaut", () => {
+  for (const { country, cotisations, taxes } of FISCAL_PRESETS) {
+    const rubriques = normalizeCotisations(cotisations);
+    assert.equal(new Set(rubriques.map((r) => r.id)).size, rubriques.length, country);
+    assert.equal(taxes.filter((t) => t.defaut === "Oui").length, 1, country);
+    assert.ok(computePayroll(500000, rubriques).netAPayer > 0, country);
+    assert.deepEqual(normalizeCotisations(rubriques), rubriques, `${country} : réenregistrement sans perte`);
+  }
 });
 
 test("éléments du salarié : primes soumises dans le brut, indemnités non soumises et retenues après le net", () => {
@@ -134,6 +241,7 @@ test("validation : pourcentages, plafonds, tranches ; anciennes cotisations relu
   assert.throws(() => normalizeCotisations([{ nom: "ITS", type: "bareme", tranches: [] }]), /au moins une tranche/);
   assert.throws(() => normalizeCotisations([{ nom: "T2", plancher: 4005, plafond: 4000 }]), /supérieur au plancher/);
   assert.throws(() => normalizeCotisations([{ nom: "X", type: "fixe", montantSalarial: -5 }]), /montant positif/);
+  assert.throws(() => normalizeCotisations([{ nom: "ESI", brutMin: 100, brutMax: 50 }]), /supérieur au brut minimum/);
   assert.throws(
     () =>
       normalizeCotisations([
@@ -161,6 +269,10 @@ test("modèles par pays : recherche sans accents ni casse ; pays inconnu → auc
   assert.equal(findFiscalPreset("benin")?.country, "Bénin");
   assert.equal(findFiscalPreset(" BÉNIN ")?.country, "Bénin");
   assert.equal(findFiscalPreset("cote d’ivoire")?.country, "Côte d'Ivoire");
+  assert.equal(findFiscalPreset("RD Congo")?.country, "République démocratique du Congo");
+  assert.equal(findFiscalPreset("Centrafrique")?.country, "République centrafricaine");
+  assert.equal(findFiscalPreset("bj")?.country, "Bénin");
+  assert.equal(findFiscalPreset("Congo"), null);
   assert.equal(findFiscalPreset("Pays inconnu"), null);
   assert.equal(findFiscalPreset(""), null);
 });

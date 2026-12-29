@@ -37,6 +37,7 @@ function toDraft(initial) {
     nom: initial?.nom || "",
     nature: initial?.nature || (type === "bareme" ? "impot" : "cotisation"),
     type,
+    groupe: initial?.groupe || null,
     partSalariale: text(initial?.partSalariale),
     partPatronale: text(initial?.partPatronale),
     montantSalarial: text(initial?.montantSalarial),
@@ -46,6 +47,10 @@ function toDraft(initial) {
     plancher: text(initial?.plancher),
     plafond: text(initial?.plafond),
     arrondiBase: initial?.arrondiBase || "aucun",
+    abattementMax: text(initial?.abattementMax),
+    exonerationJusqua: text(initial?.exonerationJusqua),
+    brutMin: text(initial?.brutMin),
+    brutMax: text(initial?.brutMax),
     tranches:
       type === "bareme" && initial?.tranches?.length
         ? initial.tranches.map((t, i, all) => ({
@@ -68,11 +73,16 @@ function toRubrique(draft) {
     nom: draft.nom,
     nature: draft.nature,
     type: draft.type,
+    groupe: draft.groupe,
     assiette: draft.assiette,
     tauxAssiette: draft.tauxAssiette,
     plancher: draft.plancher,
     plafond: draft.plafond,
     arrondiBase: draft.arrondiBase,
+    abattementMax: draft.abattementMax,
+    exonerationJusqua: draft.exonerationJusqua,
+    brutMin: draft.brutMin,
+    brutMax: draft.brutMax,
     statut: draft.statut,
     partSalariale: draft.partSalariale,
     partPatronale: draft.partPatronale,
@@ -300,6 +310,26 @@ export default function CotisationModal({ open, title, initial, onClose, onSave 
                     ))}
                   </select>
                 </label>
+                <label className="product-edit-field">
+                  <span>Abattement maximal (optionnel)</span>
+                  <input
+                    inputMode="decimal"
+                    value={draft.abattementMax}
+                    onChange={(e) => setField("abattementMax", e.target.value)}
+                    placeholder="Aucun"
+                  />
+                </label>
+                {draft.type === "bareme" ? (
+                  <label className="product-edit-field">
+                    <span>Exonéré jusqu&apos;à (optionnel)</span>
+                    <input
+                      inputMode="decimal"
+                      value={draft.exonerationJusqua}
+                      onChange={(e) => setField("exonerationJusqua", e.target.value)}
+                      placeholder="Aucun"
+                    />
+                  </label>
+                ) : null}
               </div>
               <p className="fiscal-field-hint">
                 Seule la partie de la base comprise entre le plancher et le plafond est prise (ex. plafond
@@ -307,6 +337,33 @@ export default function CotisationModal({ open, title, initial, onClose, onSave 
               </p>
             </fieldset>
           ) : null}
+
+          <fieldset className="fiscal-base-fieldset product-edit-field--full">
+            <legend>Salaires concernés</legend>
+            <div className="fiscal-base-grid">
+              <label className="product-edit-field">
+                <span>Brut supérieur à (optionnel)</span>
+                <input
+                  inputMode="decimal"
+                  value={draft.brutMin}
+                  onChange={(e) => setField("brutMin", e.target.value)}
+                  placeholder="Tous"
+                />
+              </label>
+              <label className="product-edit-field">
+                <span>Brut jusqu&apos;à (optionnel)</span>
+                <input
+                  inputMode="decimal"
+                  value={draft.brutMax}
+                  onChange={(e) => setField("brutMax", e.target.value)}
+                  placeholder="Tous"
+                />
+              </label>
+            </div>
+            <p className="fiscal-field-hint">
+              Hors de ces bornes, la rubrique n&apos;est pas appliquée (ex. ESI en Inde : brut jusqu&apos;à 21 000).
+            </p>
+          </fieldset>
 
           {draft.type === "bareme" ? (
             <div className="product-edit-field product-edit-field--full">

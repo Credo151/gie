@@ -29,6 +29,14 @@ function congeRange(conge) {
   return "";
 }
 
+export async function notifyAssignmentCreated(companyId, employeId, { kindLabel, title }) {
+  await notifyEmployeeUsers(companyId, employeId, {
+    title: `${kindLabel} assignée`,
+    body: title,
+    href: "/mon-espace/missions",
+  });
+}
+
 async function notifyEmployeeUsers(companyId, employeId, { title, body, href }) {
   const users = await many(
     `SELECT id FROM users

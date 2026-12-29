@@ -1,43 +1,42 @@
 import {
   DEFAULT_BULLETIN_TEMPLATE_ID,
   getBulletinTemplateById,
-  getDefaultBulletinTemplateIdForPays,
+  getCountryBulletinTemplateId,
   isValidBulletinTemplateId,
 } from "./definitions";
 
 /**
  * Résout le modèle de fiche :
- * 1. override explicite (config filiale / snapshot bulletin)
- * 2. sinon template du pays
- * 3. sinon OHADA générique
+ * 1. modèle dédié au pays (jamais les champs d'un autre pays)
+ * 2. sinon modèle explicite (config filiale / snapshot bulletin)
+ * 3. sinon modèle générique
  *
  * @param {{ bulletinTemplateId?: string, pays?: string } | null | undefined} source
  */
 export function resolveBulletinTemplateId(source) {
-  const override = source?.bulletinTemplateId;
-  if (isValidBulletinTemplateId(override)) return override;
-  return getDefaultBulletinTemplateIdForPays(source?.pays);
+  const byCountry = getCountryBulletinTemplateId(source?.pays);
+  if (byCountry) return byCountry;
+  const explicit = source?.bulletinTemplateId;
+  return isValidBulletinTemplateId(explicit) ? explicit : DEFAULT_BULLETIN_TEMPLATE_ID;
 }
 
 /**
  * @param {{
  *   bulletin?: object,
  *   fiscalConfig?: object,
+ *   entreprise?: object | null,
  * } | null | undefined} opts
  */
 export function resolveBulletinTemplate(opts = {}) {
   const bulletin = opts.bulletin || {};
-  const fiscal = opts.fiscalConfig || {};
-  const general = fiscal.general || {};
+  const general = opts.fiscalConfig?.general || {};
   const snapshot = bulletin.fiscalSnapshot || {};
 
-  const id = resolveBulletinTemplateId({
-    bulletinTemplateId:
-      bulletin.bulletinTemplateId ||
-      snapshot.bulletinTemplateId ||
-      general.bulletinTemplateId,
-    pays: snapshot.pays || general.pays || bulletin.pays,
-  });
-
-  return getBulletinTemplateById(id || DEFAULT_BULLETIN_TEMPLATE_ID);
+  return getBulletinTemplateById(
+    resolveBulletinTemplateId({
+      bulletinTemplateId:
+        bulletin.bulletinTemplateId || snapshot.bulletinTemplateId || general.bulletinTemplateId,
+      pays: snapshot.pays || general.pays || bulletin.pays || opts.entreprise?.country,
+    }),
+  );
 }

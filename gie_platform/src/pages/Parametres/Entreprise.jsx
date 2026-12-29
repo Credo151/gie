@@ -7,13 +7,12 @@ import EntrepriseLocalisationTab from "./entreprise/EntrepriseLocalisationTab";
 import EntrepriseCongesTab from "./entreprise/EntrepriseCongesTab";
 import EntrepriseQuitusTab from "./entreprise/EntrepriseQuitusTab";
 import ModulesGieDemande from "./entreprise/ModulesGieDemande";
-import EntrepriseUtilisateursTab from "./entreprise/EntrepriseUtilisateursTab";
-import EntrepriseRolesTab from "./entreprise/EntrepriseRolesTab";
+import { Navigate } from "react-router-dom";
 import authService from "../../services/authService";
 import { isCompanyAdmin } from "../../utils/authRedirect";
 import "../../styles/parametres-entreprise.css";
 
-const ADMIN_ONLY_TABS = new Set(["modules", "quitus", "utilisateurs", "roles"]);
+const ADMIN_ONLY_TABS = new Set(["modules", "quitus"]);
 
 function resolveInitialTab(tabParam, canManageTeam) {
   if (!tabParam) return "info";
@@ -34,6 +33,11 @@ export default function Entreprise() {
     const fromQuery = resolveInitialTab(searchParams.get("tab"), canManageTeam);
     setActiveTab(fromQuery);
   }, [searchParams, canManageTeam]);
+
+  const legacyTab = searchParams.get("tab");
+  if (legacyTab === "utilisateurs" || legacyTab === "roles") {
+    return <Navigate to={`/admin/organisation?tab=${legacyTab}`} replace />;
+  }
 
   const selectTab = (tabId) => {
     setActiveTab(tabId);
@@ -84,8 +88,6 @@ export default function Entreprise() {
         {activeTab === "conges" && <EntrepriseCongesTab />}
         {canManageTeam && activeTab === "modules" && <ModulesGieDemande />}
         {canManageTeam && activeTab === "quitus" && <EntrepriseQuitusTab />}
-        {canManageTeam && activeTab === "utilisateurs" && <EntrepriseUtilisateursTab />}
-        {canManageTeam && activeTab === "roles" && <EntrepriseRolesTab />}
       </div>
     </div>
   );

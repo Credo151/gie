@@ -261,125 +261,6 @@
   }
 }
 
-@media (max-width: 760px) {
-  .rh-bulletin-preview-modal--payslip.products-modal {
-    width: min(100vw - 16px, 100%);
-    max-height: calc(100dvh - 16px);
-    display: flex;
-    flex-direction: column;
-    margin: auto;
-  }
-
-  .rh-payslip-modal__header {
-    padding: 14px 16px;
-    flex-shrink: 0;
-  }
-
-  .rh-payslip-modal__title {
-    font-size: 18px;
-  }
-
-  .rh-payslip-modal__body {
-    padding: 0 0 8px;
-    overflow: auto;
-    -webkit-overflow-scrolling: touch;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
-  .rh-payslip-modal__actions {
-    flex-shrink: 0;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  }
-
-  .rh-payslip-action {
-    flex: 1 1 140px;
-    min-width: 0;
-    min-height: 44px;
-    font-size: 15px;
-    padding: 10px 14px;
-  }
-
-  .rh-payslip-doc--fr-simple {
-    border-width: 2px;
-  }
-
-  .rh-payslip-fr__top {
-    grid-template-columns: 1fr;
-    padding: 12px 12px 4px;
-    gap: 10px;
-  }
-
-  .rh-payslip-fr__title {
-    font-size: 16px;
-  }
-
-  .rh-payslip-fr__title-block {
-    text-align: left;
-  }
-
-  .rh-payslip-fr__employee-box {
-    display: block;
-    min-width: 0;
-  }
-
-  .rh-payslip-fr__meta {
-    grid-template-columns: 1fr;
-    margin: 4px 12px 10px;
-    gap: 2px;
-  }
-
-  .rh-payslip-grid-wrap,
-  .rh-payslip-grid-wrap--fr,
-  .rh-payslip-fr__cumul-wrap {
-    margin-left: 8px;
-    margin-right: 8px;
-  }
-
-  .rh-payslip-doc__head {
-    padding: 14px 16px 12px;
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .rh-payslip-doc__doc-title {
-    text-align: left;
-    align-items: flex-start;
-  }
-
-  .rh-payslip-doc__title {
-    font-size: 18px;
-  }
-
-  .rh-payslip-doc__infos {
-    margin: 12px;
-    padding: 0;
-    grid-template-columns: 1fr;
-  }
-
-  .rh-payslip-summary {
-    margin: 12px;
-    gap: 12px;
-    grid-template-columns: 1fr;
-  }
-
-  .rh-payslip-doc__footer {
-    margin: 12px;
-  }
-}
-
-@media (max-width: 480px) {
-  .rh-bulletin-preview-modal--payslip.products-modal {
-    width: 100vw;
-    max-width: 100vw;
-    max-height: 100dvh;
-    min-height: 100dvh;
-    border-radius: 0;
-  }
-}
-
 .rh-payslip-modal__header {
   display: flex;
   align-items: center;
@@ -418,181 +299,116 @@
   overflow: auto;
 }
 
-/* Document */
+.rh-payslip-modal__notice {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #334155;
+}
+
+/* Document : même mise en page pour tous les pays, couleurs réglables (Paramètres › Apparence) */
 .rh-payslip-doc {
   background: #fff;
-  border: 1px solid #d6d3d1;
+  border: 1px solid var(--doc-primary);
+  border-top-width: 3px;
   border-radius: 4px;
   overflow: hidden;
   box-shadow: none;
-}
-
-.rh-payslip-doc--fr {
-  border-color: #bfdbfe;
-}
-
-.rh-payslip-doc--cd {
-  border-color: #a7f3d0;
-}
-
-.rh-payslip-doc--ohada {
-  border-top: 3px solid #b45309;
-}
-
-.rh-payslip-doc--fr {
-  border-top: 3px solid #1e40af;
-}
-
-.rh-payslip-doc--cd {
-  border-top: 3px solid #047857;
-}
-
-/* En-tête pro : employeur à gauche, titre document à droite */
-.rh-payslip-doc__head {
-  display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  gap: 16px 24px;
-  align-items: start;
-  padding: 20px 24px 16px;
-  border-bottom: 1px solid #e7e5e4;
-  background: #fff;
-}
-
-.rh-payslip-doc__employer {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  min-width: 0;
-}
-
-.rh-payslip-doc__employer-text {
-  min-width: 0;
-}
-
-.rh-payslip-doc__employer-name {
-  margin: 0 0 4px;
   font-family: var(--Typo, "DM Sans"), sans-serif;
-  font-size: 16px;
+  color: #1f2937;
+}
+
+.rh-payslip-doc__top {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 16px 24px;
+  padding: 18px 22px 8px;
+  font-size: 12px;
+}
+
+.rh-payslip-doc__employer p {
+  margin: 0 0 2px;
+  line-height: 1.35;
+}
+
+.rh-payslip-doc__employer .rh-payslip-doc__employer-name {
+  margin-bottom: 4px;
+  font-size: 15px;
   font-weight: 800;
   color: #0f172a;
-  line-height: 1.25;
 }
 
-.rh-payslip-doc__employer-meta {
-  margin: 0;
-  font-family: var(--Typo, "DM Sans"), sans-serif;
-  font-size: 12px;
-  line-height: 1.4;
-  color: #64748b;
-}
-
-.rh-payslip-doc__doc-title {
+.rh-payslip-doc__employer .rh-payslip-doc__ids {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: #475569;
+}
+
+.rh-payslip-doc__title-block {
   text-align: right;
-  gap: 4px;
 }
 
 .rh-payslip-doc__title {
   margin: 0;
-  font-family: var(--Typo, "DM Sans"), sans-serif;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: #0f172a;
-  line-height: 1.2;
-}
-
-.rh-payslip-doc--ohada .rh-payslip-doc__title {
-  color: #92400e;
-}
-
-.rh-payslip-doc--cd .rh-payslip-doc__title {
-  color: #065f46;
+  color: var(--doc-primary);
 }
 
 .rh-payslip-doc__periode {
-  margin: 0;
+  margin: 4px 0 10px;
   font-size: 13px;
-  font-weight: 600;
-  color: #475569;
-}
-
-.rh-payslip-doc__infos {
-  margin: 16px 24px 18px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 16px;
-  font-family: var(--Typo, "DM Sans"), sans-serif;
-  font-size: 13px;
-  color: #1f2937;
-}
-
-.rh-payslip-info-col {
-  padding: 14px 16px;
-  border: 1px solid #e7e5e4;
-  border-radius: 4px;
-  background: #fafaf9;
-}
-
-.rh-payslip-info-col__heading {
-  margin: 0 0 10px;
-  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #78716c;
+  color: #334155;
 }
 
-.rh-payslip-info-row {
-  display: grid;
-  grid-template-columns: minmax(7.5rem, 38%) 1fr;
-  gap: 8px 12px;
-  align-items: baseline;
-  margin: 0 0 7px;
+.rh-payslip-doc__employee-box {
+  display: inline-block;
+  min-width: 220px;
+  max-width: 100%;
+  padding: 10px 12px;
+  background: var(--doc-soft);
+  text-align: left;
+  border-radius: 4px;
+}
+
+.rh-payslip-doc__employee-box p {
+  margin: 0;
   line-height: 1.35;
 }
 
-.rh-payslip-info-row:last-child {
-  margin-bottom: 0;
+.rh-payslip-doc__employee-box .rh-payslip-doc__employee-name {
+  margin-bottom: 4px;
+  font-weight: 800;
 }
 
-.rh-payslip-info-row__label {
-  font-size: 11px;
-  font-weight: 650;
-  color: #78716c;
+.rh-payslip-doc__meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 16px;
+  margin: 4px 22px 12px;
+  font-size: 12px;
 }
 
-.rh-payslip-info-row__value {
-  font-size: 13px;
-  font-weight: 600;
-  color: #0f172a;
-  word-break: break-word;
+.rh-payslip-doc__meta p {
+  margin: 0;
 }
 
-@media (max-width: 760px) {
-  .rh-payslip-doc__head {
-    grid-template-columns: 1fr;
-  }
-
-  .rh-payslip-doc__doc-title {
-    align-items: flex-start;
-    text-align: left;
-  }
-
-  .rh-payslip-doc__infos {
-    grid-template-columns: 1fr;
-  }
-
-  .rh-payslip-info-row {
-    grid-template-columns: minmax(6.5rem, 40%) 1fr;
-  }
+.rh-payslip-doc__meta strong {
+  margin-right: 6px;
+  font-weight: 700;
 }
 
-/* Tableau du bulletin : Désignation | Base | Taux | Gain | Retenue | Taux | Montant patronal */
+/* Tableau : Éléments | Base | Taux | À déduire | À payer | Taux | Montant patronal */
 .rh-payslip-grid-wrap {
-  margin: 0 26px;
+  margin: 0 16px;
   overflow-x: auto;
   border: 1px solid rgba(31, 41, 55, 0.35);
 }
@@ -601,9 +417,7 @@
   width: 100%;
   min-width: 760px;
   border-collapse: collapse;
-  font-family: var(--Typo, "DM Sans"), sans-serif;
   font-size: 13px;
-  color: #1f2937;
   font-variant-numeric: tabular-nums;
 }
 
@@ -621,22 +435,13 @@
 }
 
 .rh-payslip-grid thead th {
-  background: #f5f5f4;
+  background: var(--doc-primary);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
   font-size: 11px;
   font-weight: 700;
   text-align: center;
-  color: #44403c;
-  border-bottom: 1px solid #d6d3d1;
-}
-
-.rh-payslip-doc--ohada .rh-payslip-grid thead th {
-  background: #fffbeb;
-  color: #92400e;
-}
-
-.rh-payslip-doc--cd .rh-payslip-grid thead th {
-  background: #ecfdf5;
-  color: #065f46;
 }
 
 .rh-payslip-grid .rh-payslip-grid__label {
@@ -654,9 +459,8 @@
   text-align: left;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #b76514;
+  color: var(--doc-primary);
+  background: #f8fafc;
 }
 
 .rh-payslip-grid__subtotal td {
@@ -682,62 +486,65 @@
   border-top: 1px solid rgba(31, 41, 55, 0.35);
 }
 
-.rh-payslip-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin: 20px 24px 8px;
-  font-family: var(--Typo, "DM Sans"), sans-serif;
+.rh-payslip-doc__net-row td {
+  font-weight: 600;
+  background: #f8fafc;
+  border-top: 1px solid rgba(31, 41, 55, 0.14);
 }
 
-.rh-payslip-summary__item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px;
-  border: 1px solid #e7e5e4;
-  border-radius: 4px;
-  background: #fff;
-  font-size: 12px;
-  color: #57534e;
-  box-sizing: border-box;
+.rh-payslip-doc__net-row--strong td {
+  background: var(--doc-soft);
+  font-weight: 800;
 }
 
-.rh-payslip-summary__item strong {
-  font-size: 16px;
+.rh-payslip-doc__net-row--paye td {
+  background: var(--doc-primary);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.rh-payslip-doc__recap-wrap {
+  margin: 14px 16px 18px;
+  overflow-x: auto;
+}
+
+.rh-payslip-doc__recap {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: #0f172a;
 }
 
-.rh-payslip-summary__item--net {
-  background: #fffbeb;
-  border-color: #f59e0b;
+.rh-payslip-doc__recap th,
+.rh-payslip-doc__recap td {
+  padding: 6px 8px;
+  border: 1px solid rgba(31, 41, 55, 0.2);
+  text-align: right;
 }
 
-.rh-payslip-doc--cd .rh-payslip-summary__item--net {
-  background: #ecfdf5;
-  border-color: #34d399;
+.rh-payslip-doc__recap thead th {
+  background: var(--doc-primary);
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
 }
 
-.rh-payslip-summary__item--net strong {
-  font-size: 18px;
-  color: #92400e;
+.rh-payslip-doc__recap tbody th {
+  text-align: left;
+  background: var(--doc-tint);
+  font-weight: 700;
 }
 
-.rh-payslip-doc--cd .rh-payslip-summary__item--net strong {
-  color: #065f46;
-}
-
-@media (max-width: 760px) {
-  .rh-payslip-summary {
-    grid-template-columns: 1fr;
-  }
+.rh-payslip-doc__recap-note {
+  margin: 6px 0 0;
+  font-size: 10px;
+  color: #64748b;
 }
 
 .rh-payslip-doc__footer {
   margin: 22px 26px 26px;
   padding: 14px 6px 0;
-  font-family: var(--Typo, "DM Sans"), sans-serif;
   font-size: 12px;
   line-height: 1.6;
   color: #111827;
@@ -782,194 +589,89 @@
   height: 24px;
 }
 
-/* —— Bulletin simplifié France —— */
-.rh-payslip-doc--fr-simple {
-  border-color: #1e3a8a;
-}
-
-.rh-payslip-fr__top {
-  display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
-  gap: 16px 24px;
-  padding: 18px 22px 8px;
-  font-family: var(--Typo, "DM Sans"), sans-serif;
-  font-size: 12px;
-  color: #1f2937;
-}
-
-.rh-payslip-fr__logo,
-.rh-payslip-doc__logo {
-  display: block;
-  flex-shrink: 0;
-  width: 56px;
-  height: 56px;
-  max-width: 56px;
-  max-height: 56px;
-  object-fit: contain;
-  margin: 0;
-  border-radius: 4px;
-  border: 1px solid #e7e5e4;
-  background: #fff;
-  padding: 4px;
-  box-sizing: border-box;
-}
-
-.rh-payslip-fr__employer-name {
-  margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.rh-payslip-fr__employer p {
-  margin: 0 0 2px;
-  line-height: 1.35;
-}
-
-.rh-payslip-fr__ids {
-  margin-top: 6px !important;
-  font-size: 11px;
-  color: #475569;
-}
-
-.rh-payslip-fr__title-block {
-  text-align: right;
-}
-
-.rh-payslip-fr__title {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #1e3a8a;
-}
-
-.rh-payslip-fr__periode {
-  margin: 4px 0 10px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #334155;
-}
-
-.rh-payslip-fr__employee-box {
-  display: inline-block;
-  min-width: 220px;
-  max-width: 100%;
-  padding: 10px 12px;
-  background: #dbeafe;
-  text-align: left;
-  border-radius: 4px;
-}
-
-.rh-payslip-fr__employee-name {
-  margin: 0 0 4px;
-  font-weight: 800;
-}
-
-.rh-payslip-fr__employee-box p {
-  margin: 0;
-  line-height: 1.35;
-}
-
-.rh-payslip-fr__meta {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px 16px;
-  margin: 4px 22px 12px;
-  font-family: var(--Typo, "DM Sans"), sans-serif;
-  font-size: 12px;
-  color: #1f2937;
-}
-
-.rh-payslip-fr__meta p {
-  margin: 0;
-}
-
-.rh-payslip-fr__meta strong {
-  margin-right: 6px;
-  font-weight: 700;
-}
-
-.rh-payslip-grid-wrap--fr {
-  margin: 0 16px;
-}
-
-.rh-payslip-grid--fr thead th {
-  background: #1e3a8a;
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.2);
-}
-
-.rh-payslip-doc--fr-simple .rh-payslip-grid__group td {
-  color: #1e3a8a;
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 12px;
-  background: #f8fafc;
-}
-
-.rh-payslip-fr__net-row td {
-  font-weight: 600;
-  background: #f8fafc;
-  border-top: 1px solid rgba(30, 58, 138, 0.15);
-}
-
-.rh-payslip-fr__net-row--strong td {
-  background: #dbeafe;
-  font-weight: 800;
-}
-
-.rh-payslip-fr__net-row--paye td {
-  background: #1e3a8a;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.rh-payslip-fr__cumul-wrap {
-  margin: 14px 16px 18px;
-}
-
-.rh-payslip-fr__cumul {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--Typo, "DM Sans"), sans-serif;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.rh-payslip-fr__cumul th,
-.rh-payslip-fr__cumul td {
-  padding: 6px 8px;
-  border: 1px solid rgba(30, 58, 138, 0.25);
-  text-align: right;
-}
-
-.rh-payslip-fr__cumul thead th {
-  background: #1e3a8a;
-  color: #fff;
-  font-weight: 700;
-  text-align: center;
-}
-
-.rh-payslip-fr__cumul tbody th {
-  text-align: left;
-  background: #eff6ff;
-  font-weight: 700;
-}
-
-.rh-payslip-fr__cumul-note {
-  margin: 6px 0 0;
-  font-size: 10px;
-  color: #64748b;
-}
-
 @media (max-width: 760px) {
-  .rh-payslip-fr__top,
-  .rh-payslip-fr__meta {
-    grid-template-columns: 1fr;
+  .rh-bulletin-preview-modal--payslip.products-modal {
+    width: min(100vw - 16px, 100%);
+    max-height: calc(100dvh - 16px);
+    display: flex;
+    flex-direction: column;
+    margin: auto;
   }
-  .rh-payslip-fr__title-block {
+
+  .rh-payslip-modal__header {
+    padding: 14px 16px;
+    flex-shrink: 0;
+  }
+
+  .rh-payslip-modal__title {
+    font-size: 18px;
+  }
+
+  .rh-payslip-modal__body {
+    padding: 0 0 8px;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .rh-payslip-modal__actions {
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .rh-payslip-action {
+    flex: 1 1 140px;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 15px;
+    padding: 10px 14px;
+  }
+
+  .rh-payslip-doc__top {
+    grid-template-columns: 1fr;
+    padding: 12px 12px 4px;
+    gap: 10px;
+  }
+
+  .rh-payslip-doc__title {
+    font-size: 16px;
+  }
+
+  .rh-payslip-doc__title-block {
     text-align: left;
+  }
+
+  .rh-payslip-doc__employee-box {
+    display: block;
+    min-width: 0;
+  }
+
+  .rh-payslip-doc__meta {
+    grid-template-columns: 1fr;
+    margin: 4px 12px 10px;
+    gap: 2px;
+  }
+
+  .rh-payslip-grid-wrap,
+  .rh-payslip-doc__recap-wrap {
+    margin-left: 8px;
+    margin-right: 8px;
+  }
+
+  .rh-payslip-doc__footer {
+    margin: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .rh-bulletin-preview-modal--payslip.products-modal {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 100dvh;
+    min-height: 100dvh;
+    border-radius: 0;
   }
 }

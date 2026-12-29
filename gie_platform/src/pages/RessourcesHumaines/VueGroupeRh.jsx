@@ -3,8 +3,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { RH_BASE } from "../../constants/routes";
 import authService from "../../services/authService";
 import {
+  canManageGroupEntities,
   canShowGroupView,
   HOLDING,
+  isPdg,
   MOTHER,
   SUBSIDIARY,
 } from "../../constants/companyTypes";
@@ -413,18 +415,22 @@ export default function VueGroupeRh() {
                 ← Entreprises mères
               </button>
             ) : null}
-            <button
-              type="button"
-              className="btn-outline"
-              disabled={syncing || subsidiariesAll.length === 0}
-              onClick={handleSyncFiliales}
-            >
-              {syncing ? "Synchronisation…" : "Synchroniser les filiales"}
-            </button>
-            <Link to={`${RH_BASE}/vue-groupe/new`} className="btn-primary">
-              <PlusIcon />
-              Nouvelle entité
-            </Link>
+            {isPdg(authService.getUser()) ? (
+              <button
+                type="button"
+                className="btn-outline"
+                disabled={syncing || subsidiariesAll.length === 0}
+                onClick={handleSyncFiliales}
+              >
+                {syncing ? "Synchronisation…" : "Synchroniser les filiales"}
+              </button>
+            ) : null}
+            {canManageGroupEntities(authService.getUser()) ? (
+              <Link to={`${RH_BASE}/vue-groupe/new`} className="btn-primary">
+                <PlusIcon />
+                Nouvelle entité
+              </Link>
+            ) : null}
           </div>
         }
       />
@@ -510,11 +516,13 @@ export default function VueGroupeRh() {
                   ? "Aucune filiale rattachée à cette entreprise mère."
                   : "Aucune filiale pour le moment."}
             </p>
-            <Link to={`${RH_BASE}/vue-groupe/new`} className="btn-primary">
-              {vueMeresSeules
-                ? "Créer la première entreprise mère"
-                : "Créer une filiale"}
-            </Link>
+            {canManageGroupEntities(authService.getUser()) ? (
+              <Link to={`${RH_BASE}/vue-groupe/new`} className="btn-primary">
+                {vueMeresSeules
+                  ? "Créer la première entreprise mère"
+                  : "Créer une filiale"}
+              </Link>
+            ) : null}
           </div>
         ) : (
           <ZebraDataTable

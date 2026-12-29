@@ -16,7 +16,34 @@ import {
   setCompanyUserStatus,
   updateCompanyUser,
 } from "../../../services/companyTeamService";
+import {
+  createNomination,
+  deleteNomination,
+  getNominations,
+  getOrganisationCatalogue,
+  resetNominationPassword,
+  setNominationStatus,
+  updateNomination,
+} from "../../../services/organisationService";
+import authService from "../../../services/authService";
+import { isCompanyAdmin } from "../../../utils/authRedirect";
+import { canManageNominations } from "../../../constants/companyTypes";
+import {
+  ACCESS_NONE,
+  COMPANY_ACTION_LABELS,
+  COMPANY_PERMISSION_LABELS,
+} from "../../../constants/platformRoles";
+import {
+  KIND_HINTS,
+  NIVEAUX,
+  allowsMultipleCountries,
+  groupKindsFor,
+  needsCountries,
+  perimeterLabel,
+  permissionsFor,
+} from "../../Organisation/groupRoles";
 import "../../../styles/rh-nouvel-employe.css";
+import "../../../styles/organisation.css";
 
 function StatusBadge({ user }) {
   const active = user.status !== "disabled";
@@ -47,7 +74,10 @@ function isSystemAccount(user) {
   return Boolean(user?.isSystemAccount) || user?.editable === false;
 }
 
-/** Compte système : Modifier. Gestionnaires : Modifier · Suspendre · Supprimer. */
+function isGroupAccount(user) {
+  return Boolean(user?.appointmentKind);
+}
+
 function actionItemsFor(user) {
   if (isSystemAccount(user)) {
     return [{ key: "edit", label: "Modifier", icon: "edit" }];
@@ -64,46 +94,180 @@ function actionItemsFor(user) {
   ];
 }
 
-function UserFormModal({ open, initial, roles, onClose, onSaved }) {
-  const [draft, setDraft] = useState({ fullName: "", email: "", roleId: "" });
+function fromAppointment(item) {
+  return {
+    id: item.userId,
+    fullName: item.fullName,
+    email: item.email,
+    username: item.username || "",
+    roleLabel: item.label,
+    appointmentKind: item.kind,
+    domain: item.domain || "finance",
+    countries: item.countries || [],
+    permissions: item.permissions || {},
+    actions: item.actions || {},
+    status: item.status || "active",
+    mustChangePassword: Boolean(item.mustChangePassword),
+    editable: true,
+    isSystemAccount: false,
+    companyRoleId: null,
+  };
+}
+
+function mergeUsers(localUsers, appointments) {
+  const byId = new Map();
+  for (const user of localUsers) byId.set(Number(user.id), { ...user });
+  for (const item of appointments) {
+    const id = Number(item.userId);
+    const current = byId.get(id);
+    byId.set(id, current ? { ...current, ...fromAppointment(item), isSystemAccount: current.isSystemAccount } : fromAppointment(item));
+  }
+  return [...byId.values()].sort((a, b) => {
+    const system = Number(isSystemAccount(b)) - Number(isSystemAccount(a));
+    if (system) return system;
+    return String(a.fullName || "").localeCompare(String(b.fullName || ""), "fr");
+  });
+}
+
+function emptyGroupDraft(catalogue, kind) {
+  const nextKind = kind || groupKindsFor(catalogue)[0]?.kind || "country";
+  return {
+    kind: nextKind,
+    domain: "finance",
+    countries: [],
+    permissions: permissionsFor(catalogue, nextKind, "finance"),
+    actions: { ...(catalogue?.actionDefaults?.[nextKind] || {}) },
+  };
+}
+
+function UserFormModal({
+  open,
+  initial,
+  roles,
+  catalogue,
+  groupKinds,
+  canUseLocalRoles,
+  onClose,
+  onSaved,
+}) {
+  const [draft, setDraft] = useState({
+    fullName: "",
+    email: "",
+    roleKey: "",
+    domain: "finance",
+    countries: [],
+    permissions: {},
+    actions: {},
+  });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const isEdit = Boolean(initial?.id);
   const systemEdit = isEdit && isSystemAccount(initial);
+  const groupEdit = isEdit && isGroupAccount(initial);
+  const selectedGroupKind = draft.roleKey.startsWith("group:") ? draft.roleKey.slice(6) : "";
+  const isGroupRole = groupEdit || Boolean(selectedGroupKind);
+  const multiple = allowsMultipleCountries(selectedGroupKind || initial?.appointmentKind);
+  const showCountries = isGroupRole && needsCountries(selectedGroupKind || initial?.appointmentKind);
 
   useEffect(() => {
     if (!open) return;
-    setDraft({
-      fullName: initial?.fullName || "",
-      email: initial?.email || "",
-      roleId: initial?.companyRoleId != null ? String(initial.companyRoleId) : "",
-    });
+    if (groupEdit) {
+      setDraft({
+        fullName: initial.fullName || "",
+        email: initial.email || "",
+        roleKey: `group:${initial.appointmentKind}`,
+        domain: initial.domain || "finance",
+        countries: initial.countries || [],
+        permissions: { ...(initial.permissions || {}) },
+        actions: { ...(initial.actions || {}) },
+      });
+    } else {
+      setDraft({
+        fullName: initial?.fullName || "",
+        email: initial?.email || "",
+        roleKey: initial?.companyRoleId != null ? `local:${initial.companyRoleId}` : "",
+        domain: "finance",
+        countries: [],
+        permissions: {},
+        actions: {},
+      });
+    }
     setError("");
     setSaving(false);
-  }, [open, initial]);
+  }, [open, initial, groupEdit]);
+
+  const applyGroupKind = (kind, domain = draft.domain) => {
+    const next = emptyGroupDraft(catalogue, kind);
+    setDraft((current) => ({
+      ...current,
+      roleKey: `group:${kind}`,
+      domain,
+      countries: [],
+      permissions: permissionsFor(catalogue, kind, domain),
+      actions: next.actions,
+    }));
+  };
+
+  const toggleCountry = (country) => {
+    setDraft((prev) => {
+      if (!multiple) return { ...prev, countries: [country] };
+      const has = prev.countries.includes(country);
+      return {
+        ...prev,
+        countries: has ? prev.countries.filter((item) => item !== country) : [...prev.countries, country],
+      };
+    });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!systemEdit && !draft.roleId) {
+    if (!systemEdit && !draft.roleKey) {
       setError("Choisissez un rôle.");
       return;
     }
     setSaving(true);
     try {
-      const payload = systemEdit
-        ? {
+      if (systemEdit) {
+        onSaved(
+          await updateCompanyUser(initial.id, {
             fullName: draft.fullName.trim(),
             email: draft.email.trim(),
-          }
-        : {
-            fullName: draft.fullName.trim(),
-            email: draft.email.trim(),
-            roleId: Number(draft.roleId),
-          };
-      const result = isEdit
-        ? await updateCompanyUser(initial.id, payload)
-        : await createCompanyUser(payload);
-      onSaved(result);
+          }),
+        );
+        return;
+      }
+      if (isGroupRole) {
+        const payload = {
+          fullName: draft.fullName.trim(),
+          email: draft.email.trim(),
+          kind: selectedGroupKind || initial.appointmentKind,
+          domain: draft.domain,
+          countries: draft.countries,
+          permissions: draft.permissions,
+          actions: draft.actions,
+        };
+        if (isEdit) {
+          onSaved(await updateNomination(initial.id, payload));
+          return;
+        }
+        const result = await createNomination(payload);
+        onSaved({
+          account: result.account,
+          user: {
+            id: result.appointment?.userId,
+            fullName: payload.fullName,
+            isGroupAccount: true,
+          },
+        });
+        return;
+      }
+      const roleId = Number(draft.roleKey.replace("local:", ""));
+      const payload = {
+        fullName: draft.fullName.trim(),
+        email: draft.email.trim(),
+        roleId,
+      };
+      onSaved(isEdit ? await updateCompanyUser(initial.id, payload) : await createCompanyUser(payload));
     } catch (err) {
       setError(err.message);
       setSaving(false);
@@ -114,7 +278,7 @@ function UserFormModal({ open, initial, roles, onClose, onSaved }) {
     <SurfaceModal
       open={open}
       onClose={onClose}
-      className="products-modal--center pe-edit-modal"
+      className={`products-modal--center pe-edit-modal${isGroupRole ? " pe-edit-modal--wide org-nomination-modal" : ""}`}
       ariaLabel={isEdit ? "Modifier l'utilisateur" : "Nouvel utilisateur"}
     >
       <h3 className="pe-edit-modal__title">
@@ -122,7 +286,7 @@ function UserFormModal({ open, initial, roles, onClose, onSaved }) {
           ? "Modifier le compte administrateur"
           : isEdit
             ? "Modifier l'utilisateur"
-            : "Nouvel utilisateur gestionnaire"}
+            : "Nouvel utilisateur"}
       </h3>
       <form className="pe-edit-form" onSubmit={handleSubmit}>
         <label className="pe-edit-form__field">
@@ -153,19 +317,150 @@ function UserFormModal({ open, initial, roles, onClose, onSaved }) {
             <span>Rôle</span>
             <select
               className="crm-select"
-              value={draft.roleId}
-              onChange={(e) => setDraft((d) => ({ ...d, roleId: e.target.value }))}
-              required
+              value={draft.roleKey}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value.startsWith("group:")) applyGroupKind(value.slice(6));
+                else setDraft((d) => ({ ...d, roleKey: value, countries: [] }));
+              }}
+              required={!groupEdit}
+              disabled={groupEdit}
             >
               <option value="">— Choisir un rôle —</option>
-              {roles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.name}
+              {canUseLocalRoles && roles.length ? (
+                <optgroup label="Rôles de l'entreprise">
+                  {roles.map((role) => (
+                    <option key={role.id} value={`local:${role.id}`}>
+                      {role.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {groupKinds.length ? (
+                <optgroup label="Rôles du groupe">
+                  {groupKinds.map((item) => (
+                    <option key={item.kind} value={`group:${item.kind}`}>
+                      {item.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+            </select>
+          </label>
+        )}
+        {isGroupRole && KIND_HINTS[selectedGroupKind || initial?.appointmentKind] ? (
+          <p className="pe-perm-hint">{KIND_HINTS[selectedGroupKind || initial?.appointmentKind]}</p>
+        ) : null}
+        {isGroupRole && (selectedGroupKind || initial?.appointmentKind) === "functional" ? (
+          <label className="pe-edit-form__field">
+            <span>Domaine</span>
+            <select
+              className="crm-select"
+              value={draft.domain}
+              onChange={(e) => {
+                const domain = e.target.value;
+                setDraft((prev) => ({
+                  ...prev,
+                  domain,
+                  permissions: permissionsFor(catalogue, "functional", domain),
+                }));
+              }}
+            >
+              {(catalogue?.domains || []).map((domain) => (
+                <option key={domain.id} value={domain.id}>
+                  {domain.label}
                 </option>
               ))}
             </select>
           </label>
-        )}
+        ) : null}
+        {showCountries ? (
+          <div className="pe-edit-form__field">
+            <span>
+              {(selectedGroupKind || initial?.appointmentKind) === "executive"
+                ? "Pays (aucun = tout le groupe)"
+                : multiple
+                  ? "Pays à suivre"
+                  : "Pays"}
+            </span>
+            <div className="org-country-chips" role="group" aria-label="Pays">
+              {(catalogue?.countries || []).map((country) => {
+                const selected = draft.countries.includes(country);
+                return (
+                  <button
+                    key={country}
+                    type="button"
+                    className={`org-country-chip${selected ? " is-selected" : ""}`}
+                    aria-pressed={selected}
+                    onClick={() => toggleCountry(country)}
+                  >
+                    {country}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+        {isGroupRole ? (
+          <>
+            <div className="org-perm-block">
+              <h4>Permissions</h4>
+              <table className="org-perm-table">
+                <thead>
+                  <tr>
+                    <th>Module</th>
+                    {NIVEAUX.map((niveau) => (
+                      <th key={niveau.value}>{niveau.label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.keys(COMPANY_PERMISSION_LABELS).map((key) => (
+                    <tr key={key}>
+                      <td>{COMPANY_PERMISSION_LABELS[key]}</td>
+                      {NIVEAUX.map((niveau) => (
+                        <td key={niveau.value}>
+                          <input
+                            type="radio"
+                            name={`perm-${key}`}
+                            checked={(draft.permissions[key] || ACCESS_NONE) === niveau.value}
+                            onChange={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                permissions: { ...prev.permissions, [key]: niveau.value },
+                              }))
+                            }
+                            aria-label={`${COMPANY_PERMISSION_LABELS[key]} : ${niveau.label}`}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="org-perm-block">
+              <h4>Actions RH</h4>
+              <div className="org-action-list">
+                {Object.keys(COMPANY_ACTION_LABELS).map((key) => (
+                  <label key={key}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.actions[key])}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          actions: { ...prev.actions, [key]: e.target.checked },
+                        }))
+                      }
+                    />
+                    {COMPANY_ACTION_LABELS[key]}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : null}
         {!isEdit ? (
           <p className="pe-perm-hint">
             Un mot de passe temporaire est généré ; il devra être changé à la première connexion.
@@ -187,9 +482,13 @@ function UserFormModal({ open, initial, roles, onClose, onSaved }) {
 }
 
 export default function EntrepriseUtilisateursTab() {
+  const user = authService.getUser();
+  const canUseLocalRoles = isCompanyAdmin(user);
+  const canUseGroupRoles = canManageNominations(user);
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
+  const [catalogue, setCatalogue] = useState(null);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState("");
   const [editing, setEditing] = useState(null);
@@ -199,17 +498,26 @@ export default function EntrepriseUtilisateursTab() {
   const [filtreRole, setFiltreRole] = useState("");
   const [filtreStatut, setFiltreStatut] = useState("");
 
+  const groupKinds = useMemo(() => groupKindsFor(catalogue), [catalogue]);
+  const showPerimeter = canUseGroupRoles;
+
   const load = useCallback(async () => {
     try {
-      const [userList, roleData] = await Promise.all([getCompanyUsers(), getCompanyRoles()]);
-      setUsers(userList);
-      setRoles(roleData.roles);
+      const [userList, roleData, nextCatalogue, appointments] = await Promise.all([
+        canUseLocalRoles ? getCompanyUsers() : Promise.resolve([]),
+        canUseLocalRoles ? getCompanyRoles() : Promise.resolve({ roles: [] }),
+        canUseGroupRoles ? getOrganisationCatalogue() : Promise.resolve(null),
+        canUseGroupRoles ? getNominations() : Promise.resolve([]),
+      ]);
+      setUsers(mergeUsers(userList, Array.isArray(appointments) ? appointments : []));
+      setRoles(roleData.roles || []);
+      setCatalogue(nextCatalogue);
     } catch (err) {
       setFeedback(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canUseLocalRoles, canUseGroupRoles]);
 
   useEffect(() => {
     load();
@@ -238,7 +546,11 @@ export default function EntrepriseUtilisateursTab() {
       if (key === "reset" || key === "delete") setConfirm({ type: key, user: row });
       if (key === "status") {
         if (row.status === "disabled") {
-          run(() => setCompanyUserStatus(row.id, "active"));
+          run(() =>
+            isGroupAccount(row)
+              ? setNominationStatus(row.id, "active")
+              : setCompanyUserStatus(row.id, "active"),
+          );
         } else {
           setConfirm({ type: "disable", user: row });
         }
@@ -248,46 +560,64 @@ export default function EntrepriseUtilisateursTab() {
   );
 
   const handleConfirm = async () => {
-    const { type, user } = confirm;
+    const { type, user: row } = confirm;
     setConfirm(null);
-    if (type === "delete") await run(() => deleteCompanyUser(user.id));
-    if (type === "disable") await run(() => setCompanyUserStatus(user.id, "disabled"));
+    if (type === "delete") {
+      await run(() => (isGroupAccount(row) ? deleteNomination(row.id) : deleteCompanyUser(row.id)));
+    }
+    if (type === "disable") {
+      await run(() =>
+        isGroupAccount(row)
+          ? setNominationStatus(row.id, "disabled")
+          : setCompanyUserStatus(row.id, "disabled"),
+      );
+    }
     if (type === "reset") {
-      const result = await run(() => resetCompanyUserPassword(user.id));
+      const result = await run(() =>
+        isGroupAccount(row) ? resetNominationPassword(row.id) : resetCompanyUserPassword(row.id),
+      );
       if (result?.account) {
-        setCredentials({ ...result.account, userId: user.id, fullName: user.fullName, reset: true });
+        setCredentials({
+          ...result.account,
+          userId: row.id,
+          fullName: row.fullName,
+          reset: true,
+          isGroupAccount: isGroupAccount(row),
+        });
       }
     }
   };
 
   const utilisateursFiltres = useMemo(() => {
     const q = recherche.trim().toLowerCase();
-    return users.filter((user) => {
+    return users.filter((item) => {
       if (q) {
-        const haystack = [user.fullName, user.email, user.username, user.roleLabel]
+        const haystack = [item.fullName, item.email, item.username, item.roleLabel, perimeterLabel(item)]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       if (filtreRole === "__system__") {
-        if (!isSystemAccount(user)) return false;
-      } else if (filtreRole && String(user.companyRoleId || "") !== String(filtreRole)) {
+        if (!isSystemAccount(item)) return false;
+      } else if (filtreRole.startsWith("group:")) {
+        if (item.appointmentKind !== filtreRole.slice(6)) return false;
+      } else if (filtreRole && String(item.companyRoleId || "") !== String(filtreRole)) {
         return false;
       }
       if (filtreStatut === "active") {
-        if (user.status === "disabled" || user.mustChangePassword) return false;
+        if (item.status === "disabled" || item.mustChangePassword) return false;
       } else if (filtreStatut === "pending") {
-        if (user.status === "disabled" || !user.mustChangePassword) return false;
+        if (item.status === "disabled" || !item.mustChangePassword) return false;
       } else if (filtreStatut === "disabled") {
-        if (user.status !== "disabled") return false;
+        if (item.status !== "disabled") return false;
       }
       return true;
     });
   }, [users, recherche, filtreRole, filtreStatut]);
 
-  const columns = useMemo(
-    () => [
+  const columns = useMemo(() => {
+    const next = [
       {
         key: "name",
         header: "Nom",
@@ -299,7 +629,7 @@ export default function EntrepriseUtilisateursTab() {
         ),
       },
       { key: "email", header: "E-mail", render: (row) => row.email },
-      { key: "username", header: "Identifiant", render: (row) => row.username },
+      { key: "username", header: "Identifiant", render: (row) => row.username || "—" },
       {
         key: "role",
         header: "Rôle",
@@ -309,6 +639,15 @@ export default function EntrepriseUtilisateursTab() {
           </span>
         ),
       },
+    ];
+    if (showPerimeter) {
+      next.push({
+        key: "perimeter",
+        header: "Périmètre",
+        render: (row) => perimeterLabel(row),
+      });
+    }
+    next.push(
       { key: "status", header: "Statut", render: (row) => <StatusBadge user={row} /> },
       {
         key: "actions",
@@ -324,10 +663,11 @@ export default function EntrepriseUtilisateursTab() {
           />
         ),
       },
-    ],
-    [menuOpenId, handleAction],
-  );
+    );
+    return next;
+  }, [menuOpenId, handleAction, showPerimeter]);
 
+  const canCreate = roles.length > 0 || groupKinds.length > 0;
   const confirmCopy = {
     delete: {
       title: "Supprimer ce compte ?",
@@ -349,8 +689,8 @@ export default function EntrepriseUtilisateursTab() {
           type="button"
           className="pe-btn pe-btn--add"
           onClick={() => {
-            setFeedback(roles.length ? "" : "Créez d'abord un rôle dans l'onglet Rôles.");
-            if (roles.length) setEditing({});
+            setFeedback(canCreate ? "" : "Créez d'abord un rôle dans l'onglet Rôles.");
+            if (canCreate) setEditing({});
           }}
         >
           <PlusIcon />
@@ -381,10 +721,15 @@ export default function EntrepriseUtilisateursTab() {
             aria-label="Filtrer par rôle"
           >
             <option value="">Tous les rôles</option>
-            <option value="__system__">Compte système</option>
+            {canUseLocalRoles ? <option value="__system__">Compte système</option> : null}
             {roles.map((role) => (
               <option key={role.id} value={role.id}>
                 {role.name}
+              </option>
+            ))}
+            {groupKinds.map((item) => (
+              <option key={item.kind} value={`group:${item.kind}`}>
+                {item.label}
               </option>
             ))}
           </select>
@@ -408,7 +753,7 @@ export default function EntrepriseUtilisateursTab() {
         <LoadingState label="Chargement des utilisateurs…" />
       ) : users.length === 0 ? (
         <div className="pe-empty-state">
-          <p>Aucun utilisateur enregistré pour cette entreprise.</p>
+          <p>Aucun utilisateur enregistré pour le moment.</p>
         </div>
       ) : utilisateursFiltres.length === 0 ? (
         <div className="pe-empty-state">
@@ -426,6 +771,9 @@ export default function EntrepriseUtilisateursTab() {
         open={editing != null}
         initial={editing}
         roles={roles}
+        catalogue={catalogue}
+        groupKinds={groupKinds}
+        canUseLocalRoles={canUseLocalRoles}
         onClose={() => setEditing(null)}
         onSaved={async (result) => {
           const created = !editing?.id;
@@ -436,6 +784,7 @@ export default function EntrepriseUtilisateursTab() {
               ...result.account,
               userId: result.user?.id,
               fullName: result.user?.fullName,
+              isGroupAccount: Boolean(result.user?.isGroupAccount),
             });
           }
         }}
@@ -454,9 +803,15 @@ export default function EntrepriseUtilisateursTab() {
         open={credentials != null}
         account={credentials}
         employeName={credentials?.fullName}
-        title={credentials?.reset ? "Mot de passe réinitialisé" : "Compte gestionnaire créé"}
+        title={credentials?.reset ? "Mot de passe réinitialisé" : "Compte créé"}
         introPrefix="Le compte de"
-        onResend={async () => (await resetCompanyUserPassword(credentials.userId)).account}
+        onResend={async () =>
+          (
+            await (credentials?.isGroupAccount
+              ? resetNominationPassword(credentials.userId)
+              : resetCompanyUserPassword(credentials.userId))
+          ).account
+        }
         onClose={() => setCredentials(null)}
       />
     </div>

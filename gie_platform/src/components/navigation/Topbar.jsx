@@ -41,6 +41,7 @@ import {
   subscribeNotifications,
 } from "../../services/notificationsService";
 import { scheduleBrandFavicon } from "../../services/brandFavicon";
+import { useAppliedAppearance } from "../../hooks/useCompanyAppearance";
 import "../../styles/topbar.css";
 
 function mergeNotifications(local, server) {
@@ -80,6 +81,8 @@ export default function Topbar({
   const { t, tr } = useLanguage();
   const [brand, setBrand] = useState(readStoredBrand);
   const [paletteSpinning, setPaletteSpinning] = useState(false);
+  // Couleur choisie par l'entreprise : elle remplace le thème personnel.
+  const hasCompanyColor = Boolean(useAppliedAppearance().plateforme);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isPasswordOpen, setIsPasswordOpen] = useState(false);
   const [isEmailOpen, setIsEmailOpen] = useState(false);
@@ -123,13 +126,13 @@ export default function Topbar({
   );
 
   useEffect(() => {
-    applyBrand(brand);
+    applyBrand(hasCompanyColor ? BRAND_BLUE : brand);
     try {
       localStorage.setItem(BRAND_STORAGE_KEY, brand);
     } catch {
       /* ignore */
     }
-  }, [brand]);
+  }, [brand, hasCompanyColor]);
 
   useEffect(() => {
     if (employee) return undefined;
@@ -294,22 +297,24 @@ export default function Topbar({
                 <span className="min-w-0 truncate">{user.companyName}</span>
               </span>
             ) : null}
-            <button
-              type="button"
-              className={`topbar-icon-btn topbar-icon-btn--palette${
-                paletteSpinning ? " is-switching" : ""
-              }`}
-              onClick={toggleBrandPalette}
-              disabled={paletteSpinning}
-              aria-label={
-                isViolet
-                  ? tr("Passer au thème ardoise")
-                  : tr("Passer au thème Quitus (teal)")
-              }
-              aria-pressed={isViolet}
-            >
-              <Palette size={16} aria-hidden />
-            </button>
+            {hasCompanyColor ? null : (
+              <button
+                type="button"
+                className={`topbar-icon-btn topbar-icon-btn--palette${
+                  paletteSpinning ? " is-switching" : ""
+                }`}
+                onClick={toggleBrandPalette}
+                disabled={paletteSpinning}
+                aria-label={
+                  isViolet
+                    ? tr("Passer au thème ardoise")
+                    : tr("Passer au thème Quitus (teal)")
+                }
+                aria-pressed={isViolet}
+              >
+                <Palette size={16} aria-hidden />
+              </button>
+            )}
 
             <div className="topbar-notif-wrap">
               <button

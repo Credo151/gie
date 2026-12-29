@@ -1,0 +1,201 @@
+/* Paramètres › Apparence */
+
+.ap-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.ap-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 460px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.ap-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ap-card {
+  min-width: 0;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid var(--brand-border, #e5eae9);
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.ap-card__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.ap-card__hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #64748b;
+}
+
+.ap-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ap-swatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: #1f2937;
+  cursor: pointer;
+}
+
+.ap-swatch:hover {
+  border-color: #94a3b8;
+}
+
+.ap-swatch:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.ap-swatch.is-active,
+.ap-free.is-active {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 1px var(--brand-primary);
+}
+
+.ap-swatch__color {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+}
+
+.ap-free {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #1f2937;
+}
+
+.ap-free > span {
+  flex: 1 1 auto;
+}
+
+.ap-free input[type="color"] {
+  width: 40px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.ap-free input[type="text"] {
+  width: 96px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 13px;
+  background: #fff;
+}
+
+.ap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ap-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ap-preview__docs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+/* Les réglages restent visibles quand on fait défiler les documents. */
+@media (min-width: 1361px) and (min-height: 800px) {
+  .ap-settings {
+    position: sticky;
+    top: 0;
+  }
+}
+
+/* L'aperçu montre le bulletin entier et grandit avec la largeur disponible. */
+.ap-preview {
+  container-type: inline-size;
+}
+
+.ap-preview__docs .rh-payslip-grid {
+  min-width: 0;
+}
+
+@container (min-width: 480px) and (max-width: 679px) {
+  .ap-preview__docs {
+    zoom: 0.76;
+  }
+}
+
+@container (min-width: 680px) and (max-width: 819px) {
+  .ap-preview__docs {
+    zoom: 0.9;
+  }
+}
+
+@container (min-width: 1000px) {
+  .ap-preview__docs {
+    zoom: 1.2;
+  }
+}
+
+@container (min-width: 1250px) {
+  .ap-preview__docs {
+    zoom: 1.4;
+  }
+}
+
+.ap-preview__docs .inv-doc {
+  max-width: none;
+  box-shadow: none;
+}
+
+@container (min-width: 480px) {
+  .ap-preview__docs .inv-doc__lines {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 1360px) {
+  .ap-grid {
+    grid-template-columns: 1fr;
+  }
+}

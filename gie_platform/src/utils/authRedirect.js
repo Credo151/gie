@@ -53,7 +53,10 @@ export function isCompanyStaff(user) {
 }
 
 export function isCompanyAdmin(user) {
-  return user?.role && COMPANY_ADMIN_ROLES.includes(user.role);
+  return Boolean(
+    (user?.role && COMPANY_ADMIN_ROLES.includes(user.role)) ||
+      user?.appointment?.kind === "secondary_admin",
+  );
 }
 
 /** @deprecated utiliser isCompanyStaff */

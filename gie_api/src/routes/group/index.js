@@ -1,7 +1,18 @@
 import { Router } from "express";
 import { authenticate, requireCompanyStaff } from "../../middleware/auth.js";
-import { requireHoldingAdmin } from "../../middleware/groupAuth.js";
+import { requireGroupViewer, requireHoldingAdmin } from "../../middleware/groupAuth.js";
 import {
+  getAppointmentByUserId,
+  holdingIdForCompany,
+  isPdg,
+  isSecondaryAdmin,
+  listAccessibleCompanyIds,
+} from "../../services/groupAppointmentService.js";
+import { getCompanyRecord } from "../../services/companiesService.js";
+import { MOTHER } from "../../constants/companyTypes.js";
+import { isHoldingAdmin } from "../../utils/companyScope.js";
+import {
+  aggregateSubsidiaryStats,
   createSubsidiaryForHolding,
   getGroupOverview,
   listHoldingMothers,
@@ -19,7 +30,40 @@ import { auditFromRequest } from "../../utils/requestMeta.js";
 
 const router = Router();
 
-router.use(authenticate, requireCompanyStaff, requireHoldingAdmin);
+router.use(authenticate, requireCompanyStaff, requireGroupViewer);
+
+async function overviewRootId(req) {
+  const home = await getCompanyRecord(req.user.companyId);
+  const appointment = await getAppointmentByUserId(req.user.sub);
+  if (home?.company_type === MOTHER && !appointment) return home.id;
+  return (await holdingIdForCompany(req.user.companyId)) || req.user.companyId;
+}
+
+async function overviewFor(req) {
+  const overview = await getGroupOverview(await overviewRootId(req));
+  const allowed = new Set(await listAccessibleCompanyIds(req.user));
+  const subsidiaries = (overview.subsidiaries || []).filter((item) => allowed.has(Number(item.id)));
+  const mothers = (overview.mothers || []).filter((item) => allowed.has(Number(item.id)));
+  const stats = await aggregateSubsidiaryStats(subsidiaries.map((item) => item.id));
+  const appointment = await getAppointmentByUserId(req.user.sub);
+  const seesBilling =
+    (await isPdg(req.user)) ||
+    (await isSecondaryAdmin(req.user)) ||
+    ((await isHoldingAdmin(req.user)) && !appointment);
+  return {
+    ...overview,
+    subsidiaries,
+    mothers,
+    summary: {
+      ...overview.summary,
+      ...stats,
+      subsidiariesTotal: subsidiaries.length,
+      subsidiariesActive: subsidiaries.filter((item) => item.status === "active").length,
+      mothersTotal: mothers.length,
+    },
+    billing: seesBilling ? overview.billing : null,
+  };
+}
 
 /**
  * @openapi
@@ -37,8 +81,7 @@ router.use(authenticate, requireCompanyStaff, requireHoldingAdmin);
  */
 router.get("/overview", async (req, res) => {
   try {
-    const overview = await getGroupOverview(req.user.companyId);
-    return res.json(overview);
+    return res.json(await overviewFor(req));
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
@@ -46,8 +89,10 @@ router.get("/overview", async (req, res) => {
 
 router.get("/mothers", async (req, res) => {
   try {
-    const mothers = await listHoldingMothers(req.user.companyId);
-    return res.json(mothers);
+    const holdingId = (await holdingIdForCompany(req.user.companyId)) || req.user.companyId;
+    const mothers = await listHoldingMothers(holdingId);
+    const allowed = new Set(await listAccessibleCompanyIds(req.user));
+    return res.json(mothers.filter((mother) => allowed.has(Number(mother.id))));
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
@@ -90,14 +135,14 @@ router.get("/mothers", async (req, res) => {
  */
 router.get("/subsidiaries", async (req, res) => {
   try {
-    const overview = await getGroupOverview(req.user.companyId);
+    const overview = await overviewFor(req);
     return res.json(overview.subsidiaries);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
 });
 
-router.post("/subsidiaries", async (req, res) => {
+router.post("/subsidiaries", requireHoldingAdmin, async (req, res) => {
   try {
     const result = await createSubsidiaryForHolding(
       req.user.companyId,
@@ -112,15 +157,18 @@ router.post("/subsidiaries", async (req, res) => {
 
 router.get("/subsidiaries/:id", async (req, res) => {
   try {
-    return res.json(
-      await getSubsidiaryDetail(req.user.companyId, req.params.id),
-    );
+    const allowed = await listAccessibleCompanyIds(req.user);
+    if (!allowed.includes(Number(req.params.id))) {
+      return res.status(403).json({ message: "Cette entreprise est hors de votre périmètre" });
+    }
+    const holdingId = (await holdingIdForCompany(req.user.companyId)) || req.user.companyId;
+    return res.json(await getSubsidiaryDetail(holdingId, req.params.id));
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
   }
 });
 
-router.patch("/subsidiaries/:id", async (req, res) => {
+router.patch("/subsidiaries/:id", requireHoldingAdmin, async (req, res) => {
   try {
     const updated = await updateSubsidiaryProfile(
       req.user.companyId,
@@ -134,7 +182,7 @@ router.patch("/subsidiaries/:id", async (req, res) => {
   }
 });
 
-router.patch("/subsidiaries/:id/status", async (req, res) => {
+router.patch("/subsidiaries/:id/status", requireHoldingAdmin, async (req, res) => {
   const status = req.body?.status;
   if (!status) {
     return res.status(400).json({ message: "Le statut est requis" });
@@ -161,7 +209,7 @@ router.patch("/subsidiaries/:id/status", async (req, res) => {
  *     security:
  *       - bearerAuth: []
  */
-router.post("/subsidiaries/:id/quitus-request", async (req, res) => {
+router.post("/subsidiaries/:id/quitus-request", requireHoldingAdmin, async (req, res) => {
   try {
     const result = await requestSubsidiaryQuitus(
       req.user.companyId,
@@ -191,7 +239,7 @@ router.post("/subsidiaries/:id/quitus-request", async (req, res) => {
  *       409:
  *         description: Compte désactivé ou mot de passe déjà défini
  */
-router.post("/subsidiaries/:id/resend-credentials", async (req, res) => {
+router.post("/subsidiaries/:id/resend-credentials", requireHoldingAdmin, async (req, res) => {
   try {
     return res.json(
       await resendSubsidiaryCredentials(
@@ -206,7 +254,7 @@ router.post("/subsidiaries/:id/resend-credentials", async (req, res) => {
 });
 
 /** Nombre d'entités rattachées qui seront supprimées avec celle-ci (message de confirmation). */
-router.get("/subsidiaries/:id/deletion-impact", async (req, res) => {
+router.get("/subsidiaries/:id/deletion-impact", requireHoldingAdmin, async (req, res) => {
   try {
     return res.json(
       await getSubsidiaryDeletionImpact(req.user.companyId, req.params.id),
@@ -216,8 +264,10 @@ router.get("/subsidiaries/:id/deletion-impact", async (req, res) => {
   }
 });
 
-router.delete("/subsidiaries/:id", async (req, res) => {
+router.delete("/subsidiaries/:id", requireHoldingAdmin, async (req, res) => {
   try {
+    const { assertPdg } = await import("../../services/groupAppointmentService.js");
+    await assertPdg(req.user, "Seul le PDG peut supprimer une entreprise mère ou une filiale");
     const result = await deleteSubsidiaryForHolding(
       req.user.companyId,
       req.params.id,
@@ -238,8 +288,10 @@ router.delete("/subsidiaries/:id", async (req, res) => {
  *     security:
  *       - bearerAuth: []
  */
-router.put("/subsidiaries/:id/modules", async (req, res) => {
+router.put("/subsidiaries/:id/modules", requireHoldingAdmin, async (req, res) => {
   try {
+    const { assertPdg } = await import("../../services/groupAppointmentService.js");
+    await assertPdg(req.user, "Seul le PDG peut changer les modules souscrits du groupe");
     const updated = await updateSubsidiaryModules(
       req.user.companyId,
       req.params.id,
@@ -261,8 +313,10 @@ router.put("/subsidiaries/:id/modules", async (req, res) => {
  *     security:
  *       - bearerAuth: []
  */
-router.post("/sync-subsidiaries", async (req, res) => {
+router.post("/sync-subsidiaries", requireHoldingAdmin, async (req, res) => {
   try {
+    const { assertPdg } = await import("../../services/groupAppointmentService.js");
+    await assertPdg(req.user, "Seul le PDG peut changer l'offre du groupe");
     const result = await syncSubsidiariesFromHolding(
       req.user.companyId,
       await auditFromRequest(req),

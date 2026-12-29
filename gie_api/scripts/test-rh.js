@@ -129,6 +129,22 @@ describe("cycle RH (employés, congés, paie)", () => {
     assert.equal(me.data.fullName, "Awa Cycle Modifiée");
   });
 
+  test("apparence : enregistrée par l'entreprise, validée, lue par le portail employé", async () => {
+    const initial = await request("/settings/apparence", { token: rhToken });
+    assert.equal(initial.status, 200, JSON.stringify(initial.data));
+    assert.deepEqual(initial.data, { plateforme: null, documents: null });
+
+    const save = (body, token = rhToken) => request("/settings/apparence", { method: "PUT", token, body });
+    assert.equal((await save({ plateforme: "red" })).status, 400);
+    assert.equal((await save({ plateforme: "#0f766e" }, employeToken)).status, 403);
+    const saved = await save({ plateforme: "#0F766E", documents: null });
+    assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    assert.deepEqual(saved.data, { plateforme: "#0f766e", documents: null });
+
+    const employer = await request("/employee/entreprise", { token: employeToken });
+    assert.deepEqual(employer.data.apparence, saved.data);
+  });
+
   test("paie : cotisations configurées, génération, idempotence, statut, portail employé", async () => {
     const initial = await request("/settings/fiscal", { token: rhToken });
     assert.equal(initial.status, 200, JSON.stringify(initial.data));

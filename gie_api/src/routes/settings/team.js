@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { authenticate, requireCompanyStaff, requireRole } from "../../middleware/auth.js";
+import { authenticate, requireCompanyStaff } from "../../middleware/auth.js";
 import { COMPANY_ADMIN_ROLES } from "../../constants/roles.js";
 import { assertCompanyActive } from "../../services/companiesService.js";
 import {
@@ -26,7 +26,13 @@ import { auditFromRequest } from "../../utils/requestMeta.js";
  */
 function teamRouter() {
   const router = Router();
-  router.use(authenticate, requireCompanyStaff, requireRole(...COMPANY_ADMIN_ROLES));
+  router.use(authenticate, requireCompanyStaff);
+  router.use(async (req, res, next) => {
+    if (COMPANY_ADMIN_ROLES.includes(req.user.role)) return next();
+    const { isSecondaryAdmin } = await import("../../services/groupAppointmentService.js");
+    if (await isSecondaryAdmin(req.user)) return next();
+    return res.status(403).json({ message: "Accès refusé" });
+  });
   router.use(async (req, res, next) => {
     try {
       await assertCompanyActive(req.user.companyId);

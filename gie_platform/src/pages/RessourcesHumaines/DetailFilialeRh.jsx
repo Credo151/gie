@@ -553,7 +553,13 @@ export default function DetailFilialeRh() {
                 value={form.adminEmail}
                 onChange={(e) => setField("adminEmail", e.target.value)}
                 placeholder="admin@filiale.com"
+                disabled={Boolean(filiale.adminLoginLocked)}
               />
+              {filiale.adminLoginLocked ? (
+                <small className="rh-group-form__field-hint">
+                  Ce compte est déjà en service : son e-mail de connexion ne peut plus être modifié.
+                </small>
+              ) : null}
               <small className="rh-group-form__field-hint">
                 Si modifié, un e-mail sera envoyé à la nouvelle adresse pour
                 confirmer et définir un nouveau mot de passe (l&apos;ancien

@@ -16,8 +16,10 @@ import {
   getDernierSalaireDisplay,
 } from "../../utils/salaryDisplay";
 import authService from "../../services/authService";
-import { canCompanyAction } from "../../constants/platformRoles";
+import { ACCESS_WRITE, canCompanyAction, getCompanyAccessLevel } from "../../constants/platformRoles";
+import EmployeeAssignmentsCard from "../../components/features/ressources-humaines/EmployeeAssignmentsCard";
 import "../../styles/rh-detail-employe.css";
+import "../../styles/parametres-entreprise.css";
 
 function formatPhone(cc, num) {
   const n = String(num || "").trim();
@@ -101,6 +103,7 @@ export default function DetailEmploye() {
   const { employeId } = useParams();
   const navigate = useNavigate();
   const voitSalaires = canCompanyAction(authService.getUser(), "salaires_voir");
+  const canAssign = getCompanyAccessLevel(authService.getUser(), "rh") === ACCESS_WRITE;
   const [employe, setEmploye] = useState(null);
   const [rhData, setRhData] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -370,6 +373,8 @@ export default function DetailEmploye() {
         year={rhData?.congesSummary?.year}
         title="Soldes de congés par type"
       />
+
+      <EmployeeAssignmentsCard employeeId={employe.id} canAssign={canAssign} />
 
       <section className="rh-employe-panels-row">
         {voitSalaires ? (

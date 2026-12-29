@@ -38,6 +38,7 @@ import NouvelleDemandeCongeEmploye from "./pages/MonEspaceRh/NouvelleDemandeCong
 import MesBulletinsRh from "./pages/MonEspaceRh/MesBulletinsRh";
 import MesFormationsRh from "./pages/MonEspaceRh/MesFormationsRh";
 import MesProjetsRh from "./pages/MonEspaceRh/MesProjetsRh";
+import MesMissionsRh from "./pages/MonEspaceRh/MesMissionsRh";
 import DetailProjetEmploye from "./pages/MonEspaceRh/DetailProjetEmploye";
 
 // Gestion Produits
@@ -105,6 +106,8 @@ import EntrepriseFiche from "./pages/Parametres/entreprise/EntrepriseFiche";
 import ConfigurationsProduits from "./pages/Parametres/ConfigurationsProduits";
 import ConfigurationsPaiements from "./pages/Parametres/ConfigurationsPaiements";
 import ConfigurationsFiscales from "./pages/Parametres/ConfigurationsFiscales";
+import Apparence from "./pages/Parametres/Apparence";
+import Organisation from "./pages/Organisation/Organisation";
 
 // Gestion projets
 import ListeProjets from "./pages/GestionProjets/ListeProjets";
@@ -255,6 +258,7 @@ export default function Router() {
           <Route path="bulletins" element={<MesBulletinsRh />} />
           <Route path="projets" element={<MesProjetsRh />} />
           <Route path="projets/:projectId" element={<DetailProjetEmploye />} />
+          <Route path="missions" element={<MesMissionsRh />} />
           <Route path="formations" element={<MesFormationsRh />} />
         </Route>
       </Route>
@@ -469,6 +473,8 @@ export default function Router() {
           <Route path="documents-internes" element={<GestionDocumentsInternes />} />
         </Route>
 
+        <Route path="/admin/organisation" element={<Organisation />} />
+
         <Route path="/admin/parametres" element={<ParametresIndex />}> 
           <Route index element={<Navigate to="entreprise" replace />} />
           <Route path="entreprise" element={<Entreprise />} />
@@ -480,6 +486,7 @@ export default function Router() {
           <Route path="configurations-produits" element={<ConfigurationsProduits />} />
           <Route path="configurations-paiements" element={<ConfigurationsPaiements />} />
           <Route path="configurations-fiscales" element={<ConfigurationsFiscales />} />
+          <Route path="apparence" element={<Apparence />} />
         </Route>
       </Route>
 

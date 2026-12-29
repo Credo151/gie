@@ -3,6 +3,7 @@ import AppToast from "../../../components/ui/AppToast";
 import LoadingState from "../../../components/ui/LoadingState";
 import authService from "../../../services/authService";
 import { isCompanyAdmin } from "../../../utils/authRedirect";
+import { isPdg } from "../../../constants/companyTypes";
 import {
   demanderModules,
   getEtatDemandesModules,
@@ -16,7 +17,9 @@ import { ALL_MODULE_KEYS, MODULE_LABELS } from "../../../constants/routes";
  * La règle métier est côté API (moduleRequestsService) ; ici, seulement la saisie.
  */
 export default function ModulesGieDemande() {
-  const peutDemander = isCompanyAdmin(authService.getUser());
+  const currentUser = authService.getUser();
+  const dansUnGroupe = ["holding", "mother", "subsidiary"].includes(currentUser?.companyType);
+  const peutDemander = isCompanyAdmin(currentUser) && (!dansUnGroupe || isPdg(currentUser));
   const [etat, setEtat] = useState(null);
   const [chargement, setChargement] = useState(true);
   const [choix, setChoix] = useState([]);

@@ -21,6 +21,12 @@ import {
 } from "../../services/employesService.js";
 import { recalculateBulletins } from "../../services/paieService.js";
 import { getEmployeeUsage } from "../../services/headcountService.js";
+import {
+  createEmployeeAssignment,
+  deleteEmployeeAssignment,
+  listEmployeeAssignments,
+  updateEmployeeAssignment,
+} from "../../services/employeeAssignmentService.js";
 
 const router = Router();
 
@@ -201,6 +207,65 @@ router.post(
  *       401:
  *         $ref: '#/components/responses/Unauthorized'
  */
+router.get("/:id/assignments", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(await listEmployeeAssignments(companyId, req.params.id));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.post("/:id/assignments", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    const created = await createEmployeeAssignment(
+      companyId,
+      req.params.id,
+      req.body || {},
+      await auditFromRequest(req),
+    );
+    return res.status(201).json(created);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.patch("/:id/assignments/:assignmentId", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    return res.json(
+      await updateEmployeeAssignment(
+        companyId,
+        req.params.id,
+        req.params.assignmentId,
+        req.body || {},
+      ),
+    );
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+router.delete("/:id/assignments/:assignmentId", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    await deleteEmployeeAssignment(
+      companyId,
+      req.params.id,
+      req.params.assignmentId,
+      await auditFromRequest(req),
+    );
+    return res.status(204).end();
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
 router.get("/:id", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authenticate, requireEmployee } from "../../middleware/auth.js";
 import { getCompanySettings } from "../../services/companySettingsService.js";
 import { getFiscalSettings } from "../../services/fiscalConfigService.js";
+import { getAppearance } from "../../services/appearanceService.js";
 import { resolveEmployeeCompanyId } from "./context.js";
 
 const router = Router();
@@ -14,7 +15,7 @@ router.use(authenticate, requireEmployee);
  *   get:
  *     tags: [Profil]
  *     summary: Informations employeur de mon entreprise ou filiale
- *     description: Coordonnées publiques, logo et mentions de bulletin de l'entité à laquelle l'employé est rattaché.
+ *     description: Coordonnées publiques, logo, couleurs et mentions de bulletin de l'entité à laquelle l'employé est rattaché.
  *     security:
  *       - bearerAuth: []
  *     responses:
@@ -29,9 +30,10 @@ router.get("/", async (req, res) => {
   const companyId = await resolveEmployeeCompanyId(req, res);
   if (companyId == null) return undefined;
 
-  const [settings, fiscalData] = await Promise.all([
+  const [settings, fiscalData, apparence] = await Promise.all([
     getCompanySettings(companyId),
     getFiscalSettings(companyId),
+    getAppearance(companyId),
   ]);
   const general = fiscalData?.config?.general || {};
   const mentions = fiscalData?.config?.mentions || {};
@@ -55,6 +57,7 @@ router.get("/", async (req, res) => {
     urssaf: general.urssaf || "",
     fiscalGeneral: general,
     mentionsBulletin: mentions.bulletin || "",
+    apparence,
   });
 });
 

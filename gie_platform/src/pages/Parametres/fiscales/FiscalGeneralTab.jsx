@@ -1,7 +1,7 @@
 import React from "react";
 import {
-  getDefaultBulletinTemplateIdForPays,
   getBulletinTemplateById,
+  resolveBulletinTemplateId,
 } from "../../../payroll/bulletinTemplates";
 
 const ARRONDI_LABELS = {
@@ -23,12 +23,7 @@ function ReadOnlyField({ label, value, full = false }) {
  * consultables ici, corrigés uniquement par le super-admin.
  */
 export default function FiscalGeneralTab({ value = {} }) {
-  const defaultTemplate = getBulletinTemplateById(
-    getDefaultBulletinTemplateIdForPays(value.pays),
-  );
-  const effectiveTemplate = value.bulletinTemplateId
-    ? getBulletinTemplateById(value.bulletinTemplateId)
-    : defaultTemplate;
+  const template = getBulletinTemplateById(resolveBulletinTemplateId(value));
   const arrondiNet = Number(value.arrondiNet) || 0;
 
   return (
@@ -48,20 +43,18 @@ export default function FiscalGeneralTab({ value = {} }) {
           label="Arrondi du net à payer (bulletins)"
           value={arrondiNet ? `Au multiple de ${arrondiNet} le plus proche` : "Aucun"}
         />
-        <ReadOnlyField label="N° fiscal / identification" value={value.numeroFiscal} />
-        <ReadOnlyField label="Code NAF / APE" value={value.codeNaf} />
-        <ReadOnlyField label="N° URSSAF / MSA" value={value.urssaf} />
+        {template.employerIds.map(({ key, label }) => (
+          <ReadOnlyField key={key} label={label} value={value[key]} />
+        ))}
         <label className="pf-field pf-field--full">
           <span>Modèle de fiche de paie</span>
           <input
-            value={effectiveTemplate?.label || "—"}
+            value={template.label}
             readOnly
             tabIndex={-1}
             aria-readonly="true"
           />
-          {effectiveTemplate?.description ? (
-            <small className="pf-field-hint">{effectiveTemplate.description}</small>
-          ) : null}
+          <small className="pf-field-hint">{template.description}</small>
         </label>
       </div>
     </div>

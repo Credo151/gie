@@ -14,6 +14,8 @@ import employesRoutes from "./routes/rh/employes.js";
 import congesRoutes from "./routes/rh/conges.js";
 import entrepriseSettingsRoutes from "./routes/settings/entreprise.js";
 import fiscalSettingsRoutes from "./routes/settings/fiscal.js";
+import apparenceSettingsRoutes from "./routes/settings/apparence.js";
+import organisationSettingsRoutes from "./routes/settings/organisation.js";
 import paiementSettingsRoutes from "./routes/settings/paiement.js";
 import { rolesRouter as companyRolesRoutes, usersRouter as companyUsersRoutes } from "./routes/settings/team.js";
 import adminCompaniesRoutes from "./routes/admin/companies.js";
@@ -218,6 +220,8 @@ export function createApp() {
   app.use("/api/rh/evaluations", evaluationsRoutes);
   app.use("/api/settings/entreprise", entrepriseSettingsRoutes);
   app.use("/api/settings/fiscal", fiscalSettingsRoutes);
+  app.use("/api/settings/apparence", apparenceSettingsRoutes);
+  app.use("/api/settings/organisation", organisationSettingsRoutes);
   app.use("/api/settings/paiement", paiementSettingsRoutes);
   app.use("/api/settings/roles", companyRolesRoutes);
   app.use("/api/settings/users", companyUsersRoutes);

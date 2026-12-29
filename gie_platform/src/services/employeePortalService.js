@@ -61,6 +61,25 @@ export async function createMyConge(payload) {
   return res.json();
 }
 
+/** GET /api/employee/assignments */
+export async function getMyAssignments() {
+  const res = await fetch(`${API_BASE_URL}/employee/assignments`, {
+    headers: authHeaders(),
+  });
+  const data = await handleResponse(res);
+  return Array.isArray(data) ? data : [];
+}
+
+/** PATCH /api/employee/assignments/:id */
+export async function updateMyAssignmentStatus(id, status) {
+  const res = await fetch(`${API_BASE_URL}/employee/assignments/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify({ status }),
+  });
+  return handleResponse(res);
+}
+
 /** GET /api/notifications — employé ou administration. */
 export async function getMyNotifications() {
   const res = await fetch(`${API_BASE_URL}/notifications`, {

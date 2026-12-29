@@ -32,11 +32,27 @@ import "../../styles/parametres-entreprise.css";
 import "../../styles/parametres-paiements.css";
 import "../../styles/parametres-fiscales.css";
 
+/** Salaire mensuel d'exemple par devise (250 000 sinon). */
+const SAMPLE_SALARY = {
+  EUR: 2500,
+  CAD: 5000,
+  GHS: 5000,
+  ZMW: 10_000,
+  INR: 120_000,
+  KES: 100_000,
+  CDF: 1_000_000,
+};
+
+/** Configuration fictive d'une entreprise du pays du modèle. */
+const presetConfig = (preset) => ({
+  general: { pays: preset.country, devise: preset.devise, arrondi: preset.arrondi },
+  cotisations: preset.cotisations,
+});
+
 /** Bulletin fictif pour prévisualiser le rendu des rubriques courantes. */
 function buildPreviewBulletin(config) {
   const general = config?.general || {};
-  const isEur = String(general.devise || "").toUpperCase() === "EUR";
-  const salaireBase = isEur ? 2500 : 250_000;
+  const salaireBase = SAMPLE_SALARY[String(general.devise || "").toUpperCase()] || 250_000;
   const cotisations = (config?.cotisations || []).flatMap((rubrique) => {
     try {
       return normalizeCotisations([rubrique]);
@@ -129,6 +145,8 @@ export default function ConfigurationsFiscales() {
   const [activeTab, setActiveTab] = useState("general");
   const [config, setConfig] = useState(() => getFiscalConfig());
   const [presets, setPresets] = useState([]);
+  const [company, setCompany] = useState({ country: "", preset: null });
+  const [shownPreset, setShownPreset] = useState(null);
   const [status, setStatus] = useState(null);
   const [pendingPreset, setPendingPreset] = useState(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -146,6 +164,7 @@ export default function ConfigurationsFiscales() {
         if (cancelled) return;
         applyConfig(data.config);
         setPresets(data.presets || []);
+        setCompany({ country: data.country || "", preset: data.companyPreset || null });
       })
       .catch((err) => {
         if (!cancelled) setStatus({ type: "error", message: err.message });
@@ -198,6 +217,15 @@ export default function ConfigurationsFiscales() {
   );
 
   const previewBulletin = useMemo(() => buildPreviewBulletin(config), [config]);
+  const shownPresetConfig = useMemo(() => (shownPreset ? presetConfig(shownPreset) : null), [shownPreset]);
+  const shownPresetBulletin = useMemo(
+    () => (shownPresetConfig ? buildPreviewBulletin(shownPresetConfig) : null),
+    [shownPresetConfig],
+  );
+  const companyPreset = presets.find((p) => p.country === company.preset) || null;
+  // Les rubriques d'un autre pays se consultent, mais ne s'appliquent pas à l'entreprise.
+  const canApplyShownPreset =
+    Boolean(shownPreset) && (!company.country || shownPreset.country === company.preset);
 
   const paieExtraActions = (
     <div className="fiscal-paie-actions">
@@ -205,10 +233,10 @@ export default function ConfigurationsFiscales() {
         <select
           className="crm-select fiscal-preset-select"
           value=""
-          aria-label="Appliquer un modèle de pays"
-          title="Appliquer un modèle de pays"
+          aria-label="Voir le modèle d'un pays"
+          title="Voir le modèle d'un pays"
           onChange={(e) =>
-            setPendingPreset(presets.find((p) => p.country === e.target.value) || null)
+            setShownPreset(presets.find((p) => p.country === e.target.value) || null)
           }
         >
           <option value="">Modèle…</option>
@@ -218,6 +246,16 @@ export default function ConfigurationsFiscales() {
             </option>
           ))}
         </select>
+      ) : null}
+      {companyPreset ? (
+        <button
+          type="button"
+          className="btn-outline fiscal-preview-btn"
+          onClick={() => setPendingPreset(companyPreset)}
+          title={`Remplacer les rubriques par celles du modèle ${companyPreset.country}`}
+        >
+          <span>Recharger le modèle de mon pays</span>
+        </button>
       ) : null}
       <button
         type="button"
@@ -407,9 +445,9 @@ export default function ConfigurationsFiscales() {
         title={pendingPreset ? `Appliquer le modèle ${pendingPreset.country} ?` : ""}
         message={
           pendingPreset
-            ? `Les rubriques de paie actuelles seront remplacées par celles du modèle ${pendingPreset.country} (${pendingPreset.cotisations
-                .map((c) => c.nom)
-                .join(", ")}). Les taux sont ceux du droit commun : à faire valider par votre comptable. Les bulletins en attente seront recalculés.`
+            ? `Les rubriques de paie actuelles seront remplacées par celles du modèle ${pendingPreset.country} (${[
+                ...new Set(pendingPreset.cotisations.map((c) => c.nom)),
+              ].join(", ")}). Les taux sont ceux du droit commun : à faire valider par votre comptable. Les bulletins en attente seront recalculés.`
             : ""
         }
         confirmLabel="Appliquer"
@@ -420,6 +458,33 @@ export default function ConfigurationsFiscales() {
         bulletin={previewBulletin}
         fiscalConfigOverride={config}
         onClose={() => setPreviewOpen(false)}
+      />
+
+      <BulletinPaiePreviewModal
+        open={Boolean(shownPreset)}
+        bulletin={shownPresetBulletin}
+        fiscalConfigOverride={shownPresetConfig}
+        entrepriseOverride={{ companyName: "Entreprise exemple", country: shownPreset?.country }}
+        onClose={() => setShownPreset(null)}
+        notice={
+          canApplyShownPreset
+            ? `Modèle ${shownPreset?.country} : taux du droit commun, à faire valider par votre comptable.`
+            : `Modèle ${shownPreset?.country}, pour consultation. Pays de votre entreprise : ${company.country}. Seul le modèle de ce pays peut être appliqué.`
+        }
+        action={
+          canApplyShownPreset ? (
+            <button
+              type="button"
+              className="rh-payslip-action rh-payslip-action--outline"
+              onClick={() => {
+                setPendingPreset(shownPreset);
+                setShownPreset(null);
+              }}
+            >
+              Appliquer ce modèle
+            </button>
+          ) : null
+        }
       />
     </div>
   );

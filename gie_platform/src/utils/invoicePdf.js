@@ -4,6 +4,7 @@ import { buildInvoiceDocument, invoiceFromRecord } from "./invoiceDocument";
 import { getEntrepriseProfile } from "../services/entrepriseService";
 import { getFiscalConfig } from "../services/fiscalConfigService";
 import { getExchangeRates } from "../services/exchangeRateService";
+import { documentBandRgb } from "./documentColors";
 
 const PAGE_W = 210;
 const PAGE_H = 297;
@@ -16,7 +17,6 @@ const INK = [33, 33, 33];
 const MUTED = [110, 110, 110];
 const GREY_FILL = [239, 239, 239];
 const BORDER = [160, 160, 160];
-const BAND = [43, 43, 43];
 
 const TABLE_COLS = [
   { key: "produit", label: "Produit", w: 40, align: "left" },
@@ -143,7 +143,7 @@ function createWriter(pdf) {
 }
 
 function drawBand(pdf, w) {
-  pdf.setFillColor(...BAND);
+  pdf.setFillColor(...documentBandRgb());
   pdf.rect(M, 10, RIGHT - M, 10, "F");
   w.font(13, "bold", [255, 255, 255]);
   pdf.text("F A C T U R E", PAGE_W / 2, 16.8, { align: "center" });

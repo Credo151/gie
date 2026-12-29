@@ -1,9 +1,10 @@
 import React from "react";
-import { currencyLabel, formatMoney, payslipAmount } from "../../utils/payroll";
-import FrPayslipDocument from "./FrPayslipDocument";
+import { formatMoney, payslipAmount } from "../../utils/payroll";
+import { employeeMeta, employerInfo, netRows } from "./payslipFields";
 
 /**
- * Document HTML de fiche de paie — rendu selon le template pays.
+ * Document HTML de fiche de paie : même mise en page pour tous les pays,
+ * champs propres au modèle du pays.
  */
 export default function PayslipDocument({
   bulletin,
@@ -15,64 +16,46 @@ export default function PayslipDocument({
 }) {
   if (!bulletin || !payslip || !template) return null;
 
-  if (template.variant === "fr") {
-    return (
-      <FrPayslipDocument
-        bulletin={bulletin}
-        payslip={payslip}
-        template={template}
-        mention={mention}
-        entreprise={entreprise}
-        fiscalGeneral={fiscalGeneral}
-      />
-    );
-  }
-
   const { devise, decimales } = payslip;
   const amount = (value) => payslipAmount(value, decimales);
-  const money = (value) => formatMoney(value, devise, decimales);
-  const L = template.labels;
   const C = template.columns;
-  const S = template.summary;
+  const employer = employerInfo(bulletin, template, { entreprise, fiscalGeneral });
+  const employeeAddress = bulletin.adresse || bulletin.address || "";
 
   return (
     <article
-      className={`rh-payslip-doc rh-payslip-doc--${template.variant}`}
+      className="rh-payslip-doc"
       aria-label={template.modalTitle}
       data-bulletin-template={template.id}
     >
-      <header className="rh-payslip-doc__banner">
-        <h3 className="rh-payslip-doc__banner-title">{template.documentTitle}</h3>
+      <header className="rh-payslip-doc__top">
+        <div className="rh-payslip-doc__employer">
+          <p className="rh-payslip-doc__employer-name">{employer.name}</p>
+          {employer.address ? <p>{employer.address}</p> : null}
+          {employer.ids.length ? (
+            <p className="rh-payslip-doc__ids">
+              {employer.ids.map((id) => (
+                <span key={id}>{id}</span>
+              ))}
+            </p>
+          ) : null}
+        </div>
+        <div className="rh-payslip-doc__title-block">
+          <h3 className="rh-payslip-doc__title">{template.documentTitle}</h3>
+          <p className="rh-payslip-doc__periode">{bulletin.periodeLabel}</p>
+          <div className="rh-payslip-doc__employee-box">
+            <p className="rh-payslip-doc__employee-name">{bulletin.fullName}</p>
+            {employeeAddress ? <p>{employeeAddress}</p> : null}
+          </div>
+        </div>
       </header>
 
-      <section className="rh-payslip-doc__infos">
-        <div className="rh-payslip-info-col">
-          <p>
-            <strong>{L.employee}:</strong> {bulletin.fullName}
+      <section className="rh-payslip-doc__meta">
+        {employeeMeta(bulletin, template, devise).map(({ label, value }) => (
+          <p key={label}>
+            <strong>{label}</strong> {value}
           </p>
-          <p>
-            <strong>{L.matricule}:</strong> {bulletin.matricule}
-          </p>
-          <p>
-            <strong>{L.poste}:</strong> {bulletin.poste || "—"}
-          </p>
-          <p>
-            <strong>{L.departement}:</strong>{" "}
-            {String(bulletin.departement || "—").toUpperCase()}
-          </p>
-        </div>
-        <div className="rh-payslip-info-col">
-          <p>
-            <strong>{L.periode} :</strong> {bulletin.periodeLabel}
-            {bulletin.periodeRange ? ` (du ${bulletin.periodeRange})` : ""}
-          </p>
-          <p>
-            <strong>{L.paymentDate} :</strong> {bulletin.datePaiement || "—"}
-          </p>
-          <p>
-            <strong>{L.currency} :</strong> {currencyLabel(devise)}
-          </p>
-        </div>
+        ))}
       </section>
 
       <div className="rh-payslip-grid-wrap">
@@ -83,13 +66,12 @@ export default function PayslipDocument({
                 {C.designation}
               </th>
               <th rowSpan={2}>{C.base}</th>
-              <th colSpan={3}>{C.employeeShare}</th>
+              <th rowSpan={2}>{C.rate}</th>
+              <th rowSpan={2}>{C.deduction}</th>
+              <th rowSpan={2}>{C.earning}</th>
               <th colSpan={2}>{C.employerShare}</th>
             </tr>
             <tr>
-              <th>{C.rate}</th>
-              <th>{C.earning}</th>
-              <th>{C.deduction}</th>
               <th>{C.rate}</th>
               <th>{C.amount}</th>
             </tr>
@@ -105,31 +87,53 @@ export default function PayslipDocument({
                   <td className="rh-payslip-grid__label">{row.label}</td>
                   <td>{amount(row.base)}</td>
                   <td>{row.taux || ""}</td>
-                  <td>{amount(row.gain)}</td>
                   <td>{amount(row.retenue)}</td>
+                  <td>{amount(row.gain)}</td>
                   <td>{row.tauxPatronal || ""}</td>
                   <td>{amount(row.montantPatronal)}</td>
                 </tr>
               ),
             )}
+            {netRows(payslip, template).map(({ label, value, tone }) => (
+              <tr
+                key={label}
+                className={`rh-payslip-doc__net-row${tone ? ` rh-payslip-doc__net-row--${tone}` : ""}`}
+              >
+                <td className="rh-payslip-grid__label" colSpan={4}>
+                  {label}
+                </td>
+                <td colSpan={3}>{formatMoney(value, devise, decimales)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
 
-      <section className="rh-payslip-summary">
-        <div className="rh-payslip-summary__item rh-payslip-summary__item--net">
-          <span>{S.net}</span>
-          <strong>{money(payslip.net)}</strong>
-        </div>
-        <div className="rh-payslip-summary__item">
-          <span>{S.employerCharges}</span>
-          <strong>{money(payslip.chargesPatronales)}</strong>
-        </div>
-        <div className="rh-payslip-summary__item">
-          <span>{S.totalCost}</span>
-          <strong>{money(payslip.coutSalarialTotal)}</strong>
-        </div>
-      </section>
+      <div className="rh-payslip-doc__recap-wrap">
+        <table className="rh-payslip-doc__recap">
+          <thead>
+            <tr>
+              <th />
+              {template.recap.columns.map((col) => (
+                <th key={col.label}>{col.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {template.recap.rows.map((label) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                {template.recap.columns.map((col) => (
+                  <td key={col.label}>{amount(payslip[col.field])}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {template.recap.note ? (
+          <p className="rh-payslip-doc__recap-note">{template.recap.note}</p>
+        ) : null}
+      </div>
 
       {mention ? <footer className="rh-payslip-doc__footer">{mention}</footer> : null}
     </article>

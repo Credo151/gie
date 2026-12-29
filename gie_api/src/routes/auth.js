@@ -118,13 +118,16 @@ async function buildUserResponse(row, imp = null) {
     const access = await getCompanyUserAccess(enriched.id);
     response.companyRole = access.roleId
       ? { id: access.roleId, name: access.roleName, description: access.roleDescription }
-      : null;
+      : access.appointment
+        ? { id: null, name: access.roleName, description: "" }
+        : null;
     response.companyPermissions = access.permissions;
     response.companyActions = access.actions;
     response.modules = (response.modules || []).filter(
       (key) => access.permissions[key] && access.permissions[key] !== ACCESS_NONE,
     );
-    response.hasGroupView = false;
+    response.appointment = access.appointment || null;
+    response.hasGroupView = Boolean(access.appointment?.groupView);
   }
 
   return response;

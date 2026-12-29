@@ -34,26 +34,28 @@ async function getCompanyId(req, res) {
  *     summary: Configuration fiscale (général, taxes, cotisations de paie, mentions)
  *     description: |
  *       Sans configuration enregistrée (`configured: false`), renvoie le modèle du pays
- *       de l'entreprise s'il existe. `presets` liste les modèles par pays disponibles.
+ *       de l'entreprise s'il existe. `presets` liste les modèles par pays disponibles,
+ *       `companyPreset` nomme celui du pays de l'entreprise (null si aucun).
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: "{ configured, config, presets }"
+ *         description: "{ configured, country, companyPreset, config, presets }"
  *   put:
  *     tags: [Paramètres entreprise]
  *     summary: Enregistrer la configuration fiscale
  *     description: |
  *       Cotisation `taux` : partSalariale / partPatronale en %. Cotisation `bareme` :
  *       tranches [{ jusqua, taux }] (dernière tranche jusqua = null), assiette `brut`
- *       ou `brut_moins_cotisations`. Les bulletins « En attente » sont recalculés.
+ *       ou `brut_moins_cotisations`. Conditions facultatives : `brutMin` / `brutMax`,
+ *       `abattementMax`, `exonerationJusqua` (barème). Les bulletins « En attente » sont recalculés.
  *       La section `general` est ignorée : elle est fixée à la création de l'entreprise
  *       et seul le super-admin peut la corriger.
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: "{ configured, config, presets, bulletinsRecalcules }"
+ *         description: "{ configured, country, companyPreset, config, presets, bulletinsRecalcules }"
  *       400:
  *         description: Configuration invalide
  */

@@ -109,14 +109,19 @@ function parseStored(json) {
 
 /**
  * Sans configuration enregistrée : modèle du pays de l'entreprise (s'il existe).
- * @returns {Promise<{ configured: boolean, config: ReturnType<typeof normalizeConfig>, presets: object[] }>}
+ * `country` : pays de l'entreprise ; `companyPreset` : nom du modèle de ce pays, ou null.
+ * @returns {Promise<{ configured: boolean, country: string, companyPreset: string|null, config: ReturnType<typeof normalizeConfig>, presets: object[] }>}
  */
 export async function getFiscalSettings(companyId, db = sharedClient) {
   const row = await db.one("SELECT fiscal_json FROM company_settings WHERE company_id = ?", [companyId]);
   const stored = parseStored(row?.fiscal_json);
+  const config = stored ? normalizeConfig(stored) : defaultConfig(await companyCountry(db, companyId));
+  const country = config.general.pays || (await companyCountry(db, companyId));
   return {
     configured: Boolean(stored),
-    config: stored ? normalizeConfig(stored) : defaultConfig(await companyCountry(db, companyId)),
+    country,
+    companyPreset: findFiscalPreset(country)?.country || null,
+    config,
     presets: FISCAL_PRESETS.map((preset) => ({
       country: preset.country,
       devise: preset.devise,

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Building2, FileText, MapPin, Phone, UserRound } from "lucide-react";
 import { RH_BASE } from "../../constants/routes";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
@@ -12,6 +12,7 @@ import {
   resendSubsidiaryCredentials,
 } from "../../services/groupService";
 import {
+  canManageGroupEntities,
   isMotherAdmin,
   isTopGroupAdmin,
 } from "../../constants/companyTypes";
@@ -172,6 +173,10 @@ export default function NouvelleFilialeRh() {
       setSaving(false);
     }
   };
+
+  if (!canManageGroupEntities(user)) {
+    return <Navigate to={`${RH_BASE}/vue-groupe`} replace />;
+  }
 
   return (
     <div className="rh-group-page rh-group-page--form">

@@ -13,6 +13,7 @@ import RequireCompanyModule from "../components/routing/RequireCompanyModule";
 import { getPageTitle } from "../constants/navigationConfig";
 import { setDocumentTitle } from "../utils/documentTitle";
 import { useLanguage } from "../i18n/LanguageContext";
+import { useCompanyAppearance } from "../hooks/useCompanyAppearance";
 import "../styles/dashboard.css";
 import "../styles/sidebar.css";
 import "../styles/topbar.css";
@@ -24,6 +25,8 @@ export default function MainLayout() {
   const user = authService.getUser();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const currentPageLabel = tr(getPageTitle(location.pathname));
+
+  useCompanyAppearance();
 
   useEffect(() => {
     syncFiscalConfig().catch(() => {});

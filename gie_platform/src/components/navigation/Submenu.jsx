@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { useLanguage } from "../../i18n/LanguageContext";
 
@@ -112,7 +112,27 @@ export default function Submenu({
     const segment = String(to || "").trim();
     if (!segment || segment === ".") return base;
     if (segment.startsWith("/")) return segment;
+    if (segment.startsWith("?")) return `${base}${segment}`;
     return `${base}/${segment}`;
+  };
+
+  const usesQueryTabs = items.some((item) => String(item.to || "").includes("?"));
+
+  const queryTabIsActive = (fullPath) => {
+    const [path, query = ""] = String(fullPath || "").split("?");
+    const currentPath = location.pathname.replace(/\/$/, "") || "/";
+    const targetPath = path.replace(/\/$/, "") || "/";
+    if (currentPath !== targetPath) return false;
+    const current = new URLSearchParams(location.search);
+    if (!query) {
+      const tab = current.get("tab");
+      return !tab || tab === "utilisateurs";
+    }
+    const wanted = new URLSearchParams(query);
+    for (const [key, value] of wanted.entries()) {
+      if (current.get(key) !== value) return false;
+    }
+    return true;
   };
 
   const handleNavigate = () => {
@@ -238,6 +258,23 @@ export default function Submenu({
                     aria-hidden
                   />
                 </div>
+              ) : usesQueryTabs ? (
+                <Link
+                  to={fullPath}
+                  className={`submenu-link${queryTabIsActive(fullPath) ? " active" : ""}`}
+                  role="menuitem"
+                  aria-current={queryTabIsActive(fullPath) ? "page" : undefined}
+                  aria-label={
+                    badge
+                      ? `${tr(it.label)}, ${badge}`
+                      : undefined
+                  }
+                  onClick={handleNavigate}
+                >
+                  <SubmenuIcon icon={it.icon} />
+                  <span className="submenu-label">{tr(it.label)}</span>
+                  <SubmenuBadge count={badge} />
+                </Link>
               ) : (
                 <NavLink
                   to={fullPath}

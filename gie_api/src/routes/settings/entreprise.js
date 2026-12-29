@@ -312,6 +312,14 @@ router.get("/module-requests", async (req, res) => {
 
 /** Demande de modules complémentaires (transmise à Quitus si l'offre l'inclut). Réservée aux responsables. */
 router.post("/module-requests", requireRole(...COMPANY_ADMIN_ROLES), async (req, res) => {
+  const { assertPdg, holdingIdForCompany } = await import("../../services/groupAppointmentService.js");
+  if (await holdingIdForCompany(req.user.companyId)) {
+    try {
+      await assertPdg(req.user, "Seul le PDG peut changer les modules souscrits du groupe");
+    } catch (err) {
+      return res.status(err.status || 403).json({ message: err.message });
+    }
+  }
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   try {

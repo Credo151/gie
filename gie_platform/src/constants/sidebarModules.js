@@ -31,6 +31,7 @@ export const SIDEBAR_MODULE_KEY = {
   // Alimenté par la paie : visible dès que le module RH est actif.
   impots: "rh",
   parametres: "parametres",
+  organisation: null,
 };
 
 /** Modules « métier » hors RH — désactivés en déploiement RH-only. */

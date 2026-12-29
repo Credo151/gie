@@ -25,15 +25,53 @@ export const COMPANY_TYPE_DESCRIPTIONS = {
  * Vue groupe : sièges et entreprises mères (pas les filiales).
  */
 export function canShowGroupView(user) {
+  return (
+    user?.companyType === HOLDING ||
+    user?.companyType === MOTHER ||
+    Boolean(user?.hasGroupView) ||
+    Boolean(user?.appointment?.groupView)
+  );
+}
+
+/** PDG du siège : administrateur principal, pas l'admin secondaire. */
+export function isPdg(user) {
+  return (
+    user?.companyType === HOLDING &&
+    (user?.role === "company_admin" || user?.role === "admin") &&
+    user?.appointment?.kind !== "secondary_admin"
+  );
+}
+
+/** Peut créer ou synchroniser des entités du groupe. */
+export function canManageGroupEntities(user) {
+  if (user?.appointment?.kind === "secondary_admin") return true;
+  if (user?.role !== "company_admin" && user?.role !== "admin") return false;
   return user?.companyType === HOLDING || user?.companyType === MOTHER;
 }
 
 /** Admin du siège groupe (peut créer mères ou filiales d'une mère). */
 export function isTopGroupAdmin(user) {
-  return user?.companyType === HOLDING;
+  return canManageGroupEntities(user) && user?.companyType === HOLDING;
 }
 
 /** Admin d'une entreprise mère (ne crée que des filiales). */
 export function isMotherAdmin(user) {
-  return user?.companyType === MOTHER;
+  return (
+    user?.companyType === MOTHER &&
+    (user?.role === "company_admin" || user?.role === "admin")
+  );
+}
+
+/** Organisation : utilisateurs, rôles ou journal. */
+export function canOpenOrganisation(user) {
+  if (user?.role === "company_admin" || user?.role === "admin") return true;
+  const kind = user?.appointment?.kind;
+  return kind === "secondary_admin" || kind === "country" || kind === "regional";
+}
+
+/** Rôles de groupe : siège, admin secondaire, directeurs de pays ou régionaux. */
+export function canManageNominations(user) {
+  if (isPdg(user) || user?.appointment?.kind === "secondary_admin") return true;
+  const kind = user?.appointment?.kind;
+  return kind === "country" || kind === "regional";
 }

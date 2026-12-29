@@ -11,6 +11,7 @@ import CompanyKycDocumentsField from "../../../components/features/entreprise/Co
 import EmployeeCountRequestModal from "../../../components/features/entreprise/EmployeeCountRequestModal";
 import authService from "../../../services/authService";
 import { getHomeRouteForUser, isCompanyAdmin } from "../../../utils/authRedirect";
+import { isPdg } from "../../../constants/companyTypes";
 import {
   getEntrepriseKycDocument,
   getEntrepriseProfile,
@@ -615,12 +616,16 @@ export default function EntrepriseInfoTab() {
                                             label: "Activer",
                                             icon: "refresh",
                                           },
-                                      {
-                                        key: "delete",
-                                        label: "Supprimer",
-                                        icon: "trash",
-                                        danger: true,
-                                      },
+                                      ...(isPdg(currentUser)
+                                        ? [
+                                            {
+                                              key: "delete",
+                                              label: "Supprimer",
+                                              icon: "trash",
+                                              danger: true,
+                                            },
+                                          ]
+                                        : []),
                                     ]),
                               ]}
                               onAction={(key) => handleRowAction(key, ligne)}

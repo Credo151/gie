@@ -5,7 +5,7 @@
   --inv-muted: #6e6e6e;
   --inv-border: #a0a0a0;
   --inv-fill: #efefef;
-  --inv-band: #2b2b2b;
+  --inv-band: var(--doc-band, #2b2b2b);
 
   display: flex;
   flex-direction: column;

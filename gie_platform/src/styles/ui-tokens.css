@@ -285,6 +285,11 @@ html[data-brand="blue"] {
 
     --accent-500: #557C91;
 
+    /* Documents (bulletins) — réglables dans Paramètres › Apparence (utils/documentColors.js) */
+    --doc-primary: #1e3a8a;
+    --doc-soft: #dbeafe;
+    --doc-tint: #eff6ff;
+
     --white: #FFFFFF;
     --Couleurs-fond-plateforme: #F3F5F5;
     --gray-50: #F3F5F5;

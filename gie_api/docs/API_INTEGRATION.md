@@ -691,6 +691,7 @@ Lecture ouverte au staff de l'entreprise ; écriture selon le rôle.
 | GET / POST | `/api/settings/entreprise/types-conges` | Entreprise | Types de congés |
 | PUT / DELETE | `/api/settings/entreprise/types-conges/:id` | Entreprise | Modifier / supprimer (si jamais utilisé) |
 | GET / PUT | `/api/settings/fiscal` | Entreprise | Configuration fiscale (taxes, cotisations, mentions) |
+| GET / PUT | `/api/settings/apparence` | Entreprise | Couleurs `{ plateforme, documents }` (`#RRGGBB` ou `null` = origine) |
 | GET / PUT | `/api/settings/paiement` | Entreprise | Modes de paiement, comptes bancaires, conditions |
 | GET | `/api/settings/roles` | Admin ent. | Rôles d'entreprise |
 | POST | `/api/settings/roles` | Admin ent. | Créer un rôle (permissions par module + actions) |

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   CalendarDays,
   ChevronRight,
+  ClipboardList,
   FileText,
   GraduationCap,
   UserRound,
@@ -42,6 +43,13 @@ const QUICK_LINKS = [
     desc: "Consulter et télécharger vos fiches",
     Icon: FileText,
     tone: "teal",
+  },
+  {
+    to: "/mon-espace/missions",
+    title: "Mes missions",
+    desc: "Fonctions, tâches et missions assignées",
+    Icon: ClipboardList,
+    tone: "violet",
   },
   {
     to: "/mon-espace/formations",

@@ -17,6 +17,13 @@
         var b = localStorage.getItem("gie_brand_palette");
         var brand = b === "violet" ? "violet" : "blue";
         document.documentElement.setAttribute("data-brand", brand);
+        // Couleurs de l'entreprise connectée (services/appearanceService.js)
+        var a = JSON.parse(localStorage.getItem("gie_appearance") || "null");
+        var u = JSON.parse(localStorage.getItem("user") || "null");
+        if (a && a.vars && u && String(u.companyId) === a.companyId) {
+          if (a.plateforme) document.documentElement.setAttribute("data-brand", "blue");
+          for (var k in a.vars) document.documentElement.style.setProperty(k, a.vars[k]);
+        }
       } catch (e) {
         document.documentElement.setAttribute("data-brand", "blue");
       }

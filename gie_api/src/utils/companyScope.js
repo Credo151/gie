@@ -20,6 +20,8 @@ export function isCompanyAdmin(user) {
  */
 export async function isHoldingAdmin(user) {
   if (!user?.companyId) return false;
+  const { isSecondaryAdmin } = await import("../services/groupAppointmentService.js");
+  if (await isSecondaryAdmin(user)) return true;
   if (!isCompanyAdmin(user)) return false;
   if (user.companyType === HOLDING || user.companyType === MOTHER) return true;
   return isGroupOperatorCompany(user.companyId);
@@ -39,7 +41,8 @@ export async function canAccessCompany(user, targetCompanyId) {
     return isSubsidiaryOf(userCompanyId, targetId);
   }
 
-  return false;
+  const { canAccessAppointedCompany } = await import("../services/groupAppointmentService.js");
+  return canAccessAppointedCompany(user, targetId);
 }
 
 /**

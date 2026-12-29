@@ -9,7 +9,8 @@ import {
 /**
  * Télécharge le bulletin de paie en PDF (template du pays / override filiale).
  * @param {object} bulletin
- * @param {{ entreprise?: object }} [options]
+ * @param {{ entreprise?: object, fiscalConfig?: object }} [options]  `fiscalConfig` : config à
+ *   utiliser telle quelle (aperçu d'un modèle) au lieu de celle de l'entreprise
  */
 export async function downloadBulletinPaiePdf(bulletin, options = {}) {
   if (!bulletin) return;
@@ -23,8 +24,8 @@ export async function downloadBulletinPaiePdf(bulletin, options = {}) {
     }
   }
 
-  const baseFiscal = getFiscalConfig();
-  const fiscalConfig = entreprise?.fiscalGeneral
+  const baseFiscal = options.fiscalConfig || getFiscalConfig();
+  const fiscalConfig = !options.fiscalConfig && entreprise?.fiscalGeneral
     ? {
         ...baseFiscal,
         general: { ...baseFiscal.general, ...entreprise.fiscalGeneral },
@@ -34,7 +35,7 @@ export async function downloadBulletinPaiePdf(bulletin, options = {}) {
         },
       }
     : baseFiscal;
-  const template = resolveBulletinTemplate({ bulletin, fiscalConfig });
+  const template = resolveBulletinTemplate({ bulletin, fiscalConfig, entreprise });
   const payslip = buildPayslip(bulletin, { variant: template.variant });
   const mention =
     bulletin.mentionsBulletin || fiscalConfig.mentions?.bulletin?.trim() || "";

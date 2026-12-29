@@ -160,7 +160,7 @@ function slugify(name) {
   );
 }
 
-async function aggregateSubsidiaryStats(subsidiaryIds) {
+export async function aggregateSubsidiaryStats(subsidiaryIds) {
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
   const currentYear = now.getFullYear();
@@ -1060,6 +1060,7 @@ export async function getSubsidiaryDetail(holdingId, subsidiaryId) {
     companyPhone: settings?.companyPhone || settings?.phone || "",
     email: settings?.email || "",
     adminEmail: String(adminUser?.email || "").trim().toLowerCase(),
+    adminLoginLocked: Boolean(adminUser && !adminUser.must_change_password),
     website: settings?.website || "",
     employeeCount: settings?.employeeCount || "",
     taxId: settings?.taxId || "",
@@ -1156,6 +1157,13 @@ export async function updateSubsidiaryProfile(
           "Aucun compte administrateur trouvé pour cette entité",
         );
         err.status = 404;
+        throw err;
+      }
+      if (!adminUser.must_change_password) {
+        const err = new Error(
+          "Le login d'un compte administrateur déjà en service ne peut plus être modifié",
+        );
+        err.status = 409;
         throw err;
       }
       const parentCompany = await getCompanyById(operatorId);

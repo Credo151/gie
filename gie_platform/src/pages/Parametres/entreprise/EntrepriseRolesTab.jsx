@@ -24,6 +24,10 @@ import {
   getCompanyRoles,
   updateCompanyRole,
 } from "../../../services/companyTeamService";
+import { getNominations, getOrganisationCatalogue } from "../../../services/organisationService";
+import { canManageNominations } from "../../../constants/companyTypes";
+import ZebraDataTable from "../../../components/ui/ZebraDataTable";
+import { KIND_HINTS, KIND_PERIMETERS } from "../../Organisation/groupRoles";
 
 const actionItems = [
   { key: "edit", label: "Modifier", icon: "edit" },
@@ -527,8 +531,10 @@ async function createPresetRoles(presets, modules) {
 }
 
 export default function EntrepriseRolesTab() {
+  const showGroupRoles = canManageNominations(authService.getUser());
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [roles, setRoles] = useState([]);
+  const [groupRoles, setGroupRoles] = useState([]);
   const [modules, setModules] = useState([]);
   const [customPermissions, setCustomPermissions] = useState([]);
   const [drafts, setDrafts] = useState({});
@@ -563,12 +569,37 @@ export default function EntrepriseRolesTab() {
       setRoles(data.roles);
       setModules(data.modules);
       setCustomPermissions(data.customPermissions);
+      if (showGroupRoles) {
+        const [catalogue, nominations] = await Promise.all([
+          getOrganisationCatalogue(),
+          getNominations(),
+        ]);
+        const counts = {};
+        for (const item of Array.isArray(nominations) ? nominations : []) {
+          counts[item.kind] = (counts[item.kind] || 0) + 1;
+        }
+        const kinds = catalogue?.pdg
+          ? catalogue.kinds || []
+          : catalogue?.secondaryAdmin
+            ? (catalogue.kinds || []).filter((item) => item.kind !== "secondary_admin")
+            : catalogue?.kinds || [];
+        setGroupRoles(
+          kinds.map((item) => ({
+            ...item,
+            usersCount: counts[item.kind] || 0,
+            perimeter: KIND_PERIMETERS[item.kind] || "—",
+            hint: KIND_HINTS[item.kind] || "",
+          })),
+        );
+      } else {
+        setGroupRoles([]);
+      }
     } catch (err) {
       setFeedback(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showGroupRoles]);
 
   useEffect(() => {
     load();
@@ -835,6 +866,29 @@ export default function EntrepriseRolesTab() {
       </div>
 
       {feedback ? <p className="pe-form-error">{feedback}</p> : null}
+
+      {!loading && groupRoles.length ? (
+        <div className="org-group-roles">
+          <h3 className="org-group-roles__title">Rôles du groupe</h3>
+          <p className="org-section-intro">
+            Ces rôles s’attribuent depuis Utilisateurs. Les permissions se règlent à la création du compte.
+          </p>
+          <ZebraDataTable
+            columns={[
+              { key: "label", header: "Rôle", render: (row) => row.label },
+              { key: "perimeter", header: "Périmètre", render: (row) => row.perimeter },
+              { key: "hint", header: "Usage", render: (row) => row.hint },
+              {
+                key: "usersCount",
+                header: "Comptes",
+                render: (row) => row.usersCount,
+              },
+            ]}
+            rows={groupRoles}
+            getRowKey={(row) => row.kind}
+          />
+        </div>
+      ) : null}
 
       {loading ? (
         <LoadingState label="Chargement des rôles…" />

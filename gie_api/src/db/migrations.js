@@ -208,6 +208,7 @@ export function runMigrations(db) {
   ensureLeaveTypesTable(db);
   ensureHeadcountBilling(db);
   ensureEmployeeCountRequestColumns(db);
+  ensureEmployeeAssignmentsTable(db);
   ensurePricingPlansTable(db);
   ensureFactureSnapshotColumns(db);
 
@@ -597,6 +598,29 @@ function ensurePaieSettingsColumns(db) {
   if (!hasColumn(db, "company_settings", "documents_json")) {
     db.exec("ALTER TABLE company_settings ADD COLUMN documents_json TEXT");
   }
+  if (!hasColumn(db, "company_settings", "appearance_json")) {
+    db.exec("ALTER TABLE company_settings ADD COLUMN appearance_json TEXT");
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS group_appointments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL UNIQUE,
+      holding_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      domain TEXT,
+      countries_json TEXT NOT NULL DEFAULT '[]',
+      company_ids_json TEXT NOT NULL DEFAULT '[]',
+      permissions_json TEXT NOT NULL DEFAULT '{}',
+      actions_json TEXT NOT NULL DEFAULT '{}',
+      created_by INTEGER,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (holding_id) REFERENCES companies(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_group_appointments_holding
+      ON group_appointments (holding_id);
+  `);
   if (!hasColumn(db, "bulletins_paie", "details_json")) {
     db.exec("ALTER TABLE bulletins_paie ADD COLUMN details_json TEXT");
   }
@@ -1856,6 +1880,29 @@ function backfillCompanyIds(db) {
   db.prepare(
     `UPDATE company_settings SET company_id = ? WHERE company_id IS NULL`,
   ).run(DEFAULT_COMPANY_ID);
+}
+
+function ensureEmployeeAssignmentsTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS employee_assignments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      employee_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT,
+      status TEXT NOT NULL DEFAULT 'todo',
+      due_date TEXT,
+      assigned_by INTEGER,
+      assigned_by_name TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id),
+      FOREIGN KEY (employee_id) REFERENCES employes(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_employee_assignments_employee
+      ON employee_assignments (company_id, employee_id, status);
+  `);
 }
 
 export { DEFAULT_COMPANY_ID };

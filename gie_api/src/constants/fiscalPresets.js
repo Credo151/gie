@@ -1,7 +1,10 @@
+import { FISCAL_PRESETS_MONDE } from "./fiscalPresetsMonde.js";
+
 /**
  * Modèles fiscaux par pays : point de départ d'une entreprise, entièrement
  * modifiable ensuite dans Paramètres › Configurations fiscales.
- * Ajouter un pays = ajouter une entrée (aucun code de calcul à changer).
+ * Ajouter un pays = ajouter une entrée (aucun code de calcul à changer) ; `aliases` :
+ * autres libellés et code ISO sous lesquels le pays peut être enregistré.
  *
  * Taux de droit commun, à faire valider par le cabinet comptable de l'entreprise :
  * les taux d'accidents du travail dépendent de l'activité, certains régimes
@@ -11,6 +14,7 @@ export const FISCAL_PRESETS = [
   {
     // CGI / Livre fiscal 2025 (ITS, VPS) ; CNSS : vieillesse 3,6 / 6,4 %, PF 9 %, RP 1 à 4 %.
     country: "Bénin",
+    aliases: ["BJ"],
     devise: "XOF",
     arrondi: "entier",
     taxes: [
@@ -50,6 +54,7 @@ export const FISCAL_PRESETS = [
     // Ordonnance 2023-719 (ITS unique, hors réduction pour charges de famille) ;
     // CNPS : retraite plafonnée à 3 375 000, autres branches à 75 000 ; CMU 500 + 500.
     country: "Côte d'Ivoire",
+    aliases: ["CI"],
     devise: "XOF",
     arrondi: "entier",
     taxes: [
@@ -117,6 +122,7 @@ export const FISCAL_PRESETS = [
     // PMSS 4 005 € ; CSG/CRDS sur 98,25 % du brut. Prélèvement à la source et
     // réduction générale non calculés.
     country: "France",
+    aliases: ["FR"],
     devise: "EUR",
     arrondi: "2decimales",
     taxes: [
@@ -274,7 +280,8 @@ export const FISCAL_PRESETS = [
       },
     ],
   },
-];
+  ...FISCAL_PRESETS_MONDE,
+].sort((a, b) => a.country.localeCompare(b.country, "fr"));
 
 const countryKey = (value) =>
   String(value || "")
@@ -286,5 +293,10 @@ const countryKey = (value) =>
 
 export function findFiscalPreset(country) {
   const key = countryKey(country);
-  return key ? FISCAL_PRESETS.find((preset) => countryKey(preset.country) === key) || null : null;
+  if (!key) return null;
+  return (
+    FISCAL_PRESETS.find((preset) =>
+      [preset.country, ...(preset.aliases || [])].some((name) => countryKey(name) === key),
+    ) || null
+  );
 }
