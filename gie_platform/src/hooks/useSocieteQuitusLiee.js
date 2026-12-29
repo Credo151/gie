@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { listQuitusSocietes } from "../services/quitusService";
+import { SUBSIDIARY_CONTEXT_EVENT } from "../services/subsidiaryContext";
 
 /**
- * Société Quitus liée à l'entreprise connectée : zéro ou une, jamais une autre.
- * L'API GIE ne renvoie que ce dossier.
+ * Société Quitus de l'entreprise choisie dans le bandeau.
+ * Vue groupe : entreprise connectée. Mère ou filiale : son propre dossier.
  */
 export default function useSocieteQuitusLiee() {
   const [societe, setSociete] = useState(null);
@@ -12,9 +13,16 @@ export default function useSocieteQuitusLiee() {
   const [jeton, setJeton] = useState(0);
 
   useEffect(() => {
+    const rechargerScope = () => setJeton((n) => n + 1);
+    window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, rechargerScope);
+    return () => window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, rechargerScope);
+  }, []);
+
+  useEffect(() => {
     let annule = false;
     setChargement(true);
     setErreur("");
+    setSociete(null);
     listQuitusSocietes()
       .then((liste) => {
         if (annule) return;
@@ -40,4 +48,4 @@ export default function useSocieteQuitusLiee() {
 }
 
 export const MESSAGE_SANS_DOSSIER =
-  "Aucun dossier Quitus n’est relié à cette entreprise. Il le sera automatiquement après validation de la demande Quitus.";
+  "Aucun dossier Quitus n’est relié à l’entreprise sélectionnée. Il le sera automatiquement après validation de la demande Quitus.";

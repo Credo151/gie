@@ -9,6 +9,7 @@
  */
 
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
+import { getSubsidiaryContext } from "./subsidiaryContext";
 // DÉMO FINANCE — données fictives de présentation (voir financeDemo.js pour les retirer).
 import {
   FINANCE_DEMO,
@@ -23,6 +24,22 @@ const QUITUS_FETCH_TIMEOUT_MS = 20_000;
 
 function authHeaders() {
   return { "Content-Type": "application/json" };
+}
+
+/**
+ * Dossier Quitus de l'entreprise choisie dans le bandeau.
+ * Une filiale ou une mère envoie son propre identifiant GIE.
+ * La vue groupe laisse l'entreprise connectée.
+ */
+function financeScopeHeaders() {
+  const headers = authHeaders();
+  const ctx = getSubsidiaryContext();
+  if (ctx?.level === "country" && ctx.companyId) {
+    headers["x-company-id"] = String(ctx.companyId);
+  } else if (ctx?.level === "mother" && ctx.motherId) {
+    headers["x-company-id"] = String(ctx.motherId);
+  }
+  return headers;
 }
 
 function assertApiMode() {
@@ -60,7 +77,7 @@ async function fetchQuitusJson(path) {
   const timer = setTimeout(() => ctrl.abort(), QUITUS_FETCH_TIMEOUT_MS);
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
-      headers: authHeaders(),
+      headers: financeScopeHeaders(),
       credentials: "include",
       signal: ctrl.signal,
     });

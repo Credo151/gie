@@ -74,8 +74,8 @@ export default function TiersQuitusPage({ kind }) {
   const isClients = kind === "clients";
   const titre = isClients ? "Clients" : "Fournisseurs";
   const sousTitre = isClients
-    ? "Qui vous doit, et à qui vous devez — lecture seule Quitus"
-    : "Dettes fournisseurs et avances — lecture seule Quitus";
+    ? "Tous les clients du dossier Quitus, avec leurs soldes — lecture seule"
+    : "Tous les fournisseurs du dossier Quitus, avec leurs soldes — lecture seule";
   const IconKind = isClients ? Users : Building2;
 
   const {
@@ -439,7 +439,7 @@ export default function TiersQuitusPage({ kind }) {
                     ? `Aucun résultat pour « ${recherche} ».`
                     : filtre !== "all"
                       ? "Aucun tiers pour ce filtre."
-                      : `Aucun ${isClients ? "client" : "fournisseur"} avec un solde non nul.`}
+                      : `Aucun ${isClients ? "client" : "fournisseur"} dans ce dossier.`}
                 </p>
               </div>
             ) : (
