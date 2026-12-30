@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Search, Trash2 } from "lucide-react";
+import { Lock, Search, Trash2 } from "lucide-react";
 import PlusIcon from "../../components/icons/PlusIcon";
 import LoadingState from "../../components/ui/LoadingState";
 import SurfaceModal from "../../components/ui/SurfaceModal";
@@ -9,8 +9,18 @@ import AppToast from "../../components/ui/AppToast";
 import PermissionCards from "../../components/features/acces/PermissionCards";
 import authService from "../../services/authService";
 import { isCompanyAdmin } from "../../utils/authRedirect";
-import { canEditPermissionDictionary } from "../../constants/companyTypes";
-import { catalogForModules, catalogSelection } from "../../constants/permissionCatalog";
+import {
+  HOLDING,
+  MOTHER,
+  SUBSIDIARY,
+  canEditPermissionDictionary,
+  catalogOptionsFor,
+} from "../../constants/companyTypes";
+import {
+  applyCatalogOverrides,
+  catalogForCompany,
+  catalogSelection,
+} from "../../constants/permissionCatalog";
 import {
   createCustomPermission,
   deleteCustomPermission,
@@ -21,10 +31,25 @@ import "../../styles/parametres-entreprise.css";
 import "../../styles/organisation.css";
 import "../../styles/acces.css";
 
+function introFor(user, dictionary, canEdit) {
+  if (canEdit) {
+    return user?.companyType === HOLDING
+      ? "Ce dictionnaire s'applique à tout le groupe. Cochez les actions que les rôles du siège, des entreprises mères et des filiales pourront recevoir."
+      : "Cochez les actions que les rôles pourront recevoir. Une case décochée retire l'action du dictionnaire.";
+  }
+  if (dictionary?.inherited || [MOTHER, SUBSIDIARY].includes(user?.companyType)) {
+    const owner = dictionary?.ownerName ? `le siège ${dictionary.ownerName}` : "le siège";
+    return `Actions définies par ${owner} pour tout le groupe. Vous les utilisez dans vos rôles ; seul le siège peut les modifier.`;
+  }
+  return "Actions que les rôles peuvent recevoir.";
+}
+
 export default function DictionnairePermissions() {
   const user = authService.getUser();
   const canEdit = canEditPermissionDictionary(user);
+  const groupView = catalogOptionsFor(user).groupView;
   const [modules, setModules] = useState([]);
+  const [dictionary, setDictionary] = useState(null);
   const [customPermissions, setCustomPermissions] = useState([]);
   const [selection, setSelection] = useState({});
   const [savedSelection, setSavedSelection] = useState({});
@@ -39,9 +64,11 @@ export default function DictionnairePermissions() {
   const load = () =>
     getCompanyRoles()
       .then((data) => {
-        const cards = catalogForModules(data.modules);
+        const nextModules = data.dictionary?.modules || data.modules;
+        const cards = catalogForCompany(nextModules, { groupView });
         const next = catalogSelection(cards, data.permissionCatalog);
-        setModules(data.modules);
+        setModules(nextModules);
+        setDictionary(data.dictionary);
         setCustomPermissions(data.customPermissions);
         setSelection(next);
         setSavedSelection(next);
@@ -55,7 +82,8 @@ export default function DictionnairePermissions() {
 
   const catalog = useMemo(() => {
     const query = recherche.trim().toLowerCase();
-    const cards = catalogForModules(modules);
+    const all = catalogForCompany(modules, { groupView });
+    const cards = canEdit ? all : applyCatalogOverrides(all, savedSelection);
     if (!query) return cards;
     return cards
       .map((card) => {
@@ -68,7 +96,7 @@ export default function DictionnairePermissions() {
         };
       })
       .filter((card) => card.submodules.length > 0);
-  }, [modules, recherche]);
+  }, [modules, recherche, groupView, canEdit, savedSelection]);
 
   const dirty = JSON.stringify(selection) !== JSON.stringify(savedSelection);
 
@@ -83,19 +111,24 @@ export default function DictionnairePermissions() {
           <div>
             <h2 className="pe-section-title">Dictionnaire de permission</h2>
             <p className="org-section-intro">
-              {canEdit
-                ? "Cochez les actions que les rôles pourront recevoir. Une case décochée retire l'action du dictionnaire."
-                : "Modules, sous-modules et actions disponibles. Seul l'administrateur du siège peut les modifier."}
+              {introFor(user, dictionary, canEdit)}
             </p>
           </div>
-          <button
-            type="button"
-            className="pe-btn pe-btn--add"
-            onClick={() => setCreating(true)}
-          >
-            <PlusIcon />
-            Nouvelle permission
-          </button>
+          {canEdit ? (
+            <button
+              type="button"
+              className="pe-btn pe-btn--add"
+              onClick={() => setCreating(true)}
+            >
+              <PlusIcon />
+              Nouvelle permission
+            </button>
+          ) : (
+            <span className="acces-readonly">
+              <Lock className="size-3.5" aria-hidden />
+              Lecture seule
+            </span>
+          )}
         </div>
 
         <label className="relative mb-4 block min-w-0 sm:max-w-sm">
@@ -119,13 +152,20 @@ export default function DictionnairePermissions() {
           <LoadingState label="Chargement du dictionnaire…" />
         ) : (
           <>
-            <PermissionCards
-              catalog={catalog}
-              dictionary
-              selection={selection}
-              readOnly={!canEdit}
-              onSelectionChange={setSelection}
-            />
+            {catalog.length ? (
+              <PermissionCards
+                catalog={catalog}
+                dictionary={canEdit}
+                reference={!canEdit}
+                selection={selection}
+                readOnly={!canEdit}
+                onSelectionChange={setSelection}
+              />
+            ) : (
+              <div className="pe-empty-state">
+                <p>Aucune permission à afficher.</p>
+              </div>
+            )}
             {canEdit && dirty ? (
               <div className="perm-savebar">
                 <span>Le dictionnaire a été modifié.</span>
@@ -171,7 +211,7 @@ export default function DictionnairePermissions() {
                   <div>
                     <h3>Permissions personnalisées</h3>
                     <p>
-                      Repères créés pour cette entreprise. Elles se cochent ensuite dans un rôle,
+                      Repères créés pour {dictionary?.groupWide ? "tout le groupe" : "cette entreprise"}. Elles se cochent ensuite dans un rôle,
                       sans effet automatique tant qu&apos;elles ne sont pas branchées.
                     </p>
                   </div>
@@ -183,14 +223,16 @@ export default function DictionnairePermissions() {
                         <strong>{perm.label}</strong>
                         <span>{perm.description || "Sans description"}</span>
                       </div>
-                      <button
-                        type="button"
-                        className="pe-btn pe-btn--ghost"
-                        onClick={() => setDeleting(perm)}
-                        aria-label={`Supprimer ${perm.label}`}
-                      >
-                        <Trash2 className="size-4" aria-hidden />
-                      </button>
+                      {canEdit ? (
+                        <button
+                          type="button"
+                          className="pe-btn pe-btn--ghost"
+                          onClick={() => setDeleting(perm)}
+                          aria-label={`Supprimer ${perm.label}`}
+                        >
+                          <Trash2 className="size-4" aria-hidden />
+                        </button>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -216,7 +258,7 @@ export default function DictionnairePermissions() {
       <ConfirmDangerModal
         open={deleting != null}
         title="Supprimer cette permission ?"
-        message={`La permission « ${deleting?.label || ""} » sera retirée de tous les rôles.`}
+        message={`La permission « ${deleting?.label || ""} » sera retirée de tous les rôles${dictionary?.groupWide ? " du groupe" : ""}.`}
         onCancel={() => setDeleting(null)}
         onConfirm={async () => {
           const perm = deleting;

@@ -112,7 +112,7 @@ export default function PermissionCards({
             <div>
               <h3>Permissions personnalisées</h3>
               <p>
-                Repères propres à l&apos;entreprise. Elles n&apos;ouvrent pas encore d&apos;écran
+                Repères du dictionnaire. Elles n&apos;ouvrent pas encore d&apos;écran
                 tant qu&apos;elles ne sont pas branchées.
               </p>
             </div>

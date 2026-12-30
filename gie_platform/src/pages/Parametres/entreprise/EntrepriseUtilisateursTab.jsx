@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { LogIn, Search } from "lucide-react";
 import PlusIcon from "../../../components/icons/PlusIcon";
 import ZebraDataTable from "../../../components/ui/ZebraDataTable";
@@ -27,7 +28,11 @@ import {
 } from "../../../services/organisationService";
 import authService from "../../../services/authService";
 import { getHomeRouteForUser, isCompanyAdmin } from "../../../utils/authRedirect";
-import { canManageNominations } from "../../../constants/companyTypes";
+import {
+  canManageNominations,
+  isReadOnlySession,
+  ownCompanyName,
+} from "../../../constants/companyTypes";
 import {
   ACCESS_NONE,
   COMPANY_ACTION_LABELS,
@@ -84,11 +89,10 @@ function isGroupAccount(user) {
 function actionItemsFor(user, { currentUserId, impersonating }) {
   const self = String(user.id) === String(currentUserId);
   const active = user.status !== "disabled";
-  const items = [
-    { key: "view", label: "Voir", icon: "eye" },
-    { key: "edit", label: "Modifier", icon: "edit" },
-  ];
-  if (!isSystemAccount(user) && !self && active && !impersonating) {
+  const items = [{ key: "view", label: "Voir", icon: "eye" }];
+  if (impersonating) return items;
+  items.push({ key: "edit", label: "Modifier", icon: "edit" });
+  if (!isSystemAccount(user) && !self && active) {
     items.push({
       key: "loginAs",
       label: "Se connecter en tant que",
@@ -128,19 +132,22 @@ function fromAppointment(item) {
   };
 }
 
-function mergeUsers(localUsers, appointments) {
-  const byId = new Map();
-  for (const user of localUsers) byId.set(Number(user.id), { ...user });
-  for (const item of appointments) {
-    const id = Number(item.userId);
-    const current = byId.get(id);
-    byId.set(id, current ? { ...current, ...fromAppointment(item), isSystemAccount: current.isSystemAccount } : fromAppointment(item));
-  }
-  return [...byId.values()].sort((a, b) => {
-    const system = Number(isSystemAccount(b)) - Number(isSystemAccount(a));
-    if (system) return system;
-    return String(a.fullName || "").localeCompare(String(b.fullName || ""), "fr");
-  });
+const TAB_LOCAL = "comptes";
+const TAB_GROUP = "nominations";
+const NO_CHOICES = [];
+
+function byName(a, b) {
+  return String(a.fullName || "").localeCompare(String(b.fullName || ""), "fr");
+}
+
+/** Deux listes distinctes : un compte appartient à l'entreprise ou au groupe, jamais aux deux. */
+function splitUsers(localUsers, appointments) {
+  const group = appointments.map(fromAppointment).sort(byName);
+  const groupIds = new Set(group.map((item) => Number(item.id)));
+  const local = localUsers
+    .filter((item) => !groupIds.has(Number(item.id)))
+    .sort((a, b) => Number(isSystemAccount(b)) - Number(isSystemAccount(a)) || byName(a, b));
+  return { local, group };
 }
 
 function emptyGroupDraft(catalogue, kind) {
@@ -161,6 +168,9 @@ function UserFormModal({
   catalogue,
   groupKinds,
   canUseLocalRoles,
+  groupMode,
+  hideLocalDirector,
+  companyName,
   onClose,
   onSaved,
 }) {
@@ -187,7 +197,17 @@ function UserFormModal({
     catalogue,
     canUseLocalRoles,
     keepRoleId: initial?.companyRoleId,
+    hideLocalDirector,
   });
+  const title = systemEdit
+    ? "Modifier le compte administrateur"
+    : groupMode
+      ? isEdit
+        ? "Modifier la nomination"
+        : "Nouvelle nomination"
+      : isEdit
+        ? "Modifier l'utilisateur"
+        : "Nouvel utilisateur";
   const multiple = allowsMultipleCountries(selectedGroupKind || initial?.appointmentKind);
   const showCountries = isGroupRole && needsCountries(selectedGroupKind || initial?.appointmentKind);
 
@@ -302,16 +322,17 @@ function UserFormModal({
       open={open}
       onClose={onClose}
       className={`products-modal--center pe-edit-modal${isGroupRole ? " pe-edit-modal--wide org-nomination-modal" : ""}`}
-      ariaLabel={isEdit ? "Modifier l'utilisateur" : "Nouvel utilisateur"}
+      ariaLabel={title}
     >
-      <h3 className="pe-edit-modal__title">
-        {systemEdit
-          ? "Modifier le compte administrateur"
-          : isEdit
-            ? "Modifier l'utilisateur"
-            : "Nouvel utilisateur"}
-      </h3>
+      <h3 className="pe-edit-modal__title">{title}</h3>
       <form className="pe-edit-form" onSubmit={handleSubmit}>
+        {!systemEdit ? (
+          <p className="pe-perm-hint">
+            {groupMode
+              ? "Poste du groupe : ses droits et son périmètre sont définis ici."
+              : `Compte rattaché à ${companyName} : il reçoit un rôle de cette entreprise.`}
+          </p>
+        ) : null}
         <label className="pe-edit-form__field">
           <span>Nom complet</span>
           <input
@@ -337,7 +358,7 @@ function UserFormModal({
           </p>
         ) : (
           <label className="pe-edit-form__field">
-            <span>Rôle</span>
+            <span>{groupMode ? "Poste" : "Rôle"}</span>
             <select
               className="crm-select"
               value={draft.roleKey}
@@ -350,7 +371,7 @@ function UserFormModal({
               required={!groupEdit}
               disabled={groupEdit}
             >
-              <option value="">— Choisir un rôle —</option>
+              <option value="">{groupMode ? "— Choisir un poste —" : "— Choisir un rôle —"}</option>
               {roleChoices.map((item) => (
                 <option key={item.key} value={item.key}>
                   {item.label}
@@ -493,14 +514,15 @@ function UserFormModal({
   );
 }
 
-function UserDetailModal({ user, onClose }) {
+function UserDetailModal({ user, companyName, onClose }) {
   if (!user) return null;
   const rows = [
     ["Nom", user.fullName],
     ["E-mail", user.email || "—"],
     ["Identifiant", user.username || "—"],
-    ["Rôle", user.roleLabel || "—"],
-    ["Périmètre", perimeterLabel(user)],
+    ["Type de compte", isGroupAccount(user) ? "Nomination du groupe" : "Compte de l'entreprise"],
+    [isGroupAccount(user) ? "Poste" : "Rôle", user.roleLabel || "—"],
+    ["Périmètre", perimeterLabel(user, companyName)],
     [
       "Statut",
       user.status === "disabled" ? "Désactivé" : user.mustChangePassword ? "En attente" : "Actif",
@@ -530,7 +552,14 @@ export default function EntrepriseUtilisateursTab() {
   const user = authService.getUser();
   const canUseLocalRoles = isCompanyAdmin(user);
   const canUseGroupRoles = canManageNominations(user);
-  const [users, setUsers] = useState([]);
+  const readOnly = isReadOnlySession(user);
+  const companyName = ownCompanyName(user);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const hasTabs = canUseLocalRoles && canUseGroupRoles;
+  const groupMode =
+    canUseGroupRoles && (!canUseLocalRoles || searchParams.get("onglet") === TAB_GROUP);
+  const [lists, setLists] = useState({ local: [], group: [] });
+  const users = groupMode ? lists.group : lists.local;
   const [roles, setRoles] = useState([]);
   const [catalogue, setCatalogue] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -545,11 +574,28 @@ export default function EntrepriseUtilisateursTab() {
   const [filtreStatut, setFiltreStatut] = useState("");
 
   const groupKinds = useMemo(() => groupKindsFor(catalogue), [catalogue]);
+  const tabRoles = groupMode ? NO_CHOICES : roles;
+  const tabGroupKinds = groupMode ? groupKinds : NO_CHOICES;
   const roleChoices = useMemo(
-    () => orderedRoleChoices({ roles, groupKinds, catalogue, canUseLocalRoles }),
-    [roles, groupKinds, catalogue, canUseLocalRoles],
+    () =>
+      orderedRoleChoices({
+        roles: tabRoles,
+        groupKinds: tabGroupKinds,
+        catalogue,
+        canUseLocalRoles: !groupMode,
+        hideLocalDirector: canUseGroupRoles,
+      }),
+    [tabRoles, tabGroupKinds, catalogue, groupMode, canUseGroupRoles],
   );
-  const showPerimeter = canUseGroupRoles;
+  const showPerimeter = groupMode;
+
+  const selectTab = (tab) => {
+    setSearchParams(tab === TAB_GROUP ? { onglet: TAB_GROUP } : {}, { replace: true });
+    setRecherche("");
+    setFiltreRole("");
+    setFiltreStatut("");
+    setFeedback("");
+  };
 
   const load = useCallback(async () => {
     try {
@@ -559,7 +605,7 @@ export default function EntrepriseUtilisateursTab() {
         canUseGroupRoles ? getOrganisationCatalogue() : Promise.resolve(null),
         canUseGroupRoles ? getNominations() : Promise.resolve([]),
       ]);
-      setUsers(mergeUsers(userList, Array.isArray(appointments) ? appointments : []));
+      setLists(splitUsers(userList, Array.isArray(appointments) ? appointments : []));
       setRoles(roleData.roles || []);
       setCatalogue(nextCatalogue);
     } catch (err) {
@@ -699,7 +745,7 @@ export default function EntrepriseUtilisateursTab() {
       { key: "username", header: "Identifiant", render: (row) => row.username || "—" },
       {
         key: "role",
-        header: "Rôle",
+        header: groupMode ? "Poste" : "Rôle",
         render: (row) => (
           <span className={isSystemAccount(row) ? "pe-role-builtin" : ""}>
             {row.roleLabel}
@@ -727,7 +773,7 @@ export default function EntrepriseUtilisateursTab() {
             className="w-full justify-end"
             items={actionItemsFor(row, {
               currentUserId: user?.id,
-              impersonating: Boolean(user?.impersonation),
+              impersonating: readOnly,
             })}
             onAction={(key) => handleAction(key, row)}
           />
@@ -735,9 +781,14 @@ export default function EntrepriseUtilisateursTab() {
       },
     );
     return next;
-  }, [handleAction, showPerimeter, user?.id, user?.impersonation]);
+  }, [handleAction, showPerimeter, groupMode, user?.id, readOnly]);
 
-  const canCreate = roles.length > 0 || groupKinds.length > 0;
+  const canCreate = roleChoices.length > 0;
+  const intro = groupMode
+    ? canUseLocalRoles
+      ? "Postes nommés par le siège pour piloter le groupe. Chaque nomination a ses propres droits et son propre périmètre."
+      : "Responsables nommés dans votre périmètre."
+    : `Comptes rattachés à ${companyName}. Chaque gestionnaire reçoit un rôle de cette entreprise.`;
   const confirmCopy = {
     delete: {
       title: "Supprimer ce compte ?",
@@ -757,22 +808,57 @@ export default function EntrepriseUtilisateursTab() {
   }[confirm?.type];
 
   return (
-    <div className="pe-table-section">
+    <div className="pe-table-section users-table-section">
       <div className="pe-section-head">
-        <h2 className="pe-section-title">Gestion des utilisateurs</h2>
-        <button
-          type="button"
-          className="pe-btn pe-btn--add"
-          disabled={loading}
-          onClick={() => {
-            setFeedback(canCreate ? "" : "Créez d'abord un rôle dans Gestion des rôles.");
-            if (canCreate) setEditing({});
-          }}
-        >
-          <PlusIcon />
-          Ajouter un utilisateur
-        </button>
+        <div>
+          <h2 className="pe-section-title">Gestion des utilisateurs</h2>
+          <p className="org-section-intro">{intro}</p>
+        </div>
+        {readOnly ? null : (
+          <button
+            type="button"
+            className="pe-btn pe-btn--add"
+            disabled={loading}
+            onClick={() => {
+              setFeedback(
+                canCreate
+                  ? ""
+                  : groupMode
+                    ? "Aucun poste disponible."
+                    : "Créez d'abord un rôle dans Gestion des rôles.",
+              );
+              if (canCreate) setEditing({});
+            }}
+          >
+            <PlusIcon />
+            {groupMode ? "Ajouter une nomination" : "Ajouter un utilisateur"}
+          </button>
+        )}
       </div>
+
+      {hasTabs ? (
+        <div className="pe-tabs acces-tabs" role="tablist" aria-label="Familles de comptes">
+          {[
+            { id: TAB_LOCAL, label: "Comptes du siège", count: lists.local.length },
+            { id: TAB_GROUP, label: "Nominations du groupe", count: lists.group.length },
+          ].map((tab) => {
+            const active = (tab.id === TAB_GROUP) === groupMode;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`pe-tab${active ? " is-active" : ""}`}
+                onClick={() => selectTab(tab.id)}
+              >
+                {tab.label}
+                {loading ? null : <span className="acces-tabs__count">{tab.count}</span>}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {!loading && users.length > 0 ? (
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -794,10 +880,10 @@ export default function EntrepriseUtilisateursTab() {
             value={filtreRole}
             onChange={(e) => setFiltreRole(e.target.value)}
             className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[var(--brand-primary,#2563EB)] focus:ring-2 focus:ring-[var(--brand-primary,#2563EB)]/20"
-            aria-label="Filtrer par rôle"
+            aria-label={groupMode ? "Filtrer par poste" : "Filtrer par rôle"}
           >
-            <option value="">Tous les rôles</option>
-            {canUseLocalRoles ? <option value="__system__">Compte système</option> : null}
+            <option value="">{groupMode ? "Tous les postes" : "Tous les rôles"}</option>
+            {groupMode ? null : <option value="__system__">Compte système</option>}
             {roleChoices.map((item) => (
               <option key={item.key} value={item.key}>
                 {item.label}
@@ -824,7 +910,11 @@ export default function EntrepriseUtilisateursTab() {
         <LoadingState label="Chargement des utilisateurs…" />
       ) : users.length === 0 ? (
         <div className="pe-empty-state">
-          <p>Aucun utilisateur enregistré pour le moment.</p>
+          <p>
+            {groupMode
+              ? "Aucune nomination enregistrée pour le moment."
+              : "Aucun utilisateur enregistré pour le moment."}
+          </p>
         </div>
       ) : utilisateursFiltres.length === 0 ? (
         <div className="pe-empty-state">
@@ -841,10 +931,13 @@ export default function EntrepriseUtilisateursTab() {
       <UserFormModal
         open={editing != null}
         initial={editing}
-        roles={roles}
+        roles={tabRoles}
         catalogue={catalogue}
-        groupKinds={groupKinds}
-        canUseLocalRoles={canUseLocalRoles}
+        groupKinds={tabGroupKinds}
+        canUseLocalRoles={!groupMode}
+        groupMode={groupMode}
+        hideLocalDirector={canUseGroupRoles}
+        companyName={companyName}
         onClose={() => setEditing(null)}
         onSaved={async (result) => {
           const created = !editing?.id;
@@ -861,7 +954,7 @@ export default function EntrepriseUtilisateursTab() {
         }}
       />
 
-      <UserDetailModal user={viewing} onClose={() => setViewing(null)} />
+      <UserDetailModal user={viewing} companyName={companyName} onClose={() => setViewing(null)} />
 
       <ConfirmDangerModal
         open={Boolean(confirmCopy)}

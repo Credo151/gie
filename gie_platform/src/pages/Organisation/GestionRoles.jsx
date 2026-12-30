@@ -10,7 +10,20 @@ import AppToast from "../../components/ui/AppToast";
 import authService from "../../services/authService";
 import { isCompanyAdmin } from "../../utils/authRedirect";
 import { ACCESS_NONE, COMPANY_ROLE_PRESETS } from "../../constants/platformRoles";
-import { expandLegacyRole } from "../../constants/permissionCatalog";
+import {
+  HOLDING,
+  MOTHER,
+  catalogOptionsFor,
+  isReadOnlySession,
+  ownCompanyName,
+} from "../../constants/companyTypes";
+import {
+  applyCatalogOverrides,
+  catalogForCompany,
+  deriveAccessFromGrants,
+  expandLegacyRole,
+  filterGrantsToCatalog,
+} from "../../constants/permissionCatalog";
 import {
   createCompanyRole,
   deleteCompanyRole,
@@ -24,20 +37,42 @@ function defaultsSeededKey() {
   return `gie.rolesDefaultsSeeded.${authService.getUser()?.companyId || "default"}`;
 }
 
-function missingPresets(roles, modules) {
+/** Modèles absents de l'entreprise, limités à ses modules et au dictionnaire. */
+function missingPresets(roles, modules, catalog, options) {
   const existing = new Set(roles.map((role) => role.name.trim().toLowerCase()));
-  return COMPANY_ROLE_PRESETS.filter(
-    (preset) =>
-      !existing.has(preset.name.toLowerCase()) &&
-      modules.some((key) => (preset.permissions[key] || ACCESS_NONE) !== ACCESS_NONE),
-  );
+  const cards = applyCatalogOverrides(catalogForCompany(modules, options), catalog);
+  return COMPANY_ROLE_PRESETS.filter((preset) => !existing.has(preset.name.toLowerCase()))
+    .map((preset) => ({
+      ...preset,
+      grants: filterGrantsToCatalog(expandLegacyRole(preset, modules), cards),
+    }))
+    .filter((preset) => Object.keys(preset.grants).length > 0);
+}
+
+function createFromPreset(preset, modules) {
+  const derived = deriveAccessFromGrants(preset.grants);
+  return createCompanyRole({
+    name: preset.name,
+    description: preset.description,
+    permissions: Object.fromEntries(
+      modules.map((key) => [key, derived.permissions[key] || ACCESS_NONE]),
+    ),
+    actions: derived.actions,
+    custom: {},
+    grants: derived.grants,
+  });
 }
 
 export default function GestionRoles() {
   const user = authService.getUser();
   const navigate = useNavigate();
+  const readOnly = isReadOnlySession(user);
+  const companyName = ownCompanyName(user);
+  const hasChildren = user?.companyType === HOLDING || user?.companyType === MOTHER;
+  const groupView = catalogOptionsFor(user).groupView;
   const [roles, setRoles] = useState([]);
   const [modules, setModules] = useState([]);
+  const [catalog, setCatalog] = useState(null);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState("");
   const [recherche, setRecherche] = useState("");
@@ -48,23 +83,15 @@ export default function GestionRoles() {
     try {
       let data = await getCompanyRoles();
       const seededKey = defaultsSeededKey();
-      if (!localStorage.getItem(seededKey) && data.modules.length) {
+      if (!readOnly && !localStorage.getItem(seededKey) && data.modules.length) {
         localStorage.setItem(seededKey, "1");
-        const presets = missingPresets(data.roles, data.modules);
+        const presets = missingPresets(data.roles, data.modules, data.permissionCatalog, {
+          groupView,
+        });
         if (presets.length) {
           for (const preset of presets) {
             try {
-              const grants = expandLegacyRole(preset, data.modules);
-              await createCompanyRole({
-                name: preset.name,
-                description: preset.description,
-                permissions: Object.fromEntries(
-                  data.modules.map((key) => [key, preset.permissions[key] || ACCESS_NONE]),
-                ),
-                actions: preset.actions || {},
-                custom: {},
-                grants,
-              });
+              await createFromPreset(preset, data.modules);
             } catch {
               /* rôle déjà présent */
             }
@@ -74,12 +101,13 @@ export default function GestionRoles() {
       }
       setRoles(data.roles);
       setModules(data.modules);
+      setCatalog(data.permissionCatalog);
     } catch (err) {
       setFeedback(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [readOnly, groupView]);
 
   useEffect(() => {
     load();
@@ -93,7 +121,10 @@ export default function GestionRoles() {
     );
   }, [roles, recherche]);
 
-  const presetsManquants = useMemo(() => missingPresets(roles, modules), [roles, modules]);
+  const presetsManquants = useMemo(
+    () => missingPresets(roles, modules, catalog, { groupView }),
+    [roles, modules, catalog, groupView],
+  );
 
   if (!isCompanyAdmin(user)) {
     return <Navigate to="/admin/dashboard" replace />;
@@ -104,16 +135,7 @@ export default function GestionRoles() {
     let created = 0;
     for (const preset of presetsManquants) {
       try {
-        await createCompanyRole({
-          name: preset.name,
-          description: preset.description,
-          permissions: Object.fromEntries(
-            modules.map((key) => [key, preset.permissions[key] || ACCESS_NONE]),
-          ),
-          actions: preset.actions || {},
-          custom: {},
-          grants: expandLegacyRole(preset, modules),
-        });
+        await createFromPreset(preset, modules);
         created += 1;
       } catch {
         /* déjà présent */
@@ -149,22 +171,26 @@ export default function GestionRoles() {
           <div>
             <h2 className="pe-section-title">Gestion des rôles</h2>
             <p className="org-section-intro">
-              Chaque rôle ouvre des actions précises. Les comptes gestionnaires reçoivent ensuite
-              l&apos;un de ces rôles.
+              {`Rôles propres à ${companyName}. Chaque compte gestionnaire de cette entreprise reçoit l'un de ces rôles.`}
+              {hasChildren
+                ? " Les entreprises rattachées gèrent leurs propres rôles."
+                : ""}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!loading && presetsManquants.length ? (
-              <button type="button" className="pe-btn pe-btn--ghost" onClick={addDefaultRoles}>
+          {readOnly ? null : (
+            <div className="flex flex-wrap items-center gap-2">
+              {!loading && presetsManquants.length ? (
+                <button type="button" className="pe-btn pe-btn--ghost" onClick={addDefaultRoles}>
+                  <PlusIcon />
+                  Rôles par défaut ({presetsManquants.length})
+                </button>
+              ) : null}
+              <Link to="/admin/gestion-roles/nouveau" className="pe-btn pe-btn--add">
                 <PlusIcon />
-                Rôles par défaut ({presetsManquants.length})
-              </button>
-            ) : null}
-            <Link to="/admin/gestion-roles/nouveau" className="pe-btn pe-btn--add">
-              <PlusIcon />
-              Ajouter un rôle
-            </Link>
-          </div>
+                Ajouter un rôle
+              </Link>
+            </div>
+          )}
         </div>
 
         {feedback ? <p className="pe-form-error">{feedback}</p> : null}
@@ -190,9 +216,11 @@ export default function GestionRoles() {
           <LoadingState label="Chargement des rôles…" />
         ) : roles.length === 0 ? (
           <div className="pe-empty-state">
-            <p>Aucun rôle pour le moment.</p>
+            <p>{`Aucun rôle pour ${companyName}.`}</p>
             <p className="pe-empty-state__hint">
-              Créez un rôle, puis attribuez-le aux comptes dans Gestion des Utilisateurs.
+              {readOnly
+                ? `Seul l'administrateur de ${companyName} peut créer des rôles, depuis son propre compte.`
+                : "Créez un rôle, puis attribuez-le aux comptes dans Gestion des Utilisateurs."}
             </p>
           </div>
         ) : filtered.length === 0 ? (
@@ -225,8 +253,12 @@ export default function GestionRoles() {
                     className="w-full justify-end"
                     items={[
                       { key: "view", label: "Voir", icon: "eye" },
-                      { key: "edit", label: "Modifier", icon: "edit" },
-                      { key: "delete", label: "Supprimer", icon: "trash", danger: true },
+                      ...(readOnly
+                        ? []
+                        : [
+                            { key: "edit", label: "Modifier", icon: "edit" },
+                            { key: "delete", label: "Supprimer", icon: "trash", danger: true },
+                          ]),
                     ]}
                     onAction={(key) => {
                       if (key === "view") navigate(`/admin/gestion-roles/${row.id}`);

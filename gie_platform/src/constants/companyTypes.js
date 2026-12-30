@@ -35,6 +35,7 @@ export function canShowGroupView(user) {
 
 /** Admin du groupe, ou admin d'une entreprise autonome : peut autoriser un employé. */
 export function canGrantEmployeeAccess(user) {
+  if (user?.impersonation) return false;
   if (user?.appointment?.kind === "secondary_admin") return true;
   if (isPdg(user)) return true;
   const admin = user?.role === "company_admin" || user?.role === "admin";
@@ -70,8 +71,23 @@ export function isMotherAdmin(user) {
   );
 }
 
+/** Session « connecté en tant que » : consultation uniquement. */
+export function isReadOnlySession(user) {
+  return Boolean(user?.impersonation);
+}
+
+export function catalogOptionsFor(user) {
+  return { groupView: user?.companyType !== SUBSIDIARY };
+}
+
+/** Nom de l'entreprise dont on gère les rôles et les comptes. */
+export function ownCompanyName(user) {
+  return user?.companyName || "cette entreprise";
+}
+
 /** L'admin du siège, ou d'une entreprise autonome, peut modifier le dictionnaire. */
 export function canEditPermissionDictionary(user) {
+  if (isReadOnlySession(user)) return false;
   if (user?.role !== "company_admin" && user?.role !== "admin" && user?.appointment?.kind !== "secondary_admin") {
     return false;
   }

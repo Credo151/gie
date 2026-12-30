@@ -6,8 +6,13 @@ import authService from "../../services/authService";
 import { isCompanyAdmin } from "../../utils/authRedirect";
 import { ACCESS_NONE, COMPANY_ROLE_PRESETS } from "../../constants/platformRoles";
 import {
+  catalogOptionsFor,
+  isReadOnlySession,
+  ownCompanyName,
+} from "../../constants/companyTypes";
+import {
   applyCatalogOverrides,
-  catalogForModules,
+  catalogForCompany,
   countGrantedActions,
   deriveAccessFromGrants,
   expandLegacyRole,
@@ -27,9 +32,12 @@ export default function RoleEditor({ mode }) {
   const { roleId } = useParams();
   const navigate = useNavigate();
   const readOnly = mode === "view";
+  const consulting = isReadOnlySession(user);
+  const groupView = catalogOptionsFor(user).groupView;
   const isCreate = mode === "create";
   const [modules, setModules] = useState([]);
   const [catalogOverrides, setCatalogOverrides] = useState(null);
+  const [dictionary, setDictionary] = useState(null);
   const [customPermissions, setCustomPermissions] = useState([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -45,7 +53,11 @@ export default function RoleEditor({ mode }) {
     getCompanyRoles()
       .then((data) => {
         if (cancelled) return;
-        const cards = applyCatalogOverrides(catalogForModules(data.modules), data.permissionCatalog);
+        const cards = applyCatalogOverrides(
+          catalogForCompany(data.modules, { groupView }),
+          data.permissionCatalog,
+        );
+        setDictionary(data.dictionary);
         setModules(data.modules);
         setCatalogOverrides(data.permissionCatalog);
         setCustomPermissions(data.customPermissions);
@@ -69,16 +81,24 @@ export default function RoleEditor({ mode }) {
     return () => {
       cancelled = true;
     };
-  }, [isCreate, roleId]);
+  }, [isCreate, roleId, groupView]);
 
   const catalog = useMemo(
-    () => applyCatalogOverrides(catalogForModules(modules), catalogOverrides),
-    [modules, catalogOverrides],
+    () => applyCatalogOverrides(catalogForCompany(modules, { groupView }), catalogOverrides),
+    [modules, catalogOverrides, groupView],
   );
   const granted = countGrantedActions(grants);
 
   if (!isCompanyAdmin(user)) {
     return <Navigate to="/admin/dashboard" replace />;
+  }
+  if (consulting && !readOnly) {
+    return (
+      <Navigate
+        to={roleId ? `/admin/gestion-roles/${roleId}` : "/admin/gestion-roles"}
+        replace
+      />
+    );
   }
   if (missing) {
     return <Navigate to="/admin/gestion-roles" replace />;
@@ -132,19 +152,22 @@ export default function RoleEditor({ mode }) {
     <div className="pe-page acces-page">
       <div className="acces-toolbar">
         <div>
-          <p className="acces-kicker">Gestion des rôles</p>
+          <p className="acces-kicker">{`Gestion des rôles · ${ownCompanyName(user)}`}</p>
           <h2 className="pe-section-title">{title}</h2>
           <p className="org-section-intro">
             {readOnly
               ? "Consultation des permissions accordées à ce rôle."
-              : "Indiquez le nom, puis cochez les actions autorisées pour chaque module."}
+              : `Ce rôle ne vaut que pour ${ownCompanyName(user)}. Indiquez le nom, puis cochez les actions autorisées pour chaque module.`}
+            {!readOnly && dictionary?.inherited
+              ? ` Les actions proposées viennent du dictionnaire de ${dictionary.ownerName || "votre siège"}.`
+              : ""}
           </p>
         </div>
         <div className="acces-toolbar__actions">
           <Link to="/admin/gestion-roles" className="pe-btn pe-btn--ghost">
             Retour
           </Link>
-          {readOnly && roleId ? (
+          {readOnly && roleId && !consulting ? (
             <Link to={`/admin/gestion-roles/${roleId}/modifier`} className="pe-btn pe-btn--primary">
               Modifier
             </Link>

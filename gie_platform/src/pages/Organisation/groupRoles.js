@@ -83,10 +83,17 @@ export function groupRoleKey(kind, domain) {
 }
 
 /**
- * Une seule liste, du poste le plus élevé au plus opérationnel.
- * Le rôle local « Directeur » est retiré : les directions sont les postes du groupe.
+ * Choix de rôles d'une famille de comptes, du poste le plus élevé au plus opérationnel.
+ * Au siège, le rôle local « Directeur » est retiré : les directions y sont les postes du groupe.
  */
-export function orderedRoleChoices({ roles = [], groupKinds = [], catalogue, canUseLocalRoles, keepRoleId } = {}) {
+export function orderedRoleChoices({
+  roles = [],
+  groupKinds = [],
+  catalogue,
+  canUseLocalRoles,
+  keepRoleId,
+  hideLocalDirector = false,
+} = {}) {
   const items = [];
   for (const item of groupKinds) {
     if (item.kind === "functional") {
@@ -108,7 +115,13 @@ export function orderedRoleChoices({ roles = [], groupKinds = [], catalogue, can
   if (canUseLocalRoles) {
     for (const role of roles) {
       const name = String(role.name || "").trim();
-      if (name.toLowerCase() === "directeur" && String(role.id) !== String(keepRoleId || "")) continue;
+      if (
+        hideLocalDirector &&
+        name.toLowerCase() === "directeur" &&
+        String(role.id) !== String(keepRoleId || "")
+      ) {
+        continue;
+      }
       items.push({
         key: `local:${role.id}`,
         label: name,
@@ -133,7 +146,7 @@ export function countrySummary(countries) {
   return `${countries.slice(0, 2).join(", ")} +${countries.length - 2}`;
 }
 
-export function perimeterLabel(user) {
+export function perimeterLabel(user, companyName) {
   if (user?.appointmentKind) return countrySummary(user.countries);
-  return "Cette entreprise";
+  return companyName || "Cette entreprise";
 }

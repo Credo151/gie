@@ -10,7 +10,7 @@ import {
   deleteCompanyUser,
   deleteCustomPermission,
   getAssignableModules,
-  getPermissionCatalog,
+  getDictionary,
   listCompanyRoles,
   listCustomPermissions,
   savePermissionCatalog,
@@ -64,7 +64,7 @@ rolesRouter.get("/", handle(async (req, res) => {
     roles: await listCompanyRoles(req.companyId),
     modules: await getAssignableModules(req.companyId),
     customPermissions: await listCustomPermissions(req.companyId),
-    permissionCatalog: await getPermissionCatalog(req.companyId),
+    ...(await getDictionary(req.companyId)),
   });
 }));
 

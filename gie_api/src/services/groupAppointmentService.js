@@ -281,6 +281,10 @@ async function appointmentUserRow(userId) {
 }
 
 async function assertCanManageAppointment(actor, appointment, { removing = false } = {}) {
+  const actorHoldingId = await holdingIdForCompany(actor?.companyId);
+  if (!actorHoldingId || Number(actorHoldingId) !== Number(appointment.holdingId)) {
+    throw httpError(404, "Nomination introuvable");
+  }
   if (appointment.kind === APPOINTMENT_SECONDARY_ADMIN) {
     await assertPdg(
       actor,

@@ -1,4 +1,5 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
+import { completeCatalog } from "../constants/permissionCatalog";
 
 const MOCK_ERROR = "La gestion des comptes gestionnaires nécessite l'API (mode démo JSON).";
 
@@ -23,14 +24,17 @@ async function call(path, { method = "GET", body } = {}) {
 /** @returns {Promise<{ roles: Array, modules: string[], customPermissions: Array }>} */
 export async function getCompanyRoles() {
   const data = await call("/roles");
+  const dictionary = data?.dictionary || null;
+  const catalog =
+    data?.permissionCatalog && typeof data.permissionCatalog === "object"
+      ? data.permissionCatalog
+      : null;
   return {
     roles: Array.isArray(data?.roles) ? data.roles : [],
     modules: Array.isArray(data?.modules) ? data.modules : [],
     customPermissions: Array.isArray(data?.customPermissions) ? data.customPermissions : [],
-    permissionCatalog:
-      data?.permissionCatalog && typeof data.permissionCatalog === "object"
-        ? data.permissionCatalog
-        : null,
+    permissionCatalog: completeCatalog(catalog, dictionary?.coveredModules),
+    dictionary,
   };
 }
 

@@ -172,6 +172,27 @@ export function catalogForModules(modules) {
   return PERMISSION_CATALOG.filter((card) => enabled.has(card.accessKey));
 }
 
+/** Catalogue d'une entreprise : une filiale n'a pas de « Vue groupe ». */
+export function catalogForCompany(modules, { groupView = true } = {}) {
+  const cards = catalogForModules(modules);
+  if (groupView) return cards;
+  return cards.map((card) => ({
+    ...card,
+    submodules: card.submodules.filter((submodule) => submodule.key !== "vue-groupe"),
+  }));
+}
+
+/** Un module que le dictionnaire enregistré ne couvre pas garde toutes ses actions. */
+export function completeCatalog(overrides, coveredModules) {
+  if (!overrides || !Array.isArray(coveredModules)) return overrides;
+  const covered = new Set(coveredModules);
+  const rest = catalogSelection(
+    PERMISSION_CATALOG.filter((card) => !covered.has(card.accessKey)),
+    null,
+  );
+  return { ...rest, ...overrides };
+}
+
 /** Catalogue complet, cases cochées = actions encore proposées dans les rôles. */
 export function catalogSelection(cards, overrides) {
   const selection = {};

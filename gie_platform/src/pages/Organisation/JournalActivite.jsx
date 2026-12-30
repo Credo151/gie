@@ -3,7 +3,12 @@ import { Navigate } from "react-router-dom";
 import { Search } from "lucide-react";
 import LoadingState from "../../components/ui/LoadingState";
 import authService from "../../services/authService";
-import { canOpenOrganisation } from "../../constants/companyTypes";
+import {
+  HOLDING,
+  MOTHER,
+  canOpenOrganisation,
+  ownCompanyName,
+} from "../../constants/companyTypes";
 import { getOrganisationJournal } from "../../services/organisationService";
 import "../../styles/parametres-entreprise.css";
 import "../../styles/acces.css";
@@ -27,6 +32,9 @@ const JOURNAL_TYPES = {
   company_role_deleted: "Rôle",
   company_permission_created: "Permission",
   company_permission_deleted: "Permission",
+  company_permission_catalog_updated: "Permission",
+  employee_permissions_updated: "Permission",
+  account_deleted: "Compte",
   email_change_requested: "Compte",
   password_changed: "Compte",
   password_reset_requested: "Compte",
@@ -69,6 +77,13 @@ function initials(name) {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() || "")
     .join("");
+}
+
+function scopeLabel(user) {
+  if (user?.companyType === HOLDING) return "Les actions de tout le groupe";
+  if (user?.appointment) return "Les actions de votre périmètre";
+  if (user?.companyType === MOTHER) return `Les actions de ${ownCompanyName(user)} et de ses filiales`;
+  return `Les actions de ${ownCompanyName(user)}`;
 }
 
 export default function JournalActivite() {
@@ -129,7 +144,7 @@ export default function JournalActivite() {
           <div>
             <h2 className="pe-section-title">Journal d&apos;activité</h2>
             <p className="org-section-intro">
-              Les actions de votre périmètre, regroupées par jour, de la plus récente à la plus ancienne.
+              {`${scopeLabel(user)}, regroupées par jour, de la plus récente à la plus ancienne.`}
             </p>
           </div>
           {!loading && items.length ? (
