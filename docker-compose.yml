@@ -1,3 +1,10 @@
+# Secrets : fichier .env à côté de ce compose, ou
+#   docker compose --env-file /chemin/.env up -d --build
+# Jamais committer le .env réel. Modèle : .env.example
+#
+# Courrier : app → smtp-relay:25 (réseau interne, port non publié)
+#            smtp-relay → smtp-relay.brevo.com:587 (STARTTLS + clé SMTP)
+
 services:
   db:
     image: postgres:16-alpine
@@ -16,20 +23,65 @@ services:
     networks:
       - internal
 
+  smtp-relay:
+    image: boky/postfix
+    restart: unless-stopped
+    environment:
+      POSTFIX_myhostname: ${SMTP_RELAY_HOSTNAME:-smtp-relay.kpgie.fr}
+      RELAYHOST: "[${BREVO_SMTP_HOST:-smtp-relay.brevo.com}]:${BREVO_SMTP_PORT:-587}"
+      RELAYHOST_USERNAME: ${BREVO_SMTP_USER}
+      RELAYHOST_PASSWORD: ${BREVO_SMTP_KEY}
+      POSTFIX_smtp_tls_security_level: encrypt
+      ALLOWED_SENDER_DOMAINS: ${MAIL_SENDER_DOMAIN:-kpgie.fr}
+    healthcheck:
+      test: ["CMD", "/scripts/healthcheck.sh"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - internal
+
   app:
     build: .
     restart: unless-stopped
-    env_file:
-      - ${GIE_ENV_FILE:-.env}
     environment:
       NODE_ENV: production
       PORT: "3002"
       DATABASE_URL: postgres://gie:${POSTGRES_PASSWORD}@db:5432/gie
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      COOKIE_SAMESITE: ${COOKIE_SAMESITE:-lax}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      ENABLE_API_DOCS: ${ENABLE_API_DOCS:-false}
+      ENABLE_LOGIN_EMAIL: "false"
+      AUTH_TOKEN_IN_BODY: "false"
+      LOGIN_RATE_LIMIT_MAX: ${LOGIN_RATE_LIMIT_MAX:-3}
+      API_RATE_LIMIT_MAX: ${API_RATE_LIMIT_MAX:-2000}
+      QUITUS_API_URL: ${QUITUS_API_URL:-}
+      QUITUS_EMAIL: ${QUITUS_EMAIL:-}
+      QUITUS_PASSWORD: ${QUITUS_PASSWORD:-}
+      QUITUS_INGEST_SECRET: ${QUITUS_INGEST_SECRET:-}
+      KPPAY_WEBHOOK_SECRET: ${KPPAY_WEBHOOK_SECRET:-}
+      EXCHANGE_RATES_URL: ${EXCHANGE_RATES_URL:-}
+      EXCHANGE_RATES_TTL_MINUTES: ${EXCHANGE_RATES_TTL_MINUTES:-60}
+      MAIL_PROVIDER: smtp
+      MAIL_FROM: "${MAIL_FROM:-GIE <noreply@kpgie.fr>}"
+      SMTP_HOST: smtp-relay
+      SMTP_PORT: "25"
+      SMTP_SECURE: "false"
+      SMTP_IGNORE_TLS: "true"
+      SMTP_FROM: ${SMTP_FROM:-noreply@kpgie.fr}
     ports:
       - "127.0.0.1:3002:3002"
     depends_on:
       db:
         condition: service_healthy
+      smtp-relay:
+        condition: service_started
     healthcheck:
       test:
         [

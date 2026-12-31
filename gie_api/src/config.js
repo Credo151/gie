@@ -89,21 +89,22 @@ export const config = {
     max: Number(process.env.LOGIN_RATE_LIMIT_MAX) || 3,
   },
   appPublicUrl: process.env.APP_PUBLIC_URL || "http://localhost:5173",
-  // Mail : Resend (recommandé, même stack que Quitus) ou SMTP classique.
+  // Mail : SMTP (Docker : smtp-relay:25) ou Resend.
   mail: {
     provider: String(process.env.MAIL_PROVIDER || "").trim().toLowerCase(),
     resendApiKey: String(process.env.RESEND_API_KEY || "").trim(),
     from:
       String(process.env.MAIL_FROM || process.env.SMTP_FROM || "").trim() ||
-      "GIE <noreply@gie-platform.com>",
+      "GIE <noreply@kpgie.fr>",
   },
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: Number(process.env.SMTP_PORT) || 587,
     secure: process.env.SMTP_SECURE === "true",
+    ignoreTls: readBoolean("SMTP_IGNORE_TLS", false),
     user: process.env.SMTP_USER || "",
     pass: process.env.SMTP_PASS || "",
-    from: process.env.SMTP_FROM || "noreply@gie-platform.com",
+    from: process.env.SMTP_FROM || "noreply@kpgie.fr",
   },
   databasePath:
     process.env.DATABASE_PATH ||

@@ -1,0 +1,42 @@
+stages:
+  - build
+  - deploy
+
+build:
+  stage: build
+  tags:
+    - kpgie
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    - docker build -t "gie:${CI_COMMIT_SHA}" .
+
+deploy:
+  stage: deploy
+  tags:
+    - kpgie
+  resource_group: production
+  needs:
+    - build
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  before_script:
+    - eval "$(ssh-agent -s)"
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - |
+      if [ -f "${SSH_PRIVATE_KEY}" ]; then
+        chmod 600 "${SSH_PRIVATE_KEY}"
+        ssh-add "${SSH_PRIVATE_KEY}"
+      else
+        printf '%s\n' "${SSH_PRIVATE_KEY}" | tr -d '\r' | ssh-add -
+      fi
+    - |
+      if [ -f "${SSH_KNOWN_HOSTS}" ]; then
+        cat "${SSH_KNOWN_HOSTS}" > ~/.ssh/known_hosts
+      else
+        printf '%s\n' "${SSH_KNOWN_HOSTS}" > ~/.ssh/known_hosts
+      fi
+    - chmod 644 ~/.ssh/known_hosts
+  script:
+    - ssh -i "${SSH_PRIVATE_KEY}" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}"
