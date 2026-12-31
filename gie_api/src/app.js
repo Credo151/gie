@@ -28,6 +28,7 @@ import impotsRoutes from "./routes/impots/index.js";
 import documentsRoutes from "./routes/rh/documents.js";
 import documentsInternesRoutes from "./routes/administrations/documents.js";
 import produitsRoutes from "./routes/produits/produits.js";
+import fournisseursRoutes from "./routes/produits/fournisseurs.js";
 import financesRoutes from "./routes/finances/index.js";
 import departementsRoutes from "./routes/rh/departements.js";
 import offresRoutes from "./routes/rh/offres.js";
@@ -234,6 +235,7 @@ export function createApp() {
   app.use("/api/factures/abonnements", abonnementsRoutes);
   app.use("/api/factures", facturesRoutes);
   app.use("/api/produits", produitsRoutes);
+  app.use("/api/fournisseurs", fournisseursRoutes);
   app.use("/api/finances", financesRoutes);
   app.use("/api/clients", clientsRoutes);
   app.use("/api/client-groups", clientGroupsRoutes);

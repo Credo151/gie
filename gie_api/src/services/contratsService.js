@@ -8,6 +8,7 @@ import {
 } from "./documentsService.js";
 import { getEmployeById, listEmployes } from "./employesService.js";
 import { listClients } from "./clientsService.js";
+import { listFournisseurs } from "./fournisseursService.js";
 import { getCompanyQuitusLink, getCompanyRecord } from "./companiesService.js";
 import { getResumeGieTiers } from "./quitusClient.js";
 import { sanitizeFileName } from "../utils/fileUpload.js";
@@ -542,6 +543,15 @@ async function fournisseursConnus(companyId) {
       },
     });
   };
+
+  try {
+    const registre = await listFournisseurs(companyId);
+    for (const row of registre) {
+      ajouter(row.id, row.nom, row.email || row.telephone || "", "gie");
+    }
+  } catch {
+    /* Le registre GIE reste optionnel si la table n'est pas encore disponible. */
+  }
 
   try {
     const lien = await getCompanyQuitusLink(companyId);

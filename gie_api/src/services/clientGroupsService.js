@@ -1,5 +1,6 @@
 import { many, one, run, tx } from "../db/client.js";
 import { getClientById } from "./clientsService.js";
+import { crmScope } from "./crmRegistry.js";
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -48,6 +49,7 @@ export function mapGroupRow(row) {
  * les couvre, et un slug recyclé rattacherait d'anciens membres au nouveau groupe.
  */
 async function ensureUniqueSlug(companyId, slug, excludeId = null) {
+  const scope = await crmScope(companyId);
   const base = slug || "groupe";
   let candidate = base;
   let n = 2;
@@ -55,12 +57,12 @@ async function ensureUniqueSlug(companyId, slug, excludeId = null) {
     const existing =
       excludeId == null
         ? await one(
-            `SELECT id FROM client_groups WHERE company_id = ? AND slug = ?`,
-            [companyId, candidate],
+            `SELECT id FROM client_groups WHERE company_id IN (${scope.clause}) AND slug = ?`,
+            [...scope.params, candidate],
           )
         : await one(
-            `SELECT id FROM client_groups WHERE company_id = ? AND slug = ? AND id != ?`,
-            [companyId, candidate, Number(excludeId)],
+            `SELECT id FROM client_groups WHERE company_id IN (${scope.clause}) AND slug = ? AND id != ?`,
+            [...scope.params, candidate, Number(excludeId)],
           );
     if (!existing) return candidate;
     candidate = `${base}-${n}`;
@@ -80,10 +82,11 @@ function parseExtended(raw) {
 
 /** Remplace (ou retire si `nextSlug` est null) le groupe de tous ses membres. */
 async function reassignGroupMembers(db, companyId, fromSlug, nextSlug) {
+  const scope = await crmScope(companyId);
   const rows = await db.many(
     `SELECT id, crm_extended_json FROM clients
-     WHERE company_id = ? AND deleted_at IS NULL AND crm_extended_json IS NOT NULL`,
-    [companyId],
+     WHERE company_id IN (${scope.clause}) AND deleted_at IS NULL AND crm_extended_json IS NOT NULL`,
+    scope.params,
   );
   let count = 0;
   for (const row of rows) {
@@ -94,8 +97,8 @@ async function reassignGroupMembers(db, companyId, fromSlug, nextSlug) {
     else delete other.groupeClient;
     await db.run(
       `UPDATE clients SET crm_extended_json = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ? AND company_id = ?`,
-      [JSON.stringify({ ...ext, other }), row.id, companyId],
+       WHERE id = ?`,
+      [JSON.stringify({ ...ext, other }), row.id],
     );
     count += 1;
   }
@@ -103,20 +106,22 @@ async function reassignGroupMembers(db, companyId, fromSlug, nextSlug) {
 }
 
 export async function listClientGroups(companyId) {
+  const scope = await crmScope(companyId);
   const rows = await many(
     `SELECT * FROM client_groups
-     WHERE company_id = ? AND deleted_at IS NULL
+     WHERE company_id IN (${scope.clause}) AND deleted_at IS NULL
      ORDER BY lower(name) ASC, id ASC`,
-    [companyId],
+    scope.params,
   );
   return rows.map(mapGroupRow);
 }
 
 export async function getClientGroupById(id, companyId) {
+  const scope = await crmScope(companyId);
   const row = await one(
     `SELECT * FROM client_groups
-     WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
-    [Number(id), companyId],
+     WHERE id = ? AND company_id IN (${scope.clause}) AND deleted_at IS NULL`,
+    [Number(id), ...scope.params],
   );
   return mapGroupRow(row);
 }
@@ -175,14 +180,13 @@ export async function updateClientGroup(id, companyId, payload = {}) {
     await db.run(
       `UPDATE client_groups SET
         name = ?, slug = ?, status = ?, documents_json = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
+       WHERE id = ? AND deleted_at IS NULL`,
       [
         name,
         slug,
         status,
         documents?.length ? JSON.stringify(documents) : null,
         groupId,
-        companyId,
       ],
     );
     if (slug !== existing.slug) {
@@ -203,8 +207,8 @@ export async function deleteClientGroup(id, companyId) {
     await db.run(
       `UPDATE client_groups
        SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ? AND company_id = ?`,
-      [groupId, companyId],
+       WHERE id = ?`,
+      [groupId],
     );
     detachedCount = await reassignGroupMembers(db, companyId, existing.slug, null);
   });
@@ -218,10 +222,11 @@ export async function deleteClientGroup(id, companyId) {
  */
 export async function listClientGroupsWithCounts(companyId) {
   const groups = await listClientGroups(companyId);
+  const scope = await crmScope(companyId);
   const clients = await many(
     `SELECT crm_extended_json FROM clients
-     WHERE company_id = ? AND deleted_at IS NULL`,
-    [companyId],
+     WHERE company_id IN (${scope.clause}) AND deleted_at IS NULL`,
+    scope.params,
   );
 
   const counts = new Map();
@@ -255,21 +260,22 @@ export async function addMembersToGroup(groupId, companyId, clientIds = []) {
     .filter((n) => Number.isFinite(n));
   if (!ids.length) throw httpError(400, "Aucun client sélectionné");
 
+  const scope = await crmScope(companyId);
   const touched = [];
   await tx(async (db) => {
     for (const clientId of [...new Set(ids)]) {
       const row = await db.one(
         `SELECT id, crm_extended_json FROM clients
-         WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
-        [clientId, companyId],
+         WHERE id = ? AND company_id IN (${scope.clause}) AND deleted_at IS NULL`,
+        [clientId, ...scope.params],
       );
       if (!row) continue;
       const ext = parseExtended(row.crm_extended_json);
       const other = { ...(ext.other || {}), groupeClient: group.slug };
       await db.run(
         `UPDATE clients SET crm_extended_json = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ? AND company_id = ?`,
-        [JSON.stringify({ ...ext, other }), row.id, companyId],
+         WHERE id = ?`,
+        [JSON.stringify({ ...ext, other }), row.id],
       );
       touched.push(row.id);
     }
@@ -295,8 +301,8 @@ export async function removeMemberFromGroup(groupId, companyId, clientId) {
   delete other.groupeClient;
   await run(
     `UPDATE clients SET crm_extended_json = ?, updated_at = CURRENT_TIMESTAMP
-     WHERE id = ? AND company_id = ?`,
-    [JSON.stringify({ ...ext, other }), client.id, companyId],
+     WHERE id = ?`,
+    [JSON.stringify({ ...ext, other }), client.id],
   );
   return getClientById(client.id, companyId);
 }

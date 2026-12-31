@@ -13,6 +13,7 @@
 
 import { many, one, run } from "../db/client.js";
 import { getCompanyQuitusLink } from "./companiesService.js";
+import { listCrmGroupCompanyIds } from "./crmRegistry.js";
 import { countryToIso2 } from "../utils/countryNames.js";
 import {
   demanderSocieteQuitus,
@@ -217,6 +218,72 @@ export async function purgerFileQuitus(companyIds = []) {
  * @param {"enregistrer"|"retirer"} action
  * @returns {Promise<{ etat: string, code?: string|null, message?: string, status?: number|null }>}
  */
+export async function synchroniserTiersQuitusGroupe(companyId, tiers, action = "enregistrer", type = "client") {
+  const ids = await listCrmGroupCompanyIds(companyId);
+  let origin = { etat: "non_relie" };
+  for (const id of ids) {
+    const resultat =
+      type === "fournisseur"
+        ? await synchroniserFournisseurQuitus(id, tiers, action)
+        : await synchroniserTiersQuitus(id, tiers, action);
+    if (Number(id) === Number(companyId)) origin = resultat;
+  }
+  return origin;
+}
+
+function construireFicheFournisseur(fournisseur, quitusSocieteId) {
+  return {
+    action: "enregistrer",
+    quitusSocieteId,
+    gieId: `fournisseur-${fournisseur.id}`,
+    type: "fournisseur",
+    nom: fournisseur.nom || "",
+    email: fournisseur.email || "",
+    telephone: fournisseur.telephone || "",
+    adresse: fournisseur.adresse || "",
+    ville: fournisseur.ville || "",
+    region: "",
+    pays: fournisseur.pays || "",
+    nif: fournisseur.nif || "",
+  };
+}
+
+export async function synchroniserFournisseurQuitus(companyId, fournisseur, action = "enregistrer") {
+  try {
+    const link = await getCompanyQuitusLink(companyId);
+    if (!link.withQuitus || !link.societeId) {
+      return { etat: "non_relie" };
+    }
+
+    const quitusSocieteId = String(link.societeId);
+    const gieId = `fournisseur-${fournisseur.id}`;
+    const payload =
+      action === "retirer"
+        ? { action: "retirer", quitusSocieteId, gieId }
+        : construireFicheFournisseur(fournisseur, quitusSocieteId);
+
+    try {
+      const reponse = await envoyerTiers(payload);
+      await supprimerDeFile(companyId, KIND_TIERS, gieId);
+      return { etat: reponse.etat, code: reponse.code ?? null };
+    } catch (err) {
+      if (isQuitusErreurRejouable(err)) {
+        await mettreEnFile(companyId, KIND_TIERS, gieId, payload, err.message);
+        return { etat: "file_attente", message: err.message, status: err.status ?? null };
+      }
+      await supprimerDeFile(companyId, KIND_TIERS, gieId);
+      return {
+        etat: "erreur",
+        message: err.message,
+        status: err.status ?? null,
+        detail: err.payload ?? null,
+      };
+    }
+  } catch (err) {
+    return { etat: "erreur", message: err.message, status: err.status ?? null };
+  }
+}
+
 export async function synchroniserTiersQuitus(companyId, client, action = "enregistrer") {
   try {
     const link = await getCompanyQuitusLink(companyId);

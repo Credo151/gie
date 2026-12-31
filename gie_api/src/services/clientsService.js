@@ -1,4 +1,5 @@
 import { many, one, run, tx } from "../db/client.js";
+import { crmScope } from "./crmRegistry.js";
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -87,22 +88,39 @@ function clientParams(fields, extra = {}) {
 }
 
 export async function listClients(companyId) {
+  const scope = await crmScope(companyId);
   const rows = await many(
     `SELECT * FROM clients
-     WHERE company_id = ? AND deleted_at IS NULL
+     WHERE company_id IN (${scope.clause}) AND deleted_at IS NULL
      ORDER BY lower(nom) ASC, id ASC`,
-    [companyId],
+    scope.params,
   );
   return rows.map(mapClientRow);
 }
 
 export async function getClientById(id, companyId) {
+  const scope = await crmScope(companyId);
   const row = await one(
     `SELECT * FROM clients
-     WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
-    [Number(id), companyId],
+     WHERE id = ? AND company_id IN (${scope.clause}) AND deleted_at IS NULL`,
+    [Number(id), ...scope.params],
   );
   return mapClientRow(row);
+}
+
+function duplicateAmong(existing, fields, excludeId = null) {
+  const email = emailKey(fields.email);
+  const phone = phoneKey(fields.telephone);
+  for (const client of existing) {
+    if (excludeId != null && Number(client.id) === Number(excludeId)) continue;
+    if (email && emailKey(client.email) === email) {
+      return `Un client avec cet e-mail existe déjà : « ${client.nom} »`;
+    }
+    if (phone && phoneKey(client.telephone) === phone) {
+      return `Un client avec ce téléphone existe déjà : « ${client.nom} »`;
+    }
+  }
+  return null;
 }
 
 export const CLIENTS_BATCH_MAX = 2000;
@@ -135,6 +153,9 @@ export async function createClient(companyId, payload) {
   const fields = normalizePayload(payload);
   const invalid = validateClientFields(fields);
   if (invalid) throw httpError(400, invalid);
+
+  const duplicate = duplicateAmong(await listClients(companyId), fields);
+  if (duplicate) throw httpError(409, duplicate);
 
   const { id } = await run(
     `INSERT INTO clients (
@@ -237,6 +258,9 @@ export async function updateClient(id, companyId, payload) {
   });
   if (invalid) throw httpError(400, invalid);
 
+  const duplicate = duplicateAmong(await listClients(companyId), fields, clientId);
+  if (duplicate) throw httpError(409, duplicate);
+
   await run(
     `UPDATE clients SET
       nom = @nom,
@@ -247,8 +271,8 @@ export async function updateClient(id, companyId, payload) {
       avatar_url = @avatarUrl,
       crm_extended_json = @crmExtendedJson,
       updated_at = CURRENT_TIMESTAMP
-     WHERE id = @id AND company_id = @companyId AND deleted_at IS NULL`,
-    clientParams(fields, { id: clientId, companyId }),
+     WHERE id = @id AND deleted_at IS NULL`,
+    clientParams(fields, { id: clientId }),
   );
 
   return getClientById(clientId, companyId);
@@ -262,8 +286,8 @@ export async function deleteClient(id, companyId) {
   await run(
     `UPDATE clients
      SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-     WHERE id = ? AND company_id = ?`,
-    [clientId, companyId],
+     WHERE id = ?`,
+    [clientId],
   );
 
   return { id: clientId, deleted: true };

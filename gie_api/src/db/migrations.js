@@ -203,6 +203,7 @@ export function runMigrations(db) {
   ensureCommercialCycleTables(db);
   ensureCodesPromoTable(db);
   ensureClientsTables(db);
+  ensureFournisseursTable(db);
   ensureProjectsTables(db);
   ensureProjectMessagesTables(db);
   ensureProduitsTable(db);
@@ -1301,6 +1302,30 @@ function ensureClientsTables(db) {
 
     CREATE INDEX IF NOT EXISTS idx_support_tickets_company
       ON support_tickets (company_id, deleted_at);
+  `);
+}
+
+function ensureFournisseursTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS fournisseurs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL,
+      nom TEXT NOT NULL,
+      adresse TEXT,
+      ville TEXT,
+      pays TEXT,
+      telephone TEXT,
+      email TEXT,
+      nif TEXT,
+      notes TEXT,
+      deleted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (company_id) REFERENCES companies(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_fournisseurs_company
+      ON fournisseurs (company_id, deleted_at);
   `);
 }
 

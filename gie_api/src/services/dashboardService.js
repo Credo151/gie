@@ -714,7 +714,14 @@ async function getCrmSummary(companyIds, now) {
     Promise.all(ids.map((id) => listClients(id))),
     Promise.all(ids.map((id) => listTickets(id))),
   ]);
-  const clients = clientsNested.flat();
+  const seenClients = new Set();
+  const clients = [];
+  for (const client of clientsNested.flat()) {
+    const key = String(client.id);
+    if (seenClients.has(key)) continue;
+    seenClients.add(key);
+    clients.push(client);
+  }
   const tickets = ticketsNested.flat();
   const mois = cleMois(now);
   const nouveaux = clients.filter((c) => cleMois(c.createdAt) === mois).length;

@@ -1,4 +1,5 @@
 import { many, one, run, tx } from "../db/client.js";
+import { getClientById } from "./clientsService.js";
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -78,10 +79,7 @@ function normalizePayload(payload = {}, existing = {}) {
 /** Le client doit appartenir à l'entreprise ; son nom fait foi. */
 async function resolveTicketClient(companyId, fields) {
   if (fields.clientId == null) return fields;
-  const client = await one(
-    `SELECT nom FROM clients WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
-    [fields.clientId, companyId],
-  );
+  const client = await getClientById(fields.clientId, companyId);
   if (!client) throw httpError(400, "Client introuvable pour cette entreprise");
   return { ...fields, clientName: client.nom || fields.clientName };
 }

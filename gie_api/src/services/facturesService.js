@@ -4,7 +4,8 @@ import { detectCurrency, normalizeCurrency } from "../utils/currency.js";
 import { synchroniserFactureQuitus } from "./quitusTiersSync.js";
 import { consumeCodePromo, evaluateCodePromo } from "./codesPromoService.js";
 import { sendInvoiceReminderEmail } from "./mailService.js";
-import { listEntrepots } from "./clientsService.js";
+import { getClientById, listEntrepots } from "./clientsService.js";
+import { crmScope } from "./crmRegistry.js";
 
 const PAID_STATUS = "Payé";
 const DRAFT_STATUS = "Brouillon";
@@ -757,11 +758,7 @@ export async function settleFacture(factureId, companyId, db = sharedClient) {
  */
 async function applyClientSnapshot(db, companyId, fields) {
   const client = Number.isFinite(fields.clientId)
-    ? await db.one(
-        `SELECT nom, adresse, telephone, email, entrepot_id FROM clients
-         WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
-        [fields.clientId, companyId],
-      )
+    ? await getClientById(fields.clientId, companyId)
     : null;
   fields.clientSnapshot = {
     nom: client?.nom || fields.client || "",
@@ -769,7 +766,7 @@ async function applyClientSnapshot(db, companyId, fields) {
     telephone: client?.telephone || "",
     email: client?.email || "",
   };
-  if (fields.entrepotId === undefined) fields.entrepotId = client?.entrepot_id || null;
+  if (fields.entrepotId === undefined) fields.entrepotId = client?.entrepotId || null;
   fields.entrepotNom = fields.entrepotId
     ? (await listEntrepots(companyId, db)).find((e) => e.id === String(fields.entrepotId))
         ?.label || fields.entrepotId
@@ -1373,20 +1370,17 @@ function mapRelanceRow(row) {
 
 async function resolveFactureContact(companyId, facture) {
   if (facture.clientId != null) {
-    const byId = await one(
-      `SELECT id, nom, email, telephone FROM clients
-       WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
-      [Number(facture.clientId), companyId],
-    );
+    const byId = await getClientById(facture.clientId, companyId);
     if (byId) return byId;
   }
   const clientName = String(facture.client || "").trim();
   if (!clientName) return null;
+  const scope = await crmScope(companyId);
   return one(
     `SELECT id, nom, email, telephone FROM clients
-     WHERE company_id = ? AND deleted_at IS NULL AND LOWER(TRIM(nom)) = LOWER(TRIM(?))
+     WHERE company_id IN (${scope.clause}) AND deleted_at IS NULL AND LOWER(TRIM(nom)) = LOWER(TRIM(?))
      ORDER BY id DESC LIMIT 1`,
-    [companyId, clientName],
+    [...scope.params, clientName],
   );
 }
 
