@@ -221,10 +221,29 @@ L'équipe RH — GIE`;
 
 function mailConfigured() {
   const provider = config.mail?.provider;
+  if (provider === "smtp" && config.smtp?.host) return "smtp";
   if (provider === "resend" && config.mail?.resendApiKey) return "resend";
   if (config.mail?.resendApiKey && !config.smtp?.host) return "resend";
   if (config.smtp?.host) return "smtp";
   return null;
+}
+
+let smtpTransporter = null;
+
+function getSmtpTransporter() {
+  if (!smtpTransporter) {
+    smtpTransporter = nodemailer.createTransport({
+      host: config.smtp.host,
+      port: config.smtp.port,
+      secure: config.smtp.secure,
+      ignoreTLS: Boolean(config.smtp.ignoreTls),
+      auth:
+        config.smtp.user && config.smtp.pass
+          ? { user: config.smtp.user, pass: config.smtp.pass }
+          : undefined,
+    });
+  }
+  return smtpTransporter;
 }
 
 async function sendViaResend({ to, subject, text, html }) {
@@ -251,16 +270,7 @@ async function sendViaResend({ to, subject, text, html }) {
 }
 
 async function sendViaSmtp({ to, subject, text, html }) {
-  const transporter = nodemailer.createTransport({
-    host: config.smtp.host,
-    port: config.smtp.port,
-    secure: config.smtp.secure,
-    auth:
-      config.smtp.user && config.smtp.pass
-        ? { user: config.smtp.user, pass: config.smtp.pass }
-        : undefined,
-  });
-  await transporter.sendMail({
+  await getSmtpTransporter().sendMail({
     from: config.mail.from || config.smtp.from,
     to,
     subject,
