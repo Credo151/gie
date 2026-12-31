@@ -49,7 +49,7 @@ const avecCouleurs = (donnees, couleurs) =>
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { tr } = useLanguage();
+  const { tr, translateCountries } = useLanguage();
   const [resume, setResume] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -125,7 +125,11 @@ export default function Dashboard() {
           : cartes.map((carte, index) => (
               <DashboardKpi
                 key={carte.id}
-                stat={carte}
+                stat={
+                  carte.id === "filiales"
+                    ? { ...carte, subtitle: translateCountries(carte.subtitle) }
+                    : carte
+                }
                 index={index}
                 onClick={CIBLES[carte.cible] ? () => ouvrir(carte.cible) : undefined}
               />

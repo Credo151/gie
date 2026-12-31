@@ -553,7 +553,7 @@ button.product-status-pill,
 .btn-outline svg.exporter-icon path,
 .btn-outline svg.importer-icon path,
 .btn-primary svg.plus-icon path {
-  fill: var(--Couleurs-Primaire-950, #1E3A8A);
+  fill: currentColor;
 }
 
 /* button label typography */

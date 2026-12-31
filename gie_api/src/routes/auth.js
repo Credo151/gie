@@ -126,6 +126,7 @@ async function buildUserResponse(row, imp = null) {
         : null;
     response.companyPermissions = access.permissions;
     response.companyActions = access.actions;
+    response.companyGrants = access.grants || {};
     response.modules = (response.modules || []).filter(
       (key) => access.permissions[key] && access.permissions[key] !== ACCESS_NONE,
     );
@@ -137,6 +138,7 @@ async function buildUserResponse(row, imp = null) {
     const access = await getEmployeeAdminAccess(enriched.id);
     response.companyPermissions = access.permissions;
     response.companyActions = access.actions;
+    response.companyGrants = {};
     response.modules = (response.modules || []).filter(
       (key) => access.permissions[key] && access.permissions[key] !== ACCESS_NONE,
     );

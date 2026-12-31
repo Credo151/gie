@@ -2,6 +2,7 @@ import React from "react";
 import RowActionsMenu from "../../components/ui/RowActionsMenu";
 import StatusPill from "../../components/ui/StatusPill";
 import { COMPANY_TYPE_LABELS } from "../../constants/companyTypes";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 
 const STATUS_LABEL = {
   pending: "En examen",
@@ -49,7 +50,7 @@ export function buildAdminDemandesTableColumns({
     {
       key: "country",
       header: "Pays",
-      render: (row) => String(row.country || "").trim() || "—",
+      render: (row) => countryDisplayLabel(row.country) || "—",
     },
     {
       key: "contactName",

@@ -26,6 +26,7 @@ import groupRoutes from "./routes/group/index.js";
 import paieRoutes from "./routes/rh/paie.js";
 import impotsRoutes from "./routes/impots/index.js";
 import documentsRoutes from "./routes/rh/documents.js";
+import documentsInternesRoutes from "./routes/administrations/documents.js";
 import produitsRoutes from "./routes/produits/produits.js";
 import financesRoutes from "./routes/finances/index.js";
 import departementsRoutes from "./routes/rh/departements.js";
@@ -64,6 +65,7 @@ import { requireCsrfHeader } from "./utils/session.js";
 const UPLOAD_ROUTES = [
   "/api/contrats",
   "/api/rh/documents",
+  "/api/administrations/documents",
   "/api/rh/employes",
   "/api/rh/conges",
   "/api/employee/conges",
@@ -214,6 +216,7 @@ export function createApp() {
   app.use("/api/rh/paie", paieRoutes);
   app.use("/api/impots", impotsRoutes);
   app.use("/api/rh/documents", documentsRoutes);
+  app.use("/api/administrations/documents", documentsInternesRoutes);
   app.use("/api/rh/departements", departementsRoutes);
   app.use("/api/rh/offres", offresRoutes);
   app.use("/api/rh/presences", presencesRoutes);

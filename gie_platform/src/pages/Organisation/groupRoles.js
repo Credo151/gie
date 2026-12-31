@@ -3,6 +3,7 @@ import {
   ACCESS_READ,
   ACCESS_WRITE,
 } from "../../constants/platformRoles";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 
 export const NIVEAUX = [
   { value: ACCESS_NONE, label: "Aucun" },
@@ -142,8 +143,11 @@ export function allowsMultipleCountries(kind) {
 
 export function countrySummary(countries) {
   if (!countries?.length) return "Tout le groupe";
-  if (countries.length <= 3) return countries.join(", ");
-  return `${countries.slice(0, 2).join(", ")} +${countries.length - 2}`;
+  const libelles = countries.map(
+    (pays) => countryDisplayLabel(pays) || pays,
+  );
+  if (libelles.length <= 3) return libelles.join(", ");
+  return `${libelles.slice(0, 2).join(", ")} +${libelles.length - 2}`;
 }
 
 export function perimeterLabel(user, companyName) {

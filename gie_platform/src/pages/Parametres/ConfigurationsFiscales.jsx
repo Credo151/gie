@@ -21,6 +21,7 @@ import {
   rubriqueBaseSummary,
 } from "../../utils/payroll";
 import { resolveBulletinTemplateId } from "../../payroll/bulletinTemplates";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 import {
   IconFiscalGeneral,
   IconFiscalFacturation,
@@ -242,7 +243,7 @@ export default function ConfigurationsFiscales() {
           <option value="">Modèle…</option>
           {presets.map((preset) => (
             <option key={preset.country} value={preset.country}>
-              {preset.country}
+              {countryDisplayLabel(preset.country)}
             </option>
           ))}
         </select>
@@ -252,7 +253,7 @@ export default function ConfigurationsFiscales() {
           type="button"
           className="btn-outline fiscal-preview-btn"
           onClick={() => setPendingPreset(companyPreset)}
-          title={`Remplacer les rubriques par celles du modèle ${companyPreset.country}`}
+          title={`Remplacer les rubriques par celles du modèle ${countryDisplayLabel(companyPreset.country)}`}
         >
           <span>Recharger le modèle de mon pays</span>
         </button>
@@ -442,10 +443,10 @@ export default function ConfigurationsFiscales() {
           applyPreset(pendingPreset);
           setPendingPreset(null);
         }}
-        title={pendingPreset ? `Appliquer le modèle ${pendingPreset.country} ?` : ""}
+        title={pendingPreset ? `Appliquer le modèle ${countryDisplayLabel(pendingPreset.country)} ?` : ""}
         message={
           pendingPreset
-            ? `Les rubriques de paie actuelles seront remplacées par celles du modèle ${pendingPreset.country} (${[
+            ? `Les rubriques de paie actuelles seront remplacées par celles du modèle ${countryDisplayLabel(pendingPreset.country)} (${[
                 ...new Set(pendingPreset.cotisations.map((c) => c.nom)),
               ].join(", ")}). Les taux sont ceux du droit commun : à faire valider par votre comptable. Les bulletins en attente seront recalculés.`
             : ""
@@ -468,8 +469,8 @@ export default function ConfigurationsFiscales() {
         onClose={() => setShownPreset(null)}
         notice={
           canApplyShownPreset
-            ? `Modèle ${shownPreset?.country} : taux du droit commun, à faire valider par votre comptable.`
-            : `Modèle ${shownPreset?.country}, pour consultation. Pays de votre entreprise : ${company.country}. Seul le modèle de ce pays peut être appliqué.`
+            ? `Modèle ${countryDisplayLabel(shownPreset?.country)} : taux du droit commun, à faire valider par votre comptable.`
+            : `Modèle ${countryDisplayLabel(shownPreset?.country)}, pour consultation. Pays de votre entreprise : ${countryDisplayLabel(company.country)}. Seul le modèle de ce pays peut être appliqué.`
         }
         action={
           canApplyShownPreset ? (

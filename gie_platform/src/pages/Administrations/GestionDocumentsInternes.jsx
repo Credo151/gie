@@ -16,7 +16,8 @@ import {
   moveFichiers,
   renameDossier,
   uploadFichiers,
-} from "../../services/documentsRhService";
+} from "../../services/documentsInternesService";
+import { canWriteGrant } from "../../utils/companyGrants";
 
 function nomRole(value) {
   return String(value || "")
@@ -100,6 +101,7 @@ function FileCard({
           </button>
           {menuOpen ? (
             <div className="rh-document-file-card__dropdown" role="menu">
+              {onMove ? (
               <button
                 type="button"
                 className="rh-dossier-card__dropdown-item"
@@ -108,6 +110,7 @@ function FileCard({
               >
                 Déplacer
               </button>
+              ) : null}
               {onArchive ? (
                 <button
                   type="button"
@@ -118,6 +121,7 @@ function FileCard({
                   Archiver
                 </button>
               ) : null}
+              {onDelete ? (
               <button
                 type="button"
                 className="rh-dossier-card__dropdown-item rh-dossier-card__dropdown-item--danger"
@@ -126,6 +130,7 @@ function FileCard({
               >
                 Supprimer
               </button>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -177,7 +182,7 @@ function ListViewIcon() {
   );
 }
 
-function DossierRow({ dossier, isSelected, onSelect, onRename, onShare, onDelete }) {
+function DossierRow({ dossier, isSelected, onSelect, onRename, onShare, onDelete, peutEcrire }) {
   return (
     <div
       className={`rh-dossier-row ${isSelected ? "rh-dossier-row--selected" : ""}`}
@@ -192,21 +197,23 @@ function DossierRow({ dossier, isSelected, onSelect, onRename, onShare, onDelete
         </div>
       </div>
       <div className="rh-dossier-row__actions">
+        {peutEcrire ? (
+          <button
+            type="button"
+            className="rh-dossier-card__action-btn"
+            title="Renommer"
+            onClick={(event) => {
+              event.stopPropagation();
+              onRename(dossier.id, dossier.nom);
+            }}
+          >
+            <RenameIcon />
+          </button>
+        ) : null}
         <button
           type="button"
           className="rh-dossier-card__action-btn"
-          title="Renommer"
-          onClick={(event) => {
-            event.stopPropagation();
-            onRename(dossier.id, dossier.nom);
-          }}
-        >
-          <RenameIcon />
-        </button>
-        <button
-          type="button"
-          className="rh-dossier-card__action-btn"
-          title="Partager"
+          title="Copier le lien"
           onClick={(event) => {
             event.stopPropagation();
             onShare(dossier.id);
@@ -214,17 +221,19 @@ function DossierRow({ dossier, isSelected, onSelect, onRename, onShare, onDelete
         >
           <ShareIcon />
         </button>
-        <button
-          type="button"
-          className="rh-dossier-card__action-btn rh-dossier-card__action-btn--danger"
-          title="Supprimer"
-          onClick={(event) => {
-            event.stopPropagation();
-            onDelete(dossier.id);
-          }}
-        >
-          ⋮
-        </button>
+        {peutEcrire ? (
+          <button
+            type="button"
+            className="rh-dossier-card__action-btn rh-dossier-card__action-btn--danger"
+            title="Supprimer"
+            onClick={(event) => {
+              event.stopPropagation();
+              onDelete(dossier.id);
+            }}
+          >
+            ⋮
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -364,6 +373,7 @@ function DossierCard({
   onArchive,
   showActionsMenu,
   onToggleActionsMenu,
+  peutEcrire,
 }) {
   const [isHovered, setIsHovered] = useState(false);
 
@@ -377,21 +387,23 @@ function DossierCard({
       <FolderIcon isSelected={isSelected} isHovered={isHovered} />
       <h3 className="rh-dossier-card__name">{dossier.nom}</h3>
       <div className="rh-dossier-card__actions">
+        {peutEcrire ? (
+          <button
+            type="button"
+            className="rh-dossier-card__action-btn"
+            title="Renommer"
+            onClick={(event) => {
+              event.stopPropagation();
+              onRename(dossier.id, dossier.nom);
+            }}
+          >
+            <RenameIcon />
+          </button>
+        ) : null}
         <button
           type="button"
           className="rh-dossier-card__action-btn"
-          title="Renommer"
-          onClick={(event) => {
-            event.stopPropagation();
-            onRename(dossier.id, dossier.nom);
-          }}
-        >
-          <RenameIcon />
-        </button>
-        <button
-          type="button"
-          className="rh-dossier-card__action-btn"
-          title="Partager"
+          title="Copier le lien"
           onClick={(event) => {
             event.stopPropagation();
             onShare(dossier.id);
@@ -399,6 +411,7 @@ function DossierCard({
         >
           <ShareIcon />
         </button>
+        {peutEcrire ? (
         <div className="rh-dossier-card__actions-menu-wrapper">
           <button
             type="button"
@@ -451,12 +464,14 @@ function DossierCard({
             </div>
           ) : null}
         </div>
+        ) : null}
       </div>
     </div>
   );
 }
 
 export default function GestionDocumentsInternes() {
+  const peutEcrire = canWriteGrant(authService.getUser(), "administrations.documents-internes");
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState(() => {
     const fromUrl = Number(searchParams.get("dossier"));
@@ -882,7 +897,7 @@ export default function GestionDocumentsInternes() {
         items={[
           {
             label: "Administrations",
-            to: "/admin/administrations/clients-partenaires",
+            to: "/admin/administrations/gestion-contrats",
           },
           {
             label: "Gestion des documents internes",
@@ -913,6 +928,7 @@ export default function GestionDocumentsInternes() {
             </div>
 
             <div className="rh-documents-folder-header__actions">
+              {peutEcrire ? (
               <button
                 type="button"
                 className="rh-documents-create-btn"
@@ -921,6 +937,8 @@ export default function GestionDocumentsInternes() {
                 <CreateFolderIcon />
                 <span>Créer un sous-dossier</span>
               </button>
+              ) : null}
+              {peutEcrire ? (
               <button
                 type="button"
                 className="rh-documents-create-btn"
@@ -929,6 +947,8 @@ export default function GestionDocumentsInternes() {
                 <CreateFolderIcon />
                 <span>Ajouter un fichier</span>
               </button>
+              ) : null}
+              {peutEcrire ? (
               <button
                 type="button"
                 className="rh-documents-action-btn"
@@ -936,14 +956,15 @@ export default function GestionDocumentsInternes() {
               >
                 Renommer
               </button>
+              ) : null}
               <button
                 type="button"
                 className="rh-documents-action-btn"
                 onClick={() => handleShareDossier(selectedDossier.id)}
               >
-                Partager
+                Copier le lien
               </button>
-              {peutArchiver && !dansArchives ? (
+              {peutEcrire && peutArchiver && !dansArchives ? (
                 <button
                   type="button"
                   className="rh-documents-action-btn"
@@ -952,6 +973,7 @@ export default function GestionDocumentsInternes() {
                   Archiver
                 </button>
               ) : null}
+              {peutEcrire ? (
               <button
                 type="button"
                 className="rh-documents-action-btn rh-documents-action-btn--danger"
@@ -959,6 +981,7 @@ export default function GestionDocumentsInternes() {
               >
                 Supprimer
               </button>
+              ) : null}
             </div>
           </div>
 
@@ -978,6 +1001,7 @@ export default function GestionDocumentsInternes() {
                   onArchive={archiverDossierSiPossible(dossier)}
                   showActionsMenu={showActionsMenu}
                   onToggleActionsMenu={setShowActionsMenu}
+                  peutEcrire={peutEcrire}
                 />
               ))}
             </div>
@@ -1004,7 +1028,7 @@ export default function GestionDocumentsInternes() {
                     : "Tout sélectionner"}
                 </span>
               </label>
-              {selectedFileIds.length ? (
+              {peutEcrire && selectedFileIds.length ? (
                 <>
                   <button
                     type="button"
@@ -1043,9 +1067,9 @@ export default function GestionDocumentsInternes() {
                   menuOpen={String(fileMenuId) === String(fichier.id)}
                   onToggle={toggleFileSelection}
                   onOpenPreview={setPreviewFile}
-                  onDelete={handleDeleteFichiers}
-                  onMove={openMoveFichiers}
-                  onArchive={peutArchiver && !dansArchives ? handleArchiveFichiers : undefined}
+                  onDelete={peutEcrire ? handleDeleteFichiers : undefined}
+                  onMove={peutEcrire ? openMoveFichiers : undefined}
+                  onArchive={peutEcrire && peutArchiver && !dansArchives ? handleArchiveFichiers : undefined}
                   onToggleMenu={(id) =>
                     setFileMenuId((current) =>
                       String(current) === String(id) ? null : id,
@@ -1061,6 +1085,7 @@ export default function GestionDocumentsInternes() {
       ) : (
         <>
           <div className="rh-documents-header">
+            {peutEcrire ? (
             <button
               type="button"
               className="rh-documents-create-btn"
@@ -1069,6 +1094,7 @@ export default function GestionDocumentsInternes() {
               <CreateFolderIcon />
               <span>Créer un dossier</span>
             </button>
+            ) : <span />}
 
             <div className="rh-documents-actions">
               <div className="rh-documents-view-toggle">
@@ -1089,6 +1115,7 @@ export default function GestionDocumentsInternes() {
                   <ListViewIcon />
                 </button>
               </div>
+              {peutEcrire ? (
               <button
                 type="button"
                 className="rh-documents-action-btn"
@@ -1104,10 +1131,11 @@ export default function GestionDocumentsInternes() {
               >
                 Renommer
               </button>
+              ) : null}
               <button
                 type="button"
                 className="rh-documents-action-btn"
-                title="Partager"
+                title="Copier le lien"
                 onClick={() => {
                   const dossier = dossierPourAction();
                   if (!dossier) {
@@ -1117,8 +1145,9 @@ export default function GestionDocumentsInternes() {
                   handleShareDossier(dossier.id);
                 }}
               >
-                Partager
+                Copier le lien
               </button>
+              {peutEcrire ? (
               <button
                 type="button"
                 className="rh-documents-action-btn rh-documents-action-btn--danger"
@@ -1134,6 +1163,7 @@ export default function GestionDocumentsInternes() {
               >
                 Supprimer
               </button>
+              ) : null}
             </div>
           </div>
 
@@ -1157,6 +1187,7 @@ export default function GestionDocumentsInternes() {
                   onArchive={archiverDossierSiPossible(dossier)}
                   showActionsMenu={showActionsMenu}
                   onToggleActionsMenu={setShowActionsMenu}
+                  peutEcrire={peutEcrire}
                 />
               ))}
             </div>
@@ -1172,6 +1203,7 @@ export default function GestionDocumentsInternes() {
                   onShare={handleShareDossier}
                   onDelete={handleDeleteDossier}
                   onMove={handleMoveDossier}
+                  peutEcrire={peutEcrire}
                 />
               ))}
             </div>
@@ -1253,7 +1285,7 @@ export default function GestionDocumentsInternes() {
             aria-labelledby="partage-dossier-titre"
             onClick={(event) => event.stopPropagation()}
           >
-            <h3 id="partage-dossier-titre">Partager « {lienPartage.nom} »</h3>
+            <h3 id="partage-dossier-titre">Copier le lien de « {lienPartage.nom} »</h3>
             <input
               type="text"
               readOnly

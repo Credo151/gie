@@ -14,9 +14,19 @@ import { getPageTitle } from "../constants/navigationConfig";
 import { setDocumentTitle } from "../utils/documentTitle";
 import { useLanguage } from "../i18n/LanguageContext";
 import { useCompanyAppearance } from "../hooks/useCompanyAppearance";
+import {
+  getSubsidiaryContext,
+  SUBSIDIARY_CONTEXT_EVENT,
+} from "../services/subsidiaryContext";
 import "../styles/dashboard.css";
 import "../styles/sidebar.css";
 import "../styles/topbar.css";
+
+function clePerimetre() {
+  const ctx = getSubsidiaryContext();
+  if (!ctx) return "home";
+  return [ctx.level || "", ctx.motherId || "", ctx.companyId || "", ctx.filialeCode || ""].join(":");
+}
 
 export default function MainLayout() {
   const navigate = useNavigate();
@@ -24,6 +34,7 @@ export default function MainLayout() {
   const { tr } = useLanguage();
   const user = authService.getUser();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [perimetre, setPerimetre] = useState(clePerimetre);
   const currentPageLabel = tr(getPageTitle(location.pathname));
 
   useCompanyAppearance();
@@ -39,6 +50,12 @@ export default function MainLayout() {
   useEffect(() => {
     setMobileNavOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const sync = () => setPerimetre(clePerimetre());
+    window.addEventListener(SUBSIDIARY_CONTEXT_EVENT, sync);
+    return () => window.removeEventListener(SUBSIDIARY_CONTEXT_EVENT, sync);
+  }, []);
 
   useEffect(() => {
     if (!mobileNavOpen) return undefined;
@@ -84,7 +101,7 @@ export default function MainLayout() {
 
         <div className="content-area">
           <RequireCompanyModule>
-            <Outlet />
+            <Outlet key={perimetre} />
           </RequireCompanyModule>
         </div>
       </div>

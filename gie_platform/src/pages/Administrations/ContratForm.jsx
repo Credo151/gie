@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { COUNTRIES_FOR_SELECT } from "../../utils/countryIso";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 import { MAX_DOCUMENT_MB } from "../../utils/documentUpload";
 import { applyContratParty, loadContratParties } from "./contratParties";
 
@@ -100,7 +101,9 @@ export default function ContratForm({ form, onChange, keepPartieId = "" }) {
           setPartiesError(
             type === "Employé"
               ? "Impossible de charger les employés."
-              : "Impossible de charger les tiers enregistrés.",
+              : type === "Fournisseur"
+                ? "Impossible de charger les fournisseurs."
+                : "Impossible de charger les clients.",
           );
         }
       });
@@ -223,7 +226,7 @@ export default function ContratForm({ form, onChange, keepPartieId = "" }) {
           <option value="">Choisir le pays</option>
           {COUNTRIES_FOR_SELECT.map((country) => (
             <option key={country.iso2} value={country.nameFr}>
-              {country.nameFr}
+              {countryDisplayLabel(country.nameFr)}
             </option>
           ))}
         </select>
@@ -290,7 +293,9 @@ export default function ContratForm({ form, onChange, keepPartieId = "" }) {
                       : partiesEmpty
                         || (type === "Employé"
                           ? "Aucun employé enregistré."
-                          : "Aucun tiers enregistré."))}
+                          : type === "Fournisseur"
+                            ? "Aucun fournisseur connu. Saisissez le nom."
+                            : "Aucun client enregistré."))}
                 </li>
               )}
             </ul>
@@ -455,7 +460,13 @@ export default function ContratForm({ form, onChange, keepPartieId = "" }) {
       </Champ>
       {type !== "Employé" || details.nature === "CDD" ? (
         <Champ label={type === "Employé" ? "Fin du CDD" : "Échéance"}>
-          <input className="crm-input" type="date" value={form.expireLe} onChange={(e) => set("expireLe", e.target.value)} />
+          <input
+            className="crm-input"
+            type="date"
+            required={type === "Employé" && details.nature === "CDD"}
+            value={form.expireLe}
+            onChange={(e) => set("expireLe", e.target.value)}
+          />
         </Champ>
       ) : null}
       {type === "Employé" ? (

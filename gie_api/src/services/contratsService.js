@@ -6,7 +6,12 @@ import {
   dossierPourContrat,
   mapFichierRow,
 } from "./documentsService.js";
+import { getEmployeById, listEmployes } from "./employesService.js";
+import { listClients } from "./clientsService.js";
+import { getCompanyQuitusLink, getCompanyRecord } from "./companiesService.js";
+import { getResumeGieTiers } from "./quitusClient.js";
 import { sanitizeFileName } from "../utils/fileUpload.js";
+import { countryToIso2, nomPays } from "../utils/countryNames.js";
 
 const TYPES = new Set(["Client", "Fournisseur", "Employé"]);
 const STATUTS = new Set(["Actif", "Inactif", "Expiré", "Résilié"]);
@@ -68,6 +73,29 @@ function cleanDetails(type, raw) {
   return details;
 }
 
+function aujourdhui() {
+  const now = new Date();
+  const mois = String(now.getMonth() + 1).padStart(2, "0");
+  const jour = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${mois}-${jour}`;
+}
+
+function libellePays(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const iso = countryToIso2(raw);
+  if (!iso) return raw.slice(0, 80);
+  const label = nomPays(iso);
+  return label === "Sans pays" ? raw.slice(0, 80) : label;
+}
+
+function natureContrat(value) {
+  const raw = String(value || "").toUpperCase();
+  if (raw.includes("CDD")) return "CDD";
+  if (raw.includes("CDI")) return "CDI";
+  return "";
+}
+
 function parseDate(value) {
   const raw = String(value ?? "").trim();
   if (!raw) return null;
@@ -107,7 +135,7 @@ function normalizePayload(payload = {}, existing = {}) {
     responsable: String(payload.responsable ?? existing.responsable ?? "").trim(),
     statut: statutNormalise(payload.statut ?? existing.statut, "Actif"),
     notes: String(payload.notes ?? existing.notes ?? "").trim().slice(0, 2000),
-    pays: String(payload.pays ?? existing.pays ?? "").trim().slice(0, 80),
+    pays: libellePays(payload.pays ?? existing.pays ?? ""),
     details: cleanDetails(type, payload.details ?? existing.details),
   };
 }
@@ -117,8 +145,9 @@ async function assertEmployeDisponible(companyId, fields, exceptId) {
   const partieId = String(fields.details?.partieId || "");
   const nom = fields.societe.trim();
   const rows = await many(
-    `SELECT id, societe, details FROM contrats
-     WHERE company_id = ? AND type = 'Employé' AND deleted_at IS NULL`,
+    `SELECT id, societe, details, statut FROM contrats
+     WHERE company_id = ? AND type = 'Employé' AND deleted_at IS NULL
+       AND statut NOT IN ('Expiré', 'Résilié')`,
     [companyId],
   );
   for (const row of rows) {
@@ -172,7 +201,7 @@ async function storeContratPdf(companyId, fields, fichier) {
     nom,
     mimeType: "application/pdf",
     dataUrl,
-  }]);
+  }], "administrations");
   return {
     fichierId: archived?.id || null,
     fichierNom: archived?.nom || nom,
@@ -184,7 +213,95 @@ function isUniqueError(err) {
   return message.includes("UNIQUE") || err?.code === "23505";
 }
 
+async function completerPays(companyId, fields) {
+  if (fields.pays) return fields;
+  const company = await getCompanyRecord(companyId);
+  fields.pays = libellePays(company?.country);
+  return fields;
+}
+
+async function completerDepuisEmploye(companyId, fields) {
+  if (fields.type !== "Employé") return fields;
+  const partieId = Number(fields.details?.partieId);
+  if (!Number.isInteger(partieId) || partieId <= 0) return fields;
+  const employe = await getEmployeById(partieId, companyId);
+  if (!employe) throw httpError(400, "Employé introuvable");
+  const personnel = employe.formData?.personnel || {};
+  const professionnel = employe.formData?.professionnel || {};
+  const financier = employe.formData?.financier || {};
+  const nom = [personnel.prenoms, personnel.nom].filter(Boolean).join(" ").trim()
+    || String(employe.fullName || "").trim();
+  if (!fields.societe && nom) fields.societe = nom;
+  if (!fields.montant && (financier.salaireBase === 0 || financier.salaireBase)) {
+    fields.montant = Number(financier.salaireBase) || 0;
+  }
+  if (!fields.signeLe && professionnel.dateEmbauche) {
+    fields.signeLe = String(professionnel.dateEmbauche).slice(0, 10);
+  }
+  if (!fields.responsable && professionnel.superieur) {
+    fields.responsable = String(professionnel.superieur).trim();
+  }
+  const details = { ...fields.details };
+  if (!details.nature) {
+    details.nature = natureContrat(professionnel.typeContrat || employe.contrat) || "CDI";
+  }
+  if (!details.fonction) details.fonction = professionnel.poste || employe.poste || "";
+  if (!details.immatriculation) details.immatriculation = professionnel.matricule || employe.matricule || "";
+  if (!details.adresse) details.adresse = personnel.adresse || "";
+  if (!details.lieu) details.lieu = personnel.villeResidence || personnel.ville || "";
+  details.partieId = String(employe.id);
+  details.partieSource = "employe";
+  fields.details = cleanDetails("Employé", details);
+  if (fields.details.nature === "CDD" && !fields.expireLe) {
+    const fin = String(professionnel.dateFinContrat || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fin)) fields.expireLe = fin;
+  }
+  return fields;
+}
+
+function assertContratValide(fields) {
+  if (!fields.societe) throw httpError(400, "Le nom de la partie est requis");
+  if (!fields.pays) throw httpError(400, "Le pays applicable est requis");
+  if (fields.type === "Employé" && fields.details?.nature === "CDD" && !fields.expireLe) {
+    throw httpError(400, "La date de fin du CDD est requise");
+  }
+}
+
+async function expirerContratsEchus(companyId) {
+  const today = aujourdhui();
+  const rows = await many(
+    `SELECT id FROM contrats
+     WHERE company_id = ? AND deleted_at IS NULL
+       AND statut IN ('Actif', 'Inactif')
+       AND expire_le IS NOT NULL AND expire_le <> ''
+       AND expire_le < ?`,
+    [companyId, today],
+  );
+  for (const row of rows) {
+    await run(
+      `UPDATE contrats
+       SET statut = 'Expiré', updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
+      [row.id, companyId],
+    );
+    const contrat = await lireContrat(row.id, companyId);
+    if (contrat?.fichierId) {
+      await deplacerFichierContrat(companyId, contrat.fichierId, contrat);
+    }
+  }
+}
+
+async function lireContrat(id, companyId) {
+  const row = await one(
+    `SELECT * FROM contrats
+     WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
+    [Number(id), companyId],
+  );
+  return mapContratRow(row);
+}
+
 export async function listContrats(companyId) {
+  await expirerContratsEchus(companyId);
   const rows = await many(
     `SELECT * FROM contrats
      WHERE company_id = ? AND deleted_at IS NULL
@@ -195,19 +312,19 @@ export async function listContrats(companyId) {
 }
 
 export async function getContratById(id, companyId) {
-  const row = await one(
-    `SELECT * FROM contrats
-     WHERE id = ? AND company_id = ? AND deleted_at IS NULL`,
-    [Number(id), companyId],
-  );
-  return mapContratRow(row);
+  await expirerContratsEchus(companyId);
+  return lireContrat(id, companyId);
 }
 
 export async function createContrat(companyId, payload = {}) {
   const fields = normalizePayload(payload);
-  if (!fields.societe) throw httpError(400, "Le nom de la partie est requis");
-  if (!fields.pays) throw httpError(400, "Le pays applicable est requis");
+  await completerDepuisEmploye(companyId, fields);
+  await completerPays(companyId, fields);
+  assertContratValide(fields);
   if (!fields.reference) fields.reference = await nextReference(companyId);
+  if (fields.expireLe && fields.expireLe < aujourdhui() && fields.statut === "Actif") {
+    fields.statut = "Expiré";
+  }
   await assertEmployeDisponible(companyId, fields);
   const storedFile = await storeContratPdf(companyId, fields, payload.fichier);
 
@@ -251,11 +368,15 @@ export async function updateContrat(id, companyId, payload = {}) {
   if (!existing) throw httpError(404, "Contrat introuvable");
 
   const fields = normalizePayload(payload, existing);
+  await completerDepuisEmploye(companyId, fields);
+  await completerPays(companyId, fields);
+  assertContratValide(fields);
+  if (!fields.reference) throw httpError(400, "La référence est requise");
+  if (fields.expireLe && fields.expireLe < aujourdhui() && (fields.statut === "Actif" || fields.statut === "Inactif")) {
+    fields.statut = "Expiré";
+  }
   const avantClos = contratEstClos(existing.statut);
   const apresClos = contratEstClos(fields.statut);
-  if (!fields.societe) throw httpError(400, "Le nom de la partie est requis");
-  if (!fields.pays) throw httpError(400, "Le pays applicable est requis");
-  if (!fields.reference) throw httpError(400, "La référence est requise");
   await assertEmployeDisponible(companyId, fields, contratId);
 
   let fichierId = existing.fichierId || null;
@@ -338,4 +459,147 @@ export async function deleteContrat(id, companyId) {
     [contratId, companyId],
   );
   return { id: contratId, deleted: true };
+}
+
+function partieEmploye(employe) {
+  const personnel = employe.formData?.personnel || {};
+  const professionnel = employe.formData?.professionnel || {};
+  const financier = employe.formData?.financier || {};
+  const nom = [personnel.prenoms, personnel.nom].filter(Boolean).join(" ").trim()
+    || String(employe.fullName || "").trim();
+  const nature = natureContrat(professionnel.typeContrat || employe.contrat);
+  const fin = String(professionnel.dateFinContrat || "").slice(0, 10);
+  return {
+    id: employe.id,
+    source: "employe",
+    nom,
+    hint: [professionnel.matricule || employe.matricule, professionnel.poste || employe.poste]
+      .filter(Boolean)
+      .join(" · "),
+    patch: {
+      societe: nom,
+      montant: financier.salaireBase === 0 || financier.salaireBase ? String(financier.salaireBase) : "",
+      devise: String(financier.devise || "").trim(),
+      signeLe: String(professionnel.dateEmbauche || "").slice(0, 10),
+      expireLe: nature === "CDD" && /^\d{4}-\d{2}-\d{2}$/.test(fin) ? fin : "",
+      responsable: professionnel.superieur || "",
+      details: {
+        nature,
+        fonction: professionnel.poste || employe.poste || "",
+        lieu: personnel.villeResidence || personnel.ville || "",
+        immatriculation: professionnel.matricule || employe.matricule || "",
+        adresse: personnel.adresse || "",
+        partieId: String(employe.id),
+        partieSource: "employe",
+      },
+    },
+  };
+}
+
+function partieClient(client) {
+  const billing = client.crmExtended?.billing || {};
+  const other = client.crmExtended?.other || {};
+  const nom = String(billing.entreprise || client.nom || "").trim();
+  const adresse = String(client.adresse || "").trim()
+    || [billing.address, billing.city, billing.region].filter(Boolean).join(", ");
+  return {
+    id: client.id,
+    source: "client",
+    nom,
+    hint: [other.nif || billing.taxId, client.email].filter(Boolean).join(" · "),
+    patch: {
+      societe: nom,
+      devise: String(other.devise || "").trim(),
+      pays: libellePays(billing.country) || libellePays(billing.countryIso2),
+      details: {
+        immatriculation: String(other.nif || billing.taxId || "").trim(),
+        adresse,
+        partieId: String(client.id),
+        partieSource: "client",
+      },
+    },
+  };
+}
+
+async function fournisseursConnus(companyId) {
+  const vus = new Map();
+  const ajouter = (id, nom, hint, source) => {
+    const label = String(nom || "").trim();
+    if (!label) return;
+    const key = label.toLowerCase();
+    if (vus.has(key)) return;
+    vus.set(key, {
+      id,
+      source,
+      nom: label,
+      hint: hint || "",
+      patch: {
+        societe: label,
+        details: {
+          partieId: String(id),
+          partieSource: source,
+        },
+      },
+    });
+  };
+
+  try {
+    const lien = await getCompanyQuitusLink(companyId);
+    if (lien?.societeId) {
+      const resume = await getResumeGieTiers(lien.societeId);
+      const lignes = Array.isArray(resume?.fournisseurs) ? resume.fournisseurs : [];
+      for (const ligne of lignes) {
+        ajouter(ligne.code || ligne.id || ligne.nom, ligne.nom || ligne.code, ligne.code || "", "quitus");
+      }
+    }
+  } catch {
+    /* Le nom du fournisseur reste saisissable si Quitus est indisponible. */
+  }
+
+  const precedents = await many(
+    `SELECT societe, details FROM contrats
+     WHERE company_id = ? AND type = 'Fournisseur' AND deleted_at IS NULL
+     ORDER BY id DESC`,
+    [companyId],
+  );
+  for (const row of precedents) {
+    const details = readDetails(row.details);
+    ajouter(details.partieId || row.societe, row.societe, "", details.partieSource || "fournisseur");
+  }
+  return [...vus.values()];
+}
+
+export async function listContratParties(companyId, type, keepPartieId = "") {
+  if (type === "Employé") {
+    const [employes, contrats] = await Promise.all([
+      listEmployes(companyId),
+      listContrats(companyId),
+    ]);
+    const keep = String(keepPartieId || "");
+    const pris = new Set();
+    for (const contrat of contrats) {
+      if (contrat.type !== "Employé" || contratEstClos(contrat.statut)) continue;
+      const id = String(contrat.details?.partieId || "");
+      if (id && id !== keep) pris.add(id);
+    }
+    const rows = employes.map(partieEmploye).filter((row) => row.nom && !pris.has(String(row.id)));
+    return {
+      rows,
+      emptyMessage: employes.length && !rows.length
+        ? "Tous les employés ont déjà un contrat en cours."
+        : "Aucun employé enregistré.",
+    };
+  }
+  if (type === "Fournisseur") {
+    const rows = await fournisseursConnus(companyId);
+    return {
+      rows,
+      emptyMessage: "Aucun fournisseur connu. Saisissez le nom du fournisseur.",
+    };
+  }
+  const clients = await listClients(companyId);
+  return {
+    rows: clients.map(partieClient).filter((row) => row.nom),
+    emptyMessage: "Aucun client enregistré.",
+  };
 }

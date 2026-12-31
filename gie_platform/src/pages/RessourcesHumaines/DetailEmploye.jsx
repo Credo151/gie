@@ -18,6 +18,7 @@ import {
 import authService from "../../services/authService";
 import { ACCESS_WRITE, canCompanyAction, getCompanyAccessLevel } from "../../constants/platformRoles";
 import EmployeeAssignmentsCard from "../../components/features/ressources-humaines/EmployeeAssignmentsCard";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 import "../../styles/rh-detail-employe.css";
 import "../../styles/parametres-entreprise.css";
 
@@ -428,7 +429,7 @@ export default function DetailEmploye() {
           />
           <InfoRow
             label="Pays de naissance"
-            value={p.paysNaissance || p.pays}
+            value={countryDisplayLabel(p.paysNaissance || p.pays) || p.paysNaissance || p.pays}
           />
           <InfoRow label="Sexe" value={p.sexe} />
           <InfoRow

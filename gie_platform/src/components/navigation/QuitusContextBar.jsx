@@ -8,6 +8,7 @@ import {
   getLienQuitus,
   QUITUS_LIEN_EVENT,
 } from "../../services/quitusLinkService";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 
 function Puce({ label, value, tone = "default", className, labelClassName }) {
   if (!value) return null;
@@ -120,7 +121,7 @@ export default function QuitusContextBar({ className }) {
         />
         <Puce
           label="Filiale"
-          value={lien.filialeNom}
+          value={countryDisplayLabel(lien.filialeNom) || lien.filialeNom}
           tone="filiale"
           className="hidden shrink-0 sm:inline-flex"
         />

@@ -6,7 +6,7 @@ import authService from "../../services/authService";
 import {
   HOLDING,
   MOTHER,
-  canOpenOrganisation,
+  canViewActivityJournal,
   ownCompanyName,
 } from "../../constants/companyTypes";
 import { getOrganisationJournal } from "../../services/organisationService";
@@ -133,7 +133,7 @@ export default function JournalActivite() {
     return buckets;
   }, [items, recherche, filtreType]);
 
-  if (!canOpenOrganisation(user)) {
+  if (!canViewActivityJournal(user)) {
     return <Navigate to="/admin/dashboard" replace />;
   }
 

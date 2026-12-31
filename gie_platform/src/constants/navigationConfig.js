@@ -31,7 +31,6 @@ import {
   BadgePercent,
   CreditCard,
   Receipt,
-  Handshake,
   CalendarDays,
   FileStack,
   Building,
@@ -48,11 +47,12 @@ import {
 } from "lucide-react";
 import {
   canManageNominations,
-  canOpenOrganisation,
   canShowGroupView,
+  canViewActivityJournal,
 } from "./companyTypes";
 import { isCompanyAdmin, isEmployee } from "../utils/authRedirect";
 import { canCompanyAction } from "./platformRoles";
+import { canCompanyGrant } from "../utils/companyGrants";
 import {
   filterDemoReadyMenuItems,
   filterDemoReadySubmenuItems,
@@ -168,24 +168,22 @@ export const NAVIGATION_MODULES = [
     basePath: "/admin/administrations",
     children: [
       {
-        to: "clients-partenaires",
-        label: "Clients & partenaires",
-        icon: Handshake,
-      },
-      {
         to: "gestion-contrats",
         label: "Gestion des contrats",
         icon: FileStack,
+        requireGrant: "administrations.gestion-contrats",
       },
       {
         to: "agendas-rendez-vous",
         label: "Agendas et rendez-vous",
         icon: CalendarDays,
+        requireGrant: "administrations.agendas-rendez-vous",
       },
       {
         to: "documents-internes",
         label: "Documents internes",
         icon: FileText,
+        requireGrant: "administrations.documents-internes",
       },
     ],
   },
@@ -351,7 +349,7 @@ export function getNavigationMenuItems(user, enabledModules) {
       if (item.id === "gestion-roles" || item.id === "dictionnaire-permissions") {
         return isCompanyAdmin(user);
       }
-      if (item.id === "journal-activite") return canOpenOrganisation(user);
+      if (item.id === "journal-activite") return canViewActivityJournal(user);
       if (item.id === "dashboard") return !isEmployee(user);
       return true;
     }),
@@ -373,6 +371,9 @@ export function getSubmenuConfig(moduleId, options = {}) {
   const children = mod.children.filter((child) => {
     if (!(!child.requireGroupView || showGroup)) return false;
     if (child.requireAction && !canCompanyAction(options.user, child.requireAction)) {
+      return false;
+    }
+    if (child.requireGrant && !canCompanyGrant(options.user, child.requireGrant, "consulter")) {
       return false;
     }
     return true;

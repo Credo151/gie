@@ -1714,12 +1714,82 @@ function ensureDocumentsTables(db) {
   if (!hasColumn(db, "document_dossiers", "parent_id")) {
     db.exec("ALTER TABLE document_dossiers ADD COLUMN parent_id INTEGER");
   }
+  if (!hasColumn(db, "document_dossiers", "espace")) {
+    db.exec("ALTER TABLE document_dossiers ADD COLUMN espace TEXT NOT NULL DEFAULT 'rh'");
+  }
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_document_dossiers_parent
       ON document_dossiers (parent_id);
+    DROP INDEX IF EXISTS idx_document_dossiers_sibling;
     CREATE UNIQUE INDEX IF NOT EXISTS idx_document_dossiers_sibling
-      ON document_dossiers (company_id, IFNULL(parent_id, 0), lower(nom));
+      ON document_dossiers (company_id, espace, IFNULL(parent_id, 0), lower(nom));
   `);
+  separerEspacesDocuments(db);
+}
+
+/** Les dossiers Contrats quittent les documents RH et rejoignent l'espace Administrations. */
+function separerEspacesDocuments(db) {
+  const deja = db
+    .prepare("SELECT 1 AS ok FROM document_dossiers WHERE espace = 'administrations' LIMIT 1")
+    .get();
+  if (deja) return;
+
+  const companies = db.prepare("SELECT DISTINCT company_id AS id FROM document_dossiers").all();
+  const enfants = db.prepare(
+    "SELECT id FROM document_dossiers WHERE company_id = ? AND parent_id = ?",
+  );
+  const deplacer = db.prepare(
+    "UPDATE document_dossiers SET espace = 'administrations', parent_id = ?, updated_at = datetime('now') WHERE id = ?",
+  );
+  const marquer = db.prepare(
+    "UPDATE document_dossiers SET espace = 'administrations', updated_at = datetime('now') WHERE id = ?",
+  );
+
+  const descendre = (companyId, dossierId) => {
+    marquer.run(dossierId);
+    for (const enfant of enfants.all(companyId, dossierId)) {
+      descendre(companyId, enfant.id);
+    }
+  };
+
+  for (const company of companies) {
+    const racines = db
+      .prepare(
+        `SELECT id, nom FROM document_dossiers
+         WHERE company_id = ? AND parent_id IS NULL AND espace = 'rh'`,
+      )
+      .all(company.id);
+    const contrats = racines.find((row) => String(row.nom).trim().toLowerCase() === "contrats");
+    if (contrats) descendre(company.id, contrats.id);
+
+    const archivesRh = racines.find((row) => String(row.nom).trim().toLowerCase() === "archives");
+    if (!archivesRh) continue;
+    const contratsArchives = db
+      .prepare(
+        `SELECT id FROM document_dossiers
+         WHERE company_id = ? AND parent_id = ? AND lower(nom) = 'contrats'`,
+      )
+      .get(company.id, archivesRh.id);
+    if (!contratsArchives) continue;
+
+    let archivesAdmin = db
+      .prepare(
+        `SELECT id FROM document_dossiers
+         WHERE company_id = ? AND parent_id IS NULL AND espace = 'administrations' AND lower(nom) = 'archives'`,
+      )
+      .get(company.id);
+    if (!archivesAdmin) {
+      const inserted = db
+        .prepare(
+          `INSERT INTO document_dossiers (company_id, nom, parent_id, espace)
+           VALUES (?, 'Archives', NULL, 'administrations')`,
+        )
+        .run(company.id);
+      archivesAdmin = { id: inserted.lastInsertRowid };
+    }
+    deplacer.run(archivesAdmin.id, contratsArchives.id);
+    descendre(company.id, contratsArchives.id);
+  }
 }
 
 function ensureBulletinsPaieTable(db) {

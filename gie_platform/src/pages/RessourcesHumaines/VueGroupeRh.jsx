@@ -36,7 +36,7 @@ import {
   SCOPE_LEVEL_GROUP,
   SUBSIDIARY_CONTEXT_EVENT,
 } from "../../services/subsidiaryContext";
-import { countryToIso2 } from "../../utils/countryFlag";
+import { countryDisplayLabel, countryToIso2 } from "../../utils/countryFlag";
 import { buildGroupSubsidiariesTableColumns } from "./groupSubsidiariesTableColumns";
 import "../../styles/ressources-humaines.css";
 import "../../styles/rh-group.css";
@@ -90,7 +90,9 @@ function enrichirMere(mere, subsidiariesAll) {
   const usersCount = Number(mere.usersCount) || 0;
   const pays = [
     ...new Set(
-      kids.map((k) => String(k.country || "").trim()).filter(Boolean),
+      kids
+        .map((k) => countryDisplayLabel(k.country) || String(k.country || "").trim())
+        .filter(Boolean),
     ),
   ];
   return {
@@ -99,7 +101,9 @@ function enrichirMere(mere, subsidiariesAll) {
     filialesCount: kids.length,
     employesCount,
     usersCount,
-    country: pays.length ? pays.join(", ") : mere.country || "",
+    country: pays.length
+      ? pays.join(", ")
+      : countryDisplayLabel(mere.country) || mere.country || "",
     countryCodes: kids
       .map((k) => countryToIso2(k.country || k.name))
       .filter(Boolean),
@@ -185,9 +189,11 @@ export default function VueGroupeRh() {
       if (key === "employees" || key === "conges") {
         setSubsidiaryContext(row.id, row.name, {
           country: row.country || "",
+          filialeCode: countryToIso2(row.country || row.name) || "",
           quitusSocieteId: row.quitusSocieteId || "",
           motherId: row.motherId || "",
           motherName: row.motherName || "",
+          ownerCompanyId: authService.getUser()?.companyId ?? null,
         });
         navigate(
           key === "employees" ? `${RH_BASE}/employes` : `${RH_BASE}/conges`,
@@ -205,7 +211,11 @@ export default function VueGroupeRh() {
       if (!firstActive) return;
       setSubsidiaryContext(firstActive.id, firstActive.name, {
         country: firstActive.country || "",
+        filialeCode: countryToIso2(firstActive.country || firstActive.name) || "",
         quitusSocieteId: firstActive.quitusSocieteId || "",
+        motherId: firstActive.motherId || "",
+        motherName: firstActive.motherName || "",
+        ownerCompanyId: authService.getUser()?.companyId ?? null,
       });
       navigate(path);
     },
@@ -266,13 +276,22 @@ export default function VueGroupeRh() {
   }
 
   const holding = overview?.holding ?? { name: "Siège" };
+  const utilisateur = authService.getUser();
+  const vuePerimetreNomme =
+    Boolean(utilisateur?.appointment?.groupView) &&
+    utilisateur?.companyType !== HOLDING &&
+    utilisateur?.companyType !== MOTHER;
   const estSiege =
-    (holding.companyType || authService.getUser()?.companyType) === HOLDING;
+    !vuePerimetreNomme &&
+    (holding.companyType || utilisateur?.companyType) === HOLDING;
   const subsidiariesAll = overview?.subsidiaries ?? [];
   const mothersAll = Array.isArray(overview?.mothers) ? overview.mothers : [];
-  const subsidiaries = subsidiariesAll.filter((s) =>
-    filialeDansPerimetre(s, scopeContexte),
-  );
+  const subsidiaries = subsidiariesAll.filter((s) => {
+    if (vuePerimetreNomme && scopeContexte?.motherId) {
+      return String(s.motherId || "") === String(scopeContexte.motherId);
+    }
+    return filialeDansPerimetre(s, scopeContexte);
+  });
   const niveau = scopeContexte?.level || SCOPE_LEVEL_GROUP;
   const vueMeresSeules = estSiege && niveau === SCOPE_LEVEL_GROUP;
 
@@ -369,10 +388,13 @@ export default function VueGroupeRh() {
     : `${filialesActives} filiale${filialesActives > 1 ? "s" : ""} active${
         filialesActives > 1 ? "s" : ""
       }`;
-  const titrePerimetre =
-    niveau === "country"
+  const titrePerimetre = vuePerimetreNomme
+    ? scopeContexte?.motherName ||
+      scopeContexte?.companyName ||
+      "Périmètre"
+    : niveau === "country"
       ? scopeContexte?.companyName ||
-        scopeContexte?.country ||
+        countryDisplayLabel(scopeContexte?.country) ||
         "Filiale"
       : niveau === "mother"
         ? scopeContexte?.motherName || "Entreprise mère"
@@ -402,7 +424,7 @@ export default function VueGroupeRh() {
         title={`Vue groupe — ${titrePerimetre}`}
         actions={
           <div className="rh-group-detail__header-actions">
-            {niveau === "mother" || niveau === "country" ? (
+            {!vuePerimetreNomme && (niveau === "mother" || niveau === "country") ? (
               <button
                 type="button"
                 className="btn-outline"
@@ -440,17 +462,19 @@ export default function VueGroupeRh() {
         <strong>
           {holding.withQuitus ? "GIE + Quitus" : "GIE uniquement"}
         </strong>
-        {niveau === "mother"
-          ? ` · filiales de « ${scopeContexte?.motherName || "cette entreprise mère"} ». Cliquez une filiale pour sa fiche.`
-          : niveau === "country"
-            ? ` · filiale « ${
-                scopeContexte?.companyName ||
-                scopeContexte?.country ||
-                "sélectionnée"
-              } ».`
-            : estSiege
-              ? ". Liste des entreprises mères créées. Cliquez une ligne pour voir ses filiales, employés et détails."
-              : ". Vous ne voyez que les filiales rattachées à votre entreprise mère."}
+        {vuePerimetreNomme
+          ? ` · filiales de « ${scopeContexte?.motherName || "votre entreprise mère"} ». Les autres pages suivent l'entreprise choisie.`
+          : niveau === "mother"
+            ? ` · filiales de « ${scopeContexte?.motherName || "cette entreprise mère"} ». Cliquez une filiale pour sa fiche.`
+            : niveau === "country"
+              ? ` · filiale « ${
+                  scopeContexte?.companyName ||
+                  countryDisplayLabel(scopeContexte?.country) ||
+                  "sélectionnée"
+                } ».`
+              : estSiege
+                ? ". Liste des entreprises mères créées. Cliquez une ligne pour voir ses filiales, employés et détails."
+                : ". Vous ne voyez que les filiales rattachées à votre entreprise mère."}
       </p>
 
       {summary ? (

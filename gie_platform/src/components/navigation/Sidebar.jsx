@@ -22,6 +22,7 @@ import {
 import { COMPANY_ADMIN_BASE, DASHBOARD_ADMIN, EMPLOYEE_BASE } from "../../constants/routes";
 import { isEmployee } from "../../utils/authRedirect";
 import { getModuleSegment } from "../../constants/sidebarModules";
+import { HOLDING, MOTHER } from "../../constants/companyTypes";
 import {
   getNavigationMenuItems,
   getSubmenuConfig,
@@ -122,7 +123,12 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }) {
 
     setOpenSubmenu(null);
     onMobileClose?.();
-    if (menuId === "dashboard") clearSubsidiaryContext();
+    // Le siège revient à la vue groupe. Un compte nommé garde le pays et l'entreprise choisis.
+    const estNomme =
+      Boolean(user?.appointment?.groupView) &&
+      user?.companyType !== HOLDING &&
+      user?.companyType !== MOTHER;
+    if (menuId === "dashboard" && !estNomme) clearSubsidiaryContext();
     navigate(
       menuId === "dashboard" ? DASHBOARD_ADMIN : `${COMPANY_ADMIN_BASE}/${menuId}`,
     );

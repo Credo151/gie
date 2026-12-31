@@ -11,6 +11,8 @@ import {
   listAgendaPeople,
   updateAgendaEvent,
 } from "../../services/agendaService";
+import authService from "../../services/authService";
+import { canCompanyGrant } from "../../utils/companyGrants";
 import "../../styles/administrations.css";
 
 const WEEKDAYS = ["LUN", "MAR", "MER", "JEU", "VEN", "SAM", "DIM"];
@@ -303,6 +305,10 @@ function clampDay(date) {
 }
 
 export default function AgendasRendezVous() {
+  const user = authService.getUser();
+  const peutCreer = canCompanyGrant(user, "administrations.agendas-rendez-vous", "creer");
+  const peutModifier = canCompanyGrant(user, "administrations.agendas-rendez-vous", "modifier");
+  const peutSupprimer = canCompanyGrant(user, "administrations.agendas-rendez-vous", "supprimer");
   const [viewMode, setViewMode] = useState("apercu");
   const [summaryKey, setSummaryKey] = useState("avenir");
   const [detailEvent, setDetailEvent] = useState(null);
@@ -625,7 +631,7 @@ export default function AgendasRendezVous() {
             items={[
               {
                 label: "Administrations",
-                to: "/admin/administrations/clients-partenaires",
+                to: "/admin/administrations/gestion-contrats",
               },
               { label: "Agendas et rendez-vous", current: true },
             ]}
@@ -691,6 +697,7 @@ export default function AgendasRendezVous() {
             <div className="administrations-agendas-calendar-title">
               {periodTitle}
             </div>
+            {peutCreer ? (
             <button
               type="button"
               className="administrations-agendas-add-event-button"
@@ -699,6 +706,7 @@ export default function AgendasRendezVous() {
             >
               <PlusIcon />
             </button>
+            ) : null}
           </div>
         </div>
 
@@ -765,8 +773,8 @@ export default function AgendasRendezVous() {
                           panelClassName="administrations-agendas-actions"
                           items={[
                             { key: "details", label: "Détails", icon: "eye" },
-                            { key: "edit", label: "Modifier", icon: "edit" },
-                            { key: "delete", label: "Supprimer", icon: "trash", danger: true },
+                            ...(peutModifier ? [{ key: "edit", label: "Modifier", icon: "edit" }] : []),
+                            ...(peutSupprimer ? [{ key: "delete", label: "Supprimer", icon: "trash", danger: true }] : []),
                           ]}
                           onAction={(key) => {
                             if (key === "details") setDetailEvent(event);
@@ -960,8 +968,12 @@ export default function AgendasRendezVous() {
                       </div>
                       {event.description ? <p>{event.description}</p> : null}
                       <div className="administrations-agendas-day-card__actions">
-                        <button type="button" onClick={() => handleOpenEdit(event)}>Modifier</button>
-                        <button type="button" onClick={() => handleDeleteEvent(event)}>Supprimer</button>
+                        {peutModifier ? (
+                          <button type="button" onClick={() => handleOpenEdit(event)}>Modifier</button>
+                        ) : null}
+                        {peutSupprimer ? (
+                          <button type="button" onClick={() => handleDeleteEvent(event)}>Supprimer</button>
+                        ) : null}
                       </div>
                     </div>
                     <span
@@ -1029,6 +1041,7 @@ export default function AgendasRendezVous() {
             </dl>
             <div className="administrations-agendas-detail__footer">
               <button type="button" onClick={() => setDetailEvent(null)}>Fermer</button>
+              {peutModifier ? (
               <button
                 type="button"
                 onClick={() => {
@@ -1039,6 +1052,7 @@ export default function AgendasRendezVous() {
               >
                 Modifier
               </button>
+              ) : null}
             </div>
           </div>
         ) : null}

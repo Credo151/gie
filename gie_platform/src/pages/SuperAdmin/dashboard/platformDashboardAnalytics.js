@@ -1,5 +1,6 @@
 import { COMPANY_TYPE_LABELS } from "../../../constants/companyTypes";
 import { MODULE_LABELS } from "../../../constants/routes";
+import { countryDisplayLabel } from "../../../utils/countryFlag";
 
 const MONTH_LABELS = [
   "janv.",
@@ -409,7 +410,7 @@ export function buildPlatformDashboard({
 
   const countryMap = new Map();
   entreprises.forEach((company) => {
-    const country = String(company?.country || "Non renseigne").trim() || "Non renseigne";
+    const country = countryDisplayLabel(company?.country) || String(company?.country || "Non renseigne").trim() || "Non renseigne";
     countryMap.set(country, (countryMap.get(country) || 0) + 1);
   });
 

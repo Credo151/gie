@@ -146,8 +146,8 @@ import VueGroupeRh from "./pages/RessourcesHumaines/VueGroupeRh";
 import NouvelleFilialeRh from "./pages/RessourcesHumaines/NouvelleFilialeRh";
 import DetailFilialeRh from "./pages/RessourcesHumaines/DetailFilialeRh";
 import AdministrationsIndex from "./pages/Administrations/index";
-import ClientsPartenaires from "./pages/Administrations/ClientsPartenaires";
 import GestionContrats from "./pages/Administrations/GestionContrats";
+import RequireAdminGrant from "./components/routing/RequireAdminGrant";
 import AgendasRendezVous from "./pages/Administrations/AgendasRendezVous";
 import GestionDocumentsInternes from "./pages/Administrations/GestionDocumentsInternes";
 import ModuleBientot from "./pages/ModuleBientot";
@@ -471,11 +471,32 @@ export default function Router() {
         <Route path="/admin/statistiques" element={<ModuleBientot />} />
 
         <Route path="/admin/administrations" element={<AdministrationsIndex />}>
-          <Route index element={<Navigate to="clients-partenaires" replace />} />
-          <Route path="clients-partenaires" element={<ClientsPartenaires />} />
-          <Route path="gestion-contrats" element={<GestionContrats />} />
-          <Route path="agendas-rendez-vous" element={<AgendasRendezVous />} />
-          <Route path="documents-internes" element={<GestionDocumentsInternes />} />
+          <Route index element={<Navigate to="gestion-contrats" replace />} />
+          <Route path="clients-partenaires" element={<Navigate to="/admin/administrations/gestion-contrats" replace />} />
+          <Route
+            path="gestion-contrats"
+            element={(
+              <RequireAdminGrant grantKey="administrations.gestion-contrats">
+                <GestionContrats />
+              </RequireAdminGrant>
+            )}
+          />
+          <Route
+            path="agendas-rendez-vous"
+            element={(
+              <RequireAdminGrant grantKey="administrations.agendas-rendez-vous">
+                <AgendasRendezVous />
+              </RequireAdminGrant>
+            )}
+          />
+          <Route
+            path="documents-internes"
+            element={(
+              <RequireAdminGrant grantKey="administrations.documents-internes">
+                <GestionDocumentsInternes />
+              </RequireAdminGrant>
+            )}
+          />
         </Route>
 
         <Route path="/admin/organisation" element={<Organisation />} />

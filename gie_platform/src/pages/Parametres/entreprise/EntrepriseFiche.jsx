@@ -6,7 +6,7 @@ import LoadingState from "../../../components/ui/LoadingState";
 import StatusPill from "../../../components/ui/StatusPill";
 import SuccessFeedbackModal from "../../../components/ui/SuccessFeedbackModal";
 import {
-  canShowGroupView,
+  canManageOtherGroupEntities,
   COMPANY_TYPE_LABELS,
 } from "../../../constants/companyTypes";
 import { formatEffectif } from "../../../constants/companyEffectifs";
@@ -27,6 +27,7 @@ import {
   clearSubsidiaryContext,
   getSubsidiaryContext,
 } from "../../../services/subsidiaryContext";
+import { countryDisplayLabel } from "../../../utils/countryFlag";
 import { getEmployes } from "../../../services/employesService";
 import { getConges } from "../../../services/congesService";
 import "../../../styles/parametres-entreprise.css";
@@ -133,7 +134,9 @@ export default function EntrepriseFiche() {
   const isOwnCompany =
     Boolean(company?.id) &&
     String(company.id) === String(user?.companyId ?? "");
-  const canToggleStatus = !isOwnCompany && canShowGroupView(user);
+  const canManageOthers = canManageOtherGroupEntities(user);
+  const canToggleStatus = !isOwnCompany && canManageOthers;
+  const canEditEntity = isOwnCompany || canManageOthers;
   const isActive = company?.status !== "suspended";
 
   const applyStatusChange = async () => {
@@ -309,7 +312,7 @@ export default function EntrepriseFiche() {
             <p className="pe-identity__eyebrow">Fiche entreprise</p>
             <h2 className="pe-identity__nom">{company.name || "Sans nom"}</h2>
             <p className="pe-identity__meta">
-              {[typeLabel, affichage(company.country)]
+              {[typeLabel, affichage(countryDisplayLabel(company.country))]
                 .filter(Boolean)
                 .join(" · ") || "Groupe GIE"}
             </p>
@@ -348,12 +351,14 @@ export default function EntrepriseFiche() {
                 {accesSending ? "Envoi…" : "Renvoyer les accès"}
               </button>
             ) : null}
-            <Link
-              to={`/admin/parametres/entreprise/${companyId}/modify`}
-              className="pe-btn pe-btn--edit no-underline"
-            >
-              Modifier
-            </Link>
+            {canEditEntity ? (
+              <Link
+                to={`/admin/parametres/entreprise/${companyId}/modify`}
+                className="pe-btn pe-btn--edit no-underline"
+              >
+                Modifier
+              </Link>
+            ) : null}
             <button
               type="button"
               className="pe-btn pe-btn--edit"
@@ -367,7 +372,7 @@ export default function EntrepriseFiche() {
         <dl className="pe-fiche-grid">
           <Champ label="Nom" value={company.name} />
           <Champ label="Type" value={typeLabel} />
-          <Champ label="Pays" value={company.country} />
+          <Champ label="Pays" value={countryDisplayLabel(company.country)} />
           <Champ label="Ville" value={company.city} />
           <Champ label="Adresse" value={company.address} />
           <Champ label="Téléphone" value={company.companyPhone || company.phone} />
@@ -396,7 +401,11 @@ export default function EntrepriseFiche() {
           <h3 id="pe-modules-title" className="pe-fiche-card__title">
             Modules actifs
           </h3>
-          <p className="pe-fiche-card__hint">Lecture seule — modification via Modifier.</p>
+          <p className="pe-fiche-card__hint">
+            {canEditEntity
+              ? "Lecture seule — modification via Modifier."
+              : "Consultation seule."}
+          </p>
           {actifs.length === 0 ? (
             <p className="pe-fiche-card__empty">Aucun module actif</p>
           ) : (

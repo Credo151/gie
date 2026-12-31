@@ -20,6 +20,22 @@
   padding-top: 22px;
 }
 
+.administrations-gestion-contrats .products-table.categories-table {
+  table-layout: auto;
+}
+
+.administrations-gestion-contrats .products-table.categories-table tbody td {
+  max-width: none;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+
+.administrations-gestion-contrats .products-table.categories-table tbody td:last-child {
+  white-space: nowrap;
+  width: 4.5rem;
+}
+
 .administrations-clients-partenaires .crm-table-card {
   padding: 0;
   overflow: visible;
@@ -799,7 +815,7 @@
 }
 
 .administrations-agendas-add-event-button svg.plus-icon path {
-  fill: var(--Couleurs-Primaire-950, #1E3A8A);
+  fill: currentColor;
 }
 
 .administrations-agendas-today-button {
@@ -1223,6 +1239,12 @@
 .administrations-agendas-add-event-modal__field input[type="date"],
 .administrations-agendas-add-event-modal__field input[type="time"] {
   font-family: inherit;
+  min-width: 0;
+  padding-right: 8px;
+}
+
+.administrations-agendas-add-event-modal__when {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
 }
 
 .administrations-agendas-add-event-modal__field input,

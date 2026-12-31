@@ -15,6 +15,7 @@ import {
   COMPANY_TYPE_DESCRIPTIONS,
 } from "../../constants/companyTypes";
 import { COUNTRY_CURRENCY_OPTIONS } from "../../constants/countriesCurrencies";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 import { createCompany, resendCompanyCredentials } from "../../services/companiesService";
 import { getPlatformSettings } from "../../services/adminPlatformService";
 import { serializeKycDocuments } from "../../utils/companyKycFiles";
@@ -258,7 +259,7 @@ export default function NouvelleEntreprise() {
                 <option value="">Choisir un pays</option>
                 {COUNTRY_CURRENCY_OPTIONS.map((option) => (
                   <option key={option.pays} value={option.pays}>
-                    {option.pays}
+                    {countryDisplayLabel(option.pays)}
                   </option>
                 ))}
               </select>

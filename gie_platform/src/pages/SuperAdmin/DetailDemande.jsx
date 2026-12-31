@@ -21,6 +21,7 @@ import {
 } from "../../services/applicationsService";
 import { resendCompanyCredentials } from "../../services/companiesService";
 import Badge from "./dashboard/Badge";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 
 const STATUTS = {
   pending: { label: "En examen", ton: "attention" },
@@ -257,7 +258,7 @@ export default function DetailDemande() {
         <dl className="m-0 mt-1">
           <Ligne label="Nom">{application.companyName}</Ligne>
           <Ligne label="Type">{COMPANY_TYPE_LABELS[application.companyType]}</Ligne>
-          <Ligne label="Pays">{application.country}</Ligne>
+          <Ligne label="Pays">{countryDisplayLabel(application.country) || application.country}</Ligne>
           <Ligne label="Ville">{application.city}</Ligne>
           <Ligne label="Adresse">{application.address}</Ligne>
           <Ligne label="Téléphone">{application.companyPhone}</Ligne>

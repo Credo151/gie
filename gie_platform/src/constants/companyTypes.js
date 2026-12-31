@@ -63,6 +63,17 @@ export function isTopGroupAdmin(user) {
   return canManageGroupEntities(user) && user?.companyType === HOLDING;
 }
 
+/** Journal d'activité : réservé à l'administrateur du siège. */
+export function canViewActivityJournal(user) {
+  return isTopGroupAdmin(user);
+}
+
+/** Modifier, suspendre ou supprimer une autre entité : réservé à l'admin du siège. */
+export function canManageOtherGroupEntities(user) {
+  if (isReadOnlySession(user)) return false;
+  return isTopGroupAdmin(user);
+}
+
 /** Admin d'une entreprise mère (ne crée que des filiales). */
 export function isMotherAdmin(user) {
   return (

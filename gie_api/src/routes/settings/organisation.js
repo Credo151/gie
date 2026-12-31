@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate, requireCompanyStaff } from "../../middleware/auth.js";
 import { EMPLOYEE } from "../../constants/roles.js";
-import { COMPANY_ADMIN_ROLES } from "../../constants/roles.js";
+import { isSiegeAdmin } from "../../utils/companyScope.js";
 import {
   FUNCTION_DOMAINS,
   APPOINTMENT_KINDS,
@@ -161,14 +161,8 @@ router.delete(
 router.get(
   "/journal",
   handle(async (req, res) => {
-    const appointment = await getAppointmentByUserId(req.user.sub);
-    const allowed =
-      COMPANY_ADMIN_ROLES.includes(req.user.role) ||
-      appointment?.kind === "secondary_admin" ||
-      appointment?.kind === "country" ||
-      appointment?.kind === "regional";
-    if (!allowed) {
-      return res.status(403).json({ message: "Journal réservé à l'organisation de l'entreprise" });
+    if (!(await isSiegeAdmin(req.user))) {
+      return res.status(403).json({ message: "Journal réservé à l'administrateur du siège" });
     }
     res.json(await listCompanyActivity(req.user, req.query.limit));
   }),

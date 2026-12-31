@@ -94,6 +94,17 @@ export async function getContratFichier(id) {
   return res.json();
 }
 
+export async function listContratParties(type, keepPartieId = "") {
+  if (USE_MOCK_JSON) return { rows: [], emptyMessage: "Aucun tiers enregistré." };
+  const params = new URLSearchParams({ type: type || "Client" });
+  if (keepPartieId) params.set("keepPartieId", String(keepPartieId));
+  const res = await fetch(`${API_BASE_URL}/contrats/parties?${params}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) await readError(res, "Impossible de charger les parties");
+  return res.json();
+}
+
 export async function deleteContrat(id) {
   if (USE_MOCK_JSON) {
     writeLocal(readLocal().filter((row) => String(row.id) !== String(id)));

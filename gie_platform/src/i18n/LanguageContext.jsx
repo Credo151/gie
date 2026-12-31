@@ -18,6 +18,7 @@ import {
   translateCountryName,
 } from "./countryTranslator";
 import PlatformDomTranslator from "./PlatformDomTranslator";
+import { countryDisplayLabel } from "../utils/countryFlag";
 
 const LanguageContext = createContext(null);
 
@@ -84,20 +85,33 @@ export function LanguageProvider({ children }) {
   );
 
   const translateCountry = useCallback(
-    (name) =>
-      language === "fr" ? name : translateCountryName(name, language) || name,
+    (name) => {
+      const raw = String(name || "").trim();
+      if (!raw) return name;
+      if (raw.includes(",")) {
+        const sep = language === "ar" ? "، " : ", ";
+        return raw
+          .split(/\s*,\s*/)
+          .map((part) => translateCountry(part))
+          .join(sep);
+      }
+      const abrege = countryDisplayLabel(raw);
+      if (abrege === "RDC" || abrege === "RCA") return abrege;
+      if (language === "fr") return abrege || raw;
+      return translateCountryName(raw, language) || abrege || raw;
+    },
     [language],
   );
 
   const translateCountries = useCallback(
     (listOrText) => {
-      if (language === "fr") return listOrText;
       if (Array.isArray(listOrText)) {
-        return listOrText.map((c) => translateCountryName(c, language) || c);
+        return listOrText.map((c) => translateCountry(c));
       }
-      return translateCountryList(listOrText, language) || listOrText;
+      if (language === "fr") return countryDisplayLabel(listOrText) || listOrText;
+      return translateCountryList(listOrText, language) || countryDisplayLabel(listOrText) || listOrText;
     },
-    [language],
+    [language, translateCountry],
   );
 
   const locale = LOCALE_BY_LANG[language] || "fr-FR";

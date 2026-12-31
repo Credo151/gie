@@ -233,6 +233,56 @@ export function requireModuleAccess(moduleKey, { openRead = false } = {}) {
   return requireAnyModuleAccess([moduleKey], { openRead });
 }
 
+const ACTIONS_ECRITURE = new Set(["creer", "modifier", "supprimer", "gerer", "valider", "rejeter"]);
+
+/**
+ * Droit précis d'un sous-module (ex. administrations.gestion-contrats / creer).
+ * Un rôle sans droits détaillés retombe sur le niveau du module.
+ * L'administrateur d'entreprise passe sans filtre.
+ */
+export function requireGrant(grantKey, action) {
+  const moduleKey = String(grantKey || "").split(".")[0];
+  return async (req, res, next) => {
+    if (!isRestrictedCompanyActor(req.user)) return next();
+    const access = await restrictedAccess(req);
+    const grants = access.grants && typeof access.grants === "object" ? access.grants : null;
+    const detailles = grants && Object.keys(grants).length > 0;
+    let allowed = false;
+    if (detailles) {
+      const actions = Array.isArray(grants[grantKey]) ? grants[grantKey] : [];
+      allowed =
+        action === "consulter"
+          ? actions.includes("consulter") || actions.length > 0
+          : actions.includes(action);
+    } else {
+      const level = access.permissions?.[moduleKey] || ACCESS_NONE;
+      allowed = ACTIONS_ECRITURE.has(action)
+        ? level === ACCESS_WRITE
+        : level === ACCESS_READ || level === ACCESS_WRITE;
+    }
+    if (allowed) return next();
+    return res.status(403).json({
+      message: ACTIONS_ECRITURE.has(action)
+        ? "Votre rôle ne permet pas cette action"
+        : "Votre rôle ne donne pas accès à cette page",
+    });
+  };
+}
+
+/** Consulter en lecture ; créer, modifier ou supprimer selon la méthode. */
+export function requireGrantFromMethod(grantKey) {
+  return (req, res, next) => {
+    let action = "modifier";
+    if (READ_METHODS.has(req.method)) action = "consulter";
+    else if (req.method === "DELETE") action = "supprimer";
+    else if (req.method === "POST" && /\/new\/?$/.test(requestPath(req))) action = "creer";
+    else if (req.method === "POST" && !/\/(move|deplacer|archiver)(\/|$)/.test(requestPath(req))) {
+      action = "creer";
+    }
+    return requireGrant(grantKey, action)(req, res, next);
+  };
+}
+
 /** Lecture ou écriture si le gestionnaire a le droit sur au moins un des modules. */
 export function requireAnyModuleAccess(moduleKeys, { openRead = false } = {}) {
   const keys = Array.isArray(moduleKeys) ? moduleKeys : [moduleKeys];

@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 import { ADMIN_BASE } from "../../constants/routes";
 import { COMPANY_TYPE_LABELS } from "../../constants/companyTypes";
 import {
@@ -299,7 +300,7 @@ export default function ListeDemandes() {
                         </span>
                       </td>
                       <td className="px-4 py-3.5 font-medium text-slate-700">
-                        {[row.city, row.country].filter(Boolean).join(", ") || "—"}
+                        {[row.city, countryDisplayLabel(row.country) || row.country].filter(Boolean).join(", ") || "—"}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 font-medium text-slate-600">
                         {formatDate(row.createdAt)}

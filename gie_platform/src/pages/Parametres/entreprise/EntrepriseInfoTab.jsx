@@ -11,7 +11,7 @@ import CompanyKycDocumentsField from "../../../components/features/entreprise/Co
 import EmployeeCountRequestModal from "../../../components/features/entreprise/EmployeeCountRequestModal";
 import authService from "../../../services/authService";
 import { getHomeRouteForUser, isCompanyAdmin } from "../../../utils/authRedirect";
-import { isPdg } from "../../../constants/companyTypes";
+import { canManageOtherGroupEntities, isPdg } from "../../../constants/companyTypes";
 import {
   getEntrepriseKycDocument,
   getEntrepriseProfile,
@@ -28,6 +28,7 @@ import { getLienQuitus } from "../../../services/quitusLinkService";
 import EntrepriseMatriculeFields from "./EntrepriseMatriculeFields";
 import { formatEffectif } from "../../../constants/companyEffectifs";
 import { COUNTRY_CURRENCY_OPTIONS } from "../../../constants/countriesCurrencies";
+import { countryDisplayLabel } from "../../../utils/countryFlag";
 import { serializeKycDocuments } from "../../../utils/companyKycFiles";
 import "../../../styles/produits.css";
 import "../../../styles/company-kyc.css";
@@ -140,6 +141,7 @@ export default function EntrepriseInfoTab() {
   const [deleteDescendants, setDeleteDescendants] = useState(0);
   const [effectifRequestOpen, setEffectifRequestOpen] = useState(false);
   const currentUser = authService.getUser();
+  const canManageOthers = canManageOtherGroupEntities(currentUser);
   const canRequestEffectif = isCompanyAdmin(currentUser);
   // Admin du siège / d'une mère, hors consultation déjà en cours.
   const canLoginAs =
@@ -264,12 +266,13 @@ export default function EntrepriseInfoTab() {
   const draftLogoUrl = draft.logoUrl || null;
   // Structure org = GIE (source locale) ; Quitus = pont optionnel factu / compta.
   const groupeGie = affichage(profile.groupe) || affichage(profile.companyName);
+  const filialeBrute = affichage(profile.filiale);
   const filialeGie =
-    affichage(profile.filiale) ||
+    (filialeBrute && (countryDisplayLabel(filialeBrute) || filialeBrute)) ||
     (profile.companyType === "holding"
       ? "Siège"
       : profile.companyType === "subsidiary"
-        ? affichage(profile.country) || affichage(profile.companyName)
+        ? affichage(countryDisplayLabel(profile.country)) || affichage(profile.companyName)
         : null);
   const societeQuitus = affichage(lien?.legalName);
   const metaLieu = [groupeGie, filialeGie].filter(Boolean).join(" · ");
@@ -294,8 +297,9 @@ export default function EntrepriseInfoTab() {
             nom: row.nom || row.companyName || "",
             groupe: row.groupe || (estSiege ? row.nom : "") || "",
             filiale:
+              countryDisplayLabel(row.filiale || row.country) ||
               row.filiale ||
-              (estSiege ? "Siège" : row.country || ""),
+              (estSiege ? "Siège" : ""),
             phone: row.phone || "",
             email: row.email || "",
             companyType: row.companyType || "",
@@ -401,7 +405,7 @@ export default function EntrepriseInfoTab() {
     profile.address,
   ].filter((valeur) => !affichage(valeur)).length;
   const ficheOpsIncomplete = manquantsOps >= 2;
-  const localisationResume = [affichage(profile.city), affichage(profile.country)]
+  const localisationResume = [affichage(profile.city), affichage(countryDisplayLabel(profile.country))]
     .filter(Boolean)
     .join(", ");
 
@@ -586,11 +590,15 @@ export default function EntrepriseInfoTab() {
                                   label: "Voir détails",
                                   icon: "eye",
                                 },
-                                {
-                                  key: "edit",
-                                  label: "Modifier",
-                                  icon: "edit",
-                                },
+                                ...(isSelf || canManageOthers
+                                  ? [
+                                      {
+                                        key: "edit",
+                                        label: "Modifier",
+                                        icon: "edit",
+                                      },
+                                    ]
+                                  : []),
                                 ...(isSelf
                                   ? []
                                   : [
@@ -604,18 +612,22 @@ export default function EntrepriseInfoTab() {
                                             },
                                           ]
                                         : []),
-                                      isActive
-                                        ? {
-                                            key: "suspend",
-                                            label: "Suspendre",
-                                            icon: "ban",
-                                            danger: true,
-                                          }
-                                        : {
-                                            key: "reactivate",
-                                            label: "Activer",
-                                            icon: "refresh",
-                                          },
+                                      ...(canManageOthers
+                                        ? [
+                                            isActive
+                                              ? {
+                                                  key: "suspend",
+                                                  label: "Suspendre",
+                                                  icon: "ban",
+                                                  danger: true,
+                                                }
+                                              : {
+                                                  key: "reactivate",
+                                                  label: "Activer",
+                                                  icon: "refresh",
+                                                },
+                                          ]
+                                        : []),
                                       ...(isPdg(currentUser)
                                         ? [
                                             {
@@ -827,11 +839,11 @@ export default function EntrepriseInfoTab() {
                   <option value="">— Choisir —</option>
                   {draft.country &&
                   !COUNTRY_CURRENCY_OPTIONS.some((o) => o.pays === draft.country) ? (
-                    <option value={draft.country}>{draft.country}</option>
+                    <option value={draft.country}>{countryDisplayLabel(draft.country)}</option>
                   ) : null}
                   {COUNTRY_CURRENCY_OPTIONS.map((opt) => (
                     <option key={opt.pays} value={opt.pays}>
-                      {opt.pays}
+                      {countryDisplayLabel(opt.pays)}
                     </option>
                   ))}
                 </select>

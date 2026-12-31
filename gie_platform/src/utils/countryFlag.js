@@ -119,6 +119,23 @@ export function countryLabel(value) {
 }
 
 /**
+ * Libellé d'affichage : un pays, ou une liste « Togo, République démocratique du Congo ».
+ * @param {string | null | undefined} value
+ * @returns {string}
+ */
+export function countryDisplayLabel(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (!raw.includes(",")) return countryShortLabel(raw);
+  return raw
+    .split(/\s*,\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => countryShortLabel(part))
+    .join(", ");
+}
+
+/**
  * Libellé compact pour topbar / listes étroites (ex. Congo → « RDC »).
  * @param {string | null | undefined} value
  * @returns {string}

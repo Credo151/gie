@@ -17,6 +17,7 @@ import {
   setCompanyUserStatus,
   updateCompanyUser,
 } from "../../../services/companyTeamService";
+import { countryDisplayLabel } from "../../../utils/countryFlag";
 import {
   createNomination,
   deleteNomination,
@@ -427,7 +428,7 @@ function UserFormModal({
                     aria-pressed={selected}
                     onClick={() => toggleCountry(country)}
                   >
-                    {country}
+                    {countryDisplayLabel(country) || country}
                   </button>
                 );
               })}

@@ -13,8 +13,13 @@ import {
   Users,
 } from "lucide-react";
 import authService from "../../services/authService";
-import { canShowGroupView, COMPANY_TYPE_LABELS } from "../../constants/companyTypes";
+import {
+  canManageOtherGroupEntities,
+  canShowGroupView,
+  COMPANY_TYPE_LABELS,
+} from "../../constants/companyTypes";
 import { COUNTRY_CURRENCY_OPTIONS } from "../../constants/countriesCurrencies";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 import { formatEffectif } from "../../constants/companyEffectifs";
 import BreadcrumbTrail from "../../components/ui/BreadcrumbTrail";
 import ListPageHeader from "../../components/ui/ListPageHeader";
@@ -129,6 +134,14 @@ export default function DetailFilialeRh() {
   const isOwnCompany =
     Boolean(filiale?.id) &&
     String(filiale.id) === String(authService.getUser()?.companyId ?? "");
+  const canManageOthers = canManageOtherGroupEntities(authService.getUser());
+  const canEditEntity = isOwnCompany || canManageOthers;
+  const canToggleStatus = !isOwnCompany && canManageOthers;
+
+  useEffect(() => {
+    if (!filiale || canEditEntity) return;
+    navigate(`${PARAM_ENTREPRISE}/${filiale.id}`, { replace: true });
+  }, [filiale, canEditEntity, navigate]);
 
   const dirty = useMemo(() => {
     if (!filiale) return false;
@@ -180,7 +193,7 @@ export default function DetailFilialeRh() {
 
   const saveInfos = async (e) => {
     e.preventDefault();
-    if (!filiale || savingInfo) return;
+    if (!filiale || savingInfo || !canEditEntity) return;
     if (!isOwnCompany && !form.name.trim()) {
       setInfoError("Le nom de l'entreprise est requis.");
       return;
@@ -241,7 +254,7 @@ export default function DetailFilialeRh() {
   };
 
   const applyStatusChange = async () => {
-    if (!filiale || statusUpdating) return;
+    if (!filiale || statusUpdating || !canToggleStatus) return;
     const nextStatus = isActive ? "suspended" : "active";
     setStatusUpdating(true);
     try {
@@ -340,18 +353,18 @@ export default function DetailFilialeRh() {
               status={statusLabel}
               tone={isActive ? "active" : "inactive"}
               onClick={
-                !isOwnCompany ? () => setStatusModalOpen(true) : undefined
+                canToggleStatus ? () => setStatusModalOpen(true) : undefined
               }
               disabled={statusUpdating}
               title={
-                !isOwnCompany
+                canToggleStatus
                   ? isActive
                     ? "Cliquer pour suspendre cette entité"
                     : "Cliquer pour réactiver cette entité"
                   : undefined
               }
             />
-            {!isOwnCompany ? (
+            {canToggleStatus ? (
               <button
                 type="button"
                 className={
@@ -390,7 +403,7 @@ export default function DetailFilialeRh() {
                   ? COMPANY_TYPE_LABELS[filiale.companyType] || "Siège"
                   : `Filiale de ${holdingName}`}
               </li>
-              {filiale.country ? <li>{filiale.country}</li> : null}
+              {filiale.country ? <li>{countryDisplayLabel(filiale.country)}</li> : null}
               <li>{offreLabel}</li>
             </ul>
           </div>
@@ -490,11 +503,11 @@ export default function DetailFilialeRh() {
               <option value="">— Choisir —</option>
               {form.country &&
               !COUNTRY_CURRENCY_OPTIONS.some((o) => o.pays === form.country) ? (
-                <option value={form.country}>{form.country}</option>
+                <option value={form.country}>{countryDisplayLabel(form.country)}</option>
               ) : null}
               {COUNTRY_CURRENCY_OPTIONS.map((opt) => (
                 <option key={opt.pays} value={opt.pays}>
-                  {opt.pays}
+                  {countryDisplayLabel(opt.pays)}
                 </option>
               ))}
             </select>
@@ -655,11 +668,11 @@ export default function DetailFilialeRh() {
                 status={statusLabel}
                 tone={isActive ? "active" : "inactive"}
                 onClick={
-                  !isOwnCompany ? () => setStatusModalOpen(true) : undefined
+                  canToggleStatus ? () => setStatusModalOpen(true) : undefined
                 }
                 disabled={statusUpdating}
                 title={
-                  !isOwnCompany
+                  canToggleStatus
                     ? isActive
                       ? "Cliquer pour suspendre cette entité"
                       : "Cliquer pour réactiver cette entité"

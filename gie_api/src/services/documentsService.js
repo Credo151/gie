@@ -14,6 +14,12 @@ function httpError(status, message) {
 
 export const CONTRATS_DOSSIER = "Contrats";
 export const ARCHIVES_DOSSIER = "Archives";
+export const ESPACE_RH = "rh";
+export const ESPACE_ADMIN = "administrations";
+
+export function normaliserEspace(value) {
+  return value === ESPACE_ADMIN ? ESPACE_ADMIN : ESPACE_RH;
+}
 const STATUTS_ARCHIVES = new Set(["Expiré", "Résilié"]);
 const PROFONDEUR_MAX = 8;
 
@@ -42,6 +48,7 @@ export function mapDossierRow(row, chemin = null) {
     id: row.id,
     nom: row.nom,
     parentId: row.parent_id || null,
+    espace: normaliserEspace(row.espace),
     fichiers: Number(row.fichiers_count ?? row.fichiers ?? 0),
     sousDossiers: Number(row.sous_dossiers_count ?? row.sousDossiers ?? 0),
     ...(chemin ? { chemin } : {}),
@@ -73,8 +80,8 @@ function lireParentId(value) {
   return id;
 }
 
-async function siblingId(companyId, nom, parentId) {
-  const params = [companyId, String(nom || "").trim()];
+async function siblingId(companyId, nom, parentId, espace = ESPACE_RH) {
+  const params = [companyId, normaliserEspace(espace), String(nom || "").trim()];
   let parentSql = "parent_id IS NULL";
   if (parentId != null) {
     parentSql = "parent_id = ?";
@@ -82,7 +89,7 @@ async function siblingId(companyId, nom, parentId) {
   }
   return one(
     `SELECT id FROM document_dossiers
-     WHERE company_id = ? AND lower(nom) = lower(?) AND ${parentSql}
+     WHERE company_id = ? AND espace = ? AND lower(nom) = lower(?) AND ${parentSql}
      ORDER BY id ASC
      LIMIT 1`,
     params,
@@ -127,30 +134,34 @@ function cheminsEnMemoire(rows) {
   });
 }
 
-export async function ensureDossierNom(companyId, nom, parentId = null) {
+export async function ensureDossierNom(companyId, nom, parentId = null, espace = ESPACE_RH) {
   const trimmed = String(nom || "").trim();
   if (!trimmed) throw httpError(400, "Nom du dossier requis");
   const parent = parentId == null ? null : Number(parentId);
-  const existing = await siblingId(companyId, trimmed, parent);
-  if (existing) return getDossierById(companyId, existing.id);
-  return createDossier(companyId, trimmed, parent);
+  const zone = normaliserEspace(espace);
+  const existing = await siblingId(companyId, trimmed, parent, zone);
+  if (existing) return getDossierById(companyId, existing.id, zone);
+  return createDossier(companyId, trimmed, parent, zone);
 }
 
-export async function archiveDansDossier(companyId, dossierNom, input, parentId = null) {
-  const dossier = await ensureDossierNom(companyId, dossierNom, parentId);
-  const [fichier] = await createFichiers(companyId, dossier.id, [input]);
+export async function archiveDansDossier(companyId, dossierNom, input, parentId = null, espace = ESPACE_RH) {
+  const dossier = await ensureDossierNom(companyId, dossierNom, parentId, espace);
+  const [fichier] = await createFichiers(companyId, dossier.id, [input], espace);
   return { dossierId: dossier.id, fichier };
 }
 
 export async function listDossiers(companyId, options = {}) {
-  await ensureDossierNom(companyId, CONTRATS_DOSSIER, null);
-  await classerContratsRacine(companyId);
+  const espace = normaliserEspace(options.espace);
+  if (espace === ESPACE_ADMIN) {
+    await ensureDossierNom(companyId, CONTRATS_DOSSIER, null, ESPACE_ADMIN);
+    await classerContratsRacine(companyId);
+  }
   const tous = options.tous === true || options.tous === "1" || options.tous === 1;
   const voirArchives = options.voirArchives === true || options.voirArchives === "1";
-  if (voirArchives) await ensureDossierNom(companyId, ARCHIVES_DOSSIER, null);
+  if (voirArchives) await ensureDossierNom(companyId, ARCHIVES_DOSSIER, null, espace);
   const parentId = tous ? null : lireParentId(options.parentId);
   if (!tous && parentId != null) {
-    await getDossierById(companyId, parentId);
+    await getDossierById(companyId, parentId, espace);
     if (!voirArchives && (await estDansArchives(companyId, parentId))) {
       throw httpError(403, "Accès aux archives réservé à l'administrateur et à l'équipe technique");
     }
@@ -158,15 +169,15 @@ export async function listDossiers(companyId, options = {}) {
 
   const rows = await many(
     tous
-      ? `${SELECT_DOSSIER} WHERE d.company_id = ? ORDER BY d.nom COLLATE NOCASE ASC, d.id ASC`
+      ? `${SELECT_DOSSIER} WHERE d.company_id = ? AND d.espace = ? ORDER BY d.nom COLLATE NOCASE ASC, d.id ASC`
       : parentId == null
         ? `${SELECT_DOSSIER}
-           WHERE d.company_id = ? AND d.parent_id IS NULL
+           WHERE d.company_id = ? AND d.espace = ? AND d.parent_id IS NULL
            ORDER BY d.nom COLLATE NOCASE ASC, d.id ASC`
         : `${SELECT_DOSSIER}
-           WHERE d.company_id = ? AND d.parent_id = ?
+           WHERE d.company_id = ? AND d.espace = ? AND d.parent_id = ?
            ORDER BY d.nom COLLATE NOCASE ASC, d.id ASC`,
-    tous || parentId == null ? [companyId] : [companyId, parentId],
+    tous || parentId == null ? [companyId, espace] : [companyId, espace, parentId],
   );
   if (tous) {
     const avecChemin = cheminsEnMemoire(rows);
@@ -188,32 +199,37 @@ export function contratEstClos(statut) {
   return STATUTS_ARCHIVES.has(statut);
 }
 
-export async function getDossierById(companyId, id) {
+export async function getDossierById(companyId, id, espace = null) {
   const row = await getDossierRow(companyId, id);
   if (!row) throw httpError(404, "Dossier introuvable");
+  if (espace && normaliserEspace(row.espace) !== normaliserEspace(espace)) {
+    throw httpError(404, "Dossier introuvable");
+  }
   return mapDossierRow(row, await cheminDossier(companyId, row.id));
 }
 
-export async function createDossier(companyId, nom, parentId = null) {
+export async function createDossier(companyId, nom, parentId = null, espace = ESPACE_RH) {
   const trimmed = String(nom || "").trim();
   if (!trimmed) throw httpError(400, "Nom du dossier requis");
+  const zone = normaliserEspace(espace);
   const parent = lireParentId(parentId);
   if (parent != null) {
-    const chemin = await cheminDossier(companyId, parent);
+    const parentDossier = await getDossierById(companyId, parent, zone);
+    const chemin = parentDossier.chemin || [];
     if (!chemin.length) throw httpError(404, "Dossier parent introuvable");
     if (chemin.length >= PROFONDEUR_MAX) {
       throw httpError(400, "Ce dossier est déjà trop imbriqué");
     }
   }
-  const doublon = await siblingId(companyId, trimmed, parent);
+  const doublon = await siblingId(companyId, trimmed, parent, zone);
   if (doublon) throw httpError(409, "Un dossier porte déjà ce nom ici");
 
   try {
     const { id } = await run(
-      `INSERT INTO document_dossiers (company_id, nom, parent_id) VALUES (?, ?, ?)`,
-      [companyId, trimmed, parent],
+      `INSERT INTO document_dossiers (company_id, nom, parent_id, espace) VALUES (?, ?, ?, ?)`,
+      [companyId, trimmed, parent, zone],
     );
-    return getDossierById(companyId, id);
+    return getDossierById(companyId, id, zone);
   } catch (err) {
     if (String(err?.message || "").includes("UNIQUE")) {
       throw httpError(409, "Un dossier porte déjà ce nom ici");
@@ -222,14 +238,14 @@ export async function createDossier(companyId, nom, parentId = null) {
   }
 }
 
-export async function renameDossier(companyId, id, nom) {
+export async function renameDossier(companyId, id, nom, espace = null) {
   const trimmed = String(nom || "").trim();
   if (!trimmed) throw httpError(400, "Nom du dossier requis");
-  const actuel = await getDossierById(companyId, id);
+  const actuel = await getDossierById(companyId, id, espace);
   if (!actuel.parentId && estNomArchives(actuel.nom)) {
     throw httpError(403, "Le dossier Archives ne peut pas être renommé");
   }
-  const doublon = await siblingId(companyId, trimmed, actuel.parentId);
+  const doublon = await siblingId(companyId, trimmed, actuel.parentId, actuel.espace);
   if (doublon && Number(doublon.id) !== Number(id)) {
     throw httpError(409, "Un dossier porte déjà ce nom ici");
   }
@@ -247,11 +263,11 @@ export async function renameDossier(companyId, id, nom) {
     }
     throw err;
   }
-  return getDossierById(companyId, id);
+  return getDossierById(companyId, id, actuel.espace);
 }
 
-export async function deleteDossier(companyId, id) {
-  const dossier = await getDossierById(companyId, id);
+export async function deleteDossier(companyId, id, espace = null) {
+  const dossier = await getDossierById(companyId, id, espace);
   if (!dossier.parentId && estNomArchives(dossier.nom)) {
     throw httpError(403, "Le dossier Archives ne peut pas être supprimé");
   }
@@ -260,7 +276,7 @@ export async function deleteDossier(companyId, id) {
     [companyId, Number(id)],
   );
   for (const enfant of enfants) {
-    await deleteDossier(companyId, enfant.id);
+    await deleteDossier(companyId, enfant.id, dossier.espace);
   }
   await run(
     `DELETE FROM document_fichiers WHERE dossier_id = ? AND company_id = ?`,
@@ -273,15 +289,15 @@ export async function deleteDossier(companyId, id) {
   return { ok: true };
 }
 
-export async function moveDossierContent(companyId, sourceId, targetId) {
+export async function moveDossierContent(companyId, sourceId, targetId, espace = null) {
   if (Number(sourceId) === Number(targetId)) {
     throw httpError(400, "Dossier source et cible identiques");
   }
-  const source = await getDossierById(companyId, sourceId);
+  const source = await getDossierById(companyId, sourceId, espace);
   if (!source.parentId && estNomArchives(source.nom)) {
     throw httpError(403, "Le dossier Archives ne peut pas être déplacé");
   }
-  await getDossierById(companyId, targetId);
+  await getDossierById(companyId, targetId, source.espace);
   if (await estDescendant(companyId, targetId, sourceId)) {
     throw httpError(400, "Impossible de déplacer un dossier dans l’un de ses sous-dossiers");
   }
@@ -291,7 +307,7 @@ export async function moveDossierContent(companyId, sourceId, targetId) {
     [companyId, Number(sourceId)],
   );
   for (const enfant of enfants) {
-    const conflit = await siblingId(companyId, enfant.nom, targetId);
+    const conflit = await siblingId(companyId, enfant.nom, targetId, source.espace);
     if (conflit) throw httpError(409, `Le dossier « ${enfant.nom} » existe déjà à cet endroit`);
   }
 
@@ -311,11 +327,11 @@ export async function moveDossierContent(companyId, sourceId, targetId) {
     `DELETE FROM document_dossiers WHERE id = ? AND company_id = ?`,
     [Number(sourceId), companyId],
   );
-  return getDossierById(companyId, targetId);
+  return getDossierById(companyId, targetId, source.espace);
 }
 
-export async function listFichiers(companyId, dossierId) {
-  await getDossierById(companyId, dossierId);
+export async function listFichiers(companyId, dossierId, espace = null) {
+  await getDossierById(companyId, dossierId, espace);
   const rows = await many(
     `SELECT * FROM document_fichiers
      WHERE company_id = ? AND dossier_id = ?
@@ -335,8 +351,8 @@ function normalizeFichierInput(input) {
   return { nom, url, mimeType };
 }
 
-export async function createFichiers(companyId, dossierId, items) {
-  await getDossierById(companyId, dossierId);
+export async function createFichiers(companyId, dossierId, items, espace = null) {
+  await getDossierById(companyId, dossierId, espace);
   const list = Array.isArray(items) ? items : items ? [items] : [];
   if (!list.length) throw httpError(400, "Aucun fichier à enregistrer");
   if (list.length > MAX_FILES_PER_UPLOAD) {
@@ -362,8 +378,8 @@ export async function createFichiers(companyId, dossierId, items) {
   });
 }
 
-async function getFichierInDossier(companyId, dossierId, fichierId) {
-  await getDossierById(companyId, dossierId);
+async function getFichierInDossier(companyId, dossierId, fichierId, espace = null) {
+  await getDossierById(companyId, dossierId, espace);
   const row = await one(
     `SELECT * FROM document_fichiers
      WHERE id = ? AND dossier_id = ? AND company_id = ?`,
@@ -373,10 +389,10 @@ async function getFichierInDossier(companyId, dossierId, fichierId) {
   return row;
 }
 
-export async function renameFichier(companyId, dossierId, fichierId, nom) {
+export async function renameFichier(companyId, dossierId, fichierId, nom, espace = null) {
   const trimmed = sanitizeFileName(nom);
   if (!trimmed) throw httpError(400, "Nom du fichier requis");
-  await getFichierInDossier(companyId, dossierId, fichierId);
+  await getFichierInDossier(companyId, dossierId, fichierId, espace);
 
   await run(
     `UPDATE document_fichiers
@@ -391,8 +407,8 @@ export async function renameFichier(companyId, dossierId, fichierId, nom) {
   );
 }
 
-export async function deleteFichier(companyId, dossierId, fichierId) {
-  await getFichierInDossier(companyId, dossierId, fichierId);
+export async function deleteFichier(companyId, dossierId, fichierId, espace = null) {
+  await getFichierInDossier(companyId, dossierId, fichierId, espace);
   await run(
     `UPDATE contrats
      SET fichier_id = NULL, fichier_nom = NULL, updated_at = CURRENT_TIMESTAMP
@@ -407,12 +423,12 @@ export async function deleteFichier(companyId, dossierId, fichierId) {
   return { ok: true };
 }
 
-export async function moveFichiers(companyId, sourceId, fichierIds, targetId) {
+export async function moveFichiers(companyId, sourceId, fichierIds, targetId, espace = null) {
   if (Number(sourceId) === Number(targetId)) {
     throw httpError(400, "Dossier source et cible identiques");
   }
-  await getDossierById(companyId, sourceId);
-  await getDossierById(companyId, targetId);
+  const source = await getDossierById(companyId, sourceId, espace);
+  await getDossierById(companyId, targetId, source.espace);
 
   const ids = [
     ...new Set(
@@ -466,27 +482,27 @@ async function departementEmploye(companyId, employeId) {
 }
 
 export async function dossierPourContratEmploye(companyId, partieId) {
-  const root = await ensureDossierNom(companyId, CONTRATS_DOSSIER, null);
+  const root = await ensureDossierNom(companyId, CONTRATS_DOSSIER, null, ESPACE_ADMIN);
   const departement = await departementEmploye(companyId, partieId);
   if (!departement) return root;
-  return ensureDossierNom(companyId, departement, root.id);
+  return ensureDossierNom(companyId, departement, root.id, ESPACE_ADMIN);
 }
 
 export async function dossierPourContrat(companyId, { type, partieId, statut, clos } = {}) {
   const ferme = clos === true || contratEstClos(statut);
   if (!ferme) {
     if (type === "Employé") return dossierPourContratEmploye(companyId, partieId);
-    return ensureDossierNom(companyId, CONTRATS_DOSSIER, null);
+    return ensureDossierNom(companyId, CONTRATS_DOSSIER, null, ESPACE_ADMIN);
   }
   const annee = String(new Date().getFullYear());
-  const archives = await ensureDossierNom(companyId, ARCHIVES_DOSSIER, null);
-  const contrats = await ensureDossierNom(companyId, CONTRATS_DOSSIER, archives.id);
+  const archives = await ensureDossierNom(companyId, ARCHIVES_DOSSIER, null, ESPACE_ADMIN);
+  const contrats = await ensureDossierNom(companyId, CONTRATS_DOSSIER, archives.id, ESPACE_ADMIN);
   let parent = contrats;
   if (type === "Employé") {
     const departement = await departementEmploye(companyId, partieId);
-    if (departement) parent = await ensureDossierNom(companyId, departement, contrats.id);
+    if (departement) parent = await ensureDossierNom(companyId, departement, contrats.id, ESPACE_ADMIN);
   }
-  return ensureDossierNom(companyId, annee, parent.id);
+  return ensureDossierNom(companyId, annee, parent.id, ESPACE_ADMIN);
 }
 
 export async function deplacerFichierContrat(companyId, fichierId, contrat, { clos } = {}) {
@@ -534,7 +550,7 @@ export async function rangerContratsEmploye(companyId, employeId) {
 }
 
 export async function classerContratsRacine(companyId) {
-  const root = await ensureDossierNom(companyId, CONTRATS_DOSSIER, null);
+  const root = await ensureDossierNom(companyId, CONTRATS_DOSSIER, null, ESPACE_ADMIN);
   const rows = await many(
     `SELECT c.details, f.id AS fichier_id
      FROM contrats c
@@ -575,14 +591,15 @@ function idsPositifs(values) {
   ];
 }
 
-async function dossierArchiveDepuisChemin(companyId, chemin) {
-  const archives = await ensureDossierNom(companyId, ARCHIVES_DOSSIER, null);
+async function dossierArchiveDepuisChemin(companyId, chemin, espace) {
+  const zone = normaliserEspace(espace);
+  const archives = await ensureDossierNom(companyId, ARCHIVES_DOSSIER, null, zone);
   let parentId = archives.id;
   for (const item of chemin) {
-    const dossier = await ensureDossierNom(companyId, item.nom, parentId);
+    const dossier = await ensureDossierNom(companyId, item.nom, parentId, zone);
     parentId = dossier.id;
   }
-  const annee = await ensureDossierNom(companyId, dateDuJour().slice(0, 4), parentId);
+  const annee = await ensureDossierNom(companyId, dateDuJour().slice(0, 4), parentId, zone);
   return annee.id;
 }
 
@@ -632,7 +649,7 @@ async function fichiersDansArbre(companyId, dossierId) {
   return ids;
 }
 
-export async function archiverFichiers(companyId, fichierIds) {
+export async function archiverFichiers(companyId, fichierIds, espace = null) {
   const ids = idsPositifs(fichierIds);
   if (!ids.length) throw httpError(400, "Aucun fichier à archiver");
   if (ids.length > 100) throw httpError(400, "100 fichiers maximum par archivage");
@@ -646,9 +663,10 @@ export async function archiverFichiers(companyId, fichierIds) {
 
   let moved = 0;
   for (const row of rows) {
+    const dossier = await getDossierById(companyId, row.dossier_id, espace);
     if (await estDansArchives(companyId, row.dossier_id)) continue;
     const chemin = await cheminDossier(companyId, row.dossier_id);
-    const cibleId = await dossierArchiveDepuisChemin(companyId, chemin);
+    const cibleId = await dossierArchiveDepuisChemin(companyId, chemin, dossier.espace);
     if (Number(cibleId) === Number(row.dossier_id)) continue;
     await run(
       `UPDATE document_fichiers
@@ -662,14 +680,14 @@ export async function archiverFichiers(companyId, fichierIds) {
   return { ok: true, moved, clos };
 }
 
-export async function archiverDossier(companyId, dossierId) {
-  const dossier = await getDossierById(companyId, dossierId);
+export async function archiverDossier(companyId, dossierId, espace = null) {
+  const dossier = await getDossierById(companyId, dossierId, espace);
   if (estNomArchives(dossier.chemin?.[0]?.nom)) {
     throw httpError(400, "Ce dossier est déjà dans les archives");
   }
   const ids = await fichiersDansArbre(companyId, dossier.id);
   if (!ids.length) throw httpError(400, "Ce dossier ne contient aucun fichier à archiver");
-  return archiverFichiers(companyId, ids);
+  return archiverFichiers(companyId, ids, dossier.espace);
 }
 
 export async function replaceCompanyDocuments(companyId, { dossiers, fichiers }) {
@@ -682,8 +700,8 @@ export async function replaceCompanyDocuments(companyId, { dossiers, fichiers })
     ]);
     for (const d of dossiers || []) {
       await db.run(
-        `INSERT INTO document_dossiers (id, company_id, nom) VALUES (?, ?, ?)`,
-        [d.id, companyId, d.nom],
+        `INSERT INTO document_dossiers (id, company_id, nom, espace) VALUES (?, ?, ?, ?)`,
+        [d.id, companyId, d.nom, normaliserEspace(d.espace)],
       );
     }
     for (const f of fichiers || []) {

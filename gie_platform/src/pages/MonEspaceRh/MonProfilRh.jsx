@@ -12,6 +12,7 @@ import {
   buildSalaryEvolutionPoints,
   getDernierSalaireDisplay,
 } from "../../utils/salaryDisplay";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 import "../../styles/rh-detail-employe.css";
 import "../../styles/mon-espace-rh.css";
 
@@ -330,7 +331,7 @@ export default function MonProfilRh() {
           />
           <InfoRow
             label="Pays de naissance"
-            value={p.paysNaissance || p.pays}
+            value={countryDisplayLabel(p.paysNaissance || p.pays) || p.paysNaissance || p.pays}
           />
           <InfoRow label="Sexe" value={p.sexe} />
           <InfoRow

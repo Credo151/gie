@@ -49,6 +49,7 @@ import {
   MOTHER,
 } from "../../constants/companyTypes";
 import Badge from "./dashboard/Badge";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 import Panel from "./dashboard/Panel";
 import StatTile from "./dashboard/StatTile";
 import { formatNumber } from "./dashboard/formatters";
@@ -91,7 +92,7 @@ function LigneFiliale({ filiale }) {
           {filiale.name}
         </strong>
         <span className="text-[11px] text-slate-400">
-          {filiale.country || "Filiale"}
+          {countryDisplayLabel(filiale.country) || "Filiale"}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-2">
@@ -520,7 +521,7 @@ export default function DetailEntreprise() {
             ) : null}
             {company.country ? (
               <span className="text-[12px] text-slate-400">
-                {company.country}
+                {countryDisplayLabel(company.country)}
               </span>
             ) : null}
           </div>

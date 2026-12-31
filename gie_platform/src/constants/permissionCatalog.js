@@ -105,9 +105,8 @@ export const PERMISSION_CATALOG = [
     key: "administrations",
     accessKey: "administrations",
     label: "Administrations",
-    description: "Partenaires, contrats, agendas et documents internes.",
+    description: "Contrats, agendas et documents internes.",
     submodules: [
-      sub("clients-partenaires", "Clients et partenaires", CRUD),
       sub("gestion-contrats", "Gestion des contrats", MANAGE),
       sub("agendas-rendez-vous", "Agendas et rendez-vous", CRUD),
       sub("documents-internes", "Documents internes", ["consulter", "creer", "modifier", "supprimer"]),

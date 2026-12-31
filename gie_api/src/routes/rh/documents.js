@@ -1,5 +1,11 @@
 import { Router } from "express";
-import { authenticate, requireAnyModuleAccess, requireCompanyStaff } from "../../middleware/auth.js";
+import {
+  authenticate,
+  requireCompanyStaff,
+  requireEnabledCompanyModule,
+  requireGrantFromMethod,
+  requireModuleAccess,
+} from "../../middleware/auth.js";
 import { requireResolvedCompanyId } from "../../utils/companyScope.js";
 import { assertCompanyActive } from "../../services/companiesService.js";
 import { peutGererArchives } from "../../services/archiveAccess.js";
@@ -20,13 +26,17 @@ import {
   renameFichier,
 } from "../../services/documentsService.js";
 
+export function createDocumentsRouter({ espace, moduleKey, grantKey = null }) {
 const router = Router();
 
-router.use(
+const guards = [
   authenticate,
   requireCompanyStaff,
-  requireAnyModuleAccess(["rh", "administrations"]),
-);
+  requireEnabledCompanyModule(moduleKey),
+];
+if (grantKey) guards.push(requireGrantFromMethod(grantKey));
+else guards.push(requireModuleAccess(moduleKey));
+router.use(...guards);
 
 async function getCompanyId(req, res) {
   try {
@@ -90,6 +100,7 @@ router.get("/dossiers", async (req, res) => {
       parentId: req.query.parentId,
       tous: req.query.tous,
       voirArchives: await peutGererArchives(req.user, companyId),
+      espace,
     }),
   );
 });
@@ -120,7 +131,7 @@ router.post("/dossiers/new", async (req, res) => {
   if (companyId == null) return undefined;
   try {
     await refuserArchives(req, companyId, req.body?.parentId);
-    const created = await createDossier(companyId, req.body?.nom, req.body?.parentId);
+    const created = await createDossier(companyId, req.body?.nom, req.body?.parentId, espace);
     return res.status(201).json(created);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
@@ -184,7 +195,7 @@ router.get("/dossiers/:id", async (req, res) => {
   if (companyId == null) return undefined;
   return handle(res, async () => {
     await refuserArchives(req, companyId, req.params.id);
-    return getDossierById(companyId, req.params.id);
+    return getDossierById(companyId, req.params.id, espace);
   });
 });
 
@@ -193,7 +204,7 @@ router.patch("/dossiers/:id", async (req, res) => {
   if (companyId == null) return undefined;
   return handle(res, async () => {
     await refuserArchives(req, companyId, req.params.id);
-    return renameDossier(companyId, req.params.id, req.body?.nom);
+    return renameDossier(companyId, req.params.id, req.body?.nom, espace);
   });
 });
 
@@ -202,7 +213,7 @@ router.delete("/dossiers/:id", async (req, res) => {
   if (companyId == null) return undefined;
   return handle(res, async () => {
     await refuserArchives(req, companyId, req.params.id);
-    return deleteDossier(companyId, req.params.id);
+    return deleteDossier(companyId, req.params.id, espace);
   });
 });
 
@@ -237,7 +248,7 @@ router.post("/dossiers/:id/archiver", async (req, res) => {
   if (companyId == null) return undefined;
   return handle(res, async () => {
     await exigerDroitArchives(req, companyId);
-    return archiverDossier(companyId, req.params.id);
+    return archiverDossier(companyId, req.params.id, espace);
   });
 });
 
@@ -246,7 +257,7 @@ router.post("/dossiers/:id/move", async (req, res) => {
   if (companyId == null) return undefined;
   return handle(res, async () => {
     await refuserArchives(req, companyId, req.params.id, req.body?.targetId);
-    return moveDossierContent(companyId, req.params.id, req.body?.targetId);
+    return moveDossierContent(companyId, req.params.id, req.body?.targetId, espace);
   });
 });
 
@@ -272,7 +283,7 @@ router.get("/dossiers/:id/fichiers", async (req, res) => {
   if (companyId == null) return undefined;
   return handle(res, async () => {
     await refuserArchives(req, companyId, req.params.id);
-    return listFichiers(companyId, req.params.id);
+    return listFichiers(companyId, req.params.id, espace);
   });
 });
 
@@ -315,7 +326,7 @@ router.post("/dossiers/:id/fichiers/new", async (req, res) => {
   try {
     await refuserArchives(req, companyId, req.params.id);
     const items = req.body?.fichiers ?? req.body;
-    const created = await createFichiers(companyId, req.params.id, items);
+    const created = await createFichiers(companyId, req.params.id, items, espace);
     return res.status(201).json(created);
   } catch (err) {
     return res.status(err.status || 500).json({ message: err.message });
@@ -328,7 +339,7 @@ router.post("/dossiers/:id/fichiers/archiver", async (req, res) => {
   return handle(res, async () => {
     await exigerDroitArchives(req, companyId);
     await refuserArchives(req, companyId, req.params.id);
-    return archiverFichiers(companyId, req.body?.ids);
+    return archiverFichiers(companyId, req.body?.ids, espace);
   });
 });
 
@@ -337,7 +348,7 @@ router.post("/dossiers/:id/fichiers/deplacer", async (req, res) => {
   if (companyId == null) return undefined;
   return handle(res, async () => {
     await refuserArchives(req, companyId, req.params.id, req.body?.dossierId);
-    return moveFichiers(companyId, req.params.id, req.body?.ids, req.body?.dossierId);
+    return moveFichiers(companyId, req.params.id, req.body?.ids, req.body?.dossierId, espace);
   });
 });
 
@@ -395,7 +406,7 @@ router.patch("/dossiers/:id/fichiers/:fichierId", async (req, res) => {
   if (companyId == null) return undefined;
   return handle(res, async () => {
     await refuserArchives(req, companyId, req.params.id);
-    return renameFichier(companyId, req.params.id, req.params.fichierId, req.body?.nom);
+    return renameFichier(companyId, req.params.id, req.params.fichierId, req.body?.nom, espace);
   });
 });
 
@@ -404,8 +415,11 @@ router.delete("/dossiers/:id/fichiers/:fichierId", async (req, res) => {
   if (companyId == null) return undefined;
   return handle(res, async () => {
     await refuserArchives(req, companyId, req.params.id);
-    return deleteFichier(companyId, req.params.id, req.params.fichierId);
+    return deleteFichier(companyId, req.params.id, req.params.fichierId, espace);
   });
 });
 
-export default router;
+  return router;
+}
+
+export default createDocumentsRouter({ espace: "rh", moduleKey: "rh" });

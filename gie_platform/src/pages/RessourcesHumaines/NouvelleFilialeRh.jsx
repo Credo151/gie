@@ -20,6 +20,7 @@ import {
   COUNTRY_CURRENCY_OPTIONS,
   getDeviseForPays,
 } from "../../constants/countriesCurrencies";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 import {
   getBulletinTemplateById,
   getDefaultBulletinTemplateIdForPays,
@@ -379,7 +380,7 @@ export default function NouvelleFilialeRh() {
                   </option>
                   {COUNTRY_CURRENCY_OPTIONS.map((c) => (
                     <option key={c.pays} value={c.pays}>
-                      {c.pays}
+                      {countryDisplayLabel(c.pays)}
                     </option>
                   ))}
                 </select>

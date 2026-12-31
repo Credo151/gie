@@ -7,6 +7,7 @@ import {
   MOTHER,
   SUBSIDIARY,
 } from "../../constants/companyTypes";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 
 function typeLabel(row) {
   const key = row.companyType || row.company_type || SUBSIDIARY;
@@ -34,7 +35,7 @@ const PAYS_COUVERTS_VISIBLES = 4;
 function formatPaysCouverts(value, max = PAYS_COUVERTS_VISIBLES) {
   const pays = String(value || "")
     .split(",")
-    .map((p) => p.trim())
+    .map((p) => countryDisplayLabel(p.trim()) || p.trim())
     .filter(Boolean);
   if (!pays.length) return { label: "—", title: "" };
   if (pays.length <= max) return { label: pays.join(", "), title: "" };
@@ -102,7 +103,7 @@ export function buildGroupSubsidiariesTableColumns({
           {
             key: "country",
             header: "Pays",
-            render: (row) => row.country || "—",
+            render: (row) => countryDisplayLabel(row.country) || "—",
           },
         ]),
     {

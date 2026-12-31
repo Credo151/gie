@@ -18,7 +18,7 @@ import {
   getLienQuitus,
   QUITUS_LIEN_EVENT,
 } from "../../services/quitusLinkService";
-import { countryShortLabel, countryToIso2 } from "../../utils/countryFlag";
+import { countryDisplayLabel, countryShortLabel, countryToIso2 } from "../../utils/countryFlag";
 import ScopeDropdown from "./ScopeDropdown";
 import { useLanguage } from "../../i18n/LanguageContext";
 import "../../styles/scope-dropdown.css";
@@ -84,15 +84,16 @@ export function CompanyScopeProvider({ children }) {
   const estSiege =
     (user?.companyType === HOLDING || user?.companyType === MOTHER) &&
     isCompanyAdmin(user);
+  const estNomme = Boolean(user?.appointment?.groupView) && !estSiege;
   const estMere = user?.companyType === MOTHER;
-  const estFiliale = user?.companyType === SUBSIDIARY;
+  const estFiliale = user?.companyType === SUBSIDIARY && !estNomme;
   const [groupe, setGroupe] = useState(
     () => user?.companyName || "",
   );
   const [filialesGie, setFilialesGie] = useState([]);
   const [meresGie, setMeresGie] = useState([]);
   const [lienQuitus, setLienQuitus] = useState(() => getLienQuitus());
-  const [chargement, setChargement] = useState(estSiege || !user?.companyName);
+  const [chargement, setChargement] = useState(estSiege || estNomme || !user?.companyName);
   const [contexte, setContexte] = useState(() => getSubsidiaryContext());
 
   useEffect(() => {
@@ -141,7 +142,7 @@ export function CompanyScopeProvider({ children }) {
     let annule = false;
 
     async function charger() {
-      if (estSiege) {
+      if (estSiege || estNomme) {
         try {
           const overview = await getGroupOverview();
           if (annule) return;
@@ -204,11 +205,11 @@ export function CompanyScopeProvider({ children }) {
       window.removeEventListener(GROUP_CHANGED_EVENT, charger);
       window.removeEventListener("focus", charger);
     };
-  }, [estSiege, estFiliale, user?.companyId, user?.companyName, user?.parentCompanyName, user?.country]);
+  }, [estSiege, estNomme, estFiliale, user?.companyId, user?.companyName, user?.parentCompanyName, user?.country]);
 
   // Uniquement les mères GIE réelles (API) — jamais le catalogue mock KP.
   const meres = useMemo(() => {
-    if (!estSiege || estMere) return [];
+    if (!estNomme && (!estSiege || estMere)) return [];
     return meresGie.map((m) => {
       const kids = filialesGie.filter(
         (f) =>
@@ -238,8 +239,8 @@ export function CompanyScopeProvider({ children }) {
           };
         }),
       };
-    });
-  }, [estSiege, estMere, meresGie, filialesGie]);
+    }).filter((mere) => !estNomme || mere.filiales.length > 0);
+  }, [estSiege, estMere, estNomme, meresGie, filialesGie]);
 
   // Purge un motherId orphelin (catalogue KP résiduel).
   useEffect(() => {
@@ -319,6 +320,85 @@ export function CompanyScopeProvider({ children }) {
   }, [estSiege, contexte]);
 
   const ownerCompanyId = user?.companyId ?? null;
+
+  const mereNommeeActive = useMemo(() => {
+    if (!estNomme) return "";
+    if (contexte?.motherId && meres.some((mere) => mere.id === String(contexte.motherId))) {
+      return String(contexte.motherId);
+    }
+    const courante =
+      filialesGie.find((f) => String(f.id) === String(contexte?.companyId || user?.companyId)) ||
+      filialesGie[0];
+    return courante?.motherId != null ? String(courante.motherId) : meres[0]?.id || "";
+  }, [estNomme, contexte?.motherId, contexte?.companyId, meres, filialesGie, user?.companyId]);
+
+  const filialesNommees = useMemo(() => {
+    if (!estNomme || !mereNommeeActive) return [];
+    const mere = meres.find((item) => item.id === mereNommeeActive);
+    return (mere?.filiales || []).map((filiale) => ({
+      id: String(filiale.companyId),
+      label: filiale.companyName || `Entreprise ${filiale.companyId}`,
+      country: filiale.name || "",
+      countryRaw: filialesGie.find((f) => String(f.id) === String(filiale.companyId))?.country || "",
+      code: filiale.code,
+      quitusSocieteId: filiale.quitusSocieteId || "",
+    }));
+  }, [estNomme, mereNommeeActive, meres, filialesGie]);
+
+  const entrepriseNommeeActive = useMemo(() => {
+    if (!estNomme) return "";
+    const courant = String(contexte?.companyId || user?.companyId || "");
+    if (filialesNommees.some((item) => item.id === courant)) return courant;
+    return filialesNommees[0]?.id || "";
+  }, [estNomme, contexte?.companyId, user?.companyId, filialesNommees]);
+
+  const choisirEntrepriseNommee = (companyId) => {
+    const filiale = filialesGie.find((f) => String(f.id) === String(companyId));
+    if (!filiale) return;
+    const brut = String(filiale.country || "").trim();
+    const mere = meres.find((item) => item.id === String(filiale.motherId || ""));
+    setSubsidiaryContext(filiale.id, filiale.name, {
+      level: "country",
+      motherId: mere?.id || (filiale.motherId != null ? String(filiale.motherId) : ""),
+      motherName: mere?.name || filiale.motherName || "",
+      filialeCode: countryToIso2(brut) || brut.toUpperCase(),
+      country: brut,
+      quitusSocieteId: filiale.quitusSocieteId || "",
+      ownerCompanyId,
+    });
+  };
+
+  const choisirMereNommee = (motherId) => {
+    if (!estNomme || !motherId) return;
+    const mere = meres.find((item) => item.id === String(motherId));
+    if (!mere) return;
+    const maison = mere.filiales.find((f) => String(f.companyId) === String(user?.companyId));
+    const cible = maison || mere.filiales[0];
+    if (cible) choisirEntrepriseNommee(cible.companyId);
+  };
+
+  // À la connexion, le compte nommé reste sur une filiale de sa mère d'origine.
+  useEffect(() => {
+    if (!estNomme || chargement || !filialesGie.length) return;
+    const ctx = getSubsidiaryContext();
+    const connue = filialesGie.some((f) => String(f.id) === String(ctx?.companyId));
+    if (ctx?.level === "country" && ctx.companyId && ctx.motherId && connue) return;
+    const maison =
+      filialesGie.find((f) => String(f.id) === String(ctx?.companyId || user?.companyId)) ||
+      filialesGie[0];
+    if (!maison) return;
+    const brut = String(maison.country || "").trim();
+    const mere = meres.find((item) => item.id === String(maison.motherId || ""));
+    setSubsidiaryContext(maison.id, maison.name, {
+      level: "country",
+      motherId: mere?.id || (maison.motherId != null ? String(maison.motherId) : ""),
+      motherName: mere?.name || maison.motherName || "",
+      filialeCode: countryToIso2(brut) || brut.toUpperCase(),
+      country: brut,
+      quitusSocieteId: maison.quitusSocieteId || "",
+      ownerCompanyId,
+    });
+  }, [estNomme, chargement, filialesGie, meres, user?.companyId, ownerCompanyId]);
 
   const choisirGauche = (valeur) => {
     if (!estSiege) return;
@@ -422,8 +502,14 @@ export function CompanyScopeProvider({ children }) {
     <ScopeContext.Provider
       value={{
         estSiege,
+        estNomme,
         estFiliale,
         groupe,
+        mereNommeeActive,
+        filialesNommees,
+        entrepriseNommeeActive,
+        choisirMereNommee,
+        choisirEntrepriseNommee,
         meres,
         filialesGie,
         chargement,
@@ -448,14 +534,32 @@ export function CompanyGroupSlot() {
   const { tr } = useLanguage();
   const {
     estSiege,
+    estNomme,
     groupe,
     meres,
     chargement,
     niveauGauche,
     choisirGauche,
+    mereNommeeActive,
+    choisirMereNommee,
   } = useScope();
 
   const libelleGroupe = chargement ? tr("Chargement…") : groupe || tr("Groupe");
+
+  if (estNomme) {
+    const mereActive = meres.find((mere) => mere.id === mereNommeeActive) || null;
+    return (
+      <ScopeDropdown
+        tone="groupe"
+        aria-label={tr("Entreprise mère")}
+        value={mereActive?.id || ""}
+        disabled={chargement || meres.length === 0}
+        options={meres.map((mere) => ({ value: mere.id, label: mere.name }))}
+        placeholder={chargement ? tr("Chargement…") : tr("Entreprise mère")}
+        onChange={choisirMereNommee}
+      />
+    );
+  }
 
   if (!estSiege) {
     return (
@@ -501,13 +605,43 @@ export function CompanyFilialeSlot() {
   const { tr, translateCountry } = useLanguage();
   const {
     estSiege,
+    estNomme,
     chargement,
     niveauGauche,
     optionsDroite,
     valeurDroite,
     choisirDroite,
     meres,
+    filialesNommees,
+    entrepriseNommeeActive,
+    choisirEntrepriseNommee,
   } = useScope();
+
+  if (estNomme) {
+    return (
+      <ScopeDropdown
+        tone="filiale"
+        aria-label={tr("Filiales")}
+        value={entrepriseNommeeActive}
+        disabled={chargement || filialesNommees.length === 0}
+        options={filialesNommees.map((item) => {
+          const countryTranslated = countryDisplayLabel(
+            item.countryRaw || item.country,
+          ) || (item.countryRaw
+            ? translateCountry(item.countryRaw)
+            : item.country);
+          return {
+            value: item.id,
+            label: countryTranslated ? `${countryTranslated} · ${item.label}` : item.label,
+            leading: countryTranslated,
+            trailing: item.label,
+          };
+        })}
+        placeholder={chargement ? tr("Chargement…") : tr("Filiales")}
+        onChange={choisirEntrepriseNommee}
+      />
+    );
+  }
 
   if (!estSiege) return null;
 
@@ -530,7 +664,9 @@ export function CompanyFilialeSlot() {
   const options = [
     ...(listeMeres ? [] : [{ value: "", label: libelleVide }]),
     ...optionsDroite.map((o) => {
-      const countryTranslated = o.country ? translateCountry(o.country) : "";
+      const countryTranslated = o.country
+        ? countryDisplayLabel(o.country) || translateCountry(o.country)
+        : "";
       const labelTranslated =
         o.country && o.companyName
           ? `${countryTranslated} · ${o.companyName}`

@@ -668,6 +668,7 @@ export async function getCompanyUserAccess(userId) {
       roleDescription: "",
       permissions: appointment.permissions,
       actions: appointment.actions,
+      grants: {},
       appointment,
     };
   }
@@ -679,13 +680,14 @@ export async function getCompanyUserAccess(userId) {
     [Number(userId)],
   );
   const catalog = row ? await loadCatalog(row.company_id) : null;
-  const { permissions, actions } = parseRoleJson(row?.permissions_json, catalog);
+  const { permissions, actions, grants } = parseRoleJson(row?.permissions_json, catalog);
   return {
     roleId: row?.id ?? null,
     roleName: row?.name ?? null,
     roleDescription: row?.description ?? null,
     permissions: row ? permissions : normalizePermissions({}),
     actions: row ? actions : normalizeActions({}, {}),
+    grants: row ? grants : {},
     appointment: null,
   };
 }

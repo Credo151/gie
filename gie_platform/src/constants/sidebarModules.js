@@ -60,7 +60,7 @@ export const DEMO_HIDDEN_SIDEBAR_IDS = new Set([
   "impots",
 ]);
 
-export const DEMO_HIDDEN_SUBMENU_TOS = new Set(["clients-partenaires"]);
+export const DEMO_HIDDEN_SUBMENU_TOS = new Set([]);
 
 /** Filtre les stubs coquille vide hors sidebar démo. */
 export function filterDemoReadyMenuItems(items) {

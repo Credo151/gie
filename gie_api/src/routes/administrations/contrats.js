@@ -2,7 +2,8 @@ import { Router } from "express";
 import {
   authenticate,
   requireCompanyStaff,
-  requireModuleAccess,
+  requireEnabledCompanyModule,
+  requireGrantFromMethod,
   requireRole,
 } from "../../middleware/auth.js";
 import { COMPANY_MANAGER_ROLES } from "../../constants/roles.js";
@@ -15,6 +16,7 @@ import {
   deleteContrat,
   getContratById,
   getContratFichier,
+  listContratParties,
   listContrats,
   statutNormalise,
   updateContrat,
@@ -28,7 +30,8 @@ const router = Router();
 router.use(
   authenticate,
   requireCompanyStaff,
-  requireModuleAccess("administrations"),
+  requireEnabledCompanyModule("administrations"),
+  requireGrantFromMethod("administrations.gestion-contrats"),
 );
 
 async function getCompanyId(req, res) {
@@ -48,6 +51,17 @@ router.get("/", async (req, res) => {
   const companyId = await getCompanyId(req, res);
   if (companyId == null) return undefined;
   return res.json(await listContrats(companyId));
+});
+
+router.get("/parties", async (req, res) => {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+  try {
+    const type = String(req.query.type || "Client");
+    return res.json(await listContratParties(companyId, type, req.query.keepPartieId));
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
 });
 
 router.post("/", writeAdmin, async (req, res) => {

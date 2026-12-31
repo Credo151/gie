@@ -3,6 +3,7 @@ import {
   getBulletinTemplateById,
   resolveBulletinTemplateId,
 } from "../../../payroll/bulletinTemplates";
+import { countryDisplayLabel } from "../../../utils/countryFlag";
 
 const ARRONDI_LABELS = {
   entier: "Entier (sans décimale)",
@@ -33,7 +34,7 @@ export default function FiscalGeneralTab({ value = {} }) {
         pas modifiables ici. Pour toute correction, contactez l'administrateur GIE.
       </p>
       <div className="pf-form-grid">
-        <ReadOnlyField label="Pays" value={value.pays} />
+        <ReadOnlyField label="Pays" value={countryDisplayLabel(value.pays) || value.pays} />
         <ReadOnlyField label="Devise" value={value.devise} />
         <ReadOnlyField
           label="Arrondi des montants"

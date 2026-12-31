@@ -15,6 +15,17 @@ export function isCompanyAdmin(user) {
   return user?.role && COMPANY_ADMIN_ROLES.includes(user.role);
 }
 
+/** Admin du siège : administrateur principal ou admin secondaire du holding. */
+export async function isSiegeAdmin(user) {
+  if (!user?.companyId) return false;
+  const { isSecondaryAdmin } = await import("../services/groupAppointmentService.js");
+  if (await isSecondaryAdmin(user)) return true;
+  if (!isCompanyAdmin(user)) return false;
+  if (user.companyType === HOLDING) return true;
+  const company = await getCompanyRecord(user.companyId);
+  return company?.company_type === HOLDING;
+}
+
 /**
  * Admin de siège ou d'entreprise mère (vue groupe / création d'entités).
  */

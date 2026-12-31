@@ -17,7 +17,10 @@ import {
   updateContrat,
 } from "../../services/contratsService";
 import { getEntrepriseProfile } from "../../services/entrepriseService";
+import authService from "../../services/authService";
+import { canCompanyGrant } from "../../utils/companyGrants";
 import { COUNTRIES_FOR_SELECT } from "../../utils/countryIso";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 import ContratForm, { EMPTY_CONTRAT_FORM, EMPTY_DETAILS } from "./ContratForm";
 import "../../styles/administrations.css";
 
@@ -96,6 +99,10 @@ function toForm(contrat) {
 }
 
 export default function GestionContrats() {
+  const user = authService.getUser();
+  const peutCreer = canCompanyGrant(user, "administrations.gestion-contrats", "creer");
+  const peutModifier = canCompanyGrant(user, "administrations.gestion-contrats", "modifier");
+  const peutSupprimer = canCompanyGrant(user, "administrations.gestion-contrats", "supprimer");
   const [page, setPage] = useState(1);
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [items, setItems] = useState([]);
@@ -187,6 +194,11 @@ export default function GestionContrats() {
     event.preventDefault();
     setSaving(true);
     setFormError("");
+    if (form.type === "Employé" && form.details?.nature === "CDD" && !form.expireLe) {
+      setSaving(false);
+      setFormError("La date de fin du CDD est requise.");
+      return;
+    }
     const payload = {
       ...form,
       montant: form.montant === "" ? 0 : Number(String(form.montant).replace(/\s/g, "").replace(",", ".")),
@@ -234,18 +246,30 @@ export default function GestionContrats() {
   async function importRows(rows) {
     if (!Array.isArray(rows) || !rows.length) return;
     setError("");
+    let paysDefaut = "";
+    try {
+      const profile = await getEntrepriseProfile();
+      paysDefaut = matchCountry(profile?.country);
+    } catch {
+      paysDefaut = "";
+    }
     let failed = 0;
     for (const row of rows) {
       try {
         await createContrat({
           reference: row.reference || row.Référence || "",
           type: row.type || row.Type || "Client",
-          societe: row.societe || row.Société || row.société || "",
+          societe: row.societe || row.Société || row.société || row.Partie || "",
           montant: row.montant || row.Montant || 0,
+          devise: row.devise || row.Devise || "FCFA",
           signeLe: row.signeLe || row["Signé le"] || "",
           expireLe: row.expireLe || row["Expire le"] || "",
           responsable: row.responsable || row.Responsable || "",
           statut: row.statut || row.Statut || "Actif",
+          pays: matchCountry(row.pays || row.Pays || "") || paysDefaut,
+          details: {
+            nature: row.nature || row.Nature || "",
+          },
         });
       } catch {
         failed += 1;
@@ -262,7 +286,7 @@ export default function GestionContrats() {
       { key: "reference", header: "Référence", render: (row) => row.reference },
       { key: "type", header: "Type", render: (row) => row.type },
       { key: "societe", header: "Partie", render: (row) => row.societe },
-      { key: "pays", header: "Pays", render: (row) => row.pays || "—" },
+      { key: "pays", header: "Pays", render: (row) => countryDisplayLabel(row.pays) || "—" },
       {
         key: "montant",
         header: "Montant",
@@ -301,7 +325,11 @@ export default function GestionContrats() {
             </button>
             {menuOpenId === row.id ? (
               <aside className="row-actions-popover">
-                {actionItems.map((item) => (
+                {actionItems.filter((item) => {
+                  if (item.key === "edit") return peutModifier;
+                  if (item.key === "delete") return peutSupprimer;
+                  return true;
+                }).map((item) => (
                   <button
                     key={item.key}
                     type="button"
@@ -326,7 +354,7 @@ export default function GestionContrats() {
         ),
       },
     ],
-    [menuOpenId],
+    [menuOpenId, peutModifier, peutSupprimer],
   );
 
   return (
@@ -374,13 +402,17 @@ export default function GestionContrats() {
             >
               Exporter liste
             </ExporterButton>
-            <ImporterButton onImport={importRows} className="btn-outline">
-              Importer
-            </ImporterButton>
-            <button type="button" className="btn-primary" onClick={openCreate}>
-              <PlusIcon />
-              <span>Nouveau contrat</span>
-            </button>
+            {peutCreer ? (
+              <ImporterButton onImport={importRows} className="btn-outline">
+                Importer
+              </ImporterButton>
+            ) : null}
+            {peutCreer ? (
+              <button type="button" className="btn-primary" onClick={openCreate}>
+                <PlusIcon />
+                <span>Nouveau contrat</span>
+              </button>
+            ) : null}
           </>
         }
       />
@@ -515,7 +547,7 @@ export default function GestionContrats() {
             <dl className="administrations-contrat-detail">
               <div><dt>Type</dt><dd>{viewing.type}</dd></div>
               <div><dt>Partie</dt><dd>{viewing.societe}</dd></div>
-              <div><dt>Pays applicable</dt><dd>{viewing.pays || "—"}</dd></div>
+              <div><dt>Pays applicable</dt><dd>{countryDisplayLabel(viewing.pays) || "—"}</dd></div>
               <div><dt>Montant</dt><dd>{formatMontant(viewing.montant, viewing.devise)}</dd></div>
               <div><dt>Statut</dt><dd>{viewing.statut}</dd></div>
               <div><dt>Début</dt><dd>{formatDate(viewing.signeLe)}</dd></div>

@@ -16,6 +16,7 @@ import EvolutionPlateformeChart from "./EvolutionPlateformeChart";
 import Panel from "./Panel";
 import StatTile from "./StatTile";
 import { formatNumber, formatPercent } from "./formatters";
+import { countryDisplayLabel } from "../../../utils/countryFlag";
 import { buildPlatformDashboard } from "./platformDashboardAnalytics";
 
 const KPI_CONFIG = {
@@ -480,7 +481,7 @@ export default function VuePlateforme({
                         </span>
                       </td>
                       <td className="px-3 py-3 text-slate-600">
-                        {[demande.city, demande.country].filter(Boolean).join(", ") ||
+                        {[demande.city, countryDisplayLabel(demande.country) || demande.country].filter(Boolean).join(", ") ||
                           "—"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-slate-600">

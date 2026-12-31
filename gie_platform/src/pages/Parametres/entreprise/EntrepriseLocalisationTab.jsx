@@ -5,6 +5,7 @@ import "leaflet/dist/leaflet.css";
 import LoadingState from "../../../components/ui/LoadingState";
 import { getEntrepriseLocations } from "../../../services/entrepriseService";
 import { geocodeLocation } from "../../../utils/geocode";
+import { countryDisplayLabel } from "../../../utils/countryFlag";
 
 const TYPE_LABELS = {
   holding: "Siège",
@@ -32,7 +33,9 @@ const redPin = L.divIcon({
 });
 
 function fullAddress(loc) {
-  return [loc.address, loc.city, loc.country].filter((v) => String(v || "").trim()).join(", ");
+  return [loc.address, loc.city, countryDisplayLabel(loc.country) || loc.country]
+    .filter((v) => String(v || "").trim())
+    .join(", ");
 }
 
 function FitToMarkers({ points }) {

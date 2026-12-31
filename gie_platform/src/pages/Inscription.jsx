@@ -4,6 +4,7 @@ import { Building2, FileText, Layers, UserRound } from "lucide-react";
 import BrandLogo from "../components/navigation/BrandLogo";
 import LanguageSwitcher from "../components/ui/LanguageSwitcher";
 import { useLanguage } from "../i18n/LanguageContext";
+import { countryDisplayLabel } from "../utils/countryFlag";
 import {
   LOGIN_ENTRY,
   MODULE_LABELS,
@@ -881,7 +882,7 @@ export default function Inscription() {
             lignes={[
               ["Nom", form.companyName],
               ["Type", COMPANY_TYPE_LABELS[form.companyType]],
-              ["Pays", form.country],
+              ["Pays", countryDisplayLabel(form.country) || form.country],
               ["Ville", form.city],
               ["Adresse", form.address],
               ["Téléphone", form.companyPhone],

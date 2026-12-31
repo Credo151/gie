@@ -2,7 +2,8 @@ import { Router } from "express";
 import {
   authenticate,
   requireCompanyStaff,
-  requireModuleAccess,
+  requireEnabledCompanyModule,
+  requireGrantFromMethod,
 } from "../../middleware/auth.js";
 import { requireResolvedCompanyId } from "../../utils/companyScope.js";
 import { assertCompanyActive } from "../../services/companiesService.js";
@@ -19,7 +20,8 @@ const router = Router();
 router.use(
   authenticate,
   requireCompanyStaff,
-  requireModuleAccess("administrations"),
+  requireEnabledCompanyModule("administrations"),
+  requireGrantFromMethod("administrations.agendas-rendez-vous"),
 );
 
 async function getCompanyId(req, res) {

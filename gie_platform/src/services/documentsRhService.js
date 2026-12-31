@@ -95,6 +95,10 @@ function mergeFichiers(baseFichiers, overrides) {
     .filter((f) => !hidden.has(String(f.id)));
 }
 
+function documentsBase(options = {}) {
+  return options?.base || "/rh/documents";
+}
+
 export async function getDossiers(options = {}) {
   const tous = options?.tous === true;
   const parentId = options?.parentId || null;
@@ -104,7 +108,7 @@ export async function getDossiers(options = {}) {
     else if (parentId) params.set("parentId", String(parentId));
     const query = params.toString();
     const res = await fetch(
-      `${API_BASE_URL}/rh/documents/dossiers${query ? `?${query}` : ""}`,
+      `${API_BASE_URL}${documentsBase(options)}/dossiers${query ? `?${query}` : ""}`,
       { headers: authHeaders() },
     );
     const data = await handleResponse(res, "Impossible de charger les dossiers");
@@ -129,9 +133,9 @@ export async function getDossiers(options = {}) {
   );
 }
 
-export async function getDossierById(id) {
+export async function getDossierById(id, options = {}) {
   if (!USE_MOCK_JSON) {
-    const res = await fetch(`${API_BASE_URL}/rh/documents/dossiers/${id}`, {
+    const res = await fetch(`${API_BASE_URL}${documentsBase(options)}/dossiers/${id}`, {
       headers: authHeaders(),
     });
     if (res.status === 404) return null;
@@ -141,10 +145,10 @@ export async function getDossierById(id) {
   return dossiers.find((d) => String(d.id) === String(id)) || null;
 }
 
-export async function getFichiersByDossierId(dossierId) {
+export async function getFichiersByDossierId(dossierId, options = {}) {
   if (!USE_MOCK_JSON) {
     const res = await fetch(
-      `${API_BASE_URL}/rh/documents/dossiers/${dossierId}/fichiers`,
+      `${API_BASE_URL}${documentsBase(options)}/dossiers/${dossierId}/fichiers`,
       { headers: authHeaders() },
     );
     const data = await handleResponse(res, "Impossible de charger les fichiers");
@@ -158,9 +162,9 @@ export async function getFichiersByDossierId(dossierId) {
     .sort((a, b) => Number(a.id) - Number(b.id));
 }
 
-export async function createDossier(nom, parentId = null) {
+export async function createDossier(nom, parentId = null, options = {}) {
   if (!USE_MOCK_JSON) {
-    const res = await fetch(`${API_BASE_URL}/rh/documents/dossiers/new`, {
+    const res = await fetch(`${API_BASE_URL}${documentsBase(options)}/dossiers/new`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify({ nom, parentId: parentId || null }),
@@ -179,9 +183,9 @@ export async function createDossier(nom, parentId = null) {
   return next;
 }
 
-export async function renameDossier(id, nom) {
+export async function renameDossier(id, nom, options = {}) {
   if (!USE_MOCK_JSON) {
-    const res = await fetch(`${API_BASE_URL}/rh/documents/dossiers/${id}`, {
+    const res = await fetch(`${API_BASE_URL}${documentsBase(options)}/dossiers/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify({ nom }),
@@ -207,9 +211,9 @@ export async function renameDossier(id, nom) {
   return { id, nom: trimmed };
 }
 
-export async function deleteDossier(id) {
+export async function deleteDossier(id, options = {}) {
   if (!USE_MOCK_JSON) {
-    const res = await fetch(`${API_BASE_URL}/rh/documents/dossiers/${id}`, {
+    const res = await fetch(`${API_BASE_URL}${documentsBase(options)}/dossiers/${id}`, {
       method: "DELETE",
       headers: authHeaders(),
     });
@@ -238,12 +242,12 @@ export async function deleteDossier(id) {
   return true;
 }
 
-export async function moveDossierContent(sourceId, targetId) {
+export async function moveDossierContent(sourceId, targetId, options = {}) {
   if (String(sourceId) === String(targetId)) return false;
 
   if (!USE_MOCK_JSON) {
     const res = await fetch(
-      `${API_BASE_URL}/rh/documents/dossiers/${sourceId}/move`,
+      `${API_BASE_URL}${documentsBase(options)}/dossiers/${sourceId}/move`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
@@ -301,7 +305,7 @@ function readFileAsDataUrl(file) {
   });
 }
 
-export async function uploadFichiers(dossierId, files) {
+export async function uploadFichiers(dossierId, files, options = {}) {
   assertDocumentFiles(files);
   const prepared = [];
   for (let i = 0; i < files.length; i += 1) {
@@ -310,7 +314,7 @@ export async function uploadFichiers(dossierId, files) {
 
   if (!USE_MOCK_JSON) {
     const res = await fetch(
-      `${API_BASE_URL}/rh/documents/dossiers/${dossierId}/fichiers/new`,
+      `${API_BASE_URL}${documentsBase(options)}/dossiers/${dossierId}/fichiers/new`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
@@ -336,11 +340,11 @@ export async function uploadFichiers(dossierId, files) {
   return uploaded;
 }
 
-export async function moveFichiers(dossierId, ids, targetDossierId) {
+export async function moveFichiers(dossierId, ids, targetDossierId, options = {}) {
   const fichierIds = (Array.isArray(ids) ? ids : []).map((id) => Number(id)).filter((id) => id > 0);
   if (!USE_MOCK_JSON) {
     const res = await fetch(
-      `${API_BASE_URL}/rh/documents/dossiers/${dossierId}/fichiers/deplacer`,
+      `${API_BASE_URL}${documentsBase(options)}/dossiers/${dossierId}/fichiers/deplacer`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
@@ -371,10 +375,10 @@ export async function moveFichiers(dossierId, ids, targetDossierId) {
   return { ok: true, moved: idSet.size };
 }
 
-export async function deleteFichier(dossierId, id) {
+export async function deleteFichier(dossierId, id, options = {}) {
   if (!USE_MOCK_JSON) {
     const res = await fetch(
-      `${API_BASE_URL}/rh/documents/dossiers/${dossierId}/fichiers/${id}`,
+      `${API_BASE_URL}${documentsBase(options)}/dossiers/${dossierId}/fichiers/${id}`,
       {
         method: "DELETE",
         headers: authHeaders(),
@@ -400,10 +404,10 @@ export async function deleteFichier(dossierId, id) {
   return true;
 }
 
-export async function renameFichier(dossierId, id, nom) {
+export async function renameFichier(dossierId, id, nom, options = {}) {
   if (!USE_MOCK_JSON) {
     const res = await fetch(
-      `${API_BASE_URL}/rh/documents/dossiers/${dossierId}/fichiers/${id}`,
+      `${API_BASE_URL}${documentsBase(options)}/dossiers/${dossierId}/fichiers/${id}`,
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json", ...authHeaders() },
@@ -431,18 +435,18 @@ export async function renameFichier(dossierId, id, nom) {
   return { id, nom: trimmed };
 }
 
-export async function archiverDossier(dossierId) {
+export async function archiverDossier(dossierId, options = {}) {
   if (USE_MOCK_JSON) {
     throw new Error("L'archivage manuel n'est pas disponible hors ligne");
   }
   const res = await fetch(
-    `${API_BASE_URL}/rh/documents/dossiers/${dossierId}/archiver`,
+    `${API_BASE_URL}${documentsBase(options)}/dossiers/${dossierId}/archiver`,
     { method: "POST", headers: authHeaders() },
   );
   return handleResponse(res, "Impossible d'archiver le dossier");
 }
 
-export async function archiverFichiers(dossierId, ids) {
+export async function archiverFichiers(dossierId, ids, options = {}) {
   const fichierIds = (Array.isArray(ids) ? ids : [ids])
     .map((id) => Number(id))
     .filter((id) => id > 0);
@@ -450,7 +454,7 @@ export async function archiverFichiers(dossierId, ids) {
     throw new Error("L'archivage manuel n'est pas disponible hors ligne");
   }
   const res = await fetch(
-    `${API_BASE_URL}/rh/documents/dossiers/${dossierId}/fichiers/archiver`,
+    `${API_BASE_URL}${documentsBase(options)}/dossiers/${dossierId}/fichiers/archiver`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeaders() },
