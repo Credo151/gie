@@ -20,7 +20,7 @@ import { getEntrepriseProfile } from "../../services/entrepriseService";
 import authService from "../../services/authService";
 import { canCompanyGrant } from "../../utils/companyGrants";
 import { COUNTRIES_FOR_SELECT } from "../../utils/countryIso";
-import { countryDisplayLabel } from "../../utils/countryFlag";
+import { countryDisplayLabel, countryToIso2 } from "../../utils/countryFlag";
 import ContratForm, { EMPTY_CONTRAT_FORM, EMPTY_DETAILS } from "./ContratForm";
 import "../../styles/administrations.css";
 
@@ -47,8 +47,10 @@ const DETAIL_LABELS = {
 function matchCountry(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
+  const iso = countryToIso2(raw);
   const found = COUNTRIES_FOR_SELECT.find(
     (country) =>
+      (iso && country.iso2.toUpperCase() === iso) ||
       country.iso2.toUpperCase() === raw.toUpperCase() ||
       country.nameFr.localeCompare(raw, "fr", { sensitivity: "base" }) === 0,
   );

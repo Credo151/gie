@@ -1,4 +1,5 @@
 import { currencyLabel } from "../../utils/payroll";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 
 /**
  * Contenu du bulletin hors tableau des rubriques, commun à l'aperçu et au PDF.
@@ -9,7 +10,13 @@ export function employerInfo(bulletin, template, { entreprise, fiscalGeneral } =
   const fallback = { numeroFiscal: entreprise?.siret, codeNaf: entreprise?.codeNaf, urssaf: entreprise?.urssaf };
   return {
     name: entreprise?.companyName || bulletin.companyName || "—",
-    address: [entreprise?.address, entreprise?.city, entreprise?.country].filter(Boolean).join(", "),
+    address: [
+      entreprise?.address,
+      entreprise?.city,
+      countryDisplayLabel(entreprise?.country) || entreprise?.country,
+    ]
+      .filter(Boolean)
+      .join(", "),
     ids: template.employerIds.flatMap(({ key, label }) => {
       const value = fiscalGeneral?.[key] || fallback[key];
       return value ? [`${label} : ${value}`] : [];

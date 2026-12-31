@@ -28,12 +28,15 @@ import {
   updateNomination,
 } from "../../../services/organisationService";
 import authService from "../../../services/authService";
-import { getHomeRouteForUser, isCompanyAdmin } from "../../../utils/authRedirect";
+import { getHomeRouteForUser } from "../../../utils/authRedirect";
 import {
+  canEditCompanyRoles,
+  canManageCompanyUsers,
   canManageNominations,
   isReadOnlySession,
   ownCompanyName,
 } from "../../../constants/companyTypes";
+import { operationalCompanyName } from "../../../services/subsidiaryContext";
 import {
   ACCESS_NONE,
   COMPANY_ACTION_LABELS,
@@ -96,7 +99,7 @@ function actionItemsFor(user, { currentUserId, impersonating }) {
   if (!isSystemAccount(user) && !self && active) {
     items.push({
       key: "loginAs",
-      label: "Se connecter en tant que",
+      label: "Log as",
       icon: <LogIn aria-hidden />,
     });
   }
@@ -551,14 +554,14 @@ function UserDetailModal({ user, companyName, onClose }) {
 
 export default function EntrepriseUtilisateursTab() {
   const user = authService.getUser();
-  const canUseLocalRoles = isCompanyAdmin(user);
+  const canUseLocalRoles = canManageCompanyUsers(user);
   const canUseGroupRoles = canManageNominations(user);
-  const readOnly = isReadOnlySession(user);
-  const companyName = ownCompanyName(user);
+  const companyName = operationalCompanyName(ownCompanyName(user));
   const [searchParams, setSearchParams] = useSearchParams();
   const hasTabs = canUseLocalRoles && canUseGroupRoles;
   const groupMode =
     canUseGroupRoles && (!canUseLocalRoles || searchParams.get("onglet") === TAB_GROUP);
+  const readOnly = isReadOnlySession(user);
   const [lists, setLists] = useState({ local: [], group: [] });
   const users = groupMode ? lists.group : lists.local;
   const [roles, setRoles] = useState([]);
@@ -826,7 +829,9 @@ export default function EntrepriseUtilisateursTab() {
                   ? ""
                   : groupMode
                     ? "Aucun poste disponible."
-                    : "Créez d'abord un rôle dans Gestion des rôles.",
+                    : canEditCompanyRoles(user)
+                      ? "Créez d'abord un rôle dans Gestion des rôles."
+                      : "Aucun rôle n'est encore défini pour cette entreprise. Le siège doit d'abord en créer un.",
               );
               if (canCreate) setEditing({});
             }}

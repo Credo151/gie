@@ -1,11 +1,11 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import { MOCK_CODES_PROMO } from "../mocks/facturesMocks";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 const STORAGE_KEY = "gie_codes_promo";
 
 function authHeaders() {
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 function readLocal() {

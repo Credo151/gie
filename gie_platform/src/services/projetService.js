@@ -1,5 +1,5 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 export const PROJECTS_UPDATED_EVENT = "gie-projects-updated";
 export const COVER_URLS = [
@@ -17,7 +17,7 @@ const DEFAULT_COLUMN_TITLES = {
 };
 
 function authHeaders() {
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 function notifyUpdated() {

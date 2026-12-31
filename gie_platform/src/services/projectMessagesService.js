@@ -1,11 +1,11 @@
 import { API_BASE_URL } from "./dataConfig";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 async function request(path, { method = "GET", body } = {}) {
   const res = await fetch(`${API_BASE_URL}/projects${path}`, {
     method,
     headers: {
-      ...subsidiaryAwareHeaders(),
+      ...operationalScopeHeaders(),
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,

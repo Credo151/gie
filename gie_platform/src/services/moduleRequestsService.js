@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "./dataConfig";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 /*
  * Demandes de modules complémentaires (entreprise GIE seule).
@@ -17,6 +18,7 @@ async function lire(res) {
 }
 
 function requete(url, options = {}) {
+  const scoped = String(url).startsWith(URL_CLIENT);
   return fetch(url, {
     credentials: "include",
     ...options,
@@ -24,6 +26,7 @@ function requete(url, options = {}) {
       Accept: "application/json",
       "X-Requested-With": "XMLHttpRequest",
       ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(scoped ? operationalScopeHeaders() : {}),
       ...(options.headers || {}),
     },
   });

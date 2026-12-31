@@ -8,15 +8,21 @@ import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import LoadingState from "../../components/ui/LoadingState";
 import AppToast from "../../components/ui/AppToast";
 import authService from "../../services/authService";
-import { isCompanyAdmin } from "../../utils/authRedirect";
 import { ACCESS_NONE, COMPANY_ROLE_PRESETS } from "../../constants/platformRoles";
 import {
   HOLDING,
   MOTHER,
+  canConsultAccessCatalog,
+  canEditCompanyRoles,
+  canManageOtherGroupEntities,
   catalogOptionsFor,
   isReadOnlySession,
   ownCompanyName,
 } from "../../constants/companyTypes";
+import {
+  operationalCompanyId,
+  operationalCompanyName,
+} from "../../services/subsidiaryContext";
 import {
   applyCatalogOverrides,
   catalogForCompany,
@@ -34,7 +40,7 @@ import "../../styles/organisation.css";
 import "../../styles/acces.css";
 
 function defaultsSeededKey() {
-  return `gie.rolesDefaultsSeeded.${authService.getUser()?.companyId || "default"}`;
+  return `gie.rolesDefaultsSeeded.${operationalCompanyId() || authService.getUser()?.companyId || "default"}`;
 }
 
 /** Modèles absents de l'entreprise, limités à ses modules et au dictionnaire. */
@@ -66,8 +72,14 @@ function createFromPreset(preset, modules) {
 export default function GestionRoles() {
   const user = authService.getUser();
   const navigate = useNavigate();
-  const readOnly = isReadOnlySession(user);
-  const companyName = ownCompanyName(user);
+  const displayedId = operationalCompanyId();
+  const viewingOther =
+    displayedId != null && Number(displayedId) !== Number(user?.companyId);
+  const readOnly =
+    isReadOnlySession(user) ||
+    !canEditCompanyRoles(user) ||
+    (viewingOther && !canManageOtherGroupEntities(user));
+  const companyName = operationalCompanyName(ownCompanyName(user));
   const hasChildren = user?.companyType === HOLDING || user?.companyType === MOTHER;
   const groupView = catalogOptionsFor(user).groupView;
   const [roles, setRoles] = useState([]);
@@ -126,7 +138,7 @@ export default function GestionRoles() {
     [roles, modules, catalog, groupView],
   );
 
-  if (!isCompanyAdmin(user)) {
+  if (!canConsultAccessCatalog(user)) {
     return <Navigate to="/admin/dashboard" replace />;
   }
 
@@ -171,9 +183,11 @@ export default function GestionRoles() {
           <div>
             <h2 className="pe-section-title">Gestion des rôles</h2>
             <p className="org-section-intro">
-              {`Rôles propres à ${companyName}. Chaque compte gestionnaire de cette entreprise reçoit l'un de ces rôles.`}
-              {hasChildren
-                ? " Les entreprises rattachées gèrent leurs propres rôles."
+              {readOnly
+                ? `Rôles de ${companyName}. Vous pouvez les consulter ; seul le siège, ou une entreprise autonome, peut les créer ou les modifier.`
+                : `Rôles propres à ${companyName}. Chaque compte gestionnaire de cette entreprise reçoit l'un de ces rôles.`}
+              {!readOnly && hasChildren
+                ? " Les entreprises rattachées ont leurs propres rôles."
                 : ""}
             </p>
           </div>
@@ -219,7 +233,7 @@ export default function GestionRoles() {
             <p>{`Aucun rôle pour ${companyName}.`}</p>
             <p className="pe-empty-state__hint">
               {readOnly
-                ? `Seul l'administrateur de ${companyName} peut créer des rôles, depuis son propre compte.`
+                ? "Les rôles se consultent ici. Seul le siège, ou une entreprise autonome, peut les créer ou les modifier."
                 : "Créez un rôle, puis attribuez-le aux comptes dans Gestion des Utilisateurs."}
             </p>
           </div>

@@ -6,6 +6,7 @@ import React, { useEffect, useState } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import authService from "../services/authService";
 import { syncFiscalConfig } from "../services/fiscalConfigService";
+import { getCompanyBrand } from "../services/companyBrand";
 import Topbar from "../components/navigation/Topbar";
 import Sidebar from "../components/navigation/Sidebar";
 import ImpersonationBanner from "../components/navigation/ImpersonationBanner";
@@ -41,7 +42,8 @@ export default function MainLayout() {
 
   useEffect(() => {
     syncFiscalConfig().catch(() => {});
-  }, []);
+    getCompanyBrand({ force: true }).catch(() => {});
+  }, [perimetre]);
 
   useEffect(() => {
     setDocumentTitle(currentPageLabel);

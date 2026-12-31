@@ -5,7 +5,7 @@ import {
   CLIENTS_UPDATED_EVENT,
 } from "./unifiedClientRegistry";
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 import { getFactures } from "./factureService";
 import { formatCurrency, resolveCompanyCurrency } from "../utils/currency";
 import { getFiscalConfig } from "./fiscalConfigService";
@@ -33,7 +33,7 @@ export const GROUPE_CLIENT_SLUG_TO_ID = Object.freeze({
 });
 
 function authHeaders() {
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 function notifyGroupsUpdated() {

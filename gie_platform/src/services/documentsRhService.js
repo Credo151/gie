@@ -1,5 +1,5 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 import { assertDocumentFiles } from "../utils/documentUpload";
 
 const DATA_URL = "/data/documents-rh.json";
@@ -10,7 +10,7 @@ const HIDDEN_FICHIERS_KEY = "gie_rh_documents_fichiers_hidden";
 const OVERRIDES_KEY = "gie_rh_documents_overrides";
 
 function authHeaders() {
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 async function handleResponse(res, fallbackMessage) {

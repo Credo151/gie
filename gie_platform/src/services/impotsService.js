@@ -1,5 +1,5 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 const EMPTY_SUMMARY = (annee) => ({ annee, devises: [] });
 
@@ -11,7 +11,7 @@ export async function getPayrollTaxSummary(annee) {
   if (USE_MOCK_JSON) return EMPTY_SUMMARY(annee);
   const res = await fetch(
     `${API_BASE_URL}/impots/paie?annee=${encodeURIComponent(annee)}`,
-    { headers: subsidiaryAwareHeaders() },
+    { headers: operationalScopeHeaders() },
   );
   const data = await res.json().catch(() => null);
   if (!res.ok) {

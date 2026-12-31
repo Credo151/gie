@@ -169,6 +169,57 @@ export function setGroupScope(extras = {}) {
 
 export { CONTEXT_EVENT as SUBSIDIARY_CONTEXT_EVENT };
 
+/**
+ * Entreprise dont les écrans opérationnels lisent les données.
+ * Filiale choisie : cette filiale. Mère seule : la mère elle-même.
+ * Vue groupe : null, l'API garde l'entreprise du compte.
+ * @returns {number | null}
+ */
+export function operationalCompanyId() {
+  const ctx = getSubsidiaryContext();
+  if (ctx?.level === "country" && ctx.companyId) {
+    const id = Number(ctx.companyId);
+    return Number.isFinite(id) && id > 0 ? id : null;
+  }
+  if (ctx?.level === "mother" && ctx.motherId) {
+    const id = Number(ctx.motherId);
+    return Number.isFinite(id) && id > 0 ? id : null;
+  }
+  return null;
+}
+
+/** Nom de l'entreprise affichée, ou le nom de repli (compte connecté). */
+export function operationalCompanyName(fallbackName = "") {
+  const ctx = getSubsidiaryContext();
+  if (ctx?.level === "country" && ctx.companyName) return ctx.companyName;
+  if (ctx?.level === "mother" && ctx.motherName) return ctx.motherName;
+  return fallbackName;
+}
+
+/**
+ * En-têtes des écrans opérationnels.
+ * Le tableau de bord garde `subsidiaryAwareHeaders`, qui envoie `x-mother-id`
+ * pour rester consolidé.
+ */
+export function operationalScopeHeaders(baseHeaders = {}) {
+  const ctx = getSubsidiaryContext();
+  if (!ctx) return baseHeaders;
+
+  const companyId = operationalCompanyId();
+  if (companyId) {
+    return { ...baseHeaders, "x-company-id": String(companyId) };
+  }
+
+  if (ctx.level === "country" && ctx.filialeCode) {
+    return {
+      ...baseHeaders,
+      "x-scope-countries": String(ctx.filialeCode).toUpperCase(),
+    };
+  }
+
+  return baseHeaders;
+}
+
 /** Headers API avec contexte groupe / mère / filiale si actif (holding admin). */
 export function subsidiaryAwareHeaders(baseHeaders = {}) {
   const ctx = getSubsidiaryContext();

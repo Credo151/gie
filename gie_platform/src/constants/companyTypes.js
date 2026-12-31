@@ -96,20 +96,42 @@ export function ownCompanyName(user) {
   return user?.companyName || "cette entreprise";
 }
 
+function isCompanyAdminAccount(user) {
+  return (
+    user?.role === "company_admin" ||
+    user?.role === "admin" ||
+    user?.appointment?.kind === "secondary_admin"
+  );
+}
+
+/** Dictionnaire, rôles et utilisateurs : admin d'entreprise ou nomination de groupe. */
+export function canConsultAccessCatalog(user) {
+  return isCompanyAdminAccount(user) || Boolean(user?.appointment?.kind);
+}
+
+/** Créer des comptes et déléguer : mêmes personnes que la consultation. */
+export function canManageCompanyUsers(user) {
+  return canConsultAccessCatalog(user);
+}
+
 /** L'admin du siège, ou d'une entreprise autonome, peut modifier le dictionnaire. */
 export function canEditPermissionDictionary(user) {
   if (isReadOnlySession(user)) return false;
-  if (user?.role !== "company_admin" && user?.role !== "admin" && user?.appointment?.kind !== "secondary_admin") {
-    return false;
-  }
+  if (!isCompanyAdminAccount(user)) return false;
   return user?.companyType === HOLDING || user?.companyType === STANDALONE || !user?.companyType;
+}
+
+/**
+ * Créer ou modifier des rôles : siège, admin secondaire, ou entreprise autonome.
+ * Mères, filiales et autres nominations consultent seulement.
+ */
+export function canEditCompanyRoles(user) {
+  return canEditPermissionDictionary(user);
 }
 
 /** Accès au journal d'activité et au périmètre utilisateurs. */
 export function canOpenOrganisation(user) {
-  if (user?.role === "company_admin" || user?.role === "admin") return true;
-  const kind = user?.appointment?.kind;
-  return kind === "secondary_admin" || kind === "country" || kind === "regional";
+  return canConsultAccessCatalog(user);
 }
 
 /** Rôles de groupe : siège, admin secondaire, directeurs de pays ou régionaux. */

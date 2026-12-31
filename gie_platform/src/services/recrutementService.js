@@ -1,5 +1,5 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 const OFFRES_URL = "/data/offres-emploi.json";
 const STORAGE_KEY = "gie_rh_offres_created";
@@ -35,7 +35,7 @@ export const POSTES_OPTIONS = [
 ];
 
 function authHeaders() {
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 async function handleResponse(res, fallbackMessage) {

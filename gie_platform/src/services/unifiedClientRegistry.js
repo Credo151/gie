@@ -1,7 +1,7 @@
 import { SAMPLE_CRM_CLIENTS } from "../mocks/crmClientsSample";
 import { formatClientMatricule, resolveBillingCountryIso2 } from "../utils/countryIso";
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 const LS_CREATED_KEY = "gie_crm_created_clients";
 const LS_HIDDEN_KEY = "gie_crm_hidden_client_ids";
@@ -139,7 +139,7 @@ function sampleCrmAsInvoiceClients() {
 export async function mergeAllClientsForInvoice() {
   if (!USE_MOCK_JSON) {
     const res = await fetch(`${API_BASE_URL}/clients`, {
-      headers: { ...subsidiaryAwareHeaders(), "Content-Type": "application/json" },
+      headers: { ...operationalScopeHeaders(), "Content-Type": "application/json" },
     });
     if (!res.ok) throw new Error("Erreur API clients");
     const list = await res.json();

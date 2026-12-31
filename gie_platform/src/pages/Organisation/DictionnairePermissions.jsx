@@ -8,11 +8,11 @@ import ConfirmDangerModal from "../../components/ui/ConfirmDangerModal";
 import AppToast from "../../components/ui/AppToast";
 import PermissionCards from "../../components/features/acces/PermissionCards";
 import authService from "../../services/authService";
-import { isCompanyAdmin } from "../../utils/authRedirect";
 import {
   HOLDING,
   MOTHER,
   SUBSIDIARY,
+  canConsultAccessCatalog,
   canEditPermissionDictionary,
   catalogOptionsFor,
 } from "../../constants/companyTypes";
@@ -46,7 +46,6 @@ function introFor(user, dictionary, canEdit) {
 
 export default function DictionnairePermissions() {
   const user = authService.getUser();
-  const canEdit = canEditPermissionDictionary(user);
   const groupView = catalogOptionsFor(user).groupView;
   const [modules, setModules] = useState([]);
   const [dictionary, setDictionary] = useState(null);
@@ -60,6 +59,8 @@ export default function DictionnairePermissions() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState(null);
   const [toast, setToast] = useState({ open: false, message: "", tone: "success" });
+  const canEdit =
+    canEditPermissionDictionary(user) && dictionary?.editable === true;
 
   const load = () =>
     getCompanyRoles()
@@ -100,7 +101,7 @@ export default function DictionnairePermissions() {
 
   const dirty = JSON.stringify(selection) !== JSON.stringify(savedSelection);
 
-  if (!isCompanyAdmin(user)) {
+  if (!canConsultAccessCatalog(user)) {
     return <Navigate to="/admin/dashboard" replace />;
   }
 

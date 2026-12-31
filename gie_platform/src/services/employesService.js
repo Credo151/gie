@@ -2,7 +2,7 @@ import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import { reserveMockMatriculeFromStorage } from "./entrepriseService";
 import authService from "./authService";
 import { getMyProfile } from "./employeePortalService";
-import { getSubsidiaryContext, subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 import { persistEmployeDocuments } from "../utils/employeDisplay";
 
 const EMPLOYES_URL = "/data/employes.json";
@@ -13,12 +13,7 @@ function authHeaders(companyId) {
   if (companyId != null && companyId !== "") {
     return { "x-company-id": String(companyId) };
   }
-  // Mère sélectionnée sans filiale : les employés de la mère elle-même, pas ceux du siège.
-  const ctx = getSubsidiaryContext();
-  if (ctx?.level === "mother" && ctx.motherId) {
-    return { "x-company-id": String(ctx.motherId) };
-  }
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 function readHidden() {

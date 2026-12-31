@@ -1,6 +1,6 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import authService from "./authService";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 import { computePayrollFromFiscal } from "./fiscalConfigService";
 
 const BULLETINS_URL = "/data/bulletins-paie.json";
@@ -10,7 +10,7 @@ const AUTO_LAST_KEY = "gie_rh_bulletins_auto_last";
 const AUTO_ALLOW_PREV_KEY = "gie_rh_bulletins_auto_allow_prev";
 
 function authHeaders() {
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 function isEmployeePortal() {

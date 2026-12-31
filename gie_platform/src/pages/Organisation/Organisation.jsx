@@ -1,9 +1,9 @@
 import React from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import authService from "../../services/authService";
-import { isCompanyAdmin } from "../../utils/authRedirect";
 import {
-  canManageNominations,
+  canConsultAccessCatalog,
+  canManageCompanyUsers,
   canOpenOrganisation,
   canViewActivityJournal,
 } from "../../constants/companyTypes";
@@ -17,7 +17,7 @@ export default function Organisation() {
   if (!canOpenOrganisation(user)) {
     return <Navigate to="/admin/dashboard" replace />;
   }
-  if (tab === "roles" && isCompanyAdmin(user)) {
+  if (tab === "roles" && canConsultAccessCatalog(user)) {
     return <Navigate to="/admin/gestion-roles" replace />;
   }
   if (tab === "journal") {
@@ -25,7 +25,7 @@ export default function Organisation() {
       ? <Navigate to="/admin/journal-activite" replace />
       : <Navigate to="/admin/dashboard" replace />;
   }
-  if (isCompanyAdmin(user) || canManageNominations(user)) {
+  if (canManageCompanyUsers(user)) {
     return <Navigate to="/admin/gestion-utilisateurs" replace />;
   }
   if (canViewActivityJournal(user)) {

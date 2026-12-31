@@ -11,6 +11,7 @@ export default function EntrepriseMatriculeFields({
   matriculePrefix: initialPrefix = "",
   nextMatriculePreview: initialPreview = "",
   onUpdated,
+  readOnly = false,
 }) {
   const [matriculePrefix, setMatriculePrefix] = useState(initialPrefix);
   const [previewMatricule, setPreviewMatricule] = useState(initialPreview);
@@ -70,6 +71,7 @@ export default function EntrepriseMatriculeFields({
             aria-describedby="pe-matricule-hint"
             placeholder="Ex. KP"
             title="Lettres uniquement (A–Z)"
+            readOnly={readOnly}
           />
         </label>
 
@@ -78,21 +80,25 @@ export default function EntrepriseMatriculeFields({
           <span className="pe-matricule-fields__preview-value">{livePreview}</span>
         </div>
 
-        <button
-          type="button"
-          className="pe-matricule-fields__btn pe-matricule-fields__btn--ghost"
-          onClick={handleSuggest}
-        >
-          Suggérer
-        </button>
-        <button
-          type="button"
-          className="pe-matricule-fields__btn pe-matricule-fields__btn--primary"
-          disabled={saving}
-          onClick={handleSavePrefix}
-        >
-          {saving ? "…" : "Enregistrer"}
-        </button>
+        {readOnly ? null : (
+          <>
+            <button
+              type="button"
+              className="pe-matricule-fields__btn pe-matricule-fields__btn--ghost"
+              onClick={handleSuggest}
+            >
+              Suggérer
+            </button>
+            <button
+              type="button"
+              className="pe-matricule-fields__btn pe-matricule-fields__btn--primary"
+              disabled={saving}
+              onClick={handleSavePrefix}
+            >
+              {saving ? "…" : "Enregistrer"}
+            </button>
+          </>
+        )}
       </div>
 
       <small id="pe-matricule-hint" className="pe-matricule-fields__hint">

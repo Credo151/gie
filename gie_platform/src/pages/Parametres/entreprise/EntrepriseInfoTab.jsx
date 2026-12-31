@@ -11,7 +11,12 @@ import CompanyKycDocumentsField from "../../../components/features/entreprise/Co
 import EmployeeCountRequestModal from "../../../components/features/entreprise/EmployeeCountRequestModal";
 import authService from "../../../services/authService";
 import { getHomeRouteForUser, isCompanyAdmin } from "../../../utils/authRedirect";
-import { canManageOtherGroupEntities, isPdg } from "../../../constants/companyTypes";
+import {
+  canManageOtherGroupEntities,
+  isPdg,
+  isReadOnlySession,
+} from "../../../constants/companyTypes";
+import { operationalCompanyId } from "../../../services/subsidiaryContext";
 import {
   getEntrepriseKycDocument,
   getEntrepriseProfile,
@@ -142,7 +147,16 @@ export default function EntrepriseInfoTab() {
   const [effectifRequestOpen, setEffectifRequestOpen] = useState(false);
   const currentUser = authService.getUser();
   const canManageOthers = canManageOtherGroupEntities(currentUser);
-  const canRequestEffectif = isCompanyAdmin(currentUser);
+  const displayedCompanyId = operationalCompanyId();
+  const canEditDisplayed =
+    !isReadOnlySession(currentUser) &&
+    (canManageOthers ||
+      displayedCompanyId == null ||
+      Number(displayedCompanyId) === Number(currentUser?.companyId) ||
+      ["country", "regional", "secondary_admin"].includes(
+        currentUser?.appointment?.kind,
+      ));
+  const canRequestEffectif = isCompanyAdmin(currentUser) && canEditDisplayed;
   // Admin du siège / d'une mère, hors consultation déjà en cours.
   const canLoginAs =
     isCompanyAdmin(currentUser) &&
@@ -221,6 +235,10 @@ export default function EntrepriseInfoTab() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!canEditDisplayed) {
+      setSaveError("La fiche de cette entreprise est en consultation.");
+      return;
+    }
     setSaving(true);
     setSaveError("");
     try {
@@ -286,7 +304,8 @@ export default function EntrepriseInfoTab() {
     { cle: "actions", label: "Actions" },
   ];
 
-  const selfId = String(profile.companyId ?? "");
+  const selfId = String(currentUser?.companyId ?? "");
+  const canEditOwnRow = !isReadOnlySession(currentUser);
 
   const lignesCoordonnees =
     Array.isArray(profile.coordonnees) && profile.coordonnees.length > 0
@@ -346,9 +365,11 @@ export default function EntrepriseInfoTab() {
     }
     if (key === "edit") {
       if (String(ligne.id) === selfId) {
+        if (!canEditOwnRow) return;
         openEdit();
         return;
       }
+      if (!canManageOthers) return;
       navigate(`/admin/parametres/entreprise/${ligne.id}/modify`);
       return;
     }
@@ -427,7 +448,7 @@ export default function EntrepriseInfoTab() {
             </p>
           </div>
           <div className="pe-identity__actions">
-            {ficheOpsIncomplete ? (
+            {canEditDisplayed && ficheOpsIncomplete ? (
               <button
                 type="button"
                 className="pe-btn pe-btn--primary"
@@ -436,13 +457,15 @@ export default function EntrepriseInfoTab() {
                 Compléter la fiche
               </button>
             ) : null}
-            <button
-              type="button"
-              className="pe-btn pe-btn--edit"
-              onClick={openEdit}
-            >
-              Modifier
-            </button>
+            {canEditDisplayed ? (
+              <button
+                type="button"
+                className="pe-btn pe-btn--edit"
+                onClick={openEdit}
+              >
+                Modifier
+              </button>
+            ) : null}
           </div>
         </header>
 
@@ -552,6 +575,7 @@ export default function EntrepriseInfoTab() {
           matriculePrefix={profile.matriculePrefix}
           nextMatriculePreview={profile.nextMatriculePreview}
           onUpdated={setProfile}
+          readOnly={!canEditDisplayed}
         />
       </section>
 
@@ -590,7 +614,7 @@ export default function EntrepriseInfoTab() {
                                   label: "Voir détails",
                                   icon: "eye",
                                 },
-                                ...(isSelf || canManageOthers
+                                ...((isSelf && canEditOwnRow) || canManageOthers
                                   ? [
                                       {
                                         key: "edit",
@@ -606,7 +630,7 @@ export default function EntrepriseInfoTab() {
                                         ? [
                                             {
                                               key: "login-as",
-                                              label: `Se connecter en tant que ${ligne.nom || "cette entreprise"} (lecture seule)`,
+                                              label: "Log as",
                                               icon: <LogIn aria-hidden />,
                                               disabled: loginAsBusyId != null,
                                             },

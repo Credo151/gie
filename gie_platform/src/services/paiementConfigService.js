@@ -6,7 +6,7 @@
  */
 import authService from "./authService";
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalCompanyId, operationalScopeHeaders } from "./subsidiaryContext";
 import { modeCategorie, modeOperateur } from "../utils/invoicePayment";
 
 const STORAGE_PREFIX = "gie_paiement_config_";
@@ -164,7 +164,7 @@ function storageKey(companyId) {
 }
 
 function currentCompanyId() {
-  return authService.getUser()?.companyId || "default";
+  return operationalCompanyId() || authService.getUser()?.companyId || "default";
 }
 
 function emptyConfig() {
@@ -229,7 +229,7 @@ async function parseResponse(res, fallbackMessage) {
 function putPaiement(config) {
   return fetch(PAIEMENT_URL, {
     method: "PUT",
-    headers: subsidiaryAwareHeaders({ "Content-Type": "application/json" }),
+    headers: operationalScopeHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(config),
   }).then((res) => parseResponse(res, "Enregistrement de la configuration des paiements impossible"));
 }
@@ -247,7 +247,7 @@ function cache(config, companyId) {
 export async function loadPaiementConfig(companyId = currentCompanyId()) {
   if (USE_MOCK_JSON) return getPaiementConfig(companyId);
 
-  let data = await fetch(PAIEMENT_URL, { headers: subsidiaryAwareHeaders() }).then((res) =>
+  let data = await fetch(PAIEMENT_URL, { headers: operationalScopeHeaders() }).then((res) =>
     parseResponse(res, "Configuration des paiements indisponible"),
   );
   const legacy = readLocal(companyId);

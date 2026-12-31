@@ -7,7 +7,7 @@
 import authService from "./authService";
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import { getEntrepriseProfile } from "./entrepriseService";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 import { isEmployee } from "../utils/authRedirect";
 import { documentColorVars } from "../utils/documentColors";
 import { platformColorVars } from "../utils/platformColors";
@@ -90,7 +90,7 @@ export async function syncAppearance() {
   if (!user?.companyId) return DEFAULT_APPEARANCE;
   if (USE_MOCK_JSON) return remember(readStored());
   if (isEmployee(user)) return remember((await getEntrepriseProfile())?.apparence);
-  const res = await fetch(APPEARANCE_URL, { headers: subsidiaryAwareHeaders() });
+  const res = await fetch(APPEARANCE_URL, { headers: operationalScopeHeaders() });
   return remember(await parseResponse(res, "Apparence indisponible"));
 }
 
@@ -98,7 +98,7 @@ export async function saveAppearance(appearance) {
   if (USE_MOCK_JSON) return remember(appearance);
   const res = await fetch(APPEARANCE_URL, {
     method: "PUT",
-    headers: subsidiaryAwareHeaders({ "Content-Type": "application/json" }),
+    headers: operationalScopeHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(appearance),
   });
   return remember(await parseResponse(res, "Enregistrement de l'apparence impossible"));

@@ -8,7 +8,7 @@ import {
   getMyConges,
   deleteMyConge,
 } from "./employeePortalService";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 const CONGES_URL = "/data/conges.json";
 const STORAGE_KEY = "gie_rh_conges_created";
@@ -28,7 +28,7 @@ function authHeaders(companyId) {
   if (companyId != null && companyId !== "") {
     return { "x-company-id": String(companyId) };
   }
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 export function getCongeDisplayStatut(statut) {

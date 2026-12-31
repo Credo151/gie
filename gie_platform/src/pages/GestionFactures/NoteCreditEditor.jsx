@@ -18,6 +18,7 @@ import {
   parseAmountFr,
 } from "../../utils/invoiceAmounts";
 import { montantEnLettres } from "../../utils/montantEnLettres";
+import { countryDisplayLabel } from "../../utils/countryFlag";
 import { ListSkeleton } from "../../components/ui/EmptyState";
 import "../../styles/note-credit.css";
 
@@ -264,7 +265,11 @@ export default function NoteCreditEditor() {
   const clientFiche = clients.find((client) => String(client.id) === String(clientId)) || null;
   const factureNumero = facture?.facture || original?.factureNumero || "";
   const soldeApres = Math.max(0, disponible - totals.montantTTC);
-  const emetteurAdresse = [entreprise?.address, entreprise?.city, entreprise?.country]
+  const emetteurAdresse = [
+    entreprise?.address,
+    entreprise?.city,
+    countryDisplayLabel(entreprise?.country) || entreprise?.country,
+  ]
     .filter(Boolean)
     .join(", ");
   const emetteurContact = [entreprise?.email, entreprise?.phone || entreprise?.companyPhone]

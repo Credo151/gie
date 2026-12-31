@@ -6,7 +6,7 @@
  */
 import authService from "./authService";
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { getSubsidiaryContext, subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalCompanyId, operationalScopeHeaders } from "./subsidiaryContext";
 import {
   RUBRIQUE_NATURES,
   RUBRIQUE_TYPES,
@@ -97,9 +97,9 @@ function storageKey(companyId) {
   return `${STORAGE_PREFIX}${companyId || "default"}`;
 }
 
-/** Entreprise affichée : filiale consultée par la holding, sinon celle de l'utilisateur. */
+/** Entreprise affichée : filiale ou mère choisie, sinon celle de l'utilisateur. */
 function currentCompanyId() {
-  return getSubsidiaryContext()?.companyId || authService.getUser()?.companyId || "default";
+  return operationalCompanyId() || authService.getUser()?.companyId || "default";
 }
 
 function emptyConfig() {
@@ -326,7 +326,7 @@ async function parseResponse(res, fallbackMessage) {
 function putFiscal(config) {
   return fetch(FISCAL_URL, {
     method: "PUT",
-    headers: subsidiaryAwareHeaders({ "Content-Type": "application/json" }),
+    headers: operationalScopeHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(config),
   }).then((res) => parseResponse(res, "Enregistrement de la configuration fiscale impossible"));
 }
@@ -340,7 +340,7 @@ function putFiscal(config) {
 export async function fetchFiscalSettings(companyId = currentCompanyId()) {
   if (USE_MOCK_JSON) return { configured: true, config: getFiscalConfig(companyId), presets: [] };
 
-  let data = await fetch(FISCAL_URL, { headers: subsidiaryAwareHeaders() }).then((res) =>
+  let data = await fetch(FISCAL_URL, { headers: operationalScopeHeaders() }).then((res) =>
     parseResponse(res, "Configuration fiscale indisponible"),
   );
   const legacy = readCachedEntry(companyId);

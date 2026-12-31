@@ -1,5 +1,5 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 const DATA_URL = "/data/evaluations.json";
 const STORAGE_KEY = "gie_rh_evaluations_created";
@@ -12,7 +12,7 @@ export const STATUTS_EVALUATION = [
 ];
 
 function authHeaders() {
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 async function handleResponse(res, fallbackMessage) {

@@ -1,13 +1,13 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import { formatLineMontantHTDisplay, parseAmountFr } from "../utils/invoiceAmounts";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 import { getDefaultTaxRate } from "./fiscalConfigService";
 
 const STORAGE_KEY = "gie_factures_created";
 const HIDDEN_KEY = "gie_factures_hidden";
 
 function authHeaders() {
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 function readHidden() {

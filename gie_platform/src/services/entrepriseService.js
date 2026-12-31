@@ -1,6 +1,6 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import authService from "./authService";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 import {
   formatMatricule,
   maxMatriculeSequenceForPrefix,
@@ -31,7 +31,7 @@ const DEFAULT_SETTINGS = {
 };
 
 function authHeaders() {
-  return {};
+  return operationalScopeHeaders();
 }
 
 function readMockSettings() {
@@ -211,7 +211,7 @@ export async function getEntrepriseKycDocument(docKey, { companyId } = {}) {
 }
 
 /** @returns {Promise<{ companyName: string, matriculePrefix: string, nextMatriculePreview: string }>} */
-export async function getEntrepriseSettings({ scoped = false } = {}) {
+export async function getEntrepriseSettings(_opts = {}) {
   if (USE_MOCK_JSON) {
     return toPublicSettings(readMockSettings());
   }
@@ -223,7 +223,7 @@ export async function getEntrepriseSettings({ scoped = false } = {}) {
   }
 
   const res = await fetch(`${API_BASE_URL}/settings/entreprise`, {
-    headers: scoped ? subsidiaryAwareHeaders(authHeaders()) : authHeaders(),
+    headers: authHeaders(),
   });
   if (!res.ok) throw new Error("Impossible de charger la configuration entreprise");
   return res.json();

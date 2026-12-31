@@ -1,5 +1,6 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import { completeCatalog } from "../constants/permissionCatalog";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 const MOCK_ERROR = "La gestion des comptes gestionnaires nécessite l'API (mode démo JSON).";
 
@@ -10,7 +11,9 @@ async function call(path, { method = "GET", body } = {}) {
   }
   const res = await fetch(`${API_BASE_URL}/settings${path}`, {
     method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : {},
+    headers: operationalScopeHeaders(
+      body !== undefined ? { "Content-Type": "application/json" } : {},
+    ),
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (res.status === 204) return null;

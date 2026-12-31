@@ -10,6 +10,7 @@ import {
   resolveClientCurrency,
   resolveCompanyCurrency,
 } from "./currency";
+import { countryDisplayLabel } from "./countryFlag";
 import {
   CAT_BANCAIRE,
   CAT_CARTE,
@@ -68,7 +69,11 @@ function buildEmitter(entreprise, fiscal) {
   const e = entreprise || {};
   return {
     name: text(e.companyName) || "Entreprise",
-    lines: [text(e.address), text(e.city), text(e.country).toUpperCase()].filter(Boolean),
+    lines: [
+      text(e.address),
+      text(e.city),
+      text(countryDisplayLabel(e.country) || e.country).toUpperCase(),
+    ].filter(Boolean),
     contacts: [
       contact("Tél", e.phone),
       contact("Email", e.email),
@@ -301,7 +306,12 @@ export function buildInvoiceDocument({
     contact("Conditions", paiement?.conditionNom),
     { label: `Montant (${devise})`, value: formatMoney(totals.montantTTC, devise) },
     ...buildConversionDetails(devise, clientCurrency, conversion),
-    contact("Émise depuis", entreprise?.country || fiscal?.general?.pays),
+    contact(
+      "Émise depuis",
+      countryDisplayLabel(entreprise?.country || fiscal?.general?.pays) ||
+        entreprise?.country ||
+        fiscal?.general?.pays,
+    ),
   ].filter(Boolean);
 
   const lines = buildLines(invoice.lignes, devise);

@@ -1,10 +1,11 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import { SAMPLE_PRODUCTS } from "../mocks/productsSample";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 const STORAGE_KEY = "gie_produits_mock";
 
 function authHeaders() {
-  return { "Content-Type": "application/json" };
+  return operationalScopeHeaders({ "Content-Type": "application/json" });
 }
 
 function readMock() {

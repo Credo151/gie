@@ -1,6 +1,6 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import authService from "./authService";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 import { DEFAULT_LEAVE_TYPES, normalizeLeaveLabel } from "./congesSolde";
 
 const STORAGE_KEY = "gie_leave_types";
@@ -50,7 +50,7 @@ export async function getActiveLeaveTypes() {
     ? `${API_BASE_URL}/employee/conges/types`
     : `${API_BASE_URL}/rh/conges/types`;
   const data = await handle(
-    await fetch(url, { headers: isEmployee ? {} : subsidiaryAwareHeaders() }),
+    await fetch(url, { headers: isEmployee ? {} : operationalScopeHeaders() }),
     "Impossible de charger les types de congés",
   );
   return Array.isArray(data) ? data : [];
@@ -60,7 +60,7 @@ export async function getActiveLeaveTypes() {
 export async function getLeaveTypesSettings() {
   if (USE_MOCK_JSON) return readMock();
   const data = await handle(
-    await fetch(SETTINGS_URL, { headers: subsidiaryAwareHeaders() }),
+    await fetch(SETTINGS_URL, { headers: operationalScopeHeaders() }),
     "Impossible de charger les types de congés",
   );
   return Array.isArray(data) ? data : [];
@@ -105,7 +105,7 @@ export async function createLeaveType(payload) {
   const created = await handle(
     await fetch(SETTINGS_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...subsidiaryAwareHeaders() },
+      headers: { "Content-Type": "application/json", ...operationalScopeHeaders() },
       body: JSON.stringify(payload),
     }),
     "Impossible de créer le type de congé",
@@ -119,7 +119,7 @@ export async function updateLeaveType(id, payload) {
   const updated = await handle(
     await fetch(`${SETTINGS_URL}/${id}`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json", ...subsidiaryAwareHeaders() },
+      headers: { "Content-Type": "application/json", ...operationalScopeHeaders() },
       body: JSON.stringify(payload),
     }),
     "Impossible de modifier le type de congé",
@@ -136,7 +136,7 @@ export async function deleteLeaveType(id) {
   const result = await handle(
     await fetch(`${SETTINGS_URL}/${id}`, {
       method: "DELETE",
-      headers: subsidiaryAwareHeaders(),
+      headers: operationalScopeHeaders(),
     }),
     "Impossible de supprimer le type de congé",
   );

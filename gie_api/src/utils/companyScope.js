@@ -109,6 +109,28 @@ export async function requireResolvedCompanyId(req) {
   return companyId;
 }
 
+/**
+ * Écriture de la fiche : l'entreprise elle-même, l'admin du siège, ou un
+ * directeur nommé sur cette entreprise. Une mère consulte une filiale sans
+ * pouvoir la modifier.
+ */
+export async function assertCanWriteCompanySettings(user, companyId) {
+  const userCompanyId = Number(user?.companyId);
+  const targetId = Number(companyId);
+  if (userCompanyId && userCompanyId === targetId) return;
+  if (await isSiegeAdmin(user)) return;
+  const { getAppointmentByUserId, canAccessAppointedCompany } = await import(
+    "../services/groupAppointmentService.js"
+  );
+  const appointment = await getAppointmentByUserId(user?.sub || user?.id);
+  if (appointment && (await canAccessAppointedCompany(user, targetId))) return;
+  const err = new Error(
+    "Seul l'administrateur du siège peut modifier la fiche d'une autre entreprise.",
+  );
+  err.status = 403;
+  throw err;
+}
+
 export async function enrichUserWithCompanyType(userRow) {
   if (!userRow?.company_id) {
     return {

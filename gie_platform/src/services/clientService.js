@@ -1,6 +1,6 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
 import { mergeAllClientsForInvoice } from "./unifiedClientRegistry";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 /**
  * @typedef {Object} Client
@@ -19,7 +19,7 @@ import { subsidiaryAwareHeaders } from "./subsidiaryContext";
  */
 
 function authHeaders() {
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 /**

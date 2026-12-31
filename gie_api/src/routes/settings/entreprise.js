@@ -7,7 +7,11 @@ import {
 } from "../../middleware/auth.js";
 import { COMPANY_ADMIN_ROLES, COMPANY_STAFF_ROLES } from "../../constants/roles.js";
 import { requestEmployeeCountChange } from "../../services/employeeCountService.js";
-import { isHoldingAdmin, requireResolvedCompanyId } from "../../utils/companyScope.js";
+import {
+  assertCanWriteCompanySettings,
+  isHoldingAdmin,
+  requireResolvedCompanyId,
+} from "../../utils/companyScope.js";
 import { many } from "../../db/client.js";
 import { getGroupOverview } from "../../services/groupService.js";
 import {
@@ -47,6 +51,18 @@ async function getCompanyId(req, res) {
     return companyId;
   } catch (err) {
     res.status(err.status || 400).json({ message: err.message });
+    return null;
+  }
+}
+
+async function getWritableCompanyId(req, res) {
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return null;
+  try {
+    await assertCanWriteCompanySettings(req.user, companyId);
+    return companyId;
+  } catch (err) {
+    res.status(err.status || 403).json({ message: err.message });
     return null;
   }
 }
@@ -117,7 +133,7 @@ router.get("/suggest-prefix", async (req, res) => {
 });
 
 router.put("/", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
-  const companyId = await getCompanyId(req, res);
+  const companyId = await getWritableCompanyId(req, res);
   if (companyId == null) return undefined;
 
   const body = req.body || {};
@@ -153,7 +169,7 @@ router.put("/", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
  *         $ref: '#/components/responses/Unauthorized'
  */
 router.put("/profile", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
-  const companyId = await getCompanyId(req, res);
+  const companyId = await getWritableCompanyId(req, res);
   if (companyId == null) return undefined;
 
   try {
@@ -201,7 +217,7 @@ router.post(
   "/employee-count-request",
   requireRole(...COMPANY_ADMIN_ROLES),
   async (req, res) => {
-    const companyId = await getCompanyId(req, res);
+    const companyId = await getWritableCompanyId(req, res);
     if (companyId == null) return undefined;
     try {
       return res.json(
@@ -282,7 +298,7 @@ router.put("/quitus", requireRole(...COMPANY_STAFF_ROLES), (_req, res) =>
 );
 
 router.post("/quitus/sync-modules", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {
-  const companyId = await getCompanyId(req, res);
+  const companyId = await getWritableCompanyId(req, res);
   if (companyId == null) return undefined;
   try {
     const result = await syncModulesFromQuitusGie(
@@ -320,7 +336,7 @@ router.post("/module-requests", requireRole(...COMPANY_ADMIN_ROLES), async (req,
       return res.status(err.status || 403).json({ message: err.message });
     }
   }
-  const companyId = await getCompanyId(req, res);
+  const companyId = await getWritableCompanyId(req, res);
   if (companyId == null) return undefined;
   try {
     return res.json(

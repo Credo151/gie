@@ -46,11 +46,12 @@ import {
   Shield,
 } from "lucide-react";
 import {
-  canManageNominations,
+  canConsultAccessCatalog,
+  canManageCompanyUsers,
   canShowGroupView,
   canViewActivityJournal,
 } from "./companyTypes";
-import { isCompanyAdmin, isEmployee } from "../utils/authRedirect";
+import { isEmployee } from "../utils/authRedirect";
 import { canCompanyAction } from "./platformRoles";
 import { canCompanyGrant } from "../utils/companyGrants";
 import {
@@ -344,10 +345,10 @@ export function getNavigationMenuItems(user, enabledModules) {
   return filterDemoReadyMenuItems(
     filterSidebarMenuItems(raw, enabledModules).filter((item) => {
       if (item.id === "gestion-utilisateurs") {
-        return isCompanyAdmin(user) || canManageNominations(user);
+        return canManageCompanyUsers(user);
       }
       if (item.id === "gestion-roles" || item.id === "dictionnaire-permissions") {
-        return isCompanyAdmin(user);
+        return canConsultAccessCatalog(user);
       }
       if (item.id === "journal-activite") return canViewActivityJournal(user);
       if (item.id === "dashboard") return !isEmployee(user);

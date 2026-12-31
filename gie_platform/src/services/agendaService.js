@@ -1,9 +1,9 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 function authHeaders() {
   return {
-    ...subsidiaryAwareHeaders(),
+    ...operationalScopeHeaders(),
     "Content-Type": "application/json",
   };
 }

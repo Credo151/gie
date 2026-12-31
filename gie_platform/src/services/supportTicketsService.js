@@ -1,11 +1,11 @@
 import { API_BASE_URL, USE_MOCK_JSON } from "./dataConfig";
-import { subsidiaryAwareHeaders } from "./subsidiaryContext";
+import { operationalScopeHeaders } from "./subsidiaryContext";
 
 export const TICKETS_UPDATED_EVENT = "gie-crm-tickets-updated";
 const LS_KEY = "gie_crm_support_tickets";
 
 function authHeaders() {
-  return subsidiaryAwareHeaders();
+  return operationalScopeHeaders();
 }
 
 function notifyUpdated() {

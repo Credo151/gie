@@ -12,13 +12,13 @@ import {
   updateLeaveType,
 } from "../../../services/leaveTypesService";
 import authService from "../../../services/authService";
-import { getSubsidiaryContext } from "../../../services/subsidiaryContext";
+import { operationalCompanyId } from "../../../services/subsidiaryContext";
 
-/** Seule l'entreprise elle-même modifie ses types ; le siège qui consulte une filiale reste en lecture. */
+/** Seule l'entreprise elle-même modifie ses types ; le siège qui consulte une autre entité reste en lecture. */
 function canEditLeaveTypes() {
-  const ctx = getSubsidiaryContext();
-  if (ctx?.level !== "country" || !ctx.companyId) return true;
-  return Number(ctx.companyId) === Number(authService.getUser()?.companyId);
+  const displayed = operationalCompanyId();
+  if (!displayed) return true;
+  return Number(displayed) === Number(authService.getUser()?.companyId);
 }
 
 function formatDays(n) {

@@ -3,13 +3,19 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import LoadingState from "../../components/ui/LoadingState";
 import PermissionCards from "../../components/features/acces/PermissionCards";
 import authService from "../../services/authService";
-import { isCompanyAdmin } from "../../utils/authRedirect";
 import { ACCESS_NONE, COMPANY_ROLE_PRESETS } from "../../constants/platformRoles";
 import {
+  canConsultAccessCatalog,
+  canEditCompanyRoles,
+  canManageOtherGroupEntities,
   catalogOptionsFor,
   isReadOnlySession,
   ownCompanyName,
 } from "../../constants/companyTypes";
+import {
+  operationalCompanyId,
+  operationalCompanyName,
+} from "../../services/subsidiaryContext";
 import {
   applyCatalogOverrides,
   catalogForCompany,
@@ -31,8 +37,15 @@ export default function RoleEditor({ mode }) {
   const user = authService.getUser();
   const { roleId } = useParams();
   const navigate = useNavigate();
-  const readOnly = mode === "view";
-  const consulting = isReadOnlySession(user);
+  const displayedId = operationalCompanyId();
+  const viewingOther =
+    displayedId != null && Number(displayedId) !== Number(user?.companyId);
+  const canEdit =
+    canEditCompanyRoles(user) &&
+    !(viewingOther && !canManageOtherGroupEntities(user));
+  const readOnly = mode === "view" || !canEdit;
+  const consulting = isReadOnlySession(user) || !canEdit;
+  const companyName = operationalCompanyName(ownCompanyName(user));
   const groupView = catalogOptionsFor(user).groupView;
   const isCreate = mode === "create";
   const [modules, setModules] = useState([]);
@@ -89,10 +102,10 @@ export default function RoleEditor({ mode }) {
   );
   const granted = countGrantedActions(grants);
 
-  if (!isCompanyAdmin(user)) {
+  if (!canConsultAccessCatalog(user)) {
     return <Navigate to="/admin/dashboard" replace />;
   }
-  if (consulting && !readOnly) {
+  if (!canEdit && mode !== "view") {
     return (
       <Navigate
         to={roleId ? `/admin/gestion-roles/${roleId}` : "/admin/gestion-roles"}
@@ -152,12 +165,12 @@ export default function RoleEditor({ mode }) {
     <div className="pe-page acces-page">
       <div className="acces-toolbar">
         <div>
-          <p className="acces-kicker">{`Gestion des rôles · ${ownCompanyName(user)}`}</p>
+          <p className="acces-kicker">{`Gestion des rôles · ${companyName}`}</p>
           <h2 className="pe-section-title">{title}</h2>
           <p className="org-section-intro">
             {readOnly
               ? "Consultation des permissions accordées à ce rôle."
-              : `Ce rôle ne vaut que pour ${ownCompanyName(user)}. Indiquez le nom, puis cochez les actions autorisées pour chaque module.`}
+              : `Ce rôle ne vaut que pour ${companyName}. Indiquez le nom, puis cochez les actions autorisées pour chaque module.`}
             {!readOnly && dictionary?.inherited
               ? ` Les actions proposées viennent du dictionnaire de ${dictionary.ownerName || "votre siège"}.`
               : ""}

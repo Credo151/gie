@@ -1,4 +1,8 @@
 import { getEntrepriseProfile } from "./entrepriseService";
+import {
+  operationalCompanyId,
+  operationalCompanyName,
+} from "./subsidiaryContext";
 
 /** Émis après enregistrement du logo entreprise. */
 export const COMPANY_LOGO_EVENT = "gie:company-logo-changed";
@@ -18,11 +22,14 @@ function readSessionCompany() {
   try {
     const user = JSON.parse(localStorage.getItem(USER_KEY) || "null");
     return {
-      companyId: user?.companyId ?? null,
-      companyName: user?.companyName || "",
+      companyId: operationalCompanyId() || user?.companyId || null,
+      companyName: operationalCompanyName(user?.companyName || ""),
     };
   } catch {
-    return { companyId: null, companyName: "" };
+    return {
+      companyId: operationalCompanyId(),
+      companyName: operationalCompanyName(""),
+    };
   }
 }
 
