@@ -39,4 +39,4 @@ deploy:
       fi
     - chmod 644 ~/.ssh/known_hosts
   script:
-    - ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}"
+    - ssh -i "${SSH_PRIVATE_KEY}" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}"
