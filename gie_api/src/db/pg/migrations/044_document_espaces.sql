@@ -21,7 +21,7 @@ SET espace = 'administrations', updated_at = CURRENT_TIMESTAMP
 WHERE id IN (SELECT id FROM arbre);
 
 INSERT INTO document_dossiers (company_id, nom, parent_id, espace)
-SELECT DISTINCT archives.company_id, 'Archives', NULL, 'administrations'
+SELECT DISTINCT archives.company_id, 'Archives', NULL::integer, 'administrations'
 FROM document_dossiers archives
 JOIN document_dossiers contrats
   ON contrats.company_id = archives.company_id
