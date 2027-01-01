@@ -102,7 +102,7 @@ export default function EntrepriseMatriculeFields({
       </div>
 
       <small id="pe-matricule-hint" className="pe-matricule-fields__hint">
-        Lettres A–Z uniquement · ex. KPOLYGONE → KP
+        Lettres A–Z uniquement · unique dans le groupe · ex. K-POLYGONE Bénin → KPLBJ
       </small>
     </div>
   );

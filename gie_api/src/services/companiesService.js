@@ -18,9 +18,9 @@ import {
   COMPANY_TYPES,
 } from "../constants/companyTypes.js";
 import { isImpersonationSession } from "../utils/impersonation.js";
-import { suggestMatriculePrefix } from "../utils/matricule.js";
 import { generateTemporaryPassword } from "../utils/password.js";
 import {
+  allocateMatriculePrefix,
   ensureCompanySettings,
   getCompanySettings,
   syncCompanySettingsName,
@@ -724,7 +724,6 @@ export async function createCompany(payload, audit = {}, options = {}) {
   }
   const modules = sanitizeModulesForOffer(sourceModules, withQuitus);
 
-  const matriculePrefix = suggestMatriculePrefix(name);
   const country = String(payload.country || "").trim() || null;
   const parentId =
     companyType === SUBSIDIARY || companyType === MOTHER
@@ -745,6 +744,11 @@ export async function createCompany(payload, audit = {}, options = {}) {
   }
 
   const result = await tx(async (db) => {
+    const matriculePrefix = await allocateMatriculePrefix(db, {
+      name,
+      companyType,
+      country,
+    });
     const slug = await uniqueSlug(db, slugify(payload.slug || name));
     const { id: companyId } = await db.run(
       `INSERT INTO companies (name, slug, status, company_type, parent_id, country, with_quitus)

@@ -567,7 +567,7 @@ export default function EntrepriseInfoTab() {
         <div className="pe-matricule-panel__head">
           <h3 className="pe-matricule-panel__title">Matricule employés</h3>
           <p className="pe-matricule-panel__desc">
-            Préfixe utilisé pour générer les matricules RH
+            Préfixe unique de l’entité, utilisé pour générer les matricules RH
           </p>
         </div>
         <EntrepriseMatriculeFields

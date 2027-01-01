@@ -12,7 +12,7 @@ import {
   isHoldingAdmin,
   requireResolvedCompanyId,
 } from "../../utils/companyScope.js";
-import { many } from "../../db/client.js";
+import { many, one } from "../../db/client.js";
 import { getGroupOverview } from "../../services/groupService.js";
 import {
   assertCompanyActive,
@@ -26,9 +26,9 @@ import {
   lireEtatDemandesModules,
 } from "../../services/moduleRequestsService.js";
 import {
+  allocateMatriculePrefix,
   getCompanyKycDocument,
   getCompanySettings,
-  suggestMatriculePrefix,
   updateCompanyProfile,
   updateCompanySettings,
 } from "../../services/companySettingsService.js";
@@ -128,8 +128,28 @@ router.get("/", async (req, res) => {
  *         description: Préfixe suggéré
  */
 router.get("/suggest-prefix", async (req, res) => {
-  const companyName = String(req.query.companyName || "");
-  return res.json({ matriculePrefix: suggestMatriculePrefix(companyName) });
+  const companyId = await getCompanyId(req, res);
+  if (companyId == null) return undefined;
+
+  const company = await one(
+    `SELECT c.name, c.company_type AS "companyType",
+            COALESCE(NULLIF(TRIM(c.country), ''), NULLIF(TRIM(s.country), ''), '') AS country
+     FROM companies c
+     LEFT JOIN company_settings s ON s.company_id = c.id
+     WHERE c.id = ?`,
+    [companyId],
+  );
+  const companyName = String(req.query.companyName || company?.name || "");
+  const matriculePrefix = await allocateMatriculePrefix(
+    { one, many },
+    {
+      name: companyName,
+      companyType: company?.companyType,
+      country: company?.country,
+      excludeCompanyId: companyId,
+    },
+  );
+  return res.json({ matriculePrefix });
 });
 
 router.put("/", requireRole(...COMPANY_STAFF_ROLES), async (req, res) => {

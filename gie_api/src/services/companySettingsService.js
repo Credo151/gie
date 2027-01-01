@@ -7,7 +7,9 @@ import {
 import { COMPANY_ADMIN } from "../constants/roles.js";
 import {
   formatMatricule,
+  isReplaceableMatriculePrefix,
   maxMatriculeSequenceForPrefix,
+  nextAvailableMatriculePrefix,
   normalizeMatriculePrefix,
   parseGeneratedMatricule,
   suggestMatriculePrefix,
@@ -260,10 +262,87 @@ async function applyMatriculePrefixToEmployes(db, companyId, nextPrefix) {
        WHERE employe_id = ? AND company_id = ?`,
       [next, row.id, companyId],
     );
+    await rewriteContratMatricule(db, companyId, row.matricule, next);
 
     used.delete(currentKey);
     used.add(nextKey);
   }
+}
+
+async function rewriteContratMatricule(db, companyId, previous, next) {
+  const rows = await db.many(
+    `SELECT id, details FROM contrats
+     WHERE company_id = ? AND deleted_at IS NULL`,
+    [companyId],
+  );
+  const previousKey = String(previous || "").trim().toUpperCase();
+  if (!previousKey) return;
+
+  for (const row of rows) {
+    let details = row.details;
+    if (typeof details === "string" && details) {
+      try {
+        details = JSON.parse(details);
+      } catch {
+        continue;
+      }
+    }
+    if (!details || typeof details !== "object") continue;
+    if (String(details.immatriculation || "").trim().toUpperCase() !== previousKey) {
+      continue;
+    }
+    details.immatriculation = next;
+    await db.run(
+      `UPDATE contrats SET details = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND company_id = ?`,
+      [JSON.stringify(details), row.id, companyId],
+    );
+  }
+}
+
+async function listTakenMatriculePrefixes(db, excludeCompanyId = null) {
+  const rows = await db.many(
+    `SELECT s.company_id AS "companyId", s.matricule_prefix AS "matriculePrefix"
+     FROM company_settings s
+     JOIN companies c ON c.id = s.company_id
+     WHERE c.deleted_at IS NULL`,
+  );
+  const taken = new Set();
+  for (const row of rows) {
+    if (excludeCompanyId != null && Number(row.companyId) === Number(excludeCompanyId)) {
+      continue;
+    }
+    taken.add(normalizeMatriculePrefix(row.matriculePrefix));
+  }
+  return taken;
+}
+
+export async function allocateMatriculePrefix(
+  db,
+  { name, companyType, country, excludeCompanyId = null },
+) {
+  const suggested = suggestMatriculePrefix(name, { companyType, country });
+  const taken = await listTakenMatriculePrefixes(db, excludeCompanyId);
+  return nextAvailableMatriculePrefix(suggested, taken);
+}
+
+async function assertMatriculePrefixAvailable(db, companyId, prefix) {
+  const clash = await db.one(
+    `SELECT c.name
+     FROM company_settings s
+     JOIN companies c ON c.id = s.company_id
+     WHERE UPPER(s.matricule_prefix) = ?
+       AND s.company_id <> ?
+       AND c.deleted_at IS NULL
+     LIMIT 1`,
+    [prefix, companyId],
+  );
+  if (!clash) return;
+  const err = new Error(
+    `Le préfixe ${prefix} est déjà utilisé par ${clash.name}`,
+  );
+  err.status = 409;
+  throw err;
 }
 
 async function syncNextSequence(db, companyId, prefix) {
@@ -286,9 +365,18 @@ export async function ensureCompanySettings(db = sharedClient, companyId = 1) {
   const existing = await getSettingsRow(db, companyId);
   if (existing) return existing;
 
-  const company = await db.one("SELECT name FROM companies WHERE id = ?", [companyId]);
+  const company = await db.one(
+    `SELECT name, company_type AS "companyType", country
+     FROM companies WHERE id = ?`,
+    [companyId],
+  );
   const companyName = company?.name || "Nouvelle entreprise";
-  const matriculePrefix = suggestMatriculePrefix(companyName);
+  const matriculePrefix = await allocateMatriculePrefix(db, {
+    name: companyName,
+    companyType: company?.companyType,
+    country: company?.country,
+    excludeCompanyId: companyId,
+  });
 
   await db.run(
     `
@@ -580,6 +668,7 @@ export async function updateCompanyProfile(companyId, payload, options = {}) {
     const prefix = normalizeMatriculePrefix(
       payload.matriculePrefix || current?.matriculePrefix,
     );
+    await assertMatriculePrefixAvailable(db, companyId, prefix);
 
     // Le pays, une fois défini, ne change plus (aligné sur le siège / Quitus).
     const country =
@@ -709,6 +798,7 @@ export async function updateCompanySettings(companyId, { matriculePrefix }) {
 
   await tx(async (db) => {
     await ensureCompanySettings(db, companyId);
+    await assertMatriculePrefixAvailable(db, companyId, prefix);
     await db.run(
       `
       UPDATE company_settings
@@ -748,10 +838,7 @@ export async function reserveNextMatricule(db, companyId = 1) {
   let matricule = formatMatricule(prefix, seq);
 
   while (
-    await db.one("SELECT id FROM employes WHERE matricule = ? AND company_id = ?", [
-      matricule,
-      companyId,
-    ])
+    await db.one("SELECT id FROM employes WHERE matricule = ?", [matricule])
   ) {
     seq += 1;
     matricule = formatMatricule(prefix, seq);
@@ -764,6 +851,68 @@ export async function reserveNextMatricule(db, companyId = 1) {
   );
 
   return matricule;
+}
+
+/**
+ * Aligne les préfixes encore génériques (KP, KPG, KPBJ…) sur la règle
+ * marque + siège / mère / pays, puis réécrit les matricules déjà attribués.
+ * Un préfixe personnalisé et unique est conservé.
+ */
+export async function alignEntityMatriculePrefixes() {
+  const rows = await many(
+    `SELECT c.id, c.name, c.company_type AS "companyType",
+            COALESCE(NULLIF(TRIM(c.country), ''), NULLIF(TRIM(s.country), ''), '') AS country,
+            s.matricule_prefix AS "matriculePrefix"
+     FROM companies c
+     JOIN company_settings s ON s.company_id = c.id
+     WHERE c.deleted_at IS NULL
+     ORDER BY c.id ASC`,
+  );
+
+  const counts = new Map();
+  for (const row of rows) {
+    const prefix = normalizeMatriculePrefix(row.matriculePrefix);
+    counts.set(prefix, (counts.get(prefix) || 0) + 1);
+  }
+
+  const kept = new Set();
+  const pending = [];
+  for (const row of rows) {
+    const current = normalizeMatriculePrefix(row.matriculePrefix);
+    const duplicated = (counts.get(current) || 0) > 1;
+    const replaceable = duplicated || isReplaceableMatriculePrefix(current, row.name);
+    if (!replaceable) {
+      kept.add(current);
+      continue;
+    }
+    pending.push(row);
+  }
+
+  let updated = 0;
+  for (const row of pending) {
+    const suggested = suggestMatriculePrefix(row.name, {
+      companyType: row.companyType,
+      country: row.country,
+    });
+    const next = nextAvailableMatriculePrefix(suggested, kept);
+    kept.add(next);
+    const current = normalizeMatriculePrefix(row.matriculePrefix);
+    if (next === current) continue;
+
+    await tx(async (db) => {
+      await db.run(
+        `UPDATE company_settings
+         SET matricule_prefix = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE company_id = ?`,
+        [next, row.id],
+      );
+      await applyMatriculePrefixToEmployes(db, row.id, next);
+      await syncNextSequence(db, row.id, next);
+    });
+    updated += 1;
+  }
+
+  return updated;
 }
 
 export { suggestMatriculePrefix, formatMatricule, normalizeMatriculePrefix };

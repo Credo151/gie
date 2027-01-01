@@ -22,13 +22,13 @@ import {
   DEFAULT_COMPANY_MODULES,
   sanitizeModulesForOffer,
 } from "../constants/roles.js";
-import { suggestMatriculePrefix } from "../utils/matricule.js";
 import { logActivity } from "./activityService.js";
 import { requestSubsidiaryAdminEmailChange } from "./accountEmailService.js";
 import { countEmployees, getEmployeeUsage } from "./headcountService.js";
 import { compactTelephone, emailDisponibleQuitus } from "./quitusClient.js";
 import { transmettreDemandeQuitus } from "./quitusTiersSync.js";
 import {
+  allocateMatriculePrefix,
   ensureCompanySettings,
   getCompanySettings,
   mergeSettingsDocuments,
@@ -127,7 +127,11 @@ async function ensureMotherUnderHolding(holdingId, motherRef, withQuitus) {
        VALUES (?, ?, 'active', ?, ?, NULL, ?)`,
       [targetName, slug, MOTHER, holdingId, withQuitus ? 1 : 0],
     );
-    const prefix = suggestMatriculePrefix(targetName);
+    const prefix = await allocateMatriculePrefix(db, {
+      name: targetName,
+      companyType: MOTHER,
+      country: "",
+    });
     await db.run(
       `INSERT INTO company_settings (
          company_id, company_name, country, city, address, phone, email,
